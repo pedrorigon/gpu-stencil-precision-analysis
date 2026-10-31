@@ -1,0 +1,344 @@
+---
+title: "Estratégias de precisão: desempenho × acurácia"
+subtitle: "Etapa 2 — Fase 2 (análise reproduzível a partir dos dados brutos)"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M %Z')`"
+output:
+  html_document:
+    toc: true
+    number_sections: true
+params:
+  campaign: ""     # campanha do runner (data/raw/<id>, relativo à raiz do repositório, ou caminho absoluto)
+  limits: ""       # opcional: campanha de experiments/runner/error_limits.py com os mesmos workloads
+  output_dir: ""   # opcional: destino das tabelas e figuras (padrão results/<id da campanha>)
+---
+
+```{r setup, include = FALSE}
+suppressPackageStartupMessages({
+  library(dplyr); library(tidyr); library(readr); library(purrr); library(stringr)
+  library(ggplot2); library(jsonlite); library(knitr)
+})
+root <- normalizePath(file.path(getwd(), ".."))
+source(file.path(root, "analysis", "theme_article.R"))
+in_repo <- function(p) if (startsWith(p, "/")) p else file.path(root, p)
+stopifnot(nzchar(params$campaign))
+camp_dir <- in_repo(params$campaign)
+camp_id <- basename(camp_dir)
+out_dir <- if (nzchar(params$output_dir)) in_repo(params$output_dir) else file.path(root, "results", camp_id)
+dir.create(file.path(out_dir, "tables"), recursive = TRUE, showWarnings = FALSE)
+options(stencil.fig_dir = file.path(out_dir, "figures"))  # PDF + PNG sem título (save_figure)
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.path = file.path(tempdir(), "knitr-"))
+theme_set(theme_article())
+save_table <- function(df, name) write_csv(df, file.path(out_dir, "tables", paste0(name, ".csv")))
+kbl <- function(df, digits = 4) {
+  kable(df %>% mutate(across(where(is.double), ~ signif(.x, digits))),
+        format.args = list(decimal.mark = ",", big.mark = "."))
+}
+show_fig <- function(png) knitr::include_graphics(png, rel_path = FALSE)
+as_flag <- function(x) as.logical(x)  # "True"/"False"/"true"/"false"; vazio -> NA
+# Bytes por célula do estado gravado (armazenamento; DEC-004)
+STATE_BYTES <- c(fp64 = 8, fp32 = 4, fp16 = 2, fp16a32 = 2, fp16s = 2, bf16 = 2, bf16a32 = 2, bf16s = 2,
+                 fp8e4m3s = 1, fp8e5m2s = 1)
+```
+
+Este documento é a **Fase 2** da metodologia em duas fases (Aula 10): parte só dos arquivos brutos gravados
+pelo runner em `r params$campaign` `r if (nzchar(params$limits)) paste0("e pela estimativa de limites em ", params$limits)`,
+sem edição manual, e gera as tabelas (`tables/`) e figuras (`figures/`, PDF para o LaTeX e PNG, sem título) em
+`r out_dir`. Definições das colunas e janelas de tempo: `experiments/schemas/README.md`; métricas: docs/05;
+decisões: docs/06 (DEC-004 estratégias, DEC-024 limites de erro, DEC-025 amostras).
+
+# Dados e proveniência
+
+```{r load}
+meta <- fromJSON(file.path(camp_dir, "campaign.json"))
+sessions <- fromJSON(file.path(camp_dir, "campaign.json"), simplifyVector = FALSE)$sessions
+design <- read_csv(file.path(camp_dir, "inputs", basename(meta$design_file)), col_types = cols(.default = "c"))
+raw <- read_csv(file.path(camp_dir, "runs.csv"), col_types = cols(.default = "c"), guess_max = 1e5)
+num_cols <- c("run_order", "attempt", "replicate", "nx", "ny", "nz", "sx", "sy", "sz", "steps", "cells",
+              "cell_updates", "updated_points_per_step", "exit_code",
+              grep("(_s|_bytes|_pct|_c|_mhz|_mw|_ms|_launches|_count|_cell)$", names(raw), value = TRUE),
+              grep("^acc_", names(raw), value = TRUE), "nvml_n_samples_in_region", "nvml_clock_event_reasons_union",
+              "nvml_compute_procs_max_in_region", "output_min", "output_max", "output_mean")
+runs <- raw %>%
+  mutate(across(any_of(setdiff(unique(num_cols), c("acc_bitwise_equal", "acc_ulp_percentiles_exact", "acc_error"))),
+                as.numeric),
+         across(c(contaminated, timed_out, acc_bitwise_equal, build_git_dirty), as_flag),
+         start_utc = as.POSIXct(start_utc, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC"),
+         strategy = precision_label(precision), storage = storage_of(precision), kind = kind_of(precision),
+         workload = workload_label(workload_id),
+         valid = status == "ok" & !contaminated)
+first_ok <- runs$run_dir[runs$status == "ok"][1]
+first_result <- fromJSON(file.path(camp_dir, first_ok, "result.json"))
+env <- meta$environment
+tibble(
+  item = c("campanha", "runner", "host", "GPU", "UUID", "CC", "driver NVIDIA", "runtime CUDA", "compilador",
+           "commit (árvore / build)", "árvore com alterações / build sujo", "binários (sha256, 12 primeiros)",
+           "ambiente (flake.lock sha256 / nixpkgs)", "shell Nix / contêiner", "desenho (sha256)",
+           "aquecimento por tempo (ms)", "memória de host (HotSpot3D)", "afinidade de CPU", "controles de hardware"),
+  valor = c(meta$campaign_id, meta$runner_version, meta$hostname, paste(unique(runs$gpu_name), collapse = ", "),
+            paste(unique(runs$gpu_uuid), collapse = ", "), paste(unique(runs$gpu_compute_capability), collapse = ", "),
+            first_result$nvml_device$driver_version %||% "NA", paste(unique(runs$gpu_cuda_runtime_version), collapse = ", "),
+            paste(unique(runs$build_cuda_compiler), collapse = " | "),
+            paste(meta$git$commit, "/", meta$build_git$commit %||% "NA"),
+            paste(meta$git$n_changes %||% NA, "/", meta$build_git$dirty %||% NA),
+            paste(sprintf("%s %s", names(meta$binary_sha256), substr(unlist(meta$binary_sha256), 1, 12)), collapse = "; "),
+            paste(substr(env$flake_lock_sha256 %||% "NA", 1, 12), "/", env$nixpkgs$rev %||% "NA"),
+            paste(env$in_nix_shell %||% "não", "/", env$container %||% "nenhum"), meta$design_sha256,
+            paste(unique(runs$warmup_ms), collapse = ","), paste(unique(na.omit(runs$host_memory)), collapse = ","),
+            if (is.null(meta$cpu_affinity)) "não fixada" else paste(meta$cpu_affinity, collapse = ","),
+            paste(map_chr(sessions, function(s) {
+              cs <- s$controls_start
+              if (is.null(cs)) "não registrado" else if (isTRUE(cs$ok)) "conforme o esperado" else
+                paste(map_chr(cs$mismatches, ~ sprintf("%s = %s (esperado %s)", .x$key, .x$actual %||% "?", .x$expected)),
+                      collapse = "; ")
+            }), collapse = " | "))
+) %>% kable()
+```
+
+Uma campanha com alterações não registradas na árvore ou com build sujo não é final (DEC-026): use-a apenas
+para validar o método.
+
+# Validação da integridade dos dados
+
+```{r integrity}
+final <- runs %>%  # tentativa usada por linha do desenho: a primeira válida, se houver
+  group_by(run_order) %>% arrange(attempt, .by_group = TRUE) %>%
+  summarise(attempts = n(), n_contaminated = sum(contaminated, na.rm = TRUE),
+            chosen_attempt = if (any(valid)) min(attempt[valid]) else NA_real_, .groups = "drop")
+use <- runs %>% inner_join(final %>% filter(!is.na(chosen_attempt)), by = c("run_order", "attempt" = "chosen_attempt"))
+hs <- use %>% filter(application == "hotspot3d")
+det <- use %>% group_by(application, workload_id, precision) %>%
+  summarise(n_states = n_distinct(final_state_sha256), .groups = "drop")
+expect_clock <- meta$platform_config$controls$expect_sm_clock_mhz
+checks <- tibble(
+  verificacao = c(
+    "todas as linhas do desenho foram executadas",
+    "cada linha tem uma tentativa válida (ok e não contaminada)",
+    "ordem de execução = ordem do desenho (start_utc crescente em run_order)",
+    "nenhum valor não finito nas saídas",
+    "acurácia calculada em todas as execuções válidas",
+    "FP64 idêntico bit a bit à referência FP64",
+    "estado final idêntico entre replicações (determinismo)",
+    "HotSpot3D: bytes H2D/D2H/alocados = células × bytes do armazenamento",
+    "aninhamento: total >= região (host) >= 0,9 × região (eventos)",
+    "NVML disponível com amostras na região medida",
+    if (is.null(expect_clock)) "clock SM sem trava esperada (não verificado)" else
+      sprintf("clock SM = %s MHz em toda a região medida (trava; DEC-021)", expect_clock)),
+  ok = c(
+    setequal(final$run_order, as.numeric(design$run_order)),
+    all(!is.na(final$chosen_attempt)),
+    !is.unsorted(runs %>% arrange(start_utc) %>% pull(run_order)),
+    all(use$output_nonfinite_count == 0),
+    all(is.na(use$acc_error) & !is.na(use$acc_relative_l2_error)),
+    all(use$acc_bitwise_equal[use$precision == "fp64"]),
+    all(det$n_states == 1),
+    nrow(hs) == 0 || all(hs$h2d_bytes == 2 * hs$cells * STATE_BYTES[hs$precision] &
+                           hs$d2h_bytes == hs$cells * STATE_BYTES[hs$precision] &
+                           hs$mem_app_device_bytes == 3 * hs$cells * STATE_BYTES[hs$precision]),
+    all(use$time_total_s >= use$kernel_region_host_s & use$kernel_region_host_s >= 0.9 * use$kernel_region_s),
+    all(as_flag(use$nvml_available) & use$nvml_n_samples_in_region >= 1),
+    is.null(expect_clock) || all(use$nvml_sm_clock_min_mhz == expect_clock & use$nvml_sm_clock_max_mhz == expect_clock)))
+kable(checks)
+stopifnot(all(checks$ok[1:7]))
+kable(runs %>% count(application, status, contaminated, name = "tentativas"))
+save_table(final, "attempts_by_row")
+```
+
+As tentativas contaminadas (outro processo de computação na GPU) ficam em `runs.csv`; a análise usa, para cada
+linha do desenho, a primeira tentativa válida. Valores fora das cercas de Tukey (1,5 × IQR) são **sinalizados**,
+não removidos (docs/05 §6).
+
+# Desempenho
+
+Janelas (experiments/schemas/README.md): `time_total_s` (alocação, cópias, região de kernels e liberação; a
+métrica da Etapa 1) e `kernel_region_s` (eventos CUDA em torno do laço de passos). Amostra (DEC-025): ponto
+atualizado pelo kernel de passo de tempo, por passo — no HotSpot3D, todas as células; no Fletcher, a malha sem a
+borda do estêncil (inclui a zona de absorção), como no GSamples/s do original. O trabalho por amostra difere entre
+as aplicações: o MSamples/s não compara HotSpot3D com Fletcher.
+
+```{r performance}
+ci_half <- function(x) if (sum(!is.na(x)) < 2) NA_real_ else qt(0.975, sum(!is.na(x)) - 1) * sd(x, na.rm = TRUE) / sqrt(sum(!is.na(x)))
+tukey <- function(x) { q <- quantile(x, c(0.25, 0.75), na.rm = TRUE); x < q[1] - 1.5 * diff(q) | x > q[2] + 1.5 * diff(q) }
+perf <- use %>%
+  group_by(application, workload_id, workload, precision, strategy, storage, kind) %>%
+  mutate(out_total = tukey(time_total_s), out_kernel = tukey(kernel_region_s)) %>%
+  summarise(n = n(), total_mean_s = mean(time_total_s), total_sd_s = sd(time_total_s), total_ci95_s = ci_half(time_total_s),
+            kernel_mean_s = mean(kernel_region_s), kernel_sd_s = sd(kernel_region_s), kernel_ci95_s = ci_half(kernel_region_s),
+            cell_updates = first(cell_updates),
+            msamples_total = mean(cell_updates / time_total_s) / 1e6,
+            msamples_total_ci95 = ci_half(cell_updates / time_total_s) / 1e6,
+            msamples_kernel = mean(cell_updates / kernel_region_s) / 1e6,
+            msamples_kernel_ci95 = ci_half(cell_updates / kernel_region_s) / 1e6,
+            iqr_flag_total = sum(out_total), iqr_flag_kernel = sum(out_kernel), .groups = "drop")
+save_table(perf, "performance_by_strategy")
+kbl(perf %>% select(application, workload, strategy, n, total_mean_s, total_ci95_s, kernel_mean_s, kernel_ci95_s,
+                    msamples_total, msamples_kernel, iqr_flag_total, iqr_flag_kernel))
+```
+
+Speedup em relação ao FP64 (docs/05 §2.5), na mesma aplicação, GPU e workload: S = T̄(FP64)/T̄(p). As
+execuções são independentes (ordem aleatorizada, sem pareamento): o intervalo de 95% vem do método delta na
+escala log, com graus de liberdade de Welch–Satterthwaite, e não da divisão dos limites dos intervalos individuais.
+O ganho em relação ao FP32 (a precisão do código original) é apresentado à parte.
+
+```{r speedup}
+ratio_ci <- function(m0, s0, n0, m1, s1, n1, level = 0.95) {
+  v0 <- s0^2 / (n0 * m0^2); v1 <- s1^2 / (n1 * m1^2)
+  df <- (v0 + v1)^2 / (v0^2 / (n0 - 1) + v1^2 / (n1 - 1))
+  q <- qt(1 - (1 - level) / 2, df) * sqrt(v0 + v1)
+  tibble(ratio = m0 / m1, lo = exp(log(m0 / m1) - q), hi = exp(log(m0 / m1) + q))
+}
+speedup_vs <- function(base, metric) {
+  b <- perf %>% filter(precision == base) %>%
+    select(application, workload_id, m0 = paste0(metric, "_mean_s"), s0 = paste0(metric, "_sd_s"), n0 = n)
+  perf %>% select(application, workload_id, workload, precision, strategy, storage, kind,
+                  m1 = paste0(metric, "_mean_s"), s1 = paste0(metric, "_sd_s"), n1 = n) %>%
+    inner_join(b, by = c("application", "workload_id")) %>%
+    mutate(ratio_ci(m0, s0, n0, m1, s1, n1), baseline = base, window = metric) %>%
+    select(application, workload_id, workload, precision, strategy, storage, kind, baseline, window, ratio, lo, hi)
+}
+speedup <- bind_rows(speedup_vs("fp64", "total"), speedup_vs("fp64", "kernel"),
+                     speedup_vs("fp32", "total"), speedup_vs("fp32", "kernel"))
+save_table(speedup, "speedup_by_strategy")
+kbl(speedup %>% filter(window == "total") %>% select(application, workload, strategy, baseline, ratio, lo, hi))
+```
+
+```{r fig-throughput, fig.height = 3}
+fig <- ggplot(perf, aes(x = msamples_total, y = strategy, colour = strategy, shape = strategy)) +
+  geom_errorbar(aes(xmin = msamples_total - msamples_total_ci95, xmax = msamples_total + msamples_total_ci95),
+                width = 0.3, linewidth = 0.3, na.rm = TRUE) +
+  geom_point(size = 1.6) +
+  facet_wrap(~ paste(application, workload, sep = ": "), scales = "free_x") +
+  scale_colour_precision(guide = "none") + scale_shape_precision(guide = "none") +
+  scale_x_continuous(labels = num_br()) +
+  labs(x = "Vazão (milhões de amostras/s; tempo total)", y = NULL)
+show_fig(save_figure(fig, "throughput_msamples_total_by_strategy_and_workload", FIG_W2,
+                     0.8 + 0.18 * n_distinct(perf$strategy) * ceiling(n_distinct(perf$workload_id) / 3)))
+```
+
+# Acurácia em relação à referência FP64
+
+Métricas de `stencil_compare` sobre o estado final (docs/05 §4): L2 relativo e erro máximo absoluto em valores
+decodificados; erro máximo relativo ao maior |referência| (global) e ao maior |referência| acumulado por plano
+z (o critério de `scripts/compare_fp.py` do Fletcher original); ULP no formato de armazenamento. No Fletcher a
+maior parte da malha está à frente da onda, com valores próximos de zero: aí os formatos de 16 bits arredondam
+para zero ou subnormais, o que domina percentis de ULP e o critério por plano sem indicar erro na região
+fisicamente relevante — por isso os critérios principais usam a norma L2 (DEC-024). Os estados são
+determinísticos: a acurácia é a mesma em todas as replicações.
+
+```{r accuracy}
+acc <- use %>%
+  group_by(application, workload_id, workload, precision, strategy, storage, kind) %>%
+  summarise(across(c(acc_relative_l2_error, acc_max_abs_error, acc_max_abs_error_rel_reference_max,
+                     acc_max_abs_error_rel_running_plane_max, acc_ulp_p50, acc_ulp_p99, acc_ulp_max,
+                     acc_nonfinite_candidate, output_saturated_count), first), .groups = "drop")
+save_table(acc, "accuracy_by_strategy")
+kbl(acc %>% select(application, workload, strategy, rel_l2 = acc_relative_l2_error, max_abs = acc_max_abs_error,
+                   max_rel_global = acc_max_abs_error_rel_reference_max,
+                   max_rel_por_plano = acc_max_abs_error_rel_running_plane_max, ulp_p50 = acc_ulp_p50,
+                   ulp_p99 = acc_ulp_p99, nao_finitos = acc_nonfinite_candidate, saturados = output_saturated_count))
+```
+
+# Limites de erro (DEC-024)
+
+```{r limits, eval = nzchar(params$limits)}
+lim_dir <- in_repo(params$limits)
+lim_meta <- fromJSON(file.path(lim_dir, "campaign.json"))
+schemes <- lim_meta$schemes
+lim_raw <- read_csv(file.path(lim_dir, "error_limits.csv"), show_col_types = FALSE)
+# Ordem observada p = log2(d(dt, dt/2) / d(dt/2, dt/4)) na norma L2; erro de truncamento temporal em dt pela
+# extrapolação de Richardson: d(dt, dt/2) × 2^p / (2^p − 1). Limite de discretização: 10% desse erro.
+limits <- lim_raw %>% group_by(workload_id, application) %>% arrange(level_coarse, .by_group = TRUE) %>%
+  summarise(d01 = relative_l2_error[1], d12 = relative_l2_error[2], dmax01 = max_abs_error[1],
+            .groups = "drop") %>%
+  mutate(order_observed = log2(d01 / d12),
+         order_theory = map_dbl(application, ~ schemes[[.x]]$time_order_theory),
+         richardson = 2^order_observed / (2^order_observed - 1),
+         truncation_rel_l2 = d01 * richardson,
+         limit_rel_l2 = 0.1 * truncation_rel_l2,
+         app_tolerance = map_dbl(application, ~ schemes[[.x]]$app_tolerance),
+         app_metric = map_chr(application, ~ schemes[[.x]]$app_tolerance_metric))
+save_table(limits, "error_limits_by_workload")
+kbl(limits %>% select(application, workload_id, d01, d12, order_observed, order_theory, truncation_rel_l2,
+                      limit_rel_l2, app_tolerance, app_metric))
+```
+
+```{r limits-none, eval = !nzchar(params$limits), echo = FALSE}
+limits <- tibble(workload_id = character(), limit_rel_l2 = numeric())
+```
+
+`r if (nzchar(params$limits)) "A ordem observada é a de convergência do esquema completo, inclusive a injeção da fonte; quando ela se afasta da teórica, a extrapolação usa a observada. A diferença entre dt e dt/2 é um limite inferior do erro de discretização (o espacial não entra): exigir erro de precisão até 10% dele é conservador." else "Sem a campanha de limites (parâmetro limits), só a tolerância declarada pelas aplicações é aplicada."`
+
+```{r verdict}
+app_tol <- c(hotspot3d = 0.001, fletcher = 0.1)  # PRECISION do Rodinia (K); compare_fp.py do Fletcher
+verdict <- acc %>% left_join(limits %>% select(workload_id, limit_rel_l2), by = "workload_id") %>%
+  mutate(app_value = if_else(application == "hotspot3d", acc_max_abs_error, acc_max_abs_error_rel_running_plane_max),
+         ok_finite = acc_nonfinite_candidate == 0,
+         ok_app = ok_finite & app_value <= app_tol[application],
+         ok_app_global = ok_finite & if_else(application == "hotspot3d", acc_max_abs_error,
+                                             acc_max_abs_error_rel_reference_max) <= app_tol[application],
+         ok_discretization = ok_finite & acc_relative_l2_error <= limit_rel_l2)
+save_table(verdict, "error_limits_verdict_by_strategy")
+kbl(verdict %>% select(application, workload, strategy, rel_l2 = acc_relative_l2_error, limit_rel_l2,
+                       ok_discretization, app_value, ok_app, ok_app_global))
+```
+
+`ok_app`: tolerância declarada pela aplicação (HotSpot3D: erro máximo ≤ 0,001 K; Fletcher: critério de
+`compare_fp.py` ≤ 0,1, com o máximo acumulado por plano); `ok_app_global`: no Fletcher, o mesmo limite com o
+máximo global de |referência|; `ok_discretization`: L2 relativo ≤ 10% do erro de truncamento temporal estimado.
+
+# Compromisso desempenho × acurácia
+
+Cada ponto é uma estratégia: speedup em relação ao FP64 no tempo total (média; barra: IC 95%, método delta) e
+L2 relativo do estado final (escala log). O FP64, referência (erro nulo por definição), fica de fora. Símbolo
+cheio: dentro da tolerância declarada pela aplicação; vazio: fora. Linha tracejada: limite de discretização
+(10% do erro de truncamento temporal estimado), quando disponível.
+
+```{r fig-pareto, fig.height = 3.2}
+pareto <- speedup %>% filter(baseline == "fp64", window == "total", precision != "fp64") %>%
+  inner_join(verdict %>% select(application, workload_id, precision, acc_relative_l2_error, ok_app),
+             by = c("application", "workload_id", "precision")) %>%
+  filter(acc_relative_l2_error > 0) %>%
+  mutate(panel = paste(application, workload, sep = ": "), fill_key = if_else(ok_app %in% TRUE, as.character(storage), "fora"))
+lim_lines <- limits %>% inner_join(pareto %>% distinct(workload_id, panel), by = "workload_id")
+fig <- ggplot(pareto, aes(x = ratio, y = acc_relative_l2_error)) +
+  geom_hline(data = lim_lines, aes(yintercept = limit_rel_l2), linetype = "dashed", linewidth = 0.3) +
+  geom_errorbar(aes(xmin = lo, xmax = hi, colour = storage), width = 0, linewidth = 0.3, na.rm = TRUE) +
+  geom_point(aes(colour = storage, shape = kind, fill = fill_key), size = 1.8, stroke = 0.5) +
+  facet_wrap(~ panel, scales = "free") +
+  scale_colour_manual(values = STORAGE_COLOURS, name = "Armazenamento", drop = TRUE) +
+  scale_fill_manual(values = c(STORAGE_COLOURS, fora = "white"), guide = "none") +
+  scale_shape_manual(values = KIND_SHAPES, name = "Classe", drop = TRUE) +
+  scale_y_log10(breaks = breaks_pow10, labels = scales::label_log()) +
+  scale_x_continuous(labels = num_br()) +
+  guides(colour = guide_legend(nrow = 1, order = 1), shape = guide_legend(nrow = 1, order = 2)) +
+  theme(legend.box = "vertical", legend.spacing.y = unit(0, "pt")) +
+  labs(x = "Speedup em relação ao FP64 (tempo total)", y = "Erro L2 relativo") +
+  log_ticks("l")
+show_fig(save_figure(fig, "pareto_speedup_vs_fp64_relative_l2_error_by_workload", FIG_W2,
+                     1.3 + 1.7 * ceiling(n_distinct(pareto$panel) / 3)))
+```
+
+# Recursos e regime de clock
+
+```{r resources}
+res <- use %>% group_by(application, workload, strategy) %>%
+  summarise(app_device_gib = first(mem_app_device_bytes) / 2^30,
+            bytes_per_cell = first(mem_app_device_bytes) / first(cells),
+            nvml_peak_minus_first_gib = median(nvml_mem_used_peak_bytes - nvml_mem_used_first_sample_bytes) / 2^30,
+            regs = first(build_kernel_num_regs), local_bytes = first(build_kernel_local_bytes),
+            sm_clock_min = min(nvml_sm_clock_min_mhz), sm_clock_max = max(nvml_sm_clock_max_mhz),
+            temp_max_c = max(nvml_temp_max_c), power_max_w = max(nvml_power_max_mw) / 1000,
+            clock_reasons = paste(sort(unique(decode_clock_reasons(nvml_clock_event_reasons_union))), collapse = " | "),
+            .groups = "drop")
+save_table(res, "resources_and_clock_by_strategy")
+kbl(res)
+```
+
+A memória contabilizada pela aplicação (alocações) e o pico da NVML (que inclui o contexto CUDA e é amostrado)
+são apresentados separadamente (docs/05 §3.1). Motivos de limitação de clock: união das amostras NVML na região
+medida (`nvmlClocksEventReasons`).
+
+# Reprodutibilidade
+
+```{r session}
+sessionInfo()
+```

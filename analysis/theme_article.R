@@ -40,13 +40,43 @@ theme_article <- function(base_size = FIG_BASE_PT, base_family = FIG_FONT) {
     )
 }
 
-# Uma cor e um símbolo fixos por formato em todas as figuras; formatos futuros já reservados.
-PRECISION_LABELS <- c(fp64 = "FP64", fp32 = "FP32", fp16 = "FP16", bf16 = "BF16", fp8 = "FP8")
-PRECISION_COLOURS <- setNames(c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00"), PRECISION_LABELS)
-PRECISION_SHAPES <- setNames(c(16, 17, 15, 18, 4), PRECISION_LABELS)
+# Estratégias de precisão (DEC-004; ids do HotSpot3D e do Fletcher): rótulo, formato de armazenamento e classe
+# (armazenamento = cálculo = acumulação; acumulação FP32; só o armazenamento reduzido, cálculo e acumulação FP32).
+# Em todas as figuras, a cor identifica o formato de armazenamento e o símbolo, a classe.
+STRATEGIES <- data.frame(
+  id = c("fp64", "fp32", "fp16", "fp16a32", "fp16s", "bf16", "bf16a32", "bf16s", "fp8e4m3s", "fp8e5m2s"),
+  label = c("FP64", "FP32", "FP16", "FP16 + acum. FP32", "FP16 arm. + FP32", "BF16", "BF16 + acum. FP32",
+            "BF16 arm. + FP32", "E4M3 arm. + FP32", "E5M2 arm. + FP32"),
+  storage = c("FP64", "FP32", "FP16", "FP16", "FP16", "BF16", "BF16", "BF16", "FP8 E4M3", "FP8 E5M2"),
+  kind = c("uniforme", "uniforme", "uniforme", "acumulação FP32", "armazenamento", "uniforme", "acumulação FP32",
+           "armazenamento", "armazenamento", "armazenamento"),
+  stringsAsFactors = FALSE)
+STORAGE_COLOURS <- c("FP64" = "#0072B2", "FP32" = "#D55E00", "FP16" = "#009E73", "BF16" = "#CC79A7",
+                     "FP8 E4M3" = "#E69F00", "FP8 E5M2" = "#56B4E9")  # Okabe–Ito
+KIND_SHAPES <- c("uniforme" = 21, "acumulação FP32" = 22, "armazenamento" = 24)  # símbolos com preenchimento
+KIND_SHAPES_SOLID <- c("uniforme" = 16, "acumulação FP32" = 15, "armazenamento" = 17)
+PRECISION_LABELS <- setNames(STRATEGIES$label, STRATEGIES$id)
+PRECISION_COLOURS <- setNames(unname(STORAGE_COLOURS[STRATEGIES$storage]), STRATEGIES$label)
+PRECISION_SHAPES <- setNames(unname(KIND_SHAPES_SOLID[STRATEGIES$kind]), STRATEGIES$label)
 precision_label <- function(x) factor(unname(PRECISION_LABELS[as.character(x)]), levels = unname(PRECISION_LABELS))
+storage_of <- function(x) factor(STRATEGIES$storage[match(as.character(x), STRATEGIES$id)], levels = names(STORAGE_COLOURS))
+kind_of <- function(x) factor(STRATEGIES$kind[match(as.character(x), STRATEGIES$id)], levels = names(KIND_SHAPES))
 scale_colour_precision <- function(...) scale_colour_manual(values = PRECISION_COLOURS, ...)
 scale_shape_precision <- function(...) scale_shape_manual(values = PRECISION_SHAPES, ...)
+
+# Motivos de limitação de clock da NVML (nvmlClocksEventReasons, máscara de bits; nvml.h).
+CLOCK_EVENT_REASONS <- c(
+  "0x1" = "GPU ociosa", "0x2" = "clock de aplicação ou travado", "0x4" = "limite de potência (SW)",
+  "0x8" = "desaceleração de hardware", "0x10" = "sync boost", "0x20" = "limite térmico (SW)",
+  "0x40" = "limite térmico (HW)", "0x80" = "freio de potência (HW)", "0x100" = "clock de vídeo")
+decode_clock_reasons <- function(mask) {
+  vapply(mask, function(m) {
+    if (is.na(m)) return(NA_character_)
+    bits <- strtoi(sub("^0x", "", names(CLOCK_EVENT_REASONS)), 16L)
+    on <- bitwAnd(as.integer(m), bits) != 0
+    if (!any(on)) "nenhum" else paste(CLOCK_EVENT_REASONS[on], collapse = "; ")
+  }, character(1))
+}
 
 # Eixo logarítmico com rótulos só nas potências de 10 (10^k) e marcas menores em 2..9 × 10^k.
 breaks_pow10 <- function(lims) 10^seq(floor(log10(min(lims))), ceiling(log10(max(lims))))
@@ -61,13 +91,15 @@ log_ticks <- function(sides = "l") {
 num_br <- function(...) label_number(decimal.mark = ",", big.mark = ".", style_negative = "minus", ...)
 fmt_br <- function(x, digits = 2) formatC(x, format = "f", digits = digits, decimal.mark = ",", big.mark = ".")
 
-# "hs3d-512x512x8-s20000" -> "512×512×8, 20.000 passos"
+# "hs3d-512x512x8-s20000" -> "512×512×8, 20.000 passos"; "fl-tti-244-a16-t0.5" -> "TTI 244³, 0,5 s"; outros: o id
 workload_label <- function(id) {
-  ok <- grepl("\\d+x\\d+x\\d+-s\\d+$", id)
+  hs <- grepl("\\d+x\\d+x\\d+-s\\d+$", id)
   dims <- sub("^.*?(\\d+)x(\\d+)x(\\d+)-s\\d+$", "\\1×\\2×\\3", id, perl = TRUE)
   steps <- suppressWarnings(as.numeric(sub("^.*-s(\\d+)$", "\\1", id)))
-  ifelse(ok, paste0(dims, ", ", format(steps, big.mark = ".", decimal.mark = ",", trim = TRUE), " passos"),
-         NA_character_)
+  fl <- grepl("^fl-tti-\\d+-a\\d+-t[0-9.]+$", id)
+  fl_txt <- sub("^fl-tti-(\\d+)-a\\d+-t([0-9.]+)$", "TTI \\1³, \\2 s", id)
+  ifelse(hs, paste0(dims, ", ", format(steps, big.mark = ".", decimal.mark = ",", trim = TRUE), " passos"),
+         ifelse(fl, sub("\\.", ",", fl_txt), id))  # fora do padrão do catálogo: o próprio id
 }
 
 # Grava a figura em <dir>/<nome>.pdf (cairo, fontes embutidas) e .png (300 dpi); devolve o PNG. Os símbolos
