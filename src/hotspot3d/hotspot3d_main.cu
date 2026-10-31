@@ -1,4 +1,5 @@
-// hotspot3d: HotSpot3D (Rodinia 3.1, opt1) com precisão selecionável e instrumentação.
+// hotspot3d: HotSpot3D (Rodinia 3.1, opt1) com estratégias de precisão (armazenamento, cálculo e
+// acumulação independentes; DEC-004) e instrumentação.
 // Derivado de cuda/hotspot3D/3D.cu e opt1.cu (University of Virginia; ver third_party/README.md).
 //
 // Contrato de execução (docs/05, DEC-007):
@@ -12,7 +13,8 @@
 //   time_total_s         host, steady_clock: alocação + H2D + laço de kernels + D2H + liberação.
 //                        Exclui criação de contexto, aquecimento, preparação da entrada e escrita de saída.
 //   alloc_s, free_s      host, partes de time_total_s.
-//   h2d_s, d2h_s         cudaEvent em torno das cópias (memória paginável, como no original).
+//   h2d_s, d2h_s         cudaEvent em torno das cópias (memória de host fixada por padrão; paginável, como
+//                        no original, com --host-memory pageable; DEC-023).
 //   kernel_region_s      cudaEvent em torno do laço de `steps` lançamentos (tempo decorrido na GPU).
 //   kernel_region_host_s host, do primeiro lançamento até a sincronização após o último (comparável ao
 //                        "Time" impresso pelo original, que usa gettimeofday).
@@ -28,6 +30,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <type_traits>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utility>
@@ -41,12 +44,15 @@
 #include "hotspot3d_cpu.hpp"
 #include "hotspot3d_kernel.cuh"
 #include "hotspot3d_model.hpp"
+#include "hotspot3d_precision.cuh"
 #include "json_writer.hpp"
 #include "nvml_sampler.hpp"
+#include "nvml_summary.hpp"
 #include "timing.hpp"
 
 namespace {
 
+using hotspot3d::Fmt;
 using stencil::HostClock;
 using stencil::JsonWriter;
 
@@ -68,6 +74,9 @@ struct Options {
     int block_x = 64, block_y = 4;  // opt1.cu:81
     int warmup_launches = 3;
     double warmup_ms = 0.0;
+    std::string host_memory = "pinned";
+    double dt_scale = 1.0;
+    double storage_headroom = 0.25;
     double nvml_interval_ms = 20.0;
     bool per_step_events = false;
     bool cpu_check = false;
@@ -77,9 +86,36 @@ struct Options {
     std::vector<std::string> argv;
 };
 
+// Estratégias de precisão (DEC-004): formato de armazenamento S, de cálculo C e de acumulação A. FP8 é só
+// armazenamento (com escala); as GPUs Ada e Hopper não têm FP4 (DEC-005).
+struct Strategy {
+    const char* id;
+    Fmt s, c, a;
+    const char* description;
+};
+constexpr Strategy STRATEGIES[] = {
+    {"fp64", Fmt::F64, Fmt::F64, Fmt::F64, "FP64 nativo em armazenamento, cálculo e acumulação (referência)"},
+    {"fp32", Fmt::F32, Fmt::F32, Fmt::F32, "FP32 em armazenamento, cálculo e acumulação (como o original)"},
+    {"fp16s", Fmt::F16, Fmt::F32, Fmt::F32, "armazenamento FP16; cálculo e acumulação FP32"},
+    {"bf16s", Fmt::BF16, Fmt::F32, Fmt::F32, "armazenamento BF16; cálculo e acumulação FP32"},
+    {"fp16", Fmt::F16, Fmt::F16, Fmt::F16, "FP16 em armazenamento, cálculo e acumulação"},
+    {"fp16a32", Fmt::F16, Fmt::F16, Fmt::F32, "armazenamento e cálculo FP16; acumulação FP32"},
+    {"bf16", Fmt::BF16, Fmt::BF16, Fmt::BF16, "BF16 em armazenamento, cálculo e acumulação"},
+    {"bf16a32", Fmt::BF16, Fmt::BF16, Fmt::F32, "armazenamento e cálculo BF16; acumulação FP32"},
+    {"fp8e4m3s", Fmt::E4M3, Fmt::F32, Fmt::F32, "armazenamento FP8 E4M3 com escala; cálculo e acumulação FP32"},
+    {"fp8e5m2s", Fmt::E5M2, Fmt::F32, Fmt::F32, "armazenamento FP8 E5M2 com escala; cálculo e acumulação FP32"},
+};
+
+const Strategy* find_strategy(const std::string& id) {
+    for (const auto& s : STRATEGIES)
+        if (id == s.id) return &s;
+    return nullptr;
+}
+
 void usage() {
     std::fprintf(stderr,
-        "uso: hotspot3d --precision fp32|fp64 --nx N --ny N --nz N --steps S --output-dir DIR [opções]\n"
+        "uso: hotspot3d --precision ESTRATÉGIA --nx N --ny N --nz N --steps S --output-dir DIR [opções]\n"
+        "  ESTRATÉGIA: fp64 fp32 fp16s bf16s fp16 fp16a32 bf16 bf16a32 fp8e4m3s fp8e5m2s (ver result.json)\n"
         "  --input synthetic|rodinia|uniform   (padrão synthetic)\n"
         "  --seed S                            semente do gerador sintético (padrão 1)\n"
         "  --temp-file F --power-file F        arquivos texto do Rodinia (--input rodinia)\n"
@@ -92,6 +128,9 @@ void usage() {
         "  --block-x BX --block-y BY           bloco de threads (padrão 64x4, como o original)\n"
         "  --warmup-launches W                 lançamentos de aquecimento fora da região medida (padrão 3)\n"
         "  --warmup-ms MS                      aquecimento por tempo com o próprio kernel antes da região medida (DEC-020)\n"
+        "  --host-memory pinned|pageable       memória de host das cópias (padrão pinned; DEC-023)\n"
+        "  --storage-headroom H                FP8: maior desvio inicial ocupa H do maior finito (padrão 0,25)\n"
+        "  --dt-scale K                        multiplica o passo de tempo (estimativa do erro de discretização; DEC-024)\n"
         "  --nvml-interval-ms M                período de amostragem NVML; 0 desliga (padrão 20)\n"
         "  --per-step-events                   eventos CUDA por passo (kernel_sum_s)\n"
         "  --cpu-check                         compara com a referência CPU (apenas malhas pequenas)\n"
@@ -147,6 +186,9 @@ bool parse_options(int argc, char** argv, Options& o) {
         else if (k == "--block-y") ok = as_int(o.block_y);
         else if (k == "--warmup-launches") ok = as_int(o.warmup_launches);
         else if (k == "--warmup-ms") ok = as_double(o.warmup_ms);
+        else if (k == "--host-memory") ok = val(o.host_memory);
+        else if (k == "--storage-headroom") ok = as_double(o.storage_headroom);
+        else if (k == "--dt-scale") ok = as_double(o.dt_scale);
         else if (k == "--nvml-interval-ms") ok = as_double(o.nvml_interval_ms);
         else if (k == "--per-step-events") o.per_step_events = true;
         else if (k == "--cpu-check") o.cpu_check = true;
@@ -158,7 +200,10 @@ bool parse_options(int argc, char** argv, Options& o) {
         if (!ok) return false;
     }
     std::string err;
-    if (o.precision != "fp32" && o.precision != "fp64") err = "--precision deve ser fp32 ou fp64";
+    if (!find_strategy(o.precision)) err = "--precision: estratégia desconhecida (ver --help)";
+    else if (o.host_memory != "pinned" && o.host_memory != "pageable") err = "--host-memory deve ser pinned ou pageable";
+    else if (!(o.storage_headroom > 0 && o.storage_headroom <= 1)) err = "--storage-headroom deve estar em (0, 1]";
+    else if (!(o.dt_scale > 0 && o.dt_scale <= 1)) err = "--dt-scale deve estar em (0, 1] (passo menor que o do modelo)";
     else if (o.nx < 1 || o.ny < 1) err = "--nx e --ny devem ser >= 1";
     else if (o.nz < 2) err = "--nz deve ser >= 2 (o kernel original lê/escreve a camada z+1; nz=1 acessa fora do array)";
     else if (o.steps < 0) err = "--steps deve ser >= 0";
@@ -201,10 +246,6 @@ bool make_dir(const std::string& path) {
     std::exit(code);
 }
 
-template <typename T> struct TypeName;
-template <> struct TypeName<float> { static constexpr const char* dtype = "f32"; static constexpr const char* name = "fp32"; };
-template <> struct TypeName<double> { static constexpr const char* dtype = "f64"; static constexpr const char* name = "fp64"; };
-
 template <typename T> T parse_value(const char* s, char** end);
 template <> float parse_value<float>(const char* s, char** end) { return std::strtof(s, end); }   // = sscanf "%f" (3D.cu:51)
 template <> double parse_value<double>(const char* s, char** end) { return std::strtod(s, end); }
@@ -229,21 +270,28 @@ bool read_rodinia(const std::string& path, std::vector<T>& v, int nx, int ny, in
     return true;
 }
 
-template <typename T>
-bool write_raw(const std::string& path, const std::vector<T>& v) {
+bool write_bytes(const std::string& path, const void* data, std::size_t bytes) {
     std::FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) return false;
-    const bool ok = std::fwrite(v.data(), sizeof(T), v.size(), f) == v.size();
+    const bool ok = std::fwrite(data, 1, bytes, f) == bytes;
     return (std::fclose(f) == 0) && ok;
 }
 
-template <typename T>
-bool write_state(const std::string& base, const std::vector<T>& v, const Options& o, int step) {
-    if (!write_raw(base + ".bin", v)) return false;
+// Array de estado no formato de armazenamento + descritor (stencil_state/1). Em FP8 o descritor traz a escala
+// e o deslocamento: valor = armazenado / scale + offset.
+template <Fmt S>
+bool write_state(const std::string& base, const hotspot3d::HostBits<S>* v, std::size_t n,
+                 const stencil::ScaleCodec& cod, const Options& o, int step) {
+    if (!write_bytes(base + ".bin", v, n * sizeof(hotspot3d::HostBits<S>))) return false;
     JsonWriter w;
     w.begin_object();
     w.kv("schema", "stencil_state/1");
-    w.kv("dtype", TypeName<T>::dtype);
+    w.kv("dtype", stencil::fmt_info(S).id);
+    if (hotspot3d::is_scaled(S)) {
+        w.kv("scale", static_cast<double>(cod.scale));
+        w.kv("offset", static_cast<double>(cod.offset));
+        w.kv("encoding", "valor = armazenado / scale + offset");
+    }
     w.kv("endianness", "little");
     w.kv("layout", "C-order [z][y][x], x mais rápido: index = x + y*nx + z*nx*ny");
     w.kv("nx", o.nx);
@@ -255,56 +303,100 @@ bool write_state(const std::string& base, const std::vector<T>& v, const Options
     return w.write_file(base + ".json");
 }
 
-// Formato de writeoutput (3D.cu:61-80): "%d\t%g\n" na ordem do arquivo de entrada.
-template <typename T>
-bool write_rodinia_text(const std::string& path, const std::vector<T>& v, int nx, int ny, int nz) {
+// Formato de writeoutput (3D.cu:61-80): "%d\t%g\n" na ordem do arquivo de entrada (valores decodificados).
+template <Fmt S>
+bool write_rodinia_text(const std::string& path, const hotspot3d::HostBits<S>* v, const stencil::ScaleCodec& cod,
+                        int nx, int ny, int nz) {
     std::FILE* fp = std::fopen(path.c_str(), "w");
     if (!fp) return false;
     int index = 0;
     for (int i = 0; i < ny; i++)
         for (int j = 0; j < nx; j++)
             for (int k = 0; k < nz; k++)
-                std::fprintf(fp, "%d\t%g\n", index++, static_cast<double>(v[static_cast<std::size_t>(i) * nx + j + static_cast<std::size_t>(k) * nx * ny]));
+                std::fprintf(fp, "%d\t%g\n", index++,
+                             hotspot3d::decode<S>(v[static_cast<std::size_t>(i) * nx + j + static_cast<std::size_t>(k) * nx * ny], cod));
     return std::fclose(fp) == 0;
 }
 
-struct StateStats { double min = INFINITY, max = -INFINITY, sum = 0, mean = 0; long long nonfinite = 0; };
+struct StateStats { double min = INFINITY, max = -INFINITY, sum = 0, mean = 0; long long nonfinite = 0, saturated = 0; };
 
-template <typename T>
-StateStats state_stats(const std::vector<T>& v) {
+template <Fmt S>
+StateStats state_stats(const hotspot3d::HostBits<S>* v, std::size_t n, const stencil::ScaleCodec& cod) {
     StateStats s;
     stencil::NeumaierSum acc;
-    for (T x : v) {
-        const double d = static_cast<double>(x);
+    for (std::size_t i = 0; i < n; ++i) {
+        if (hotspot3d::saturated<S>(v[i])) ++s.saturated;
+        const double d = hotspot3d::decode<S>(v[i], cod);
         if (!std::isfinite(d)) { ++s.nonfinite; continue; }
         s.min = std::min(s.min, d);
         s.max = std::max(s.max, d);
         acc.add(d);
     }
     s.sum = acc.value();
-    const long long finite = static_cast<long long>(v.size()) - s.nonfinite;
+    const long long finite = static_cast<long long>(n) - s.nonfinite;
     s.mean = finite > 0 ? s.sum / static_cast<double>(finite) : NAN;
     return s;
 }
 
+// Buffer de host das cópias: fixado (cudaMallocHost) ou paginável, sempre alocado fora da região medida.
 template <typename T>
-int run(const Options& o, HostClock::clock::time_point t_proc0) {
+class HostBuffer {
+public:
+    HostBuffer(std::size_t n, bool pinned) : n_(n), pinned_(pinned) {
+        if (pinned) CUDA_CHECK(cudaMallocHost(&p_, n * sizeof(T)));
+        else { v_.resize(n); p_ = v_.data(); }
+    }
+    ~HostBuffer() { if (pinned_ && p_) cudaFreeHost(p_); }
+    HostBuffer(const HostBuffer&) = delete;
+    HostBuffer& operator=(const HostBuffer&) = delete;
+    T* data() { return p_; }
+    const T* data() const { return p_; }
+    T& operator[](std::size_t i) { return p_[i]; }
+
+private:
+    std::size_t n_;
+    bool pinned_;
+    T* p_ = nullptr;
+    std::vector<T> v_;
+};
+
+template <Fmt S, Fmt C, Fmt A>
+int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_proc0) {
     using namespace hotspot3d;
+    // Estratégias uniformes nativas usam o kernel e a referência CPU validados (idênticos ao original em FP32).
+    constexpr bool UNIFORM = (S == C && C == A && is_native(S));
+    constexpr bool SCALED = is_scaled(S);
+    using DS = DevT<S>;
+    using HB = HostBits<S>;
+    using Src = std::conditional_t<S == Fmt::F64, double, float>;  // precisão da entrada antes do armazenamento
+    using PT = std::conditional_t<C == Fmt::F64, double, float>;   // precisão do cálculo dos coeficientes
+    static_assert(sizeof(DS) == sizeof(HB), "armazenamento do host e do dispositivo com tamanhos diferentes");
     const int nx = o.nx, ny = o.ny, nz = o.nz, steps = o.steps;
     const std::size_t n = static_cast<std::size_t>(nx) * ny * nz;
-    const std::size_t bytes = sizeof(T) * n;
+    const std::size_t bytes = sizeof(DS) * n;
     const bool validate = o.mode == "validate";
+    const bool pinned = o.host_memory == "pinned";
 
     if (!make_dir(o.output_dir)) fail(o, "io_error", "não foi possível criar " + o.output_dir, EXIT_IO);
 
     // Parâmetros do modelo (mesmas fórmulas do original) e estabilidade do esquema explícito:
-    // com cc >= 0 todos os pesos são não negativos e somam 1 - ct < 1 (atualização monótona).
-    const Params<T> P = compute_params<T>(nx, ny, nz);
+    // com cc >= 0 todos os pesos são não negativos e somam 1 - ct < 1 (atualização monótona). Em cálculo FP16/BF16
+    // os coeficientes vêm do cálculo em FP32 arredondado para C (alguns intermediários sairiam da faixa do FP16).
+    const Params<PT> P = compute_params<PT>(nx, ny, nz, o.dt_scale);
     const bool stable = static_cast<double>(P.cc) >= 0.0;
     if (!stable && !o.allow_unstable)
         fail(o, "precondition_failed", "cc = " + std::to_string(static_cast<double>(P.cc)) +
                  " < 0: esquema explícito não monótono para esta malha (use --allow-unstable para forçar)",
              EXIT_PRECONDITION);
+    struct { DevT<C> sdc, ce, cw, cn, cs, ct, cb, cc; } kc{};
+    MixedCoeffs K{};
+    if constexpr (!UNIFORM) {
+        kc = {from_f32<C>(P.stepDivCap), from_f32<C>(P.ce), from_f32<C>(P.cw), from_f32<C>(P.cn),
+              from_f32<C>(P.cs), from_f32<C>(P.ct), from_f32<C>(P.cb), from_f32<C>(P.cc)};
+        K = {rnd(C, P.stepDivCap), rnd(C, P.ce), rnd(C, P.cw), rnd(C, P.cn), rnd(C, P.cs),
+             rnd(C, P.ct), rnd(C, P.cb), rnd(C, P.cc), rnd(C, AMB_TEMP)};
+    }
+    stencil::ScaleCodec tcod, pcod;  // identidade, exceto em FP8 (definidos a partir da entrada)
 
     // Contexto CUDA (fora da região medida).
     const auto tc0 = HostClock::now();
@@ -316,22 +408,31 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     const bool nvml_requested = o.nvml_interval_ms > 0;
     if (nvml_requested) nvml.init(o.device);
 
+    auto launch = [&](dim3 g, dim3 b, DS* pp, DS* in, DS* out, int lnx, int lny, int lnz) {
+        if constexpr (UNIFORM)
+            hotspot_opt1_kernel<DS><<<g, b>>>(pp, in, out, P.stepDivCap, lnx, lny, lnz, P.ce, P.cw, P.cn, P.cs, P.ct,
+                                              P.cb, P.cc);
+        else
+            hotspot_mixed_kernel<S, C, A><<<g, b>>>(pp, in, out, kc.sdc, lnx, lny, lnz, kc.ce, kc.cw, kc.cn, kc.cs,
+                                                    kc.ct, kc.cb, kc.cc, tcod, pcod);
+    };
+
     // Carrega o módulo (lazy loading) e aquece o caminho de lançamento numa malha mínima separada,
     // sem tocar nos dados do problema medido.
     const auto tw0 = HostClock::now();
     cudaFuncAttributes attr{};
-    CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_opt1_kernel<T>));
+    if constexpr (UNIFORM) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_opt1_kernel<DS>));
+    else CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_mixed_kernel<S, C, A>));
     if (o.warmup_launches > 0) {
         const int wn = o.block_x * o.block_y * 2;
-        T *wp = nullptr, *wa = nullptr, *wb = nullptr;
-        CUDA_CHECK(cudaMalloc(&wp, sizeof(T) * wn));
-        CUDA_CHECK(cudaMalloc(&wa, sizeof(T) * wn));
-        CUDA_CHECK(cudaMalloc(&wb, sizeof(T) * wn));
-        CUDA_CHECK(cudaMemset(wp, 0, sizeof(T) * wn));
-        CUDA_CHECK(cudaMemset(wa, 0, sizeof(T) * wn));
+        DS *wp = nullptr, *wa = nullptr, *wb = nullptr;
+        CUDA_CHECK(cudaMalloc(&wp, sizeof(DS) * wn));
+        CUDA_CHECK(cudaMalloc(&wa, sizeof(DS) * wn));
+        CUDA_CHECK(cudaMalloc(&wb, sizeof(DS) * wn));
+        CUDA_CHECK(cudaMemset(wp, 0, sizeof(DS) * wn));
+        CUDA_CHECK(cudaMemset(wa, 0, sizeof(DS) * wn));
         for (int i = 0; i < o.warmup_launches; ++i) {
-            hotspot_opt1_kernel<T><<<1, dim3(o.block_x, o.block_y, 1)>>>(wp, wa, wb, P.stepDivCap, o.block_x, o.block_y, 2,
-                                                                        P.ce, P.cw, P.cn, P.cs, P.ct, P.cb, P.cc);
+            launch(1, dim3(o.block_x, o.block_y, 1), wp, wa, wb, o.block_x, o.block_y, 2);
             std::swap(wa, wb);
         }
         CUDA_CHECK(cudaGetLastError());
@@ -342,21 +443,36 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     }
     const auto tw1 = HostClock::now();
 
-    // Entrada no host, já no tipo de armazenamento T.
+    // Entrada: gerada ou lida em Src (double para FP64, float nos demais, como o "%f" do original) e codificada
+    // no formato de armazenamento. Em FP8, escala e deslocamento vêm do intervalo da entrada de cada campo.
     const auto ti0 = HostClock::now();
-    std::vector<T> temp(n), power(n), result(n);
+    std::vector<Src> tsrc(n), psrc(n);
     std::string err;
     if (o.input == "synthetic") {
         for (std::size_t i = 0; i < n; ++i) {
-            temp[i] = static_cast<T>(synthetic_temperature(o.seed, i));
-            power[i] = static_cast<T>(synthetic_power(o.seed, i));
+            tsrc[i] = static_cast<Src>(synthetic_temperature(o.seed, i));
+            psrc[i] = static_cast<Src>(synthetic_power(o.seed, i));
         }
     } else if (o.input == "uniform") {
-        std::fill(temp.begin(), temp.end(), static_cast<T>(o.t0_value));
-        std::fill(power.begin(), power.end(), static_cast<T>(o.power_value));
-    } else if (!read_rodinia(o.power_file, power, nx, ny, nz, err) || !read_rodinia(o.temp_file, temp, nx, ny, nz, err)) {
+        std::fill(tsrc.begin(), tsrc.end(), static_cast<Src>(o.t0_value));
+        std::fill(psrc.begin(), psrc.end(), static_cast<Src>(o.power_value));
+    } else if (!read_rodinia(o.power_file, psrc, nx, ny, nz, err) || !read_rodinia(o.temp_file, tsrc, nx, ny, nz, err)) {
         fail(o, "io_error", err, EXIT_IO);
     }
+    if constexpr (SCALED) {
+        const auto [tlo, thi] = std::minmax_element(tsrc.begin(), tsrc.end());
+        const auto [plo, phi] = std::minmax_element(psrc.begin(), psrc.end());
+        const double fmax = minifloat(S).max_finite();
+        tcod = stencil::make_scale_codec(*tlo, *thi, fmax, o.storage_headroom);
+        pcod = stencil::make_scale_codec(*plo, *phi, fmax, o.storage_headroom);
+    }
+    HostBuffer<HB> temp(n, pinned), power(n, pinned), result(n, pinned);
+    for (std::size_t i = 0; i < n; ++i) {
+        temp[i] = encode<S>(tsrc[i], tcod);
+        power[i] = encode<S>(psrc[i], pcod);
+    }
+    std::vector<Src>().swap(tsrc);
+    std::vector<Src>().swap(psrc);
     const auto ti1 = HostClock::now();
 
     std::size_t free0 = 0, total0 = 0;
@@ -375,10 +491,10 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     std::vector<int> checkpoint_steps;
     const std::string ckdir = o.output_dir + "/checkpoints";
     if (validate && o.checkpoint_every > 0 && !make_dir(ckdir)) fail(o, "io_error", "não foi possível criar " + ckdir, EXIT_IO);
-    std::vector<T> ckbuf;
+    std::vector<HB> ckbuf;
 
     stencil::EventPair ev_h2d, ev_kernels, ev_d2h;
-    T *p_d = nullptr, *tIn_d = nullptr, *tOut_d = nullptr;
+    DS *p_d = nullptr, *tIn_d = nullptr, *tOut_d = nullptr;
     std::size_t free_after_alloc = 0;
 
     // [DEC-020] Aquecimento por tempo: o próprio kernel, em buffers descartáveis do tamanho do problema, até
@@ -387,7 +503,7 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     double warmup_load_s = 0.0;
     long long warmup_load_launches = 0;
     if (o.warmup_ms > 0) {
-        T *sp = nullptr, *sa = nullptr, *sb = nullptr;
+        DS *sp = nullptr, *sa = nullptr, *sb = nullptr;
         CUDA_CHECK(cudaMalloc(&sp, bytes));
         CUDA_CHECK(cudaMalloc(&sa, bytes));
         CUDA_CHECK(cudaMalloc(&sb, bytes));
@@ -398,8 +514,7 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
         while (HostClock::seconds(tl0, HostClock::now()) * 1e3 < o.warmup_ms) {
             const auto tb0 = HostClock::now();
             for (int i = 0; i < batch; ++i) {
-                hotspot_opt1_kernel<T><<<grid, block>>>(sp, sa, sb, P.stepDivCap, nx, ny, nz, P.ce, P.cw, P.cn, P.cs,
-                                                        P.ct, P.cb, P.cc);
+                launch(grid, block, sp, sa, sb, nx, ny, nz);
                 std::swap(sa, sb);
             }
             CUDA_CHECK(cudaGetLastError());
@@ -426,14 +541,15 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     CUDA_CHECK(cudaMemcpy(tIn_d, temp.data(), bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(p_d, power.data(), bytes, cudaMemcpyHostToDevice));
     ev_h2d.record_stop();
-    CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_opt1_kernel<T>, cudaFuncCachePreferL1));  // opt1.cu:79
+    if constexpr (UNIFORM) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_opt1_kernel<DS>, cudaFuncCachePreferL1));  // opt1.cu:79
+    else CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_mixed_kernel<S, C, A>, cudaFuncCachePreferL1));
 
     auto checkpoint = [&](int step) {  // apenas no modo validate (perturba os tempos)
         ckbuf.resize(n);
         CUDA_CHECK(cudaMemcpy(ckbuf.data(), tIn_d, bytes, cudaMemcpyDeviceToHost));
         char name[64];
         std::snprintf(name, sizeof name, "/step_%08d", step);
-        if (!write_state(ckdir + name, ckbuf, o, step)) fail(o, "io_error", "falha ao gravar checkpoint", EXIT_IO);
+        if (!write_state<S>(ckdir + name, ckbuf.data(), n, tcod, o, step)) fail(o, "io_error", "falha ao gravar checkpoint", EXIT_IO);
         checkpoint_steps.push_back(step);
     };
     if (validate && o.checkpoint_every > 0) checkpoint(0);
@@ -442,8 +558,7 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     ev_kernels.record_start();
     if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[0]));
     for (int s = 0; s < steps; ++s) {
-        hotspot_opt1_kernel<T><<<grid, block>>>(p_d, tIn_d, tOut_d, P.stepDivCap, nx, ny, nz, P.ce, P.cw, P.cn, P.cs,
-                                                P.ct, P.cb, P.cc);
+        launch(grid, block, p_d, tIn_d, tOut_d, nx, ny, nz);
         if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[s + 1]));
         std::swap(tIn_d, tOut_d);
         if (validate) {
@@ -491,32 +606,33 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     }
 
     // ---------------- pós-processamento (fora das janelas medidas) ----------------
-    const StateStats st = state_stats(result);
-    if (o.save_final && !write_state(o.output_dir + "/final_state", result, o, steps))
+    const StateStats st = state_stats<S>(result.data(), n, tcod);
+    if (o.save_final && !write_state<S>(o.output_dir + "/final_state", result.data(), n, tcod, o, steps))
         fail(o, "io_error", "falha ao gravar final_state", EXIT_IO);
-    // Entradas exatamente como armazenadas em T (verificações independentes, ex. balanço global).
-    if (o.save_inputs && (!write_state(o.output_dir + "/initial_state", temp, o, 0) ||
-                          !write_state(o.output_dir + "/input_power", power, o, 0)))
+    // Entradas exatamente como armazenadas (verificações independentes, ex. balanço global).
+    if (o.save_inputs && (!write_state<S>(o.output_dir + "/initial_state", temp.data(), n, tcod, o, 0) ||
+                          !write_state<S>(o.output_dir + "/input_power", power.data(), n, pcod, o, 0)))
         fail(o, "io_error", "falha ao gravar entradas", EXIT_IO);
-    if (!o.rodinia_text_out.empty() && !write_rodinia_text(o.rodinia_text_out, result, nx, ny, nz))
+    if (!o.rodinia_text_out.empty() && !write_rodinia_text<S>(o.rodinia_text_out, result.data(), tcod, nx, ny, nz))
         fail(o, "io_error", "falha ao gravar " + o.rodinia_text_out, EXIT_IO);
 
-    // Referência CPU opcional: mesma entrada em T, mesma ordem de operações.
+    // Referência CPU opcional: mesma entrada armazenada, mesma ordem de operações.
     long long cpu_mismatch = -1;
     double cpu_max_abs = NAN;
     unsigned long long cpu_max_ulp = 0;
     double cpu_s = NAN;
     if (o.cpu_check) {
         const auto tcpu0 = HostClock::now();
-        std::vector<T> cpu_state(temp), scratch(n);
-        cpu_reference<T>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, P);
+        std::vector<HB> cpu_state(temp.data(), temp.data() + n), scratch(n);
+        if constexpr (UNIFORM) cpu_reference<DS>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, P);
+        else cpu_reference_mixed<S, C, A>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, K, tcod, pcod);
         cpu_s = HostClock::seconds(tcpu0, HostClock::now());
         cpu_mismatch = 0;
         cpu_max_abs = 0;
         for (std::size_t i = 0; i < n; ++i) {
-            if (!stencil::same_bits(cpu_state[i], result[i])) ++cpu_mismatch;
-            cpu_max_abs = std::max(cpu_max_abs, std::fabs(static_cast<double>(cpu_state[i]) - static_cast<double>(result[i])));
-            cpu_max_ulp = std::max<unsigned long long>(cpu_max_ulp, stencil::ulp_distance(cpu_state[i], result[i]));
+            if (std::memcmp(&cpu_state[i], &result[i], sizeof(HB)) != 0) ++cpu_mismatch;
+            cpu_max_abs = std::max(cpu_max_abs, std::fabs(decode<S>(cpu_state[i], tcod) - decode<S>(result[i], tcod)));
+            cpu_max_ulp = std::max<unsigned long long>(cpu_max_ulp, ulp_bits<S>(cpu_state[i], result[i]));
         }
     }
 
@@ -539,11 +655,26 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     w.begin_object("config");
     w.kv("mode", o.mode);
     w.kv("timing_comparable", !validate);  // validate copia checkpoints dentro do laço
-    w.kv("precision", TypeName<T>::name);
-    w.kv("precision_storage", TypeName<T>::name);
-    w.kv("precision_compute", TypeName<T>::name);
-    w.kv("precision_accumulation", TypeName<T>::name);
-    w.kv("fp64_kind", std::is_same<T, double>::value ? "native" : "n/a");
+    w.kv("precision", strat.id);
+    w.kv("precision_description", strat.description);
+    w.kv("precision_storage", stencil::fmt_info(S).name);
+    w.kv("precision_compute", stencil::fmt_info(C).name);
+    w.kv("precision_accumulation", stencil::fmt_info(A).name);
+    w.kv("fp64_kind", (S == Fmt::F64 || C == Fmt::F64 || A == Fmt::F64) ? "native" : "n/a");
+    w.kv("coefficients_computed_in", std::is_same<PT, double>::value ? "fp64" : "fp32");
+    w.kv("kernel", UNIFORM ? "hotspot_opt1_kernel" : "hotspot_mixed_kernel");
+    w.kv("storage_scaled", SCALED);
+    if (SCALED) {
+        w.kv("storage_headroom", o.storage_headroom);
+        w.begin_object("storage_codec");
+        w.kv("temperature_scale", static_cast<double>(tcod.scale));
+        w.kv("temperature_offset", static_cast<double>(tcod.offset));
+        w.kv("power_scale", static_cast<double>(pcod.scale));
+        w.kv("power_offset", static_cast<double>(pcod.offset));
+        w.end_object();
+    }
+    w.kv("host_memory", o.host_memory);
+    w.kv("dt_scale", o.dt_scale);
     w.kv("nx", nx);
     w.kv("ny", ny);
     w.kv("nz", nz);
@@ -587,6 +718,16 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
     w.kv("cc", static_cast<double>(P.cc));
     w.kv("amb_temp", AMB_TEMP);
     w.kv("cc_nonnegative", stable);
+    if (!UNIFORM) {  // valores efetivamente usados pelo kernel, no formato de cálculo
+        w.begin_object("in_compute_format");
+        w.kv("stepDivCap", K.sdc);
+        w.kv("ce", K.ce);
+        w.kv("cn", K.cn);
+        w.kv("ct", K.ct);
+        w.kv("cc", K.cc);
+        w.kv("amb_temp", K.amb);
+        w.end_object();
+    }
     w.end_object();
 
     stencil::write_cuda_device_json(w, "device", o.device);
@@ -636,69 +777,24 @@ int run(const Options& o, HostClock::clock::time_point t_proc0) {
 
     w.begin_object("memory");
     w.kv("app_device_bytes", static_cast<unsigned long long>(3 * bytes));
+    w.kv("storage_bytes_per_cell", static_cast<unsigned long long>(sizeof(DS)));
     w.kv("cuda_free_before_alloc_bytes", static_cast<unsigned long long>(free0));
     w.kv("cuda_free_after_alloc_bytes", static_cast<unsigned long long>(free_after_alloc));
     w.kv("cuda_total_bytes", static_cast<unsigned long long>(total0));
     w.end_object();
 
-    w.begin_object("nvml");
-    w.kv("requested", nvml_requested);
-    w.kv("available", nvml.available());
-    if (nvml_requested && !nvml.available()) w.kv("reason", nvml.unavailable_reason());
-    if (nvml.available()) {
-        // Resumo restrito à região medida [t0, t1]; amostras completas em nvml_samples.csv.
-        const double a = std::chrono::duration<double>(t0 - t_proc0).count();
-        const double b = std::chrono::duration<double>(t1 - t_proc0).count();
-        long long mem_max = -1, proc_max = -1, reasons = 0, power_max = -1;
-        int temp_max = -1, temp_min = 1 << 30, sm_min = 1 << 30, sm_max = -1, util_max = -1, procs_max = -1;
-        double util_sum = 0, cost_max = 0;
-        stencil::NeumaierSum cost_sum;
-        long long in_window = 0;
-        for (const auto& s : nvml.samples()) {
-            cost_sum.add(s.cost_s);
-            cost_max = std::max(cost_max, s.cost_s);
-            mem_max = std::max(mem_max, s.mem_used_bytes);
-            proc_max = std::max(proc_max, s.proc_mem_bytes);
-            if (s.t_s < a || s.t_s > b) continue;
-            ++in_window;
-            procs_max = std::max(procs_max, s.n_compute_procs);
-            if (s.temp_c >= 0) { temp_max = std::max(temp_max, s.temp_c); temp_min = std::min(temp_min, s.temp_c); }
-            if (s.sm_clock_mhz >= 0) { sm_max = std::max(sm_max, s.sm_clock_mhz); sm_min = std::min(sm_min, s.sm_clock_mhz); }
-            if (s.util_gpu_pct >= 0) { util_max = std::max(util_max, s.util_gpu_pct); util_sum += s.util_gpu_pct; }
-            if (s.clock_event_reasons >= 0) reasons |= s.clock_event_reasons;
-            power_max = std::max(power_max, s.power_mw);
-        }
-        const auto& all = nvml.samples();
-        w.kv("n_samples", static_cast<long long>(all.size()));
-        w.kv("n_samples_in_region", in_window);
-        w.kv("sample_cost_mean_s", all.empty() ? NAN : cost_sum.value() / static_cast<double>(all.size()));
-        w.kv("sample_cost_max_s", cost_max);
-        if (!all.empty()) w.kv("mem_used_first_sample_bytes", all.front().mem_used_bytes);
-        w.kv("mem_used_peak_bytes", mem_max);
-        w.kv("proc_mem_peak_bytes", proc_max);  // -1: não disponível neste driver/ambiente
-        if (in_window > 0) {
-            // > 1: outro processo de computação usou a GPU durante a região medida (contaminação).
-            w.kv("compute_procs_max_in_region", procs_max);
-            w.kv("util_gpu_mean_pct", util_sum / static_cast<double>(in_window));
-            w.kv("util_gpu_max_pct", util_max);
-            w.kv("temp_min_c", temp_min);
-            w.kv("temp_max_c", temp_max);
-            w.kv("sm_clock_min_mhz", sm_min);
-            w.kv("sm_clock_max_mhz", sm_max);
-            w.kv("power_max_mw", power_max);
-            w.kv("clock_event_reasons_union", reasons);
-        }
-    }
-    w.end_object();
+    stencil::write_nvml_summary(w, nvml, nvml_requested, std::chrono::duration<double>(t0 - t_proc0).count(),
+                                std::chrono::duration<double>(t1 - t_proc0).count());
 
     w.begin_object("output");
     w.kv("final_state_file", o.save_final ? "final_state.bin" : "");
-    w.kv("dtype", TypeName<T>::dtype);
+    w.kv("dtype", stencil::fmt_info(S).id);
     w.kv("min", st.min);
     w.kv("max", st.max);
     w.kv("mean", st.mean);
     w.kv("sum", st.sum);
     w.kv("nonfinite_count", st.nonfinite);
+    w.kv("saturated_count", st.saturated);
     w.begin_array("checkpoint_steps");
     for (int s : checkpoint_steps) w.value(static_cast<long long>(s));
     w.end_array();
@@ -727,5 +823,19 @@ int main(int argc, char** argv) {
         usage();
         return EXIT_USAGE;
     }
-    return o.precision == "fp64" ? run<double>(o, t_proc0) : run<float>(o, t_proc0);
+    const Strategy& st = *find_strategy(o.precision);
+#define HOTSPOT3D_RUN(ID, S, C, A) \
+    if (o.precision == ID) return run<Fmt::S, Fmt::C, Fmt::A>(o, st, t_proc0);
+    HOTSPOT3D_RUN("fp64", F64, F64, F64)
+    HOTSPOT3D_RUN("fp32", F32, F32, F32)
+    HOTSPOT3D_RUN("fp16s", F16, F32, F32)
+    HOTSPOT3D_RUN("bf16s", BF16, F32, F32)
+    HOTSPOT3D_RUN("fp16", F16, F16, F16)
+    HOTSPOT3D_RUN("fp16a32", F16, F16, F32)
+    HOTSPOT3D_RUN("bf16", BF16, BF16, BF16)
+    HOTSPOT3D_RUN("bf16a32", BF16, BF16, F32)
+    HOTSPOT3D_RUN("fp8e4m3s", E4M3, F32, F32)
+    HOTSPOT3D_RUN("fp8e5m2s", E5M2, F32, F32)
+#undef HOTSPOT3D_RUN
+    return EXIT_USAGE;
 }

@@ -7,6 +7,7 @@
 3. Falhas são detectadas e registradas com código de saída próprio: uso inválido (2), entrada
    inexistente (4), pré-condição de estabilidade (6) — sem produzir status "ok".
 """
+import json
 import os
 import sys
 
@@ -48,10 +49,33 @@ for precision, esize in (("fp32", 4), ("fp64", 8)):
             f"metadados de trabalho e precisão ({precision})")
     t.check(a["build"]["git_commit"] != "" and a["device"]["uuid"].startswith("GPU-"), f"proveniência registrada ({precision})")
 
+# Estratégias reduzidas (DEC-004) e memória do host (DEC-023)
+for precision, esize in (("fp16s", 2), ("fp8e4m3s", 1)):
+    base = ["--precision", precision, "--nx", 130, "--ny", 66, "--nz", 6, "--steps", 25, "--seed", 11]
+    a = t.hotspot(f"bench-a-{precision}", *base)
+    v = t.hotspot(f"validate-{precision}", *base, "--mode", "validate", "--checkpoint-every", 10)
+    g = t.hotspot(f"pageable-{precision}", *base, "--host-memory", "pageable")
+    fa = os.path.join(a["_dir"], "final_state.bin")
+    t.check(same_bytes(fa, os.path.join(v["_dir"], "final_state.bin"))
+            and same_bytes(fa, os.path.join(v["_dir"], "checkpoints", "step_00000025.bin")),
+            f"benchmark == validate == último checkpoint ({precision})")
+    t.check(same_bytes(fa, os.path.join(g["_dir"], "final_state.bin"))
+            and a["config"]["host_memory"] == "pinned" and g["config"]["host_memory"] == "pageable",
+            f"memória fixada e paginável dão o mesmo estado ({precision})")
+    n = 130 * 66 * 6
+    t.check(os.path.getsize(fa) == n * esize and a["timing"]["h2d_bytes"] == 2 * n * esize
+            and a["memory"]["app_device_bytes"] == 3 * n * esize, f"{esize} byte(s) por célula ({precision})")
+    with open(os.path.join(a["_dir"], "final_state.json")) as f:
+        desc = json.load(f)
+    scaled = precision.startswith("fp8")
+    t.check(desc["dtype"] == ("e4m3" if scaled else "f16") and (("scale" in desc and "offset" in desc) == scaled)
+            and a["config"]["storage_scaled"] == scaled,
+            f"descritor do estado com dtype{' , escala e deslocamento' if scaled else ''} ({precision})")
+
 # Falhas detectadas e registradas
-r = t.run([t.exe("hotspot3d"), "--precision", "fp16", "--nx", 8, "--ny", 8, "--nz", 2, "--steps", 1,
+r = t.run([t.exe("hotspot3d"), "--precision", "fp4", "--nx", 8, "--ny", 8, "--nz", 2, "--steps", 1,
            "--output-dir", os.path.join(t.out, "bad-precision")], expect=None)
-t.check(r.returncode == 2, "precisão não implementada -> código 2")
+t.check(r.returncode == 2, "estratégia inexistente (FP4, inviável nas GPUs-alvo) -> código 2")
 r = t.hotspot("missing-file", "--precision", "fp32", "--nx", 64, "--ny", 64, "--nz", 8, "--steps", 1, "--input",
               "rodinia", "--temp-file", "/nao/existe", "--power-file", "/nao/existe", expect=4)
 t.check(r["status"] == "io_error", "arquivo de entrada inexistente -> status io_error, código 4")

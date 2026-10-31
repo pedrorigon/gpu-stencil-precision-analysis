@@ -32,8 +32,10 @@ struct Params {
 // Reproduz 3D.cu:165-177 (main) e opt1.cu:63-69 (hotspot_opt1).
 // No original numRows = numCols = argv[1]; aqui ny = linhas e nx = colunas, como na chamada
 // hotspot_opt1(..., numCols, numRows, layers, ...). Para malhas quadradas é idêntico.
+// dt_scale != 1 multiplica o passo de tempo (e todos os pesos que dele derivam) apenas para estimar o erro de
+// discretização temporal (DEC-024); com 1, nenhuma operação muda em relação ao original.
 template <typename T>
-Params<T> compute_params(int nx, int ny, int nz) {
+Params<T> compute_params(int nx, int ny, int nz, double dt_scale = 1.0) {
     // 3D.cu:25-26 — globais float no original.
     const T t_chip = 0.0005;
     const T chip_height = 0.016;
@@ -50,6 +52,7 @@ Params<T> compute_params(int nx, int ny, int nz) {
     P.Rz = P.dz / (K_SI * P.dx * P.dy);
     P.max_slope = MAX_PD / (FACTOR_CHIP * t_chip * SPEC_HEAT_SI);
     P.dt = PRECISION / P.max_slope;
+    if (dt_scale != 1.0) P.dt = P.dt * static_cast<T>(dt_scale);
 
     P.stepDivCap = P.dt / P.Cap;
     P.ce = P.cw = P.stepDivCap / P.Rx;
