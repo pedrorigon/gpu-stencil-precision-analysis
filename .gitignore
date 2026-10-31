@@ -15,9 +15,13 @@ __pycache__/
 .Rproj.user/
 .ipynb_checkpoints/
 
-# Dados grandes/temporários; não apagar ou perder originais:
-# armazenar fora do Git com manifesto, hash e mecanismo de recuperação.
-data/raw/
+# Dados brutos (DEC-015): a parte em texto das campanhas em data/raw/ é versionada; binários não
+# (estados finais, referências, checkpoints: reproduzíveis e identificados por SHA-256 no próprio registro).
+data/raw/**/*.bin
+# Fase 2 (DEC-015): tabelas e figuras de results/ são versionadas; o HTML renderizado (regenerável a partir do
+# Rmd, com as figuras embutidas de novo e data de geração) não.
+results/**/*.html
+# Dados derivados e temporários; não apagar ou perder originais.
 data/processed/
 data/tmp/
 results/tmp/
@@ -37,3 +41,7 @@ logs/tmp/
 
 # Por padrão, não publicar PDFs das aulas de terceiros sem checar licença.
 /references/aulas/**/*.pdf
+
+# Dados grandes do Rodinia (~93 MB): não versionados; obtidos e verificados por
+# third_party/verify_sources.sh --fetch-missing (SHA-256 em third_party/manifests/).
+third_party/rodinia_3.1/data/hotspot3D/*_512x*
