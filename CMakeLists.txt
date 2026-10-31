@@ -1,0 +1,117 @@
+cmake_minimum_required(VERSION 3.18)
+
+# A arquitetura CUDA é sempre explícita: environment/build.sh a deduz da GPU presente (nvidia-smi) ou
+# recebe CUDA_ARCH; manualmente, -DCMAKE_CUDA_ARCHITECTURES=86 (ou lista "80;86;89;90").
+if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+  message(FATAL_ERROR "Defina CMAKE_CUDA_ARCHITECTURES (ex.: -DCMAKE_CUDA_ARCHITECTURES=86) ou use environment/build.sh")
+endif()
+
+project(gpu_stencil_precision LANGUAGES C CXX CUDA)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Tipo de build" FORCE)
+endif()
+
+find_package(CUDAToolkit REQUIRED)
+find_package(Threads REQUIRED)
+
+# Sem contração FMA no código de host: o GCC contrai a*b+c por padrão em aarch64 (ex.: nós Grace do
+# PCAD), o que mudaria os coeficientes do modelo e a referência CPU entre plataformas.
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>
+                    $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>)
+
+# Metadados de build (configuração) e commit Git (recalculado a cada build).
+set(GENERATED_DIR ${CMAKE_BINARY_DIR}/generated)
+string(TOUPPER "${CMAKE_BUILD_TYPE}" _bt)
+set(STENCIL_CUDA_FLAGS_STR "${CMAKE_CUDA_FLAGS} ${CMAKE_CUDA_FLAGS_${_bt}}")
+configure_file(cmake/build_info.hpp.in ${GENERATED_DIR}/build_info.hpp @ONLY)
+add_custom_target(git_info ALL
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DOUTPUT=${GENERATED_DIR}/git_info.hpp
+          -P ${CMAKE_SOURCE_DIR}/cmake/write_git_info.cmake
+  BYPRODUCTS ${GENERATED_DIR}/git_info.hpp
+  COMMENT "Registrando commit Git do código-fonte")
+
+# ---- Código comum ----
+add_library(stencil_common STATIC src/common/nvml_sampler.cpp)
+target_include_directories(stencil_common PUBLIC src/common ${GENERATED_DIR} ${CUDAToolkit_INCLUDE_DIRS})
+target_link_libraries(stencil_common PUBLIC CUDA::cudart Threads::Threads ${CMAKE_DL_LIBS})
+
+add_executable(stencil_compare src/common/stencil_compare.cpp)
+target_include_directories(stencil_compare PRIVATE src/common)
+
+# ---- HotSpot3D adaptado ----
+# hotspot3d: build de produção (contração FMA padrão do nvcc).
+# hotspot3d_nofma: -fmad=false, usado somente nos testes de igualdade bit a bit com a referência CPU.
+function(add_hotspot3d name fmad)
+  add_executable(${name} src/hotspot3d/hotspot3d_main.cu src/hotspot3d/hotspot3d_cpu.cpp)
+  target_include_directories(${name} PRIVATE src/hotspot3d)
+  target_link_libraries(${name} PRIVATE stencil_common)
+  target_compile_definitions(${name} PRIVATE STENCIL_FMAD=${fmad})
+  if(NOT fmad)
+    target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-fmad=false>)
+  endif()
+  add_dependencies(${name} git_info)
+endfunction()
+add_hotspot3d(hotspot3d 1)
+add_hotspot3d(hotspot3d_nofma 0)
+
+# ---- HotSpot3D original (Rodinia 3.1, intocado) para baseline e regressão ----
+set(RODINIA_HS3D ${CMAKE_SOURCE_DIR}/third_party/rodinia_3.1/cuda/hotspot3D)
+# Flags exatamente como no Makefile original (FLAGS = -g -G, sem -arch); o include de
+# ~/rodinia_3.0/common/make.config do Makefile não é portável, por isso o comando é explícito.
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/rodinia_hotspot3d_makefile_flags
+  COMMAND ${CMAKE_CUDA_COMPILER} -g -G ${RODINIA_HS3D}/3D.cu -o ${CMAKE_BINARY_DIR}/rodinia_hotspot3d_makefile_flags
+  DEPENDS ${RODINIA_HS3D}/3D.cu ${RODINIA_HS3D}/opt1.cu
+  COMMENT "Rodinia HotSpot3D original com as flags do Makefile (-g -G)")
+add_custom_target(rodinia_hotspot3d_makefile_flags_target ALL
+  DEPENDS ${CMAKE_BINARY_DIR}/rodinia_hotspot3d_makefile_flags)
+# Mesmo código-fonte, compilado otimizado para as arquiteturas do projeto.
+add_executable(rodinia_hotspot3d_opt ${RODINIA_HS3D}/3D.cu)
+# Harness: inclui 3D.cu/opt1.cu sem modificação e grava em binário os estados GPU e CPU do original.
+add_executable(rodinia_hotspot3d_harness tests/regression/rodinia_harness.cu)
+target_include_directories(rodinia_hotspot3d_harness PRIVATE ${RODINIA_HS3D})
+
+# ---- Fletcher (fletcher-default) ----
+# Construído pelo CMakeLists do próprio Fletcher, sem alterá-lo: src/fletcher/ é a cópia editável e a
+# intocada de third_party/ é a referência de regressão da política Fp32. As duas recebem as arquiteturas do
+# projeto e o host sem contração FMA (o modelo de model_setup.hpp e Source() são calculados no host em float).
+include(ExternalProject)
+function(add_fletcher name source_dir)
+  ExternalProject_Add(${name}
+    SOURCE_DIR ${source_dir}
+    BINARY_DIR ${CMAKE_BINARY_DIR}/${name}
+    CMAKE_ARGS -DBACKEND=CUDA
+    CMAKE_CACHE_ARGS
+      -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
+      -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}
+      -DCMAKE_CUDA_COMPILER:FILEPATH=${CMAKE_CUDA_COMPILER}
+      -DCMAKE_CUDA_ARCHITECTURES:STRING=${CMAKE_CUDA_ARCHITECTURES}
+      -DCMAKE_CXX_FLAGS:STRING=-ffp-contract=off
+      -DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=-ffp-contract=off
+    INSTALL_COMMAND ""
+    BUILD_ALWAYS ON)
+endfunction()
+add_fletcher(fletcher ${CMAKE_SOURCE_DIR}/src/fletcher)
+add_fletcher(fletcher_pristine ${CMAKE_SOURCE_DIR}/third_party/fletcher-mixed-precision/fletcher-default)
+
+# ---- Testes ----
+enable_testing()
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+foreach(t
+    tests/correctness/test_hotspot3d_cpu_bitwise.py
+    tests/correctness/test_hotspot3d_analytic.py
+    tests/correctness/test_hotspot3d_modes.py
+    tests/correctness/test_hotspot3d_sanitizer.py
+    tests/numerical/test_stencil_compare.py
+    tests/regression/test_rodinia_buffer_swap.py
+    tests/regression/test_fletcher_fp32_pristine.py
+    tests/correctness/test_fletcher_sanitizer.py)
+  get_filename_component(_n ${t} NAME_WE)
+  add_test(NAME ${_n} COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/${t} --build-dir ${CMAKE_BINARY_DIR})
+  set_tests_properties(${_n} PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "CUDA_BIN_DIR=${CUDAToolkit_BIN_DIR}")
+endforeach()
+add_test(NAME third_party_pristine COMMAND ${CMAKE_SOURCE_DIR}/third_party/verify_sources.sh)
