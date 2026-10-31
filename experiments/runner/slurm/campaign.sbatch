@@ -4,27 +4,65 @@
 #SBATCH --exclusive
 #SBATCH --time=01:00:00
 #SBATCH --output=slurm-%x-%j.out
-# Campanha em nó de computação do PCAD (partições grace = L40S/aarch64, tupi = RTX 4090/x86_64; o nó de
-# login bloqueia gcc/nvcc). Política do PCAD: nada roda no frontend. Duas formas de uso:
-#   (a) preferida — o usuário aloca o nó e a execução é feita por túnel SSH direto ao nó:
-#         ssh -J gppd-hpc <nó> 'cd <repositório> && bash experiments/runner/slurm/campaign.sbatch <desenho.csv>'
+# Campanha em nó de computação do PCAD (partições tupi = RTX 4090 e poti = RTX 4070, x86_64; grace = L40S,
+# aarch64; o nó de login bloqueia gcc/nvcc). Política do PCAD: nada roda no frontend. Duas formas de uso:
+#   (a) preferida — o usuário aloca o nó (salloc) e a execução é feita por túnel SSH direto ao nó:
+#         ssh -J gppd-hpc <nó> 'cd <repositório> && bash experiments/runner/slurm/campaign.sbatch <desenho.csv> [plataforma.json]'
 #   (b) em lote, da raiz do repositório:
 #         sbatch -p <partição> [--time=HH:MM:SS] experiments/runner/slurm/campaign.sbatch <desenho.csv> [plataforma.json]
-# Etapas, todas no nó alocado: (1) compila para a GPU presente; (2) roda a suíte de corretude NESTA
-# plataforma; (3) diagnóstico de interferência e regime de clock (confirma o aquecimento da DEC-020 nesta GPU);
-# (4) só se os testes passarem, executa a campanha com o mesmo runner usado localmente.
-# Se o Nix estiver disponível no nó, tudo roda no ambiente fixado pelo flake (DEC-018); senão, no do sistema,
-# com as versões registradas no inventário de cada campanha.
+#
+# Etapas: (0) no nó, fora de qualquer contêiner, aplica os controles de controls.apply da plataforma
+# (environment/hpc_controls.sh, backend pcad: cpufreq-set, boost, gpu_control/gpu_powerlimit, que exigem o job
+# Slurm) e os restaura ao sair, mesmo em caso de erro; (1) compila para a GPU presente; (2) roda a suíte de
+# corretude NESTA plataforma; (3) diagnóstico de interferência e regime de clock (confirma o aquecimento da
+# DEC-020 nesta GPU); (4) só se os testes passarem, executa a campanha com o mesmo runner usado localmente.
+#
+# Ambiente de software (DEC-018), na ordem: STENCIL_CONTAINER, se definida — "podman:<imagem>" (ex.:
+# podman:gpu-stencil-env:nixpkgs-<rev>, carregada com `podman load`) ou "apptainer:<arquivo.sif>" —; senão o
+# shell .#node do flake, se houver Nix no nó; senão as ferramentas do sistema, com as versões registradas no
+# inventário de cada campanha. A imagem: nix build .#container (environment/README.md).
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
-design="${1:?uso: campaign.sbatch <desenho.csv> [plataforma.json]}"
-platform="${2:-experiments/platforms/default.json}"
+self="experiments/runner/slurm/campaign.sbatch"
 
-echo "job ${SLURM_JOB_ID:-?} partição ${SLURM_JOB_PARTITION:-?} nó $(hostname) arquitetura $(uname -m)"
-if [[ -z "${IN_NIX_SHELL:-}" ]] && command -v nix >/dev/null 2>&1; then
-  exec nix develop --command bash "$0" "$@"
+if [[ "${1:-}" != --inner ]]; then
+  design="${1:?uso: campaign.sbatch <desenho.csv> [plataforma.json]}"
+  platform="${2:-experiments/platforms/default.json}"
+  echo "job ${SLURM_JOB_ID:-?} partição ${SLURM_JOB_PARTITION:-?} nó $(hostname) arquitetura $(uname -m)"
+
+  # (0) Controles de hardware, aplicados no nó; o runner registra o estado observado (controls.expect).
+  read -r -a apply_opts < <(python3 -c 'import json, sys
+c = json.load(open(sys.argv[1])).get("controls") or {}
+print(" ".join(c.get("apply") or []))' "$platform")
+  if (( ${#apply_opts[@]} )); then
+    state="$(mktemp -d)/controls.state"
+    trap 'environment/hpc_controls.sh restore --state "$state" || true' EXIT
+    environment/hpc_controls.sh apply --state "$state" "${apply_opts[@]}" \
+      || echo "aviso: algum controle não foi aplicado; ver o estado registrado na campanha" >&2
+  fi
+
+  inner=(bash "$self" --inner "$design" "$platform")
+  case "${STENCIL_CONTAINER:-}" in
+    podman:*)
+      podman run --rm --device nvidia.com/gpu=all -v "$PWD:/work" -w /work \
+        -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST "${STENCIL_CONTAINER#podman:}" "${inner[@]}" ;;
+    apptainer:*)
+      apptainer exec --cleanenv --nv --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-}" \
+        "${STENCIL_CONTAINER#apptainer:}" stencil-env "${inner[@]}" ;;
+    "")
+      if command -v nix >/dev/null 2>&1; then nix develop .#node --command "${inner[@]}"; else "${inner[@]}"; fi ;;
+    *) echo "STENCIL_CONTAINER inválido: $STENCIL_CONTAINER (podman:<imagem> ou apptainer:<sif>)" >&2; exit 2 ;;
+  esac
+  exit $?
 fi
-command -v cmake >/dev/null || { echo "cmake ausente no nó: ver environment/README.md (instalação no espaço do usuário)" >&2; exit 1; }
+
+# Etapas (1)-(4), no ambiente escolhido.
+shift
+design="$1" platform="$2"
+if [[ -n "${STENCIL_IMAGE:-}" ]]; then echo "ambiente: contêiner $STENCIL_IMAGE"
+elif [[ -n "${IN_NIX_SHELL:-}" ]]; then echo "ambiente: nix develop .#node"
+else echo "ambiente: ferramentas do sistema"; fi
+command -v cmake >/dev/null || { echo "cmake ausente: ver environment/README.md (Nix ou imagem OCI)" >&2; exit 1; }
 build_dir="$(environment/build.sh | tail -n 1)"
 (cd "$build_dir" && ctest --output-on-failure)
 python3 experiments/runner/interference_check.py --build-dir "$build_dir"

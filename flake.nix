@@ -7,15 +7,17 @@
   outputs = { self, nixpkgs }:
     let
       lib = nixpkgs.lib;
-      systems = [ "x86_64-linux" "aarch64-linux" ];  # tupi (x86_64) e grace (aarch64) no PCAD
+      systems = [ "x86_64-linux" "aarch64-linux" ];  # tupi/poti (x86_64) e grace (aarch64) no PCAD
       # Software não livre permitido apenas para o toolkit CUDA (EULA da NVIDIA).
       isCuda = pkg: lib.any (p: lib.hasPrefix p (lib.getName pkg)) [ "cuda" "libnv" ];
       forAllSystems = f: lib.genAttrs systems (system: f (import nixpkgs {
         inherit system;
         config.allowUnfreePredicate = isCuda;
       }));
-    in {
-      devShells = forAllSystems (pkgs:
+
+      # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
+      # default: node + análise (R, pandoc e fontes das figuras).
+      mkStencilShell = pkgs: { analysis }:
         let
           cuda = pkgs.cudaPackages;
           rEnv = pkgs.rWrapper.override {
@@ -27,45 +29,128 @@
           fonts = pkgs.makeFontsConf {
             fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts ];
           };
-        in {
-          # O GCC do shell é o compatível com o nvcc desta versão do CUDA (backendStdenv).
-          default = (pkgs.mkShell.override { stdenv = cuda.backendStdenv; }) {
-            nativeBuildInputs = [
-              cuda.cuda_nvcc cuda.cuda_sanitizer_api cuda.cuda_cuobjdump
-              pkgs.cmake pkgs.gnumake pkgs.python3 rEnv pkgs.pandoc
-              pkgs.git pkgs.util-linux pkgs.pciutils pkgs.procps pkgs.coreutils pkgs.findutils
-              pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.curl pkgs.cacert pkgs.fontconfig
-            ];
-            buildInputs = [ cuda.cuda_cudart cuda.cuda_cccl cuda.cuda_nvml_dev ];
+        in
+        # O GCC do shell é o compatível com o nvcc desta versão do CUDA (backendStdenv).
+        (pkgs.mkShell.override { stdenv = cuda.backendStdenv; }) ({
+          nativeBuildInputs = [
+            cuda.cuda_nvcc cuda.cuda_sanitizer_api cuda.cuda_cuobjdump
+            pkgs.cmake pkgs.gnumake pkgs.python3
+          ] ++ lib.optionals analysis [ rEnv pkgs.pandoc ] ++ [
+            pkgs.git pkgs.util-linux pkgs.pciutils pkgs.procps pkgs.coreutils pkgs.findutils pkgs.hostname
+            pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.curl pkgs.cacert
+          ] ++ lib.optionals analysis [ pkgs.fontconfig ];
+          buildInputs = [ cuda.cuda_cudart cuda.cuda_cccl cuda.cuda_nvml_dev ];
 
-            FONTCONFIG_FILE = fonts;
-            STENCIL_ENV_TAG = "nix";  # environment/build.sh usa build/<arch>-sm<cc>-nix
+          STENCIL_ENV_TAG = "nix";  # environment/build.sh usa build/<arch>-sm<cc>-nix
 
-            shellHook = ''
-              # O driver NVIDIA (libcuda, libnvidia-ml) vem do hospedeiro, pois precisa casar com o módulo do
-              # kernel. Só essas bibliotecas entram no LD_LIBRARY_PATH, por um diretório de links, para não
-              # misturar a glibc do sistema com a do Nix.
-              stencil_drv="''${XDG_CACHE_HOME:-$HOME/.cache}/gpu-stencil-precision-analysis/host-driver-$(uname -m)"
-              stencil_src=""
-              for d in /run/opengl-driver/lib $( (ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null) \
-                  | awk '/libcuda\.so\.1 /{print $NF}' | xargs -r -n1 dirname ); do
-                if [ -e "$d/libcuda.so.1" ]; then stencil_src="$d"; break; fi
+          shellHook = ''
+            # O driver NVIDIA (libcuda, libnvidia-ml) vem do hospedeiro, pois precisa casar com o módulo do
+            # kernel. Só essas bibliotecas entram no LD_LIBRARY_PATH, por um diretório de links, para não
+            # misturar a glibc do sistema com a do Nix. Fora do NixOS, o ldconfig do hospedeiro as localiza; em
+            # contêiner, os diretórios em que o CDI (Podman), o --nv (Apptainer) ou o runtime NVIDIA as montam.
+            stencil_drv="''${XDG_CACHE_HOME:-$HOME/.cache}/gpu-stencil-precision-analysis/host-driver-$(uname -m)"
+            stencil_src=""
+            for d in /run/opengl-driver/lib $( (ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null) \
+                | awk '/libcuda\.so\.1 /{print $NF}' | xargs -r -n1 dirname ) \
+                /.singularity.d/libs /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu /usr/lib64 /usr/lib \
+                /usr/local/nvidia/lib64; do
+              if [ -e "$d/libcuda.so.1" ]; then stencil_src="$d"; break; fi
+            done
+            if [ -n "$stencil_src" ]; then
+              mkdir -p "$stencil_drv"
+              find "$stencil_drv" -maxdepth 1 -type l -delete
+              for f in "$stencil_src"/libcuda.so* "$stencil_src"/libnvidia-*.so*; do
+                [ -e "$f" ] && ln -sf "$f" "$stencil_drv/"
               done
-              if [ -n "$stencil_src" ]; then
-                mkdir -p "$stencil_drv"
-                find "$stencil_drv" -maxdepth 1 -type l -delete
-                for f in "$stencil_src"/libcuda.so* "$stencil_src"/libnvidia-*.so*; do
-                  [ -e "$f" ] && ln -sf "$f" "$stencil_drv/"
-                done
-                export LD_LIBRARY_PATH="$stencil_drv''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-                export STENCIL_HOST_DRIVER_DIR="$stencil_src"
-              else
-                echo "aviso: driver NVIDIA do hospedeiro não encontrado (libcuda.so.1); a GPU não estará acessível" >&2
-              fi
-              export LC_ALL=C
-              echo "ambiente Nix: CUDA ${cuda.cudaMajorMinorVersion}, $(cmake --version | head -1), R $(Rscript -e 'cat(as.character(getRversion()))'), driver em ''${STENCIL_HOST_DRIVER_DIR:-?}" >&2
-            '';
+              export LD_LIBRARY_PATH="$stencil_drv''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+              export STENCIL_HOST_DRIVER_DIR="$stencil_src"
+            else
+              echo "aviso: driver NVIDIA do hospedeiro não encontrado (libcuda.so.1); a GPU não estará acessível" >&2
+            fi
+            export LC_ALL=C
+            echo "ambiente Nix: CUDA ${cuda.cudaMajorMinorVersion}, $(cmake --version | head -1)${
+              lib.optionalString analysis ", R $(Rscript -e 'cat(as.character(getRversion()))')"
+            }, driver em ''${STENCIL_HOST_DRIVER_DIR:-?}" >&2
+          '';
+        } // lib.optionalAttrs analysis { FONTCONFIG_FILE = fonts; });
+
+      # Imagem OCI do shell node para nós sem Nix (PCAD: Podman; também Apptainer/Singularity), DEC-018. Ao
+      # iniciar, refaz o ambiente como `nix develop .#node`: carrega as variáveis da derivação do shell (de um
+      # arquivo na imagem, com aspas de shell: o Apptainer não aceita valores multilinha no Env do OCI), o setup
+      # do stdenv processa as dependências declaradas (PATH, CMake, flags do compilador) e o shellHook localiza o
+      # driver do hospedeiro; então executa o comando dado (sem comando: bash interativo). O carregador dinâmico
+      # no caminho padrão permite executar o nvidia-smi do hospedeiro, montado pelo CDI/--nv, com a glibc da imagem.
+      mkImage = pkgs: shell:
+        let
+          system = pkgs.stdenv.hostPlatform.system;
+          tag = "nixpkgs-${nixpkgs.shortRev or "unknown"}";
+          fhsLoader = { x86_64-linux = "lib64/ld-linux-x86-64.so.2"; aarch64-linux = "lib/ld-linux-aarch64.so.1"; }.${system};
+          drvEnv = pkgs.devShellTools.unstructuredDerivationInputEnv { inherit (shell) drvAttrs; }
+            // pkgs.devShellTools.derivationOutputEnv { outputList = shell.outputs; outputMap = shell; }
+            // {
+              STENCIL_ENV_TAG = "nix-oci";  # build/<arch>-sm<cc>-nix-oci: caminhos do contêiner, cache CMake próprio
+              STENCIL_IMAGE = image;
+            };
+          shellEnv = pkgs.writeText "stencil-shell-env" (lib.concatStrings (lib.mapAttrsToList
+            (n: v: "export ${n}=${lib.escapeShellArg v}\n")
+            (lib.filterAttrs (n: _: builtins.match "[A-Za-z_][A-Za-z0-9_]*" n != null) drvEnv)));
+          image = "gpu-stencil-env:${tag}";
+          entrypoint = pkgs.writeScript "stencil-entrypoint" ''
+            #!${pkgs.bashInteractive}/bin/bash
+            args=("$@"); set --
+            unset PATH
+            source ${shellEnv}
+            dontAddDisableDepTrack=1
+            noDumpEnvVars=1  # o setup gravaria $NIX_BUILD_TOP/env-vars; numa imagem SIF a raiz é só leitura
+            source "$stdenv/setup"
+            # Depois das ferramentas do Nix, os diretórios em que o runtime monta as do driver (nvidia-smi).
+            PATH="${pkgs.bashInteractive}/bin:$PATH:/usr/local/nvidia/bin:/usr/bin:/bin"
+            set +eu
+            runHook shellHook
+            unset NIX_ENFORCE_PURITY
+            shopt -u nullglob
+            if [ ''${#args[@]} -eq 0 ]; then exec bash -i; fi
+            exec "''${args[@]}"
+          '';
+          # Só valores simples no Env do OCI; o Apptainer substitui HOME e TMPDIR pelos do usuário.
+          env = {
+            HOME = "/build"; TMPDIR = "/tmp"; TEMPDIR = "/tmp"; TMP = "/tmp"; TEMP = "/tmp";
+            NIX_BUILD_TOP = "/build"; NIX_STORE = builtins.storeDir; NIX_BUILD_CORES = "0";
+            SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+            STENCIL_IMAGE = image;
           };
-        });
+        in
+        pkgs.dockerTools.streamLayeredImage {
+          name = "gpu-stencil-env";
+          inherit tag;
+          contents = [ pkgs.dockerTools.binSh pkgs.dockerTools.usrBinEnv pkgs.dockerTools.fakeNss
+                       pkgs.dockerTools.caCertificates ];
+          # stencil-env: o ponto de entrada num caminho fixo (apptainer exec <sif> stencil-env <comando>).
+          extraCommands = ''
+            mkdir -p "$(dirname ${fhsLoader})" usr/local/bin tmp build work
+            ln -s ${pkgs.stdenv.cc.bintools.dynamicLinker} ${fhsLoader}
+            ln -s ${entrypoint} usr/local/bin/stencil-env
+            chmod 1777 tmp build work
+          '';
+          config = {
+            Entrypoint = [ "${entrypoint}" ];
+            Env = lib.mapAttrsToList (n: v: "${n}=${v}") env;
+            WorkingDir = "/work";
+            Labels = {
+              "org.opencontainers.image.title" = "gpu-stencil-env";
+              "org.opencontainers.image.description" = "Ambiente de build e execução do gpu-stencil-precision-analysis (flake .#node)";
+              "org.opencontainers.image.revision" = nixpkgs.rev or "unknown";
+            };
+          };
+        };
+    in {
+      devShells = forAllSystems (pkgs: {
+        default = mkStencilShell pkgs { analysis = true; };
+        node = mkStencilShell pkgs { analysis = false; };
+      });
+      # nix build .#container && ./result | podman load   (ver environment/README.md)
+      packages = forAllSystems (pkgs: {
+        container = mkImage pkgs (mkStencilShell pkgs { analysis = false; });
+      });
     };
 }

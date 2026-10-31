@@ -45,7 +45,7 @@ cap Rscript.txt Rscript --version
 # Só as variáveis que afetam compilação e execução: o inventário é versionado (DEC-015), e o ambiente
 # completo pode conter credenciais. Nomes com aparência de segredo são removidos mesmo assim.
 env | LC_ALL=C sort \
-  | grep -E '^(CUDA|NVIDIA|__NV|LD_LIBRARY_PATH|LD_PRELOAD|PATH|CPATH|LIBRARY_PATH|OMP_|SLURM_|LC_|LANG|TZ|CC|CXX|CMAKE|NIX|SINGULARITY|APPTAINER|MODULEPATH|LOADEDMODULES|PYTHON|R_)[A-Za-z0-9_]*=' \
+  | grep -E '^(CUDA|NVIDIA|__NV|LD_LIBRARY_PATH|LD_PRELOAD|PATH|CPATH|LIBRARY_PATH|OMP_|SLURM_|LC_|LANG|TZ|CC|CXX|CMAKE|NIX|IN_NIX_SHELL|STENCIL_|SINGULARITY|APPTAINER|container|MODULEPATH|LOADEDMODULES|PYTHON|R_)[A-Za-z0-9_]*=' \
   | grep -v -E '^[^=]*(TOKEN|SECRET|PASS|KEY|CREDENTIAL|COOKIE|AUTH)' >"$out/env.txt" || true
 
 # Controle de frequência da CPU (leitura apenas)
@@ -68,8 +68,8 @@ env | LC_ALL=C sort \
 {
   echo "commit $(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)"
   echo "branch $(git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
-  echo "--- status (arquivos versionados)"
-  git -C "$root" status --porcelain --untracked-files=no 2>/dev/null
+  echo "--- status (alterados e não versionados, fora das saídas data/ e results/; DEC-026)"
+  git -C "$root" status --porcelain --untracked-files=all -- . ':(exclude)data' ':(exclude)results' 2>/dev/null
 } >"$out/git.txt" 2>&1
 git -C "$root" diff HEAD >"$out/git-diff.patch" 2>/dev/null || true
 
@@ -78,7 +78,7 @@ if [[ -n "$build" && -d "$build" ]]; then
   grep -E '^(CMAKE_CUDA_COMPILER|CMAKE_CUDA_ARCHITECTURES|CMAKE_BUILD_TYPE|CMAKE_CXX_COMPILER):' "$build/CMakeCache.txt" >"$out/build-cache.txt" 2>&1
   nvcc="$(sed -n 's/^CMAKE_CUDA_COMPILER:[A-Z]*=//p' "$build/CMakeCache.txt")"
   [[ -x "$nvcc" ]] && "$nvcc" --version >"$out/nvcc.txt" 2>&1
-  (cd "$build" && sha256sum hotspot3d hotspot3d_nofma stencil_compare 2>/dev/null) >"$out/binaries.sha256"
+  (cd "$build" && sha256sum hotspot3d hotspot3d_nofma stencil_compare fletcher*/fletcher_CUDA 2>/dev/null) >"$out/binaries.sha256"
   command -v ldd >/dev/null 2>&1 && ldd "$build/hotspot3d" >"$out/ldd-hotspot3d.txt" 2>&1
 fi
 exit 0
