@@ -1,0 +1,128 @@
+#pragma once
+
+#include "accessor.hpp"
+#include "derivatives.hpp"
+#include "field2.hpp"
+#include "physics.hpp"
+
+#define IDX_3D(x, y, z, sx, sy) (((z) * (sy) + (y)) * (sx) + (x))
+
+#define STENCIL_R 4   // 8th order stencil radius
+
+// Dynamic shared memory viewed as T. A typed `extern __shared__ T buf[]` cannot
+// be declared at two different types in one program, which instantiating the
+// kernel for two precisions would do.
+template<class T>
+__device__ __forceinline__ T* dynamicShared()
+{
+    alignas(16) extern __shared__ unsigned char fletcher_smem[];
+    return reinterpret_cast<T*>(fletcher_smem);
+}
+
+// One time step of the fused TTI update with 2.5D blocking
+// (fletcher-baseline kernel_type 11).
+//
+// 2D grid over (ix, iy); each block sweeps Z, reading each class of term from
+// its own storage tier:
+//   * the XY tile of wc, halo corners included, in shared memory -> xx, yy, xy
+//   * the central Z column in a register window                  -> zz
+//   * global memory, reuse left to the caches                    -> xz, yz
+//
+// The tile is stored as Tile and every read is converted to Compute; the
+// register window holds Compute values.
+template<class Field, class Tile, class Compute, class Model>
+__global__ void kernel_propagate(
+    const int bord, const Compute dt,
+    const int sx, const int sy, const int sz,
+    const int strideX, const int strideY, const int strideZ,
+    const Compute dxxinv, const Compute dyyinv, const Compute dzzinv,
+    const Compute dxyinv, const Compute dxzinv, const Compute dyzinv,
+    const Model * const __restrict__ ch1dxx,
+    const Model * const __restrict__ ch1dyy,
+    const Model * const __restrict__ ch1dzz,
+    const Model * const __restrict__ ch1dxy,
+    const Model * const __restrict__ ch1dyz,
+    const Model * const __restrict__ ch1dxz,
+    const Model * const __restrict__ v2px,
+    const Model * const __restrict__ v2pz,
+    const Model * const __restrict__ v2sz,
+    const Model * const __restrict__ v2pn,
+    const Field2<Field> * const __restrict__ wc,
+    Field2<Field> * const __restrict__ wp)
+{
+    constexpr int R = STENCIL_R;
+    const int BX = blockDim.x;
+    const int BY = blockDim.y;
+    const int TX = BX + 2 * R;
+    const int TY = BY + 2 * R;
+
+    Field2<Tile> * const s_wc = dynamicShared<Field2<Tile>>();
+
+    const int ix = blockIdx.x * BX + threadIdx.x;
+    const int iy = blockIdx.y * BY + threadIdx.y;
+    const int tx = threadIdx.x + R;
+    const int ty = threadIdx.y + R;
+
+    const Field2<Tile>    tile_zero    = {Tile(0), Tile(0)};
+    const Field2<Compute> compute_zero = {Compute(0), Compute(0)};
+
+    Field2<Compute> r_wc[2 * R + 1];
+
+    #pragma unroll
+    for (int k = 0; k < 2 * R + 1; k++) {
+        const int iz0 = bord - R + k;
+        if (iz0 >= 0 && iz0 < sz && ix < sx && iy < sy) {
+            r_wc[k] = convert<Compute>(wc[IDX_3D(ix, iy, iz0, sx, sy)]);
+        } else {
+            r_wc[k] = compute_zero;
+        }
+    }
+
+    for (int iz = bord; iz < sz - bord; iz++) {
+        for (int j = threadIdx.y; j < TY; j += BY) {
+            const int gy = blockIdx.y * BY + j - R;
+            for (int i2 = threadIdx.x; i2 < TX; i2 += BX) {
+                const int gx = blockIdx.x * BX + i2 - R;
+                Field2<Tile> v = tile_zero;
+                if (gx >= 0 && gx < sx && gy >= 0 && gy < sy) {
+                    v = convert<Tile>(wc[IDX_3D(gx, gy, iz, sx, sy)]);
+                }
+                s_wc[j * TX + i2] = v;
+            }
+        }
+        __syncthreads();
+
+        if (ix >= bord && ix < sx - bord && iy >= bord && iy < sy - bord) {
+            const int s = ty * TX + tx;
+            const int i = IDX_3D(ix, iy, iz, sx, sy);
+
+            Terms6<Field2<Compute>> t;
+            t.xx = der2<Compute>(s_wc, s, 1,  dxxinv);
+            t.yy = der2<Compute>(s_wc, s, TX, dyyinv);
+            t.xy = derCross<Compute>(s_wc, s, 1, TX, dxyinv);
+            t.zz = der2<Compute>(r_wc, R, 1, dzzinv);
+            t.xz = derCross<Compute>(wc, i, strideX, strideZ, dxzinv);
+            t.yz = derCross<Compute>(wc, i, strideY, strideZ, dyzinv);
+
+            const Coeffs<Compute> c = {
+                static_cast<Compute>(ch1dxx[i]), static_cast<Compute>(ch1dyy[i]),
+                static_cast<Compute>(ch1dzz[i]), static_cast<Compute>(ch1dxy[i]),
+                static_cast<Compute>(ch1dyz[i]), static_cast<Compute>(ch1dxz[i]),
+                static_cast<Compute>(v2px[i]),   static_cast<Compute>(v2pz[i]),
+                static_cast<Compute>(v2sz[i]),   static_cast<Compute>(v2pn[i])};
+            wp[i] = convert<Field>(computeRHS(t, c, r_wc[R], convert<Compute>(wp[i]), dt));
+        }
+        __syncthreads();
+
+        #pragma unroll
+        for (int k = 0; k < 2 * R; k++) {
+            r_wc[k] = r_wc[k + 1];
+        }
+        const int iz_new = iz + 1 + R;
+        if (iz_new < sz && ix < sx && iy < sy) {
+            r_wc[2 * R] = convert<Compute>(wc[IDX_3D(ix, iy, iz_new, sx, sy)]);
+        } else {
+            r_wc[2 * R] = compute_zero;
+        }
+    }
+}

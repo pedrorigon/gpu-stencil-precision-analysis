@@ -1,0 +1,39 @@
+#pragma once
+
+#include "accessor.hpp"
+#include "field2.hpp"
+
+// The stencil terms for one point: second derivatives plus cross terms.
+template<class T>
+struct Terms6 { T xx, yy, zz, xy, xz, yz; };
+
+// Per-point coefficients, shared between p and q.
+template<class C>
+struct Coeffs {
+    C ch1dxx, ch1dyy, ch1dzz, ch1dxy, ch1dyz, ch1dxz;
+    C v2px, v2pz, v2sz, v2pn;
+};
+
+// Fletcher's TTI right-hand side and the leapfrog update of one point, with p
+// in .x and q in .y. The expressions and their evaluation order are
+// fletcher-baseline's; changing either changes the rounding.
+template<class C>
+INLINE Field2<C> computeRHS(const Terms6<Field2<C>>& t, const Coeffs<C>& c,
+                            const Field2<C> wc, const Field2<C> wp_old, const C dt)
+{
+    const Field2<C> h1 = c.ch1dxx * t.xx + c.ch1dyy * t.yy + c.ch1dzz * t.zz
+                       + c.ch1dxy * t.xy + c.ch1dxz * t.xz + c.ch1dyz * t.yz;
+    const Field2<C> h2 = t.xx + t.yy + t.zz - h1;
+
+    const C h1p = h1.x, h1q = h1.y;
+    const C h2p = h2.x, h2q = h2.y;
+
+    const C h1pmq = h1p - h1q;
+    const C h2pmq = h2p - h2q;
+
+    const C rhsp = c.v2px * h2p + c.v2pz * h1q + c.v2sz * h1pmq;
+    const C rhsq = c.v2pn * h2p + c.v2pz * h1q - c.v2sz * h2pmq;
+
+    return Field2<C>{C(2) * wc.x - wp_old.x + rhsp * dt * dt,
+                     C(2) * wc.y - wp_old.y + rhsq * dt * dt};
+}

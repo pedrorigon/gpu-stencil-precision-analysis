@@ -1,0 +1,11 @@
+# Fontes de terceiros incorporadas ao repositório (DEC-001).
+# Formato: uma fonte por linha, campos separados por TAB:
+#   name  url  commit  license  local_dir
+# A cópia em <local_dir> é INTOCADA (idêntica ao commit); o código derivado e editável fica em src/.
+# third_party/verify_sources.sh confere a cópia com third_party/manifests/<name>.sha256 e baixa, se
+# pedido, os arquivos grandes não versionados (dados 512x*), validando o SHA-256.
+rodinia_3.1	https://github.com/HPC-FAIR/rodinia_3.1	366b283456506ef2fe2c2b7dc5e83e941ffc5524	Rodinia-UVA (BSD-like, ver LICENSE)	rodinia_3.1
+# Fletcher: diretório fletcher-default do repositório do autor (privado; indicado pelo usuário em
+# 31/10/2026, substitui pedrorigon/fletcher_petrobras da Etapa 1). Todos os arquivos estão versionados,
+# então --fetch-missing nunca precisa baixá-los (baixar exigiria autenticação).
+fletcher-mixed-precision	https://github.com/pedrorigon/fletcher-mixed-precision	93dd120bc917f1d674f651f8cc9de06ffc109a23	não declarada	fletcher-mixed-precision
