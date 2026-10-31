@@ -34,15 +34,20 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | HotSpot3D original (Rodinia 3.1 @ `366b283`) | INCORPORADO INTOCADO, COMPILADO E EXECUTADO NA RTX 3070 | `third_party/rodinia_3.1/`; CTest `third_party_pristine`, `test_rodinia_buffer_swap` |
 | DEC-003 (buffers) | **CONFIRMADO E CORRIGIDO**, com teste de regressão | ver DEC-003 |
 | HotSpot3D FP32/FP64 adaptado | IMPLEMENTADO E TESTADO (aprovação humana pendente) | `src/hotspot3d/`; suíte CTest (9 testes) aprovada nos dois toolchains, sistema (CUDA 12.6, GCC 11) e Nix (CUDA 12.9, GCC 14), com estados finais idênticos bit a bit entre eles |
-| Fletcher (`fletcher-default` @ `93dd120`) | INCORPORADO INTOCADO + CÓPIA EDITÁVEL, COMPILADO E TESTADO (só Fp32; sem instrumentação do projeto) | DEC-001, DEC-019; CTest `test_fletcher_fp32_pristine` (26/26), `test_fletcher_sanitizer` (8/8) |
-| Runner, desenho em R, coleta | IMPLEMENTADOS (runner v2: aquecimento por tempo, afinidade de CPU, controles registrados); retomada, tentativa interrompida e aquecimento por sessão testados em rascunho | `experiments/`; DEC-009, DEC-012, DEC-020, DEC-021 |
-| Piloto HotSpot3D (12 execuções) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas, integridade 9/9 | `data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/`; DEC-009 |
-| Piloto v2 (protocolo DEC-020/DEC-021, workloads longos) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas; speedup na região de kernels 2,17 e 2,18 | `data/raw/hotspot3d_pilot_v2_pedrorigon_20261031T054705Z/`; DEC-020 |
-| Evolução temporal do erro | EXECUTADA: workloads de 100 passos (a cada 1 e 10 passos) e longos (20.000 a cada 500; 2.000 a cada 100) | `data/raw/accuracy_*` |
-| Análise R Markdown | **EXECUTADA** para os dois pilotos; figuras no padrão de artigo (PDF com fontes embutidas e PNG, sem título, nomes descritivos) | `results/hotspot3d_pilot*/`; `analysis/theme_article.R` |
-| Diagnóstico de interferência e regime de clock | EXECUTADO (3 campanhas); protocolo da DEC-020 validado (razão início/regime 0,993–1,000 com aquecimento) | DEC-012, DEC-020; `data/raw/interference_*` |
-| Ambiente Nix (`flake.nix`, `flake.lock`) | IMPLEMENTADO E TESTADO localmente (build e 9/9 testes); não testado no PCAD | DEC-018 |
-| Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO; `status` e simulação testados; `apply`/`restore` exigem root e não foram executados | DEC-021 |
+| HotSpot3D: estratégias de 8 e 16 bits (armazenamento, cálculo e acumulação separados; FP8 só armazenamento, com escala) | IMPLEMENTADAS E TESTADAS (aprovação humana pendente) | DEC-004; 10 estratégias idênticas bit a bit à emulação em CPU (build sem FMA) |
+| Fletcher (`fletcher-default` @ `93dd120`) | INCORPORADO INTOCADO + CÓPIA EDITÁVEL; políticas fp64, fp32, fp16s, bf16s e bf16 e modo instrumentado IMPLEMENTADOS E TESTADOS (aprovação humana pendente) | DEC-001, DEC-004, DEC-019; CTest `test_fletcher_fp32_pristine` (26/26), `test_fletcher_physics` (8/8), `test_fletcher_sanitizer` (24/24) |
+| Suíte CTest (11 suítes) | APROVADA em 31/10 nos três ambientes: sistema (CUDA 12.6), Nix (CUDA 12.9) e imagem OCI do flake executada com Apptainer | `tests/`; DEC-018 |
+| Runner, desenho em R, coleta | IMPLEMENTADOS (runner v3: HotSpot3D e Fletcher, todas as estratégias, acurácia pelo descritor do estado, árvore limpa exigida, identidade do ambiente); testados em campanhas de fumaça em rascunho (descartadas) | `experiments/`; DEC-009, DEC-012, DEC-020, DEC-021, DEC-026 |
+| Limites de erro e análise de compromisso | IMPLEMENTADOS (aprovação humana pendente); testados com dados de fumaça (descartados) | `experiments/runner/error_limits.py`, `analysis/precision_tradeoff.Rmd`; DEC-024, DEC-025 |
+| Desenho principal (600 execuções por GPU) | PROPOSTO (aprovação humana pendente) | `experiments/design/precision_study.R`; DEC-009 |
+| Piloto HotSpot3D (12 execuções) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas, integridade 9/9 | `data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/` (descartado, DEC-022); DEC-009 |
+| Piloto v2 (protocolo DEC-020/DEC-021, workloads longos) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas; speedup na região de kernels 2,17 e 2,18 | `data/raw/hotspot3d_pilot_v2_pedrorigon_20261031T054705Z/` (descartado, DEC-022); DEC-020 |
+| Evolução temporal do erro | EXECUTADA: workloads de 100 passos (a cada 1 e 10 passos) e longos (20.000 a cada 500; 2.000 a cada 100) | `data/raw/accuracy_*` (descartado, DEC-022) |
+| Análise R Markdown | **EXECUTADA** para os dois pilotos; figuras no padrão de artigo (PDF com fontes embutidas e PNG, sem título, nomes descritivos) | `analysis/theme_article.R`; saídas descartadas com os dados (DEC-022) |
+| Diagnóstico de interferência e regime de clock | EXECUTADO (3 campanhas); protocolo da DEC-020 validado (razão início/regime 0,993–1,000 com aquecimento) | DEC-012, DEC-020; `data/raw/interference_*` (descartado, DEC-022) |
+| Resultados preliminares em ambiente padronizado | **PENDENTE**: os dados locais de 31/10 eram exploratórios e foram descartados; refazer com código versionado, ambiente Nix e controles aplicados (ou no PCAD) | DEC-022 |
+| Ambiente Nix (`flake.nix`, `flake.lock`) e imagem OCI (`nix build .#container`) | IMPLEMENTADOS E TESTADOS localmente (build e 11/11 suítes no shell e na imagem, via Apptainer); não testados no PCAD nem em aarch64 | DEC-018 |
+| Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO, com backend `pcad` (mecanismos do PCAD sem root); `status`, `clocks` e simulação testados; `apply`/`restore` reais não executados (root local; PCAD não acessado) | DEC-021 |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
 | ID | Item apresentado | Status |
@@ -126,9 +131,58 @@ balanço global com resíduo ~1e-16; compute-sanitizer sem erros (`tests/correct
   testes. Sem `--use_fast_math`. Código de host com `-ffp-contract=off` (resultados idênticos entre x86_64 e aarch64).
 - Estratégias com armazenamento ≠ cálculo (FP16/BF16 etc.) ainda não implementadas.
 
+**Atualização 31/10/2026 (2) — estratégias de 8 e 16 bits IMPLEMENTADAS E TESTADAS (pedido do usuário; aprovação
+humana pendente).** HotSpot3D (`--precision`; kernel `hotspot_mixed_kernel<S, C, A>` em `src/hotspot3d/`; fp32 e
+fp64 continuam no kernel original):
+
+| id | armazenamento S | cálculo C | acumulação A |
+|---|---|---|---|
+| `fp64`, `fp32` | T | T | T |
+| `fp16s`, `bf16s` | FP16, BF16 | FP32 | FP32 |
+| `fp16`, `bf16` | FP16, BF16 | FP16, BF16 | FP16, BF16 |
+| `fp16a32`, `bf16a32` | FP16, BF16 | FP16, BF16 | FP32 |
+| `fp8e4m3s`, `fp8e5m2s` | FP8 E4M3, E5M2 (com escala e deslocamento) | FP32 | FP32 |
+
+- Cada produto coeficiente × valor é calculado em C, convertido para A e somado em A na ordem do original
+  (centro, oeste, leste, sul, norte, abaixo, acima, potência, ambiente); o resultado é arredondado para S
+  (ao par; FP8 com saturação `satfinite`). Coeficientes calculados em FP32, como no original, e arredondados
+  para C. Temperatura e potência ficam em S.
+- FP8 é **armazenamento quantizado**, não aritmética FP8: armazenado = RN_sat((x − deslocamento) × escala), lido
+  como armazenado / escala + deslocamento em FP32. O deslocamento é o ponto médio do intervalo inicial e a escala, a
+  potência de 2 que leva o maior desvio inicial a 25% do maior finito do formato (`--storage-headroom`); um codec
+  para temperatura e outro para potência, gravados em `result.json` e no descritor `final_state.json`;
+  saturações contadas (`output.saturated_count`).
+- Verificação: emulação em CPU (cada operação arredondada para seu formato a partir do valor exato em double)
+  idêntica bit a bit à GPU sem FMA nas 10 estratégias (`test_hotspot3d_cpu_bitwise`); conversões da biblioteca
+  `src/common/minifloat.hpp` idênticas às do CUDA na GPU (`test_minifloat`, 22 casos); modos, memória de host e
+  descritor (`test_hotspot3d_modes`); compute-sanitizer em fp32, fp64, fp16, bf16a32 e fp8e4m3s.
+- Fletcher (`FLETCHER_PRECISION`, um binário por política): `fp64`, `fp32` (controle, idêntico ao intocado),
+  `fp16s` e `bf16s` (campos de onda em 16 bits; ladrilho, cálculo e modelo em FP32) e `bf16` (tudo em BF16).
+  **Inviáveis, não implementadas:** FP16 no cálculo ou no modelo (v2px ≈ 1,3e7 > 65504, o maior finito do FP16) e
+  FP8 nos campos de onda (a amplitude varia em muitas ordens de grandeza no espaço e no tempo, entre a fonte e a
+  frente de onda; uma escala estática não a acomoda).
+- Observações exploratórias de testes (não são resultados): no HotSpot3D, o armazenamento FP16 estagna perto de
+  330 K (espaçamento de 0,25 K, maior que o incremento por passo) e a aritmética BF16 deriva (média 309,9 K
+  contra 329,1 K em 10 passos de um caso pequeno); no Fletcher (48³, 100 passos), L2 relativo ao FP64 de 2,5e-6
+  (fp32), 1,7e-3 (fp16s), 1,4e-2 (bf16s) e 0,33 (bf16).
+
 ### DEC-005 — Matriz de GPU × estratégia
 **Status:** PENDENTE.  
 **Critério:** confirmar CC, GPU, CUDA/driver, biblioteca, permissões e instruções efetivas; marcar inviável separadamente de “testado e lento”. Não presumir FP4 nativa em Ada/Hopper.
+
+**Atualização 31/10/2026 — FP4 INVIÁVEL (decisão do usuário) e FP8 por arquitetura (VERIFICADO):**
+- FP4 (E2M1) não será implementado, cumprindo a condição da Etapa 1 ("se houver suporte adequado"): as GPUs do
+  estudo (Ampere sm_86, Ada sm_89; Hopper sm_90, se usada) não têm conversão nem aritmética FP4 em hardware
+  (introduzidas na Blackwell). Como armazenamento emulado, o E2M1 tem 1 bit de mantissa (8 magnitudes por sinal):
+  mesmo com escala, não representa estados de estêncil, e o FP8 E4M3 (3 bits) já fica longe das tolerâncias nos
+  testes (DEC-004).
+- FP8: a conversão é de hardware só a partir da Ada. No mesmo código, o kernel `fp8e4m3s` compilado para sm_89
+  usa `F2FP.F16.E4M3.UNPACK_B` (30, leitura) e `F2FP.SATFINITE.E4M3.F32.PACK_AB_MERGE_C` (5, escrita); para sm_86
+  (RTX 3070 local), nenhuma `F2FP`, e a conversão é emulada com operações inteiras (229 `LOP3`, 176 `PRMT`), por
+  `cuobjdump -sass`. **Consequência:** tempos de FP8 na GPU local medem a emulação; o desempenho de FP8 só é
+  avaliado nas GPUs Ada (L40S, RTX 4090, RTX 4070).
+- Tensor Cores não são usados por nenhuma estratégia (estêncil escalar); o throughput nominal FP8/FP16 de Tensor
+  Core não se aplica.
 
 ### DEC-006 — Workloads e parâmetros físicos
 **Status:** PENDENTE.  
@@ -190,12 +244,21 @@ idêntico (verificado). Unidade experimental = processo independente. Speedup es
 geométricas com IC de Welch em log(T) (`analysis/hotspot3d_pilot.Rmd`). **Pendente:** execução do piloto e
 desenho principal (20 replicações, blocos por GPU/sessão, workloads finais).
 **Atualização 31/10/2026 — piloto EXECUTADO na RTX 3070 local (valida o método; não é resultado de desempenho):**
-`data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/` (12/12 ok, 0 contaminadas, ordem do desenho
+`data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/` (descartado, DEC-022) (12/12 ok, 0 contaminadas, ordem do desenho
 respeitada, 9/9 verificações de integridade). Speedup FP32 sobre FP64 na região de kernels: 2,40 (IC95%
 2,31–2,49) em 512×512×8 e 2,17 (2,11–2,23) em 1024×1024×32; tempo total: 2,11 e 2,09. CV da região de kernels
 entre 1,1% e 1,9%. Estados finais idênticos entre replicações (SHA-256). Ressalvas que mudam a interpretação:
 DEC-020 (regime de clock) e DEC-012 (interferência gráfica). Código não versionado no momento da coleta
 (`build_git_dirty = TRUE`; commit base `536c6a9`; SHA-256 do binário em `campaign.json`).
+
+**Atualização 31/10/2026 (2) — desenho principal PROPOSTO (aprovação humana pendente):**
+`experiments/design/precision_study.R` → por GPU, todas as estratégias implementadas (10 no HotSpot3D, 5 no
+Fletcher; DEC-004) × 2 workloads por aplicação (`hs3d-512x512x8-s20000`, `hs3d-1024x1024x32-s2000`,
+`fl-tti-244-a16-t0.5`, `fl-tti-344-a16-t0.3`) × 20 replicações (Etapa 1) = 600 execuções, aleatorização completa,
+semente 20261101, `RNGkind` fixado; a GPU é bloco entre campanhas (o desenho inteiro roda em cada plataforma).
+Regenerar produz CSV idêntico (verificado); o runner o aceita (`--dry-run`: binário certo por política). A
+referência FP64 de cada workload é gerada pelo runner no mesmo nó. Pendente: aprovação de fatores e níveis; o
+`fl-tti-344-a16-t0.3` em FP64 (6,6 GB) cabe com folga só nas GPUs de 12 GB ou mais.
 
 ### DEC-010 — Comparação de acurácia
 **Status:** PENDENTE.  
@@ -207,6 +270,19 @@ NaN/Inf contados e excluídos; normas com soma compensada em double; L2 relativo
 diferença continua informada); percentis de ULP exatos até 4095. Testes com respostas conhecidas em
 `tests/numerical/test_stencil_compare.py`. Evolução temporal: `experiments/runner/accuracy_evolution.py`
 (checkpoints sincronizados). FP16/BF16/FP8 exigirão estender a conversão e a ordem de bits.
+
+**Atualização 31/10/2026 (2) — formatos de 8 e 16 bits e critérios adicionais IMPLEMENTADOS E TESTADOS (aprovação
+humana pendente):** `stencil_compare` aceita f64, f32, f16, bf16, e4m3 e e5m2, cada lado com escala e deslocamento
+opcionais (valor = armazenado / escala + deslocamento; os do FP8 vêm do descritor do estado, e o runner os passa
+automaticamente). ULP no formato de armazenamento do candidato, com a referência codificada como o candidato (mesma
+escala, deslocamento e, em FP8, saturação). Novas métricas: `reference_max_abs`, `max_abs_error_rel_reference_max`
+(erro máximo relativo ao maior |referência|) e, com `--shape`, `max_abs_error_rel_running_plane_max`: o critério
+de `scripts/compare_fp.py` do Fletcher original (|a − b| comparado com o maior |referência| acumulado até cada
+plano z, iniciado em 1e-15; o estado passa com tolerância T se e somente se o valor ≤ T). Testes:
+`test_stencil_compare` (17 verificações, inclusive FP16/BF16/FP8 com respostas conhecidas e o critério por plano).
+**Achado (dados de fumaça, não resultado):** no Fletcher, a maior parte da malha está à frente da onda, com valores
+próximos de zero que os formatos de 16 bits arredondam para zero ou subnormais; isso domina os percentis de ULP e o
+critério por plano (fp16s: 1,06, acima de 0,1, embora com L2 relativo 1,7e-3). Ver DEC-024.
 
 ### DEC-011 — Publicação e licença dos PDFs das aulas
 **Status:** PENDENTE DE AVALIAÇÃO HUMANA.  
@@ -229,7 +305,7 @@ documentada da plataforma local.
 mede a duração de cada passo (um evento CUDA por passo, 6000 passos de 512×512×8). Sem nenhum processo de
 computação concorrente, houve passos isolados de 0,3 a 1,4 ms (mediana normal: 66,6 µs em FP32, 140 µs em FP64),
 150–295 por segundo, com intervalo mediano de ~2,5 ms, somando 9–17% do tempo de kernels
-(`data/raw/interference_pedrorigon_20261031T051033Z/`; uma campanha anterior com 3000 passos, de 05:06 UTC,
+(`data/raw/interference_pedrorigon_20261031T051033Z/` (descartado, DEC-022); uma campanha anterior com 3000 passos, de 05:06 UTC,
 mostrou 8,7–21,9%). A intensidade variou entre campanhas próximas no tempo. Hipótese compatível, não comprovada:
 preempção pelo ambiente gráfico (dois monitores ativos, 75 Hz e 240 Hz, e processos gráficos do tipo G no
 inventário). Consequência: tempos locais servem para validar o fluxo, não para concluir sobre desempenho; o
@@ -296,6 +372,24 @@ GCC 11) e mesmo número de registradores. Como o Nix só enxerga arquivos rastre
 **Pendente:** PCAD (Nix ausente no login; opções: Nix sem root, se o nó permitir, ou imagem de contêiner gerada
 pelo flake e usada com Singularity/Apptainer, já empregado pelo usuário no PCAD).
 
+**Atualização 31/10/2026 (2) — imagem de contêiner IMPLEMENTADA E TESTADA localmente (pedido do usuário):**
+- `nix develop .#node`: o mesmo shell sem as ferramentas da análise (R, pandoc, fontes), para os nós de cálculo.
+- `nix build .#container`: imagem OCI do shell `node` (`dockerTools.streamLayeredImage`; 1,5 GB sem compressão,
+  512 MB como SIF), com rótulo `gpu-stencil-env:nixpkgs-<rev>`. Ao iniciar, o ponto de entrada refaz o ambiente
+  como `nix develop` (variáveis da derivação, setup do stdenv, `shellHook`) e executa o comando dado; o caminho
+  fixo `stencil-env` serve ao `apptainer exec`. O driver vem do hospedeiro (CDI do Podman, `--nv` do Apptainer); o
+  carregador dinâmico no caminho padrão deixa o `nvidia-smi` montado pelo runtime rodar com a glibc da imagem.
+  `STENCIL_ENV_TAG=nix-oci` separa o build e `STENCIL_IMAGE` identifica a imagem nos registros.
+- Testado em 31/10 com Apptainer 1.5.3 (`--nv --cleanenv`): ferramentas nos mesmos caminhos do Nix que o `nix
+  develop` do hospedeiro (nvcc 12.9, CMake 4.1.6, GCC 14.4, Python 3.13), `nvidia-smi` funcional, build completo e
+  11/11 suítes CTest. Docker local sem runtime NVIDIA: só o formato da imagem foi exercitado com ele.
+- Estados finais **idênticos bit a bit** entre os três ambientes (sistema: CUDA 12.6 e GCC 11; Nix: CUDA 12.9 e GCC
+  14; imagem OCI) em HotSpot3D fp32, fp16s e fp8e4m3s (128×128×8, 100 passos) e Fletcher bf16s (48³, 50 passos).
+- **Pendente:** Podman no PCAD (`--device nvidia.com/gpu=all`, armazenamento em `/scratch/<usuário>`); build e
+  imagem aarch64 (nós grace): as derivações do shell e da imagem para `aarch64-linux` são avaliadas sem erro
+  (`nix eval`), mas não foram construídas (sem máquina aarch64 aqui) nem testadas.
+- Identidade do ambiente registrada em cada campanha: DEC-026.
+
 ### DEC-019 — Fletcher (`fletcher-default`): incorporação, testes e auditoria
 **Status:** INCORPORADO E TESTADO NA POLÍTICA Fp32 (aprovação humana pendente). Integração à infraestrutura de
 medição: PENDENTE, a coordenar com a generalização de precisão que o usuário fará em `src/fletcher/`.
@@ -344,9 +438,29 @@ projeto em 48³ com 100 passos; em aarch64 a flag evita contrações em `Source(
 padrão do HotSpot3D (janelas por eventos, NVML, `result.json`, estado final nativo) em arquivos separados, para
 não conflitar com as edições. Coordenar antes de alterar código do Fletcher.
 
+**Atualização 31/10/2026 (2) — generalização, instrumentação, validação física e integração IMPLEMENTADAS E
+TESTADAS (pedido do usuário; aprovação humana pendente):**
+- Políticas: DEC-004. Achado 1 resolvido (política por definição de compilação, um binário por política).
+- Modo instrumentado (`src/fletcher/src/instrumented.{hpp,cpp}`; ativado por opções nomeadas depois dos
+  argumentos posicionais, sem elas o programa é o original): `--output-dir`, `--run-id`, `--device`, `--mode`,
+  `--nvml-interval-ms`, `--warmup-ms` (DEC-020), `--no-save-final`, `--medium vp,eps,delta,theta,phi`,
+  `--receivers x,y,z;...` (só validate). Mesmo laço de tempo do original; região medida por eventos CUDA; fases
+  de inicialização separadas (construção do modelo, alocação, H2D por eventos); estado final p no tipo nativo
+  (achado 2 resolvido); `result.json` no esquema do HotSpot3D (`fletcher_result/1`), com registradores e spill do
+  kernel (achado 5: 127 registradores e 0 bytes de spill em todas as políticas, 126 em bf16s).
+- Validação física (`test_fletcher_physics`, 8/8): centrossimetria em torno da fonte em FP64 antes de a onda
+  chegar à absorção (diferença 0); velocidades de propagação por correlação cruzada entre receptores — meio
+  isotrópico 3011 m/s em x e z (esperado 3000), VTI 3643 m/s em x (esperado vp·√(1+2ε) = 3650) e 3028 m/s em z
+  (3000), tolerância de 3%; políticas de 16 bits com campos finitos.
+- Sanitizer (`test_fletcher_sanitizer`, 24/24): quatro ferramentas nas quatro novas políticas, no modo instrumentado.
+- Runner: aplicação `fletcher` (catálogo `workloads/fletcher/workloads.csv`, binário por política, mesmas
+  opções nomeadas); amostra harmonizada (DEC-025, achado 6).
+- Achado 3 permanece: modelo, fonte e `dt` calculados em float para todas as políticas (declarado em
+  `config.precision_model` = política do modelo no dispositivo).
+
 ### DEC-020 — Regime de clock da GPU e duração da região medida
 **Status:** IMPLEMENTADO E VALIDADO (recomendação aprovada pelo usuário em 31/10/2026; ver atualização abaixo).
-**Data:** 31/10/2026. **Evidência:** `data/raw/interference_pedrorigon_20261031T051033Z/` (512×512×8, 6000 passos, um evento CUDA por
+**Data:** 31/10/2026. **Evidência:** `data/raw/interference_pedrorigon_20261031T051033Z/` (descartado, DEC-022) (512×512×8, 6000 passos, um evento CUDA por
 passo; tabela `clock_regime` da análise). A duração mediana do passo FP64 é 159,7 µs no início e 140,3 µs
 depois de uma transição entre 161 e 230 ms de kernels contínuos (razão 1,138 nas 6 execuções FP64); o FP32
 fica em 66,6–67,6 µs. É compatível com o aumento do clock SM pelo boost automático (clocks não fixados; leituras
@@ -373,10 +487,10 @@ início e o fim mais que o ruído (ex.: razão ≤ 1,01) para todas as precisõe
   plataforma padrão usa `warmup_ms = 1000`, repassado pelo runner só às execuções medidas.
 - (b) workloads longos `hs3d-512x512x8-s20000` e `hs3d-1024x1024x32-s2000` (regiões de 1,3 a 5,7 s nesta GPU);
   os de 100 passos ficam no catálogo para o histórico.
-- Validação (`data/raw/interference_pedrorigon_20261031T054608Z/`, aquecimento 0 e 1000 ms, 3 repetições): sem
+- Validação (`data/raw/interference_pedrorigon_20261031T054608Z/` (descartado, DEC-022), aquecimento 0 e 1000 ms, 3 repetições): sem
   aquecimento, razão FP64 1,130–1,139; com 1000 ms, 0,993–1,000 (FP32: 1,000). **Critério atendido** em todas as
   execuções com aquecimento.
-- Piloto v2 (`data/raw/hotspot3d_pilot_v2_pedrorigon_20261031T054705Z/`, desenho `hotspot3d_pilot_v2.R`,
+- Piloto v2 (`data/raw/hotspot3d_pilot_v2_pedrorigon_20261031T054705Z/` (descartado, DEC-022), desenho `hotspot3d_pilot_v2.R`,
   semente 20261031): speedup FP32 sobre FP64 na região de kernels 2,17 (IC95% 2,15–2,20) em 512×512×8 e 2,18
   (2,02–2,36) em 1024×1024×32. A diferença entre workloads do piloto v1 (2,40 contra 2,17) desapareceu.
 - Pendente: confirmar a duração do aquecimento em cada plataforma do PCAD com `interference_check.py`.
@@ -414,6 +528,107 @@ IRQs, SMT desligado e GPU sem monitor (na máquina local a GPU controla o displa
 de configuração do sistema, e no PCAD da administração; nós exclusivos sem monitor já resolvem parte deles. O clock
 travado da GPU deve ser sustentável sob o limite de potência em todas as precisões: verificar com o diagnóstico
 (razão ≈ 1 e ausência de `clock_event_reasons` de potência ou temperatura).
+
+**Atualização 31/10/2026 (2) — mecanismos do PCAD IMPLEMENTADOS (testados só em simulação):** a página do cluster
+(https://gppd-hpc.inf.ufrgs.br/, "Comandos especiais e administrativos", indicada pelo usuário) permite, sem root:
+`cpufreq-set`/`cpufreq-info` (governor e frequência; restabelecidos no início de cada alocação), escrita em
+`/sys/devices/system/cpu/cpufreq/boost`, `sudo /sbin/sysctl kernel.numa_balancing=0|1` e, dentro de um job Slurm,
+`gpu_control <mem> <gráfico> | <gráfico> | auto` (trava de clocks; liga o persistence mode) e
+`gpu_powerlimit <W> [gpu] | auto` (limite de potência), ambos desfeitos pelo epilog do job. Pares de clock não
+aceitos são descartados em silêncio pelo driver (exemplo da página: L40S só aceita memória 9001 ou 405 MHz).
+- `hpc_controls.sh` ganhou o backend `pcad` (escolhido automaticamente quando `gpu_control` existe), as opções
+  `--gpu-power-limit-w` e `--numa-balancing`, o subcomando `clocks` (pares aceitos) e a validação prévia do clock
+  pedido contra `nvidia-smi --query-supported-clocks` (recusa sem alterar nada). `--dry-run` não grava mais o
+  arquivo de estado. Estado em `status`: `kernel.numa_balancing`, limites de potência e `controls.backend`.
+- A trava não pode ser lida de volta: `controls.expect_sm_clock_mhz` da plataforma faz o runner conferir, em cada
+  execução, o clock SM mínimo e máximo da região medida (`sm_clock_as_expected` em `runs.csv`; também na análise).
+- `campaign.sbatch` aplica `controls.apply` da plataforma no nó, fora do contêiner, e restaura ao sair (trap).
+- Plataformas `experiments/platforms/pcad-{tupi,poti,grace}.json`: CPU na frequência base sem boost (grace também
+  sem balanceamento de NUMA), política `record` até validar o `apply` no nó. **Pendente:** escolher a trava de clock
+  de cada GPU pelo procedimento de `environment/README.md` §4.3 (diagnóstico de interferência e regime de clock) e
+  passar a política a `require`.
+
+### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
+**Status:** RESOLVIDO (decisão do usuário, 31/10/2026: "se não são os finais pode limpar").
+**Dados descartados:** as 9 campanhas de `data/raw/` (pilotos v1 e v2, 4 evoluções do erro, 3 diagnósticos de
+interferência; ~12 MB de texto) e as saídas derivadas em `results/` (~3,5 MB), nunca versionadas.
+**Por que não eram finais:** (1) código não versionado no momento da coleta (commit base `536c6a9` com árvore
+modificada; o código commitado depois difere em partes não numéricas); (2) GPU local que controla dois monitores,
+com interferência de 9–20% do tempo de kernels (DEC-012); (3) controles de hardware não aplicados (governor
+`schedutil`, boost ligado, persistence desligado, modo `Default`; DEC-021); (4) toolchain do sistema, não o
+ambiente Nix (DEC-018); (5) o piloto v1, as duas primeiras evoluções e os dois primeiros diagnósticos são anteriores
+ao protocolo de aquecimento (DEC-020).
+**O que permanece:** os valores observados citados em DEC-008, DEC-009, DEC-012, DEC-020 e no ledger, como registro
+exploratório das decisões (sem os dados brutos que os sustentavam). Conflito com a regra de preservar dados brutos do
+`AGENTS.md` resolvido pela decisão explícita do usuário, registrada aqui.
+**Como regenerar:** tudo a partir do código versionado: desenhos `hotspot3d_pilot.R` e `hotspot3d_pilot_v2.R`,
+`interference_check.py` (níveis de aquecimento 0 e 1000 ms reproduzem o problema e a correção da DEC-020) e
+`accuracy_evolution.py` (comandos em `environment/README.md` §4).
+**Próximo passo:** resultados preliminares da Etapa 2 (critério RESULTS) a partir de campanhas com árvore limpa, no
+ambiente Nix e com os controles aplicados via `sudo environment/hpc_controls.sh apply` (política `require`), ou no
+PCAD.
+
+### DEC-023 — Memória de host das transferências
+**Status:** IMPLEMENTADO (aprovação humana pendente). **Data:** 31/10/2026.
+**Contexto:** o HotSpot3D original usa memória paginável (`malloc`) nas cópias H2D/D2H, que entram no tempo total.
+**Decisão:** no HotSpot3D adaptado, memória fixada (`cudaMallocHost`) por padrão, com `--host-memory pageable`
+para reproduzir o original; registrada em `config.host_memory` e na plataforma (`host_memory`). Justificativa:
+cópias de memória fixada não passam pelo buffer intermediário do driver e variam menos com o estado da memória do
+host. O Fletcher mantém a memória do original (o modelo é construído em vetores do host). Estados finais idênticos
+bit a bit entre as duas opções (`test_hotspot3d_modes`). Comparações de tempo total entre aplicações não são
+feitas (DEC-025).
+
+### DEC-024 — Limites de erro das estratégias de precisão
+**Status:** IMPLEMENTADO (ferramenta e análise); **escolha do critério principal do Fletcher PENDENTE DE DECISÃO
+HUMANA**. **Data:** 31/10/2026. **Origem:** pedido do usuário ("limites de erro justificados"; docs/05 §5.2 pede
+limites derivados da discretização e do caso, não um limite universal).
+**Dois limites por workload:**
+1. **Tolerância declarada pela aplicação.** HotSpot3D: `PRECISION 0.001` ("required precision in degrees",
+   `3D.cu:16` do Rodinia), usada no próprio original para fixar dt (a maior elevação de temperatura por passo é
+   0,001 K): erro máximo absoluto ≤ 0,001 K. Fletcher: `scripts/compare_fp.py` do projeto original, tolerância
+   padrão 0,1 relativa ao maior |referência| acumulado por plano z (`max_abs_error_rel_running_plane_max` ≤ 0,1).
+2. **Limite de discretização.** O erro de precisão não deve passar de 10% do erro de truncamento temporal da
+   própria referência FP64 (o arredondamento não altera materialmente a solução discretizada).
+   `experiments/runner/error_limits.py` executa a referência FP64 com dt, dt/2 e dt/4 até o mesmo tempo físico e
+   compara os pares consecutivos; a Fase 2 calcula a ordem observada p = log2(d₀₁/d₁₂) e a extrapolação de Richardson
+   e₀ ≈ d₀₁·2^p/(2^p − 1) (L2 relativo). A diferença temporal é um limite inferior do erro de discretização (o
+   espacial não entra), o que torna o critério conservador.
+**Fletcher, escala da fonte (VERIFICADO):** a fonte é somada ao campo a cada passo sem o fator dt²
+(`kernel_insert_source`), o que equivale a uma força s(t)/dt²; com dt/2 a amplitude quadruplica. O fator de ajuste
+ótimo entre dt e dt/2 foi 4,003 (3,997 entre dt/2 e dt/4) em 48³: o estado mais fino é comparado dividido por 4
+(exato em binário). A razão d₀₁/d₁₂ foi 2,50 (ordem observada 1,32, entre a ordem 2 do salto de rã e a ordem 1 da
+fonte amostrada um passo antes) — por isso a ordem observada, e não a teórica, na extrapolação. No HotSpot3D a
+razão foi 2,00 (Euler explícito, ordem 1). O erro máximo do Fletcher é dominado pelo ponto da fonte (singular), que
+não converge: os limites usam a norma L2.
+**Pendente — critério principal do Fletcher:** o critério de `compare_fp.py`, como implementado (máximo acumulado
+por plano), reprova o armazenamento FP16 nos dados de fumaça (1,06) por causa dos planos à frente da onda, onde os
+valores são quase nulos (DEC-010); com o máximo global de |referência|, o mesmo estado fica em 0,005. A análise
+(`analysis/precision_tradeoff.Rmd`) relata os dois (`ok_app` e `ok_app_global`) e o limite de discretização. Decidir
+qual é o critério principal da aplicação. **Observação de fumaça (não é resultado):** no HotSpot3D pequeno (128×128×8,
+200 passos), o próprio FP32 ficou acima de 0,001 K (erro máximo 0,0028 K, dominado pelo arredondamento dos
+coeficientes) e praticamente sobre o limite de discretização; os workloads finais dirão se o mesmo ocorre neles.
+
+### DEC-025 — Amostra e vazão (MSamples/s)
+**Status:** IMPLEMENTADO (aprovação humana pendente). **Data:** 31/10/2026. **Origem:** docs/05 §2.4 [PENDENTE].
+**Decisão:** amostra = ponto atualizado pelo kernel de passo de tempo, por passo (`config.cell_updates`). HotSpot3D:
+todas as células (nx·ny·nz·passos). Fletcher: (sx − 2·borda)(sy − 2·borda)(sz − 2·borda)·passos, a malha sem a
+borda do estêncil e com a zona de absorção, que é atualizada — a mesma contagem do GSamples/s do original
+(`model.cpp`). Nenhuma atualização inexistente de preenchimento entra. Vazão principal: `cell_updates / (10⁶ ·
+time_total_s)` (denominador da Etapa 1, slide 9); secundária: com `kernel_region_s`, comparável ao GSamples/s do
+original (que usa o tempo de propagação). O trabalho por amostra difere entre as aplicações (7 pontos e 1 campo no
+HotSpot3D; estêncil de 8ª ordem com derivadas cruzadas e 2 campos no Fletcher): vazões não são comparadas entre
+aplicações, como pede docs/05.
+
+### DEC-026 — Rastreabilidade das campanhas: árvore limpa e identidade do ambiente
+**Status:** IMPLEMENTADO (pedido do usuário; aprovação humana pendente). **Data:** 31/10/2026.
+- "Sujo" passou a incluir arquivos não versionados (um fonte novo também entra no build), exceto as saídas `data/`
+  e `results/`, no build (`cmake/write_git_info.cmake`), no runner e no inventário (`collect_env.sh`).
+- `require_clean_git: true` (padrão das plataformas): a campanha só começa com a árvore limpa e o build feito a
+  partir do commit atual (`generated/git_info.hpp`); senão, nada é criado.
+- `campaign.json` registra `git` (commit, alterações), `build_git`, `environment` (SHA-256 de `flake.nix` e
+  `flake.lock`, revisão e `narHash` do nixpkgs, `IN_NIX_SHELL`, `STENCIL_ENV_TAG`, `STENCIL_IMAGE`, contêiner), o
+  SHA-256 de cada binário usado e, por sessão, o estado da árvore; uma retomada exige o mesmo runner e os mesmos
+  binários. Runner v3.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
@@ -453,6 +668,10 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-12 | 31/10 | speedup do workload curto (2,40) maior que o do longo (2,17) | passo FP64 cai de 159,7 para 140,3 µs após ~160–230 ms de carga (clock); FP32 constante | aquecimento por tempo + workloads longos (DEC-020) | razão 0,993–1,000 com aquecimento |
 | DIFF-13 | 31/10 | afinidade automática escolheu as CPUs 9 e 11, não 10 e 11 | a máscara de afinidade herdada da sessão é `0-3,5-9,11` | a escolha respeita a máscara; registrada em `affinity.txt` do inventário | runner v2 |
 | DIFF-14 | 31/10 | eixo log com rótulos 10^−4,52; segunda fonte (DejaVu) no PDF | quebras automáticas fora das potências de 10; plotmath usa fonte de símbolos | quebras em potências de 10 com marcas menores; `cairoSymbolFont` com a fonte do texto | `pdffonts`: só TeX Gyre Heros |
+| DIFF-15 | 31/10 | diferença entre dt e dt/2 no Fletcher sem sentido (amplitudes 4× diferentes) | fonte somada sem o fator dt² (força s/dt²) | estado mais fino dividido por 4; fator ótimo medido 4,003 (DEC-024) | `error_limits.py` em fumaça |
+| DIFF-16 | 31/10 | Apptainer: "eval: `foo(` must be followed by `)`" e saída silenciosa com código 1 | o interpretador do Apptainer avalia o ambiente do hospedeiro; o setup do stdenv tenta gravar `env-vars` na raiz só leitura do SIF | `--cleanenv`; variáveis da derivação num arquivo com aspas de shell; `noDumpEnvVars=1` | 11/11 suítes na imagem |
+| DIFF-17 | 31/10 | `nvidia-smi` "não encontrado" na imagem; `hostname` ausente | PATH montado só com o Nix; binário do hospedeiro exige `/lib64/ld-linux-x86-64.so.2` | diretórios do runtime no fim do PATH; carregador da imagem no caminho padrão; `hostname` no shell | `nvidia-smi -L` na imagem |
+| DIFF-18 | 31/10 | critério de `compare_fp.py` reprova FP16 (1,06) com L2 relativo 1,7e-3 | máximo acumulado por plano: planos à frente da onda, com valores quase nulos, dominam | critério relatado ao lado da versão global; decisão do critério principal pendente (DEC-024) | `test_stencil_compare` (critério por plano) |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

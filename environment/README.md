@@ -37,6 +37,8 @@ de núcleos. Por isso a RTX 3070 é plataforma de **validação do método**, n�
 | Política | agradecer ao PCAD em publicações e enviar DOIs a gt-cluster-l@inf.ufrgs.br |
 | **Não verificado** | toolkit CUDA, driver, `cmake` e `python3` nos nós de computação; acesso à internet dos nós. Verificar com `environment/pcad_discovery.sbatch` (somente leitura, sem carga de GPU) no nó que o usuário alocar |
 | **Política de acesso** | nenhum nó alocado ainda; uso só depois de validar localmente o desenho. O PCAD pede que **não se rode Claude/modelos de IA no frontend**: o usuário aloca o nó e o acesso é por túnel SSH direto ao nó (`ssh -J gppd-hpc <nó>`), nunca abrindo sessão no frontend para, de lá, entrar no nó |
+| **Controles para usuários** (página do cluster, "Comandos especiais e administrativos"; não verificados por execução) | CPU: `cpufreq-set`/`cpufreq-info` (governor e frequência) e `/sys/devices/system/cpu/cpufreq/boost`, restabelecidos no início de cada alocação; kernel: `sudo /sbin/sysctl kernel.numa_balancing=0\|1`; GPU NVIDIA, só dentro de um job: `gpu_control <mem> <gráfico> \| <gráfico> \| auto` e `gpu_powerlimit <W> [gpu] \| auto`, que ligam o persistence mode e são desfeitos pelo epilog. Pares de clock não aceitos são descartados em silêncio (`nvidia-smi --query-supported-clocks=memory,graphics --format=csv`) |
+| **Contêineres** (página do cluster) | Podman sem root (`docker` é um alias), GPU por CDI (`--device nvidia.com/gpu=all`; `--gpus` não funciona); imagens em `/scratch/<usuário>/.containers/storage` de cada nó, sem limpeza automática (`podman image prune -a`). Apptainer/Singularity não citados na página |
 
 Consequências para o projeto: build por plataforma (`build/<arquitetura>-sm<cc>/`, pois `/home` é
 compartilhado entre aarch64 e x86_64), compilação e testes **dentro do job** e `-ffp-contract=off` no código
@@ -48,20 +50,27 @@ Não acessado nesta etapa. A H200 (`chicoree`) segue condicionada a acesso e res
 ## 4. Reprodução (da raiz do repositório)
 ```bash
 third_party/verify_sources.sh                  # confere as cópias intocadas (Rodinia e Fletcher; --fetch-missing baixa os dados 512x*)
-BUILD=$(environment/build.sh | tail -n 1)      # detecta nvcc e a CC da GPU; compila também os dois Fletcher (src/ e intocado)
-(cd "$BUILD" && ctest --output-on-failure)     # corretude, regressões (Rodinia, Fletcher Fp32), sanitizer, ferramentas
-environment/hpc_controls.sh status             # estado de CPU/GPU (governor, boost, clocks, persistence, modo de computação)
+BUILD=$(environment/build.sh | tail -n 1)      # detecta nvcc e a CC da GPU; HotSpot3D, as 5 políticas do Fletcher e o intocado
+(cd "$BUILD" && ctest --output-on-failure)     # 11 suítes: corretude, física do Fletcher, regressões, sanitizer, ferramentas
+environment/hpc_controls.sh status             # estado de CPU/GPU (governor, boost, clocks, persistence, modo, NUMA)
 python3 experiments/runner/interference_check.py --build-dir "$BUILD"   # picos e regime de clock, sem e com aquecimento
 Rscript experiments/design/hotspot3d_pilot_v2.R                       # regenera o desenho (CSV idêntico para a mesma semente)
 python3 experiments/runner/run_campaign.py --design experiments/design/hotspot3d_pilot_v2.csv --build-dir "$BUILD"
-python3 experiments/runner/accuracy_evolution.py --build-dir "$BUILD" --workload-id hs3d-512x512x8-s20000 --checkpoint-every 500
-python3 experiments/runner/accuracy_evolution.py --build-dir "$BUILD" --workload-id hs3d-1024x1024x32-s2000 --checkpoint-every 100
-# Fase 2 (tabelas e figuras em results/<campanha>/, HTML fora do Git); accuracy aceita várias campanhas separadas por vírgula.
+#   o runner aceita linhas de hotspot3d e fletcher e todas as estratégias (experiments/runner/common.py, PRECISIONS);
+#   catálogos padrão: workloads/hotspot3d/ e workloads/fletcher/; "require_clean_git" recusa árvore suja (DEC-026)
+python3 experiments/runner/error_limits.py --build-dir "$BUILD" --workload-id hs3d-512x512x8-s20000 \
+        --workload-id fl-tti-244-a16-t0.5                              # FP64 com dt, dt/2 e dt/4 (DEC-024)
+python3 experiments/runner/accuracy_evolution.py --build-dir "$BUILD" --workload-id hs3d-512x512x8-s20000 \
+        --precisions fp32,fp16s,bf16a32,fp8e4m3s --checkpoint-every 500
+# Fase 2 (tabelas e figuras em results/<campanha>/, HTML fora do Git):
+Rscript -e 'rmarkdown::render("analysis/precision_tradeoff.Rmd", output_dir = "results/<campanha>",
+  params = list(campaign = "data/raw/<campanha>", limits = "data/raw/<limites>"))'     # speedup × erro, vazão, limites
 Rscript -e 'rmarkdown::render("analysis/hotspot3d_pilot.Rmd", output_dir = "results/<campanha>",
   params = list(campaign = "data/raw/<campanha>", accuracy = "data/raw/<acurácia-1>,data/raw/<acurácia-2>",
-                interference = "data/raw/<diagnóstico>"))'
+                interference = "data/raw/<diagnóstico>"))'                              # piloto FP64 × FP32
 # no PCAD, no nó alocado pelo usuário, por túnel SSH direto (nada roda no frontend):
-ssh -J gppd-hpc <nó> 'cd <repositório> && bash experiments/runner/slurm/campaign.sbatch experiments/design/hotspot3d_pilot_v2.csv'
+ssh -J gppd-hpc <nó> 'cd <repositório> && STENCIL_CONTAINER=podman:gpu-stencil-env:<tag> \
+  bash experiments/runner/slurm/campaign.sbatch <desenho.csv> experiments/platforms/pcad-tupi.json'
 ```
 Se `cmake` faltar num nó, instalar **no espaço do usuário** (ex.: `python3 -m pip install --user cmake`) ou via
 Nix, nunca globalmente; registrar a versão usada. O primeiro piloto (`hotspot3d_pilot.R`, workloads de 100
@@ -79,7 +88,25 @@ nix develop --command bash -c 'cd build/x86_64-sm86-nix && ctest --output-on-fai
 ```
 As versões vêm de `flake.lock` (atualizar só com `nix flake update`, registrando em docs/06). O driver NVIDIA é o
 do hospedeiro, localizado na entrada do shell. O Nix só enxerga arquivos rastreados pelo Git: arquivos novos
-precisam de `git add` (ou `git add -N`) antes de `nix develop`.
+precisam de `git add` (ou `git add -N`) antes de `nix develop`. `nix develop .#node` é o mesmo shell sem R, pandoc
+e fontes (nós de cálculo).
+
+**Imagem de contêiner (nós sem Nix, como o PCAD).** Gerada numa máquina com Nix e da mesma arquitetura do nó
+(x86_64 para tupi e poti; a de aarch64, para grace, ainda não foi construída nem testada):
+```bash
+nix build .#container                           # script que gera a imagem OCI do shell .#node (gpu-stencil-env:nixpkgs-<rev>)
+./result > gpu-stencil-env.tar                  # arquivo docker-archive (~1,5 GB); copiar para o nó
+podman load -i gpu-stencil-env.tar              # no nó (Podman sem root; imagens em /scratch/<usuário>)
+podman run --rm --device nvidia.com/gpu=all -v "$PWD:/work" -w /work gpu-stencil-env:<tag> \
+  bash -c 'b=$(environment/build.sh | tail -n 1) && cd "$b" && ctest --output-on-failure'
+# Apptainer/Singularity (testado localmente): --cleanenv evita que o ambiente do hospedeiro seja reavaliado
+apptainer build gpu-stencil-env.sif docker-archive:gpu-stencil-env.tar
+apptainer exec --cleanenv --nv gpu-stencil-env.sif stencil-env bash -c '...'
+```
+O ponto de entrada refaz o ambiente de `nix develop .#node` antes do comando; sem comando, abre um bash. Builds
+feitos na imagem vão para `build/<arch>-sm<cc>-nix-oci` (os caminhos no contêiner diferem dos do hospedeiro) e
+`STENCIL_IMAGE` identifica a imagem no registro de cada campanha. Com o Podman sem root, o usuário 0 do contêiner é
+o próprio usuário: os arquivos gravados no repositório montado ficam com o dono certo.
 
 ### 4.2 Controles de hardware (DEC-021)
 O runner sempre fixa a afinidade de CPU, carrega os módulos CUDA na criação do contexto, aquece a GPU antes da
@@ -91,5 +118,24 @@ sudo environment/hpc_controls.sh apply --state /var/tmp/stencil-controls.state -
 #   na plataforma usada: "controls": {"policy": "require", ...} para a campanha recusar começar sem os controles
 sudo environment/hpc_controls.sh restore --state /var/tmp/stencil-controls.state
 ```
-`--dry-run` mostra o que `apply`/`restore` fariam, sem privilégios. No PCAD, nada disso sem autorização da
-administração: manter a política `record` e deixar o estado registrado em cada campanha.
+`--dry-run` mostra o que `apply`/`restore` fariam, sem privilégios e sem gravar o arquivo de estado.
+`--gpu-power-limit-w W` limita a potência; `--numa-balancing 0` desliga o balanceamento de NUMA do kernel.
+
+### 4.3 Controles no PCAD e escolha da trava de clock da GPU (DEC-021)
+No PCAD, `hpc_controls.sh` usa o backend `pcad` (automático quando `gpu_control` existe): `cpufreq-set` para
+governor e frequência, o arquivo de boost, `sudo /sbin/sysctl` para NUMA e, dentro do job, `gpu_control` e
+`gpu_powerlimit`. `campaign.sbatch` aplica `controls.apply` da plataforma (`experiments/platforms/pcad-*.json`) no
+nó, fora do contêiner, e restaura ao sair; o epilog do job também desfaz clocks e potência. Modo exclusivo e
+estados ociosos exigem root e não existem nesse backend (o nó já é exclusivo do job).
+
+Trava de clock, por GPU (o driver descarta em silêncio pares não aceitos, e a trava não pode ser lida de volta):
+1. `environment/hpc_controls.sh clocks` lista os clocks gráficos aceitos para cada clock de memória.
+2. Sem trava, `interference_check.py` no workload mais longo e na precisão mais pesada: anotar o clock SM mínimo
+   na região medida e os motivos de limitação (`clock_event_reasons`; potência ou temperatura indicam que o boost
+   não é sustentável).
+3. Escolher o maior clock gráfico aceito que não passe desse mínimo; acrescentar `--gpu-clock-mhz M` a
+   `controls.apply` e `"expect_sm_clock_mhz": M` à plataforma.
+4. Repetir o diagnóstico com a trava: o clock SM deve ser M em toda a região (mínimo = máximo = M), sem motivos de
+   potência ou temperatura, e a razão início/regime ≈ 1 (DEC-020). Só então usar a política `require`.
+O runner confere o clock em cada execução (`sm_clock_as_expected` em `runs.csv`) e a análise rejeita a campanha
+as execuções que saírem da trava (verificação de integridade).

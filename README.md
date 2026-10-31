@@ -14,27 +14,30 @@ A proposta apresentada considera GPUs NVIDIA L40S, RTX 4090 e H200 (esta conform
 ## Situação atual
 Estado verificado e decisões: [`docs/06-decisoes-e-pendencias.md`](docs/06-decisoes-e-pendencias.md) §1.1.
 Em resumo (31/10/2026): HotSpot3D original incorporado e testado; problema de buffers do original confirmado e
-corrigido na versão adaptada; FP32 e FP64 nativos validados por testes automáticos; runner, desenho em R e
-análise em R executados em dois pilotos locais. O segundo usa o protocolo que corrige o regime de clock
-(aquecimento por tempo e regiões longas, DEC-020), afinidade de CPU e registro dos controles de hardware
-(DEC-021). Ambiente fixado com Nix (`flake.nix`, DEC-018), com resultados idênticos bit a bit aos do toolchain do
-sistema. Fletcher (`fletcher-default`) incorporado e testado na política Fp32, ainda sem a instrumentação do
-projeto. Medições formais: nos nós do PCAD.
+corrigido na versão adaptada. Estratégias de precisão implementadas e verificadas (DEC-004): no HotSpot3D, FP64,
+FP32, FP16 e BF16 com armazenamento, cálculo e acumulação separados e FP8 E4M3/E5M2 como armazenamento com escala
+(todas idênticas bit a bit a uma emulação em CPU); no Fletcher, FP64, FP32, FP16/BF16 nos campos de onda e BF16 em
+tudo, com instrumentação no padrão do projeto e validação física (velocidades e simetria). FP4: inviável nas GPUs
+do estudo (DEC-005). Runner para as duas aplicações, limites de erro derivados do modelo e da discretização
+(DEC-024) e análise speedup × erro (`analysis/precision_tradeoff.Rmd`). Ambiente fixado com Nix e imagem OCI para
+o PCAD (DEC-018), com resultados idênticos bit a bit entre sistema, Nix e contêiner; controles de hardware com os
+mecanismos do PCAD (DEC-021). Dados exploratórios descartados (DEC-022): as medições formais ainda serão feitas,
+com árvore limpa (DEC-026), preferencialmente nos nós do PCAD.
 
 ## Estrutura do código e da coleta
 | Caminho | Conteúdo |
 |---|---|
 | [`third_party/`](third_party/) | Código original **intocado** (Rodinia 3.1, subconjunto HotSpot3D; Fletcher `fletcher-default`), manifestos SHA-256 e verificação |
-| [`src/hotspot3d/`](src/hotspot3d/) | HotSpot3D adaptado e editável: precisão por template, correção DEC-003, instrumentação |
-| [`src/fletcher/`](src/fletcher/) | Fletcher editável (cópia de `fletcher-default`): generalização da política de precisão; regressão Fp32 contra a cópia intocada |
-| [`src/common/`](src/common/) | Código compartilhado: tempos, NVML, JSON, descoberta do dispositivo, `stencil_compare` (métricas de acurácia) |
-| [`tests/`](tests/) | Corretude (CPU bit a bit, casos analíticos, balanço, sanitizer), regressão do original, métricas |
-| [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes |
+| [`src/hotspot3d/`](src/hotspot3d/) | HotSpot3D adaptado e editável: kernel original por template e kernel misto (armazenamento, cálculo, acumulação), correção DEC-003, instrumentação |
+| [`src/fletcher/`](src/fletcher/) | Fletcher editável (cópia de `fletcher-default`): políticas de precisão e modo instrumentado; regressão Fp32 contra a cópia intocada |
+| [`src/common/`](src/common/) | Código compartilhado: tempos, NVML, JSON, descoberta do dispositivo, formatos de 8 e 16 bits (`minifloat.hpp`), `stencil_compare` (métricas de acurácia) |
+| [`tests/`](tests/) | Corretude (CPU bit a bit, casos analíticos, balanço, física do Fletcher, sanitizer), regressão dos originais, métricas e formatos |
+| [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes; shell `node` e imagem OCI para os nós de cálculo |
 | [`environment/`](environment/) | Build portátil, inventário do ambiente, controles de hardware (`hpc_controls.sh`), descrição dos ambientes e Slurm de descoberta |
-| [`workloads/`](workloads/) | Catálogo de workloads (dados, não código) |
-| [`experiments/`](experiments/) | Desenho em R, runner, configurações de plataforma, Slurm, dicionário de dados |
-| [`analysis/`](analysis/) | Fase 2: R Markdown a partir dos dados brutos; estilo das figuras de artigo (`theme_article.R`) |
-| [`data/raw/`](data/raw/) | Dados brutos das campanhas (texto versionado; binários fora do Git, só SHA-256; DEC-015) |
+| [`workloads/`](workloads/) | Catálogos de workloads por aplicação (dados, não código) |
+| [`experiments/`](experiments/) | Desenho em R, runner (campanhas, limites de erro, evolução do erro, diagnóstico), plataformas (local e PCAD), Slurm, dicionário de dados |
+| [`analysis/`](analysis/) | Fase 2: R Markdown a partir dos dados brutos (compromisso desempenho × acurácia; piloto); estilo das figuras de artigo (`theme_article.R`) |
+| `data/raw/` | Dados brutos das campanhas, criados pelo runner (texto versionado após validação; binários fora do Git, só SHA-256; DEC-015, DEC-022) |
 | `results/` | Saídas da Fase 2 por campanha: tabelas e figuras (PDF/PNG) versionadas; HTML regenerável fora do Git |
 
 Reprodução (build, testes, desenho, campanha local ou no PCAD): [`environment/README.md`](environment/README.md) §4.

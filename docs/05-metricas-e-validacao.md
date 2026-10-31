@@ -169,13 +169,20 @@ Recomendação inicial de figuras (a produzir **apenas com dados medidos**):
 Regras da Aula 13: eixos/unidades e origem claros, não ocultar incerteza, não exagerar diferenças com barras truncadas ou múltiplos eixos Y, documentar ausência de dados e distinguir **resultado experimental de ilustração**.
 
 ## 8. Pendências de definição antes da implementação
-- Fronteiras precisas de medição total, denominação e conversões incluídas;
-- Ferramenta e método concreto de perfilamento/eventos CUDA, disponibilidade de NVML e sampling;
-- Política operacional de contagem de `sample` em Fletcher/HotSpot3D;
-- Formato de armazenamento e política de ULP por tipo;
-- Verificação física e limites de erro de cada problema;
-- Alocação/memória de aplicação versus memória NVML;
-- Estratégia de IC/estimativa de speedup e quais dados são pareados/blocados;
-- Quais dispositivos e precisões serão de fato suportados.
+Estado em 31/10/2026 (implementado, aprovação humana pendente; detalhes em `docs/06`):
+- Fronteiras precisas de medição total, denominação e conversões incluídas — `experiments/schemas/README.md`
+  (DEC-007; Fletcher, DEC-019);
+- Ferramenta e método concreto de perfilamento/eventos CUDA, disponibilidade de NVML e sampling — DEC-007, DEC-008;
+  efeito de sonda ainda **pendente**;
+- Política operacional de contagem de `sample` em Fletcher/HotSpot3D — DEC-025;
+- Formato de armazenamento e política de ULP por tipo — DEC-004, DEC-010;
+- Verificação física e limites de erro de cada problema — `test_fletcher_physics`, testes analíticos do HotSpot3D,
+  DEC-024 (critério principal do Fletcher **pendente de decisão**);
+- Alocação/memória de aplicação versus memória NVML — DEC-008 (`app_device_bytes` e pico NVML separados);
+- Estratégia de IC/estimativa de speedup e quais dados são pareados/blocados — `analysis/precision_tradeoff.Rmd`
+  (execuções independentes; IC da razão de médias pelo método delta na escala log, Welch); desenho principal
+  **pendente** (DEC-009);
+- Quais dispositivos e precisões serão de fato suportados — DEC-004, DEC-005 (FP4 inviável; FP8 com conversão de
+  hardware só na Ada).
 
 Documentar aprovação e evidências em [`06-decisoes-e-pendencias.md`](06-decisoes-e-pendencias.md).
