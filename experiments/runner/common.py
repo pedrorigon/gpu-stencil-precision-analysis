@@ -13,8 +13,17 @@ import subprocess
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PRECISIONS = ("fp32", "fp64")
-DTYPE = {"fp32": "f32", "fp64": "f64"}
+# Estratégias de precisão implementadas por aplicação (DEC-004; --help do HotSpot3D, precision.hpp do Fletcher).
+# A referência das métricas de acurácia é sempre fp64, executada no mesmo nó.
+PRECISIONS = {
+    "hotspot3d": ("fp64", "fp32", "fp16s", "bf16s", "fp16", "fp16a32", "bf16", "bf16a32", "fp8e4m3s", "fp8e5m2s"),
+    "fletcher": ("fp64", "fp32", "fp16s", "bf16s", "bf16"),
+}
+REFERENCE = "fp64"
+# Bytes por elemento do estado gravado (armazenamento), para estimar disco.
+STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}
+# Saídas das campanhas e da análise: não contam para o estado "limpo" da árvore (DEC-026).
+OUTPUT_PATHS = ("data", "results")
 
 # Ambiente fixado para os processos medidos: formato numérico independente de locale, índices CUDA na
 # mesma ordem do nvidia-smi/NVML (barramento PCI) e módulos CUDA carregados na inicialização do contexto,
@@ -215,6 +224,32 @@ def check_controls(status, expect):
             if status.get(k) != str(v)]
 
 
+def workload_catalogs():
+    """Catálogos de workloads padrão: workloads/<aplicação>/workloads.csv."""
+    return [os.path.join(ROOT, "workloads", app, "workloads.csv") for app in PRECISIONS]
+
+
+def load_workloads(paths):
+    """Workloads de um ou mais catálogos, por workload_id (único entre catálogos)."""
+    out = {}
+    for path in paths:
+        for w in read_csv(path):
+            if w["workload_id"] in out:
+                raise SystemExit(f"workload_id repetido entre catálogos: {w['workload_id']} ({path})")
+            if w.get("application") not in PRECISIONS:
+                raise SystemExit(f"aplicação desconhecida em {path}: {w.get('application')}")
+            out[w["workload_id"]] = w
+    return out
+
+
+def executable(build_dir, application, precision):
+    """Binário de uma estratégia: o HotSpot3D escolhe a estratégia por opção; o Fletcher tem um binário por
+    política de precisão (FLETCHER_PRECISION; CMakeLists.txt), fp32 sendo o controle."""
+    if application == "hotspot3d":
+        return os.path.join(build_dir, "hotspot3d")
+    return os.path.join(build_dir, "fletcher" if precision == "fp32" else f"fletcher_{precision}", "fletcher_CUDA")
+
+
 def workload_args(w):
     """Argumentos de linha de comando do HotSpot3D para um workload do catálogo."""
     args = ["--nx", w["nx"], "--ny", w["ny"], "--nz", w["nz"], "--steps", w["steps"], "--input", w["input"]]
@@ -223,6 +258,34 @@ def workload_args(w):
     elif w["input"] == "rodinia":
         args += ["--temp-file", os.path.join(ROOT, w["temp_file"]), "--power-file", os.path.join(ROOT, w["power_file"])]
     return [str(a) for a in args]
+
+
+def fletcher_args(w):
+    """Argumentos posicionais do Fletcher original (TYPE NX NY NZ BORDER DX DY DZ DT TMAX BLOCK_X BLOCK_Y) e,
+    se o workload definir um meio (vp,eps,delta,theta,phi), --medium; sem ele, o meio do original."""
+    args = ["TTI", w["nx"], w["ny"], w["nz"], w["absorb"], w["dx"], w["dy"], w["dz"], w["dt"], w["tmax"],
+            w["block_x"], w["block_y"]]
+    if w.get("medium"):
+        args += ["--medium", w["medium"]]
+    return [str(a) for a in args]
+
+
+def command(build_dir, w, precision, outdir, run_id, device, mode="benchmark", nvml_ms=20, warmup_ms=0,
+            host_memory=None, extra=()):
+    """Linha de comando de uma execução instrumentada (mesmas opções nomeadas nas duas aplicações).
+    host_memory (pinned|pageable; DEC-023) só existe no HotSpot3D; o Fletcher mantém a memória do original."""
+    exe = executable(build_dir, w["application"], precision)
+    opts = ["--output-dir", outdir, "--run-id", run_id, "--device", str(device), "--mode", mode,
+            "--nvml-interval-ms", str(nvml_ms)]
+    if w["application"] == "hotspot3d":
+        cmd = [exe, "--precision", precision, *workload_args(w), *opts]
+        if host_memory:
+            cmd += ["--host-memory", host_memory]
+    else:
+        cmd = [exe, *fletcher_args(w), *opts]
+    if mode == "benchmark" and warmup_ms > 0:  # DEC-020: região medida no regime de carga sustentada
+        cmd += ["--warmup-ms", str(warmup_ms)]
+    return cmd + [str(a) for a in extra]
 
 
 def run_process(cmd, run_dir, timeout_s, env, cpus=None):
@@ -247,10 +310,31 @@ def run_process(cmd, run_dir, timeout_s, env, cpus=None):
     return rec
 
 
-def compare_states(build_dir, ref, ref_dtype, cand, cand_dtype, out_json):
-    p = subprocess.run([os.path.join(build_dir, "stencil_compare"), "--reference", ref, "--reference-dtype", ref_dtype,
-                        "--candidate", cand, "--candidate-dtype", cand_dtype, "--output", out_json],
-                       capture_output=True, text=True, env=run_env())
+def state_descriptor(state_path):
+    """Descritor stencil_state/1 gravado ao lado do estado (<base>.json): dtype, escala/deslocamento, forma."""
+    return load_json(os.path.splitext(state_path)[0] + ".json")
+
+
+def compare_states(build_dir, ref, cand, out_json, reference_scale=None):
+    """Métricas de acurácia (stencil_compare) entre dois estados; formato, escala, deslocamento e forma vêm dos
+    descritores. reference_scale: escala extra da referência (valor = armazenado / escala; DEC-024)."""
+    try:
+        dr, dc = state_descriptor(ref), state_descriptor(cand)
+    except (OSError, ValueError) as e:
+        return {"error": f"descritor do estado ausente ou inválido: {e}"}
+    if [dr.get(k) for k in ("nx", "ny", "nz")] != [dc.get(k) for k in ("nx", "ny", "nz")]:
+        return {"error": "formas diferentes entre referência e candidato"}
+    cmd = [os.path.join(build_dir, "stencil_compare"), "--reference", ref, "--reference-dtype", dr["dtype"],
+           "--candidate", cand, "--candidate-dtype", dc["dtype"], "--shape", f"{dc['nx']},{dc['ny']},{dc['nz']}",
+           "--output", out_json]
+    if reference_scale is not None:
+        if "scale" in dr:
+            return {"error": "referência já codificada com escala"}
+        dr = dict(dr, scale=reference_scale, offset=0.0)
+    for side, d in (("reference", dr), ("candidate", dc)):
+        if "scale" in d:
+            cmd += [f"--{side}-scale", repr(float(d["scale"])), f"--{side}-offset", repr(float(d["offset"]))]
+    p = subprocess.run(cmd, capture_output=True, text=True, env=run_env())
     if p.returncode != 0:
         return {"error": p.stderr.strip() or f"stencil_compare código {p.returncode}"}
     return load_json(out_json)
@@ -262,8 +346,44 @@ def collect_environment(outdir, build_dir):
 
 
 def git_state():
+    """Commit e estado da árvore: arquivos versionados alterados ou não versionados (fora das saídas, ignorados
+    os do .gitignore) tornam a árvore "suja" — um fonte novo não versionado também entra no build (DEC-026)."""
     def git(*a):
         p = subprocess.run(["git", "-C", ROOT, *a], capture_output=True, text=True)
-        return p.stdout.strip() if p.returncode == 0 else None
-    status = git("status", "--porcelain", "--untracked-files=no")
-    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(status) if status is not None else None}
+        return p.stdout.rstrip() if p.returncode == 0 else None
+    status = git("status", "--porcelain", "--untracked-files=all", "--", ".",
+                 *[f":(exclude){d}" for d in OUTPUT_PATHS])
+    changes = status.splitlines() if status else []
+    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(changes) if status is not None else None,
+            "changes": changes[:200], "n_changes": len(changes)}
+
+
+def build_git_info(build_dir):
+    """Commit e estado registrados no build (generated/git_info.hpp, cmake/write_git_info.cmake)."""
+    info = {}
+    try:
+        with open(os.path.join(build_dir, "generated", "git_info.hpp")) as f:
+            for line in f:
+                m = re.match(r"#define STENCIL_GIT_(COMMIT|DIRTY) (.*)", line.strip())
+                if m:
+                    info[m.group(1).lower()] = m.group(2).strip('"')
+    except OSError:
+        return None
+    return {"commit": info.get("commit"), "dirty": info.get("dirty") == "1"}
+
+
+def environment_identity():
+    """Identidade do ambiente de software (DEC-018): flake.lock (revisão do nixpkgs), shell Nix e contêiner."""
+    ident = {"stencil_env_tag": os.environ.get("STENCIL_ENV_TAG"), "in_nix_shell": os.environ.get("IN_NIX_SHELL"),
+             "stencil_image": os.environ.get("STENCIL_IMAGE"),
+             "container": next((k for k in ("APPTAINER_CONTAINER", "SINGULARITY_CONTAINER", "container")
+                                if os.environ.get(k)), None)}
+    for name in ("flake.nix", "flake.lock"):
+        path = os.path.join(ROOT, name)
+        ident[name.replace(".", "_") + "_sha256"] = sha256(path) if os.path.exists(path) else None
+    try:
+        locked = load_json(os.path.join(ROOT, "flake.lock"))["nodes"]["nixpkgs"]["locked"]
+        ident["nixpkgs"] = {k: locked.get(k) for k in ("owner", "repo", "rev", "narHash", "lastModified")}
+    except (OSError, ValueError, KeyError):
+        ident["nixpkgs"] = None
+    return ident

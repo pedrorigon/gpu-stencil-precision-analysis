@@ -9,15 +9,15 @@ Gerado pelo próprio programa (`src/hotspot3d/hotspot3d_main.cu`). Seções:
 | Seção | Conteúdo |
 |---|---|
 | `status`, `exit_code` | `ok`; ou `io_error` (4), `resource_unavailable` (5), `precondition_failed` (6). Erro CUDA sai com código 3 sem JSON |
-| `config` | modo, precisões de armazenamento/cálculo/acumulação, malha, passos, `cells`, `cell_updates = cells × steps`, entrada, bloco/grade, aquecimento, intervalo NVML; `timing_comparable=false` no modo validate |
-| `params` | coeficientes do modelo **como armazenados** no tipo de precisão (%.17g) e `cc_nonnegative` |
+| `config` | modo, estratégia (`precision`, `precision_description`) e formatos de armazenamento/cálculo/acumulação (DEC-004), `kernel` (original ou misto), `coefficients_computed_in`, FP8: `storage_scaled`, `storage_codec` (escala e deslocamento de temperatura e potência) e `storage_headroom`; `host_memory` (DEC-023), `dt_scale` (DEC-024), malha, passos, `cells`, `cell_updates = cells × steps` (DEC-025), entrada, bloco/grade, aquecimento, intervalo NVML; `timing_comparable=false` no modo validate |
+| `params` | coeficientes do modelo **como armazenados** no tipo de precisão (%.17g), `in_compute_format` (arredondados para o formato de cálculo) e `cc_nonnegative` |
 | `device` | descoberta CUDA: nome, UUID, PCI, CC, SMs, memória, L2, razão FP32/FP64, ECC, versões de driver/runtime |
 | `nvml_device` | estado NVML: driver, persistência, display ativo, modo de computação, limite de potência, clocks máximos |
 | `build` | commit Git e estado sujo no build, compilador, flags, arquiteturas, FMA, registradores/thread do kernel |
 | `timing` | janelas definidas abaixo |
-| `memory` | `app_device_bytes` (3 arrays) e `cudaMemGetInfo` antes/depois da alocação |
+| `memory` | `app_device_bytes` (3 arrays), `storage_bytes_per_cell` e `cudaMemGetInfo` antes/depois da alocação |
 | `nvml` | resumo das amostras (detalhe em `nvml_samples.csv`) |
-| `output` | min, max, média, soma e não finitos do estado final; passos dos checkpoints |
+| `output` | `dtype` do estado gravado, min, max, média, soma, não finitos e, em FP8, `saturated_count` do estado final (decodificado); passos dos checkpoints |
 | `cpu_check` | (opcional) comparação com a referência CPU |
 
 ### Janelas de tempo (`timing`, DEC-007)
@@ -25,7 +25,7 @@ Gerado pelo próprio programa (`src/hotspot3d/hotspot3d_main.cu`). Seções:
 |---|---|---|
 | `time_total_s` | `steady_clock` (host) | alocação → H2D → laço de kernels → D2H → liberação. **Exclui** criação de contexto, aquecimento, preparação da entrada e gravação de saídas |
 | `alloc_s`, `free_s` | host | partes de `time_total_s` |
-| `h2d_s`, `d2h_s` | `cudaEvent` | cópias com memória paginável (como no original); bytes em `h2d_bytes`/`d2h_bytes` |
+| `h2d_s`, `d2h_s` | `cudaEvent` | cópias com memória fixada (padrão) ou paginável, como no original (`config.host_memory`, DEC-023); bytes em `h2d_bytes`/`d2h_bytes` |
 | `kernel_region_s` | `cudaEvent` | do primeiro ao último lançamento dos `steps` kernels (tempo decorrido na GPU) |
 | `kernel_region_host_s` | host | laço de lançamentos + sincronização (comparável ao “Time” do original) |
 | `kernel_sum_s`, `per_step_s` | `cudaEvent` por passo | só com `--per-step-events`, que acrescenta eventos ao laço |
@@ -33,6 +33,28 @@ Gerado pelo próprio programa (`src/hotspot3d/hotspot3d_main.cu`). Seções:
 | `warmup_load_s`, `warmup_load_launches` | host | aquecimento por tempo (`config.warmup_ms`, DEC-020): o próprio kernel em buffers descartáveis do tamanho do problema, antes de `time_total_s` |
 
 A soma das partes **não** é igual a `time_total_s` por construção (há sincronizações e chamadas de API entre elas).
+
+## `final_state.json` (descritor `stencil_state/1`, ao lado de cada `final_state.bin` e checkpoint)
+`dtype` (`f64`, `f32`, `f16`, `bf16`, `e4m3`, `e5m2`), `endianness`, `layout` (C-order [z][y][x], x mais rápido),
+`nx`, `ny`, `nz` (no Fletcher, a malha completa sx, sy, sz), `step`, `run_id`; em FP8, `scale`, `offset` e
+`encoding` (valor = armazenado / scale + offset). O runner lê o formato e a codificação daqui para a acurácia.
+
+## `result.json` do Fletcher (esquema `fletcher_result/1`, modo instrumentado; DEC-019)
+Mesmas seções e nomes do HotSpot3D quando o significado é o mesmo. Diferenças:
+- `config`: política (`precision`) e tipos `precision_storage` (campos de onda), `precision_tile` (ladrilho na
+  memória compartilhada), `precision_compute` (= `precision_accumulation`) e `precision_model` (coeficientes por
+  ponto); `nx/ny/nz` (domínio), `absorb`, `bord`, `sx/sy/sz` (malha completa), `updated_points_per_step` e
+  `cell_updates` = (sx − 2·bord)(sy − 2·bord)(sz − 2·bord) × passos (DEC-025), `dx/dy/dz`, `dt`, `tmax`,
+  `source_index`, `medium` (vp, ε, δ, θ, φ), `block`, `write_data`.
+- `timing`: `model_build_s` (construção do modelo no host, fora do total), `alloc_s`, `h2d_s` (eventos),
+  `kernel_region_s` (eventos em torno do laço de tempo do original: inserção da fonte e propagação, 2 lançamentos
+  por passo, com as sincronizações do original), `kernel_region_host_s`, `propagate_host_sum_s` (soma do tempo de
+  host de cada `propagate()`, análogo ao `t_propagate` do original), `d2h_s` (estado final p), `free_s`,
+  `time_total_s` = alocação + H2D + região (host) + D2H + liberação (o aquecimento precisa do modelo alocado, por
+  isso as janelas são somadas), `warmup_load_s`, `kernel_launches`.
+- `build`: registradores e memória local (spill) do kernel de propagação; `fmad` = padrão do nvcc.
+- `output`: estatísticas de p (decodificado) e `receivers_file`.
+- `receivers.csv` (só `--mode validate` com `--receivers`): `step`, `t_s` e p em cada ponto pedido, a cada passo.
 
 ## `nvml_samples.csv`
 Uma linha por amostra da thread NVML (padrão a cada 20 ms): `t_s` (desde o início do processo), `cost_s`
@@ -42,11 +64,15 @@ clocks SM/memória, potência, `clock_event_reasons` (bitmask NVML). Utilizaçã
 algum kernel ativo no período interno do driver, **não** ocupação de SM.
 
 ## `accuracy.json` (`stencil_compare/1`, DEC-010)
-Candidato × referência FP64 do mesmo workload. `relative_l2_error = ‖c−r‖₂/‖r‖₂` (somas compensadas em
-double; `null` se ‖r‖₂ = 0), `max_abs_error` e sua posição `(x,y,z)`, `rmse`, `mean_abs_error`. ULP no formato
-do candidato, com a referência arredondada para esse formato (round-to-nearest-even): `ulp_max`, `ulp_mean`,
-`ulp_p50/p95/p99` (exatos até 4095 ulp; acima, limite inferior do balde log2 e `ulp_percentiles_exact=false`),
-histograma. Não finitos contados à parte e excluídos das normas.
+Candidato × referência FP64 do mesmo workload, em valores decodificados (formato, escala e deslocamento de cada
+lado vêm do descritor do estado). `relative_l2_error = ‖c−r‖₂/‖r‖₂` (somas compensadas em double; `null` se
+‖r‖₂ = 0), `max_abs_error` e sua posição `(x,y,z)`, `rmse`, `mean_abs_error`, `reference_max_abs`,
+`max_abs_error_rel_reference_max` (erro máximo / maior |referência|) e `max_abs_error_rel_running_plane_max` (o
+critério de `compare_fp.py` do Fletcher: erro relativo ao maior |referência| acumulado por plano z; DEC-024). ULP no
+formato de armazenamento do candidato, com a referência codificada como ele (arredondamento ao par; mesma escala,
+deslocamento e saturação): `ulp_max`, `ulp_mean`, `ulp_p50/p95/p99` (exatos até 4095 ulp; acima, limite inferior
+do balde log2 e `ulp_percentiles_exact=false`), `ulp_zero_count`, histograma. Não finitos contados à parte e
+excluídos das normas.
 
 ## `runs.csv` (uma linha por tentativa)
 - Colunas do desenho (`run_order`, `design_row`, `application`, `precision`, `workload_id`, `replicate`, `seed`).
@@ -55,7 +81,14 @@ histograma. Não finitos contados à parte e excluídos das normas.
   `start_temp_c` e `temp_wait_s` (temperatura da GPU antes da execução e espera opcional, DEC-021),
   `cpu_affinity` (CPUs em que o processo foi fixado).
 - Resultado achatado de `result.json`: colunas sem prefixo (config e timing), `mem_*`, `nvml_*`, `gpu_*`,
-  `build_*`, `output_*`; acurácia `acc_*`; hashes `final_state_sha256`, `reference_sha256`.
+  `build_*`, `output_*`; acurácia `acc_*` (`acc_error` quando não pôde ser calculada); hashes
+  `final_state_sha256`, `reference_sha256`; `sm_clock_as_expected` (clock SM da região igual a
+  `controls.expect_sm_clock_mhz`; vazio sem trava; DEC-021).
+
+**`campaign.json`:** desenho, plataforma, `binary_sha256` (por aplicação:estratégia), `workloads_sha256` (por
+catálogo), `git` (commit, alterações não registradas) e `build_git` (commit e estado do build), `environment`
+(SHA-256 de `flake.nix`/`flake.lock`, revisão do nixpkgs, `IN_NIX_SHELL`, `STENCIL_ENV_TAG`, `STENCIL_IMAGE`,
+contêiner; DEC-026), dispositivo, afinidade, ambiente fixo e `sessions` (com controles e estado da árvore).
 
 **Binários (DEC-015):** estados finais, referências e checkpoints (`*.bin`) não são versionados e, com a
 configuração padrão (`keep_state_max_bytes = 0`), nem são mantidos após a coleta: a acurácia é calculada antes
@@ -86,6 +119,14 @@ Aquecimento no início de **cada sessão** (fora do desenho), com a configuraç�
 `result.json`, `accuracy_<passo>.json`), `accuracy_evolution.csv` (uma linha por precisão × passo sincronizado,
 com as métricas de `stencil_compare`) e `checkpoints.sha256` (os checkpoints binários são apagados após a
 comparação). Execução única por precisão: os estados são determinísticos.
+
+## Limites de erro (`experiments/runner/error_limits.py`, DEC-024)
+`data/raw/error_limits_<host>_<UTC>Z/`: `campaign.json` (workloads, esquemas: ordem temporal teórica, escala de
+amplitude por divisão de dt, tolerância da aplicação e a métrica a que se aplica), inventário, `<workload>/dt_div{1,2,4}/`
+(execuções FP64 em modo validate) e `comparison_<k>_<k+1>.json`, `states.sha256` e `error_limits.csv`: uma linha por
+par de níveis consecutivos (`level_coarse`, `dt_coarse`, `steps_coarse`, `dt_fine`, `steps_fine`,
+`reference_scale`) com as métricas de `stencil_compare` (candidato: nível mais grosso; referência: o mais fino,
+dividido pela escala). Ordem observada e extrapolação de Richardson: Fase 2 (`analysis/precision_tradeoff.Rmd`).
 
 ## Diagnóstico de interferência (`experiments/runner/interference_check.py`)
 `data/raw/interference_<host>_<UTC>Z/`: `campaign.json`, inventário e `controls_{start,end}.json` (inclui

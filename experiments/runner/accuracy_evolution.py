@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Evolução temporal do erro (métrica 12 da Etapa 1; docs/05 §4.5) — Fase 1.
 
-Para um workload, executa a referência FP64 e cada precisão candidata no modo validate com checkpoints a
-cada K passos, compara cada par de checkpoints sincronizados (mesmo passo) com stencil_compare e grava
+Para um workload do HotSpot3D (o Fletcher não grava checkpoints), executa a referência FP64 e cada estratégia
+candidata no modo validate com checkpoints a cada K passos, compara cada par de checkpoints sincronizados
+(mesmo passo; formato, escala e deslocamento lidos do descritor de cada checkpoint) com stencil_compare e grava
 data/raw/<campanha>/accuracy_evolution.csv. Os resultados numéricos são determinísticos (estados idênticos
 bit a bit entre execuções; tests/correctness/test_hotspot3d_modes.py), por isso uma execução por precisão
 basta — replicação é necessária para tempos, não para estes erros.
@@ -19,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
 
 METRICS = ["relative_l2_error", "diff_l2_norm", "reference_l2_norm", "max_abs_error", "rmse", "mean_abs_error",
-           "ulp_max", "ulp_mean", "ulp_p50", "ulp_p95", "ulp_p99", "ulp_percentiles_exact", "ulp_zero_count",
+           "reference_max_abs", "max_abs_error_rel_reference_max", "ulp_max", "ulp_mean", "ulp_p50", "ulp_p95", "ulp_p99", "ulp_percentiles_exact", "ulp_zero_count",
            "nonfinite_candidate", "nonfinite_reference", "bitwise_equal"]
 
 
@@ -40,15 +41,15 @@ def main():
     if args.steps is not None:
         w["steps"] = str(args.steps)
     precisions = [p for p in args.precisions.split(",") if p]
-    if any(p not in C.PRECISIONS for p in precisions):
-        raise SystemExit(f"precisões suportadas: {C.PRECISIONS}")
+    if w["application"] != "hotspot3d" or any(p not in C.PRECISIONS["hotspot3d"] for p in precisions):
+        raise SystemExit(f"workload do HotSpot3D e estratégias em {C.PRECISIONS['hotspot3d']}")
     build = os.path.abspath(args.build_dir)
-    exe = os.path.join(build, "hotspot3d")
+    exe = C.executable(build, "hotspot3d", C.REFERENCE)
     cells = int(w["nx"]) * int(w["ny"]) * int(w["nz"])
     steps = int(w["steps"])
     n_ck = steps // args.checkpoint_every + 1 + (steps % args.checkpoint_every != 0)
-    # Pico de disco: todos os checkpoints da referência e de uma precisão candidata coexistem.
-    need = cells * n_ck * (8 + 4) + cells * 8
+    # Pico de disco: todos os checkpoints da referência e de uma estratégia candidata coexistem.
+    need = cells * n_ck * (8 + max(C.STATE_BYTES.get(p, 2) for p in precisions)) + cells * 8
     host = socket.gethostname()
     camp_id = args.campaign_id or f"accuracy_{args.workload_id}_{host}_{C.utcnow().replace(':', '').replace('-', '')[:15]}Z"
     camp = os.path.join(os.path.abspath(args.output_root), camp_id)
@@ -65,7 +66,8 @@ def main():
     C.write_json(os.path.join(camp, "campaign.json"), {
         "campaign_id": camp_id, "kind": "accuracy_evolution", "hostname": host, "created_utc": C.utcnow(),
         "workload": w, "precisions": precisions, "reference": "fp64", "checkpoint_every": args.checkpoint_every,
-        "binary_sha256": C.sha256(exe), "git": C.git_state(), "device_index": args.device,
+        "binary_sha256": C.sha256(exe), "git": C.git_state(), "build_git": C.build_git_info(build),
+        "environment": C.environment_identity(), "device_index": args.device,
         "device_uuid": C.device_uuid(args.device), "fixed_env": C.BASE_ENV, "argv": sys.argv})
     C.collect_environment(os.path.join(camp, "environment"), build)
     env = C.run_env()
@@ -93,7 +95,7 @@ def main():
                 name = f"step_{s:08d}.bin"
                 cand = os.path.join(cand_dir, "checkpoints", name)
                 ref = os.path.join(ref_dir, "checkpoints", name)
-                m = C.compare_states(build, ref, "f64", cand, C.DTYPE[p], os.path.join(cand_dir, f"accuracy_{s:08d}.json"))
+                m = C.compare_states(build, ref, cand, os.path.join(cand_dir, f"accuracy_{s:08d}.json"))
                 wr.writerow([args.workload_id, p, s, *[m.get(k, "") for k in METRICS]])
                 hashes.write(f"{C.sha256(cand)}  {p}/checkpoints/{name}\n")
                 os.remove(cand)

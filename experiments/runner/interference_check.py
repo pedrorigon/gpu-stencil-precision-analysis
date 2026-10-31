@@ -46,8 +46,8 @@ def main():
     w = dict({x["workload_id"]: x for x in C.read_csv(args.workloads)}[args.workload_id])
     w["steps"] = str(args.steps)
     precisions = [p for p in args.precisions.split(",") if p]
-    if any(p not in C.PRECISIONS for p in precisions):
-        raise SystemExit(f"precisões suportadas: {C.PRECISIONS}")
+    if any(p not in C.PRECISIONS["hotspot3d"] for p in precisions):
+        raise SystemExit(f"estratégias do HotSpot3D: {C.PRECISIONS['hotspot3d']}")
     nvml_levels = [int(x) for x in args.nvml_intervals_ms.split(",") if x]
     warmup_levels = [int(x) for x in args.warmup_ms_levels.split(",") if x]
     spec = args.cpu_affinity if args.cpu_affinity in ("auto", "none") else [int(c) for c in args.cpu_affinity.split(",")]
@@ -64,7 +64,9 @@ def main():
         "campaign_id": camp_id, "kind": "interference_check", "hostname": host, "created_utc": C.utcnow(),
         "workload": w, "precisions": precisions, "nvml_intervals_ms": nvml_levels, "warmup_ms_levels": warmup_levels,
         "cpu_affinity": cpus, "repetitions": args.repetitions,
-        "sleep_s": args.sleep_s, "binary_sha256": C.sha256(exe), "git": C.git_state(), "device_index": args.device,
+        "sleep_s": args.sleep_s, "binary_sha256": C.sha256(exe), "git": C.git_state(),
+        "build_git": C.build_git_info(os.path.abspath(args.build_dir)), "environment": C.environment_identity(),
+        "device_index": args.device,
         "device_uuid": uuid, "fixed_env": C.BASE_ENV, "argv": sys.argv})
     C.collect_environment(os.path.join(camp, "environment", "start"), args.build_dir)
     C.write_json(os.path.join(camp, "environment", "controls_start.json"), C.controls_status(args.device))

@@ -3,9 +3,10 @@
 
 Lê um desenho experimental (CSV gerado em R, experiments/design/) e executa cada linha NA ORDEM
 `run_order`, em processos independentes, no nó onde for invocado (máquina local ou nó alocado pelo
-Slurm). Para cada campanha cria data/raw/<campaign_id>/ (nunca sobrescreve):
+Slurm). Aplicações: hotspot3d e fletcher (common.PRECISIONS), com as mesmas opções nomeadas de
+instrumentação e o mesmo result.json. Para cada campanha cria data/raw/<campaign_id>/ (nunca sobrescreve):
 
-  inputs/            cópias do desenho (+ .meta.json), do catálogo de workloads e da configuração de plataforma
+  inputs/            cópias do desenho (+ .meta.json), dos catálogos de workloads e da configuração de plataforma
   environment/       inventário do ambiente no início e no fim de cada sessão (environment/collect_env.sh)
   references/<w>/    referência FP64 de cada workload (modo validate, não medida) para a acurácia
   warmup/s<sessão>_<k>/  aquecimento no início de cada sessão (fora do desenho; registrado em warmup.csv)
@@ -15,6 +16,9 @@ Slurm). Para cada campanha cria data/raw/<campaign_id>/ (nunca sobrescreve):
 
 Tentativas: se outro processo de computação usar a GPU antes, durante ou logo após uma execução, a
 tentativa é marcada como contaminada, preservada, e a linha é reexecutada (até max_attempts).
+Rastreabilidade (DEC-026): com "require_clean_git" na plataforma, a campanha só começa com a árvore limpa e o
+build feito a partir do commit atual; a identidade do ambiente (flake.lock, shell Nix, contêiner) vai para
+campaign.json em qualquer caso.
 Métricas derivadas (speedup, throughput) são calculadas na Fase 2 (analysis/), a partir dos brutos.
 """
 import argparse
@@ -28,7 +32,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
 
-RUNNER_VERSION = "2"  # 2: aquecimento por tempo (DEC-020), afinidade de CPU, controles (DEC-021)
+# 2: aquecimento por tempo (DEC-020), afinidade de CPU, controles (DEC-021)
+# 3: Fletcher e estratégias de 8/16 bits (DEC-004, DEC-019), acurácia pelo descritor do estado, árvore limpa
+#    e identidade do ambiente (DEC-026)
+RUNNER_VERSION = "3"
 FINAL_STATE = "final_state.bin"
 DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workload_id", "replicate")
 
@@ -36,14 +43,16 @@ DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workl
 RESULT_COLUMNS = [
     ("config", "nx"), ("config", "ny"), ("config", "nz"), ("config", "steps"), ("config", "cells"),
     ("config", "cell_updates"), ("config", "input"), ("config", "precision_storage"),
-    ("config", "precision_compute"), ("config", "precision_accumulation"), ("config", "fp64_kind"),
-    ("config", "warmup_ms"),
+    ("config", "precision_compute"), ("config", "precision_accumulation"), ("config", "precision_tile"),
+    ("config", "precision_model"), ("config", "storage_scaled"), ("config", "fp64_kind"),
+    ("config", "host_memory"), ("config", "dt_scale"), ("config", "absorb"), ("config", "sx"), ("config", "sy"),
+    ("config", "sz"), ("config", "updated_points_per_step"), ("config", "warmup_ms"),
     ("timing", "time_total_s"), ("timing", "alloc_s"), ("timing", "h2d_s"), ("timing", "kernel_region_s"),
     ("timing", "kernel_region_host_s"), ("timing", "kernel_sum_s"), ("timing", "d2h_s"), ("timing", "free_s"),
     ("timing", "context_init_s"), ("timing", "warmup_s"), ("timing", "warmup_load_s"),
-    ("timing", "warmup_load_launches"), ("timing", "input_prep_s"),
-    ("timing", "h2d_bytes"), ("timing", "d2h_bytes"),
-    ("memory", "app_device_bytes"), ("memory", "cuda_free_before_alloc_bytes"),
+    ("timing", "warmup_load_launches"), ("timing", "input_prep_s"), ("timing", "model_build_s"),
+    ("timing", "propagate_host_sum_s"), ("timing", "h2d_bytes"), ("timing", "d2h_bytes"),
+    ("memory", "app_device_bytes"), ("memory", "storage_bytes_per_cell"), ("memory", "cuda_free_before_alloc_bytes"),
     ("memory", "cuda_free_after_alloc_bytes"), ("memory", "cuda_total_bytes"),
     ("nvml", "available"), ("nvml", "n_samples_in_region"), ("nvml", "mem_used_first_sample_bytes"),
     ("nvml", "mem_used_peak_bytes"), ("nvml", "proc_mem_peak_bytes"), ("nvml", "compute_procs_max_in_region"),
@@ -52,13 +61,16 @@ RESULT_COLUMNS = [
     ("nvml", "clock_event_reasons_union"), ("nvml", "sample_cost_mean_s"),
     ("device", "name"), ("device", "uuid"), ("device", "compute_capability"), ("device", "cuda_driver_version"),
     ("device", "cuda_runtime_version"), ("build", "git_commit"), ("build", "git_dirty"), ("build", "fmad"),
-    ("build", "cuda_compiler"), ("build", "kernel_num_regs"),
-    ("output", "min"), ("output", "max"), ("output", "mean"), ("output", "nonfinite_count"),
+    ("build", "cuda_compiler"), ("build", "kernel_num_regs"), ("build", "kernel_local_bytes"),
+    ("output", "dtype"), ("output", "min"), ("output", "max"), ("output", "mean"), ("output", "nonfinite_count"),
+    ("output", "saturated_count"),
 ]
 SECTION_PREFIX = {"config": "", "timing": "", "memory": "mem_", "nvml": "nvml_", "device": "gpu_",
                   "build": "build_", "output": "output_"}
-ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "ulp_max", "ulp_mean", "ulp_p50", "ulp_p95",
-                    "ulp_p99", "ulp_percentiles_exact", "bitwise_equal", "nonfinite_candidate"]
+ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "mean_abs_error", "reference_max_abs",
+                    "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max", "ulp_max", "ulp_mean",
+                    "ulp_p50", "ulp_p95", "ulp_p99", "ulp_percentiles_exact", "ulp_zero_count", "bitwise_equal",
+                    "nonfinite_candidate", "error"]
 
 
 def log(msg):
@@ -81,10 +93,10 @@ def validate_design(design, workloads):
         w = workloads.get(r["workload_id"])
         if w is None:
             raise SystemExit(f"workload desconhecido: {r['workload_id']}")
-        if r["precision"] not in C.PRECISIONS:
-            raise SystemExit(f"precisão não implementada: {r['precision']}")
-        if w["application"] != r["application"] or r["application"] != "hotspot3d":
-            raise SystemExit(f"aplicação não suportada ou incompatível na linha {r['run_order']}")
+        if w["application"] != r["application"]:
+            raise SystemExit(f"aplicação do desenho difere da do workload na linha {r['run_order']}")
+        if r["precision"] not in C.PRECISIONS[r["application"]]:
+            raise SystemExit(f"estratégia não implementada em {r['application']}: {r['precision']}")
 
 
 def keep_or_drop_state(run_dir, keep_max_bytes):
@@ -104,7 +116,8 @@ def keep_or_drop_state(run_dir, keep_max_bytes):
 class Campaign:
     def __init__(self, args):
         self.design = C.read_csv(args.design)
-        self.workloads = {w["workload_id"]: w for w in C.read_csv(args.workloads)}
+        self.catalogs = args.workloads or C.workload_catalogs()
+        self.workloads = C.load_workloads(self.catalogs)
         validate_design(self.design, self.workloads)
         self.design.sort(key=lambda r: int(r["run_order"]))
         self.selection = {}
@@ -116,9 +129,14 @@ class Campaign:
         self.rows = [r for r in self.design if all(r.get(k) == v for k, v in self.selection.items())]
         self.plat = C.load_json(args.platform)
         self.build = os.path.abspath(args.build_dir)
-        self.exe = os.path.join(self.build, "hotspot3d")
-        if not os.access(self.exe, os.X_OK):
-            raise SystemExit(f"binário não encontrado: {self.exe} (execute environment/build.sh)")
+        # Binários usados: os das linhas selecionadas e o da referência FP64 de cada aplicação.
+        pairs = {(r["application"], r["precision"]) for r in self.rows}
+        pairs |= {(app, C.REFERENCE) for app, _ in pairs}
+        self.exes = {f"{app}:{prec}": C.executable(self.build, app, prec) for app, prec in sorted(pairs)}
+        missing = [e for e in self.exes.values() if not os.access(e, os.X_OK)]
+        if missing:
+            raise SystemExit(f"binários não encontrados: {missing} (execute environment/build.sh)")
+        self.host_memory = self.plat.get("host_memory")
         self.args = args
         self.host = socket.gethostname()
         stamp = C.utcnow().replace(":", "").replace("-", "")[:15]
@@ -136,13 +154,9 @@ class Campaign:
         self.meta_path = os.path.join(self.dir, "campaign.json")
         self.runs_csv = os.path.join(self.dir, "runs.csv")
 
-    def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True):
-        nvml_ms = str(self.plat.get("nvml_interval_ms", 20)) if nvml else "0"
-        cmd = [self.exe, "--precision", precision, *C.workload_args(self.workloads[wid]), "--output-dir", outdir,
-               "--run-id", run_id, "--device", self.device, "--mode", mode, "--nvml-interval-ms", nvml_ms]
-        if mode == "benchmark" and self.warmup_ms > 0:  # DEC-020: região medida no regime de carga sustentada
-            cmd += ["--warmup-ms", str(self.warmup_ms)]
-        return cmd
+    def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True, extra=()):
+        return C.command(self.build, self.workloads[wid], precision, outdir, run_id, self.device, mode,
+                         self.plat.get("nvml_interval_ms", 20) if nvml else 0, self.warmup_ms, self.host_memory, extra)
 
     def controls(self):
         """Estado dos controles de hardware e diferenças em relação ao esperado pela plataforma (DEC-021)."""
@@ -157,9 +171,26 @@ class Campaign:
         for m in mismatches:
             log(f"  controle fora do esperado ({when}): {m['key']} = {m['actual']!r}, esperado {m['expected']!r}")
 
+    def check_git(self):
+        """Árvore e build no commit atual, sem alterações (DEC-026). Devolve (estado da árvore, do build)."""
+        tree, built = C.git_state(), C.build_git_info(self.build)
+        if self.plat.get("require_clean_git"):
+            problems = []
+            if tree["dirty"] is not False:
+                problems.append(f"árvore com {tree['n_changes']} alterações não registradas: " + "; ".join(tree["changes"][:5]))
+            if not built:
+                problems.append("build sem generated/git_info.hpp (refaça environment/build.sh)")
+            elif built["dirty"] or built["commit"] != tree["commit"]:
+                problems.append(f"build {'com alterações não registradas' if built['dirty'] else 'de outro commit'} "
+                                f"({built['commit']}; atual {tree['commit']}): refaça environment/build.sh com a árvore limpa")
+            if problems:
+                raise SystemExit("require_clean_git (nada foi criado): " + " | ".join(problems))
+        return tree, built
+
     def prepare(self):
         if os.path.exists(self.dir) and not self.args.resume:
             raise SystemExit(f"campanha já existe (use --resume ou outro --campaign-id): {self.dir}")
+        tree, built = self.check_git()
         status, mismatches = self.controls()
         if mismatches and (self.plat.get("controls") or {}).get("policy") == "require":
             raise SystemExit("controles de hardware fora do esperado e política 'require' (nada foi criado): "
@@ -167,34 +198,55 @@ class Campaign:
                              + ". Aplique com sudo environment/hpc_controls.sh apply (environment/README.md).")
         inputs = os.path.join(self.dir, "inputs")
         sidecar = os.path.splitext(self.args.design)[0] + ".meta.json"
-        sources = [s for s in (self.args.design, sidecar, self.args.workloads, self.args.platform) if os.path.exists(s)]
+        sources = [s for s in (self.args.design, sidecar, *self.catalogs, self.args.platform) if os.path.exists(s)]
+        names = [self.input_name(src) for src in sources]
+        if len(set(names)) != len(names):
+            raise SystemExit(f"entradas com o mesmo nome: {names}")
         if os.path.exists(self.meta_path):
             # Retomada: as entradas têm de ser as mesmas da sessão original (nada em inputs/ é sobrescrito).
             for src in sources:
-                copy = os.path.join(inputs, os.path.basename(src))
+                copy = os.path.join(inputs, self.input_name(src))
                 if not os.path.exists(copy) or C.sha256(copy) != C.sha256(src):
                     raise SystemExit(f"--resume com entrada diferente da original: {src} (compare com {copy})")
         else:
             os.makedirs(inputs, exist_ok=True)
             for src in sources:
-                shutil.copy2(src, os.path.join(inputs, os.path.basename(src)))
+                shutil.copy2(src, os.path.join(inputs, self.input_name(src)))
         self.uuid = C.device_uuid(self.device)
+        binaries = {k: C.sha256(e) for k, e in self.exes.items()}
         meta = C.load_json(self.meta_path) if os.path.exists(self.meta_path) else {
             "campaign_id": self.id, "runner_version": RUNNER_VERSION, "hostname": self.host,
             "created_utc": C.utcnow(), "design_file": os.path.relpath(self.args.design, C.ROOT),
-            "design_sha256": C.sha256(self.args.design), "workloads_sha256": C.sha256(self.args.workloads),
-            "platform_config": self.plat, "build_dir": self.build, "binary_sha256": C.sha256(self.exe),
-            "git": C.git_state(), "device_index": self.device, "device_uuid": self.uuid,
+            "design_sha256": C.sha256(self.args.design),
+            "workloads_sha256": {self.input_name(c): C.sha256(c) for c in self.catalogs},
+            "platform_config": self.plat, "build_dir": self.build, "binary_sha256": binaries,
+            "git": tree, "build_git": built, "environment": C.environment_identity(),
+            "device_index": self.device, "device_uuid": self.uuid,
             "selection": self.selection, "fixed_env": C.BASE_ENV, "argv": sys.argv, "cpu_affinity": self.cpus,
             "sessions": []}
+        if meta["runner_version"] != RUNNER_VERSION:
+            raise SystemExit(f"--resume de campanha criada pelo runner {meta['runner_version']} (atual {RUNNER_VERSION})")
+        # Uma retomada tem de usar os mesmos binários (o mesmo build) da sessão original.
+        changed = {k: v for k, v in binaries.items() if meta["binary_sha256"].get(k, v) != v}
+        if changed:
+            raise SystemExit(f"--resume com binários diferentes dos da sessão original: {sorted(changed)}")
+        meta["binary_sha256"] = {**binaries, **meta["binary_sha256"]}
         meta["sessions"].append({"start_utc": C.utcnow(), "resume": self.args.resume, "selection": self.selection,
-                                 "argv": sys.argv})
+                                 "argv": sys.argv, "git": tree, "environment": C.environment_identity()})
         C.write_json(self.meta_path, meta)
         self.session = len(meta["sessions"])
         log(f"campanha {self.id}: {len(self.rows)} linhas do desenho em {self.host}, GPU {self.uuid}, "
             f"CPUs {self.cpus}, aquecimento {self.warmup_ms:.0f} ms")
         C.collect_environment(os.path.join(self.dir, "environment", f"start_{self.session}"), self.build)
         self.record_controls("start", status, mismatches)
+
+    @staticmethod
+    def input_name(src):
+        """Nome da cópia em inputs/: catálogos de workloads levam o nome da aplicação (workloads/<app>/)."""
+        base = os.path.basename(src)
+        if base == "workloads.csv":
+            return f"workloads_{os.path.basename(os.path.dirname(os.path.abspath(src)))}.csv"
+        return base
 
     def make_references(self):
         """Referência FP64 por workload (modo validate, sem NVML): base para as métricas de acurácia.
@@ -209,7 +261,7 @@ class Campaign:
                 continue
             rdir = f"{base}_s{self.session}" if os.path.exists(base) else base
             log(f"referência FP64: {wid} -> {os.path.relpath(rdir, self.dir)}")
-            rec = C.run_process(self.command(wid, "fp64", rdir, f"{self.id}-ref-{wid}", "validate", nvml=False),
+            rec = C.run_process(self.command(wid, C.REFERENCE, rdir, f"{self.id}-ref-{wid}", "validate", nvml=False),
                                 rdir, self.timeout, self.env, self.cpus)
             ref_state = os.path.join(rdir, FINAL_STATE)
             if rec["exit_code"] != 0 or not os.path.exists(ref_state):
@@ -239,8 +291,8 @@ class Campaign:
                              "runner_wall_s"])
             for k in range(1, int(self.plat.get("warmup_runs", 0)) + 1):
                 wdir = os.path.join(self.dir, "warmup", f"s{self.session}_{k}")
-                cmd = (self.command(r0["workload_id"], r0["precision"], wdir, f"{self.id}-warmup-s{self.session}-{k}")
-                       + ["--no-save-final"])
+                cmd = self.command(r0["workload_id"], r0["precision"], wdir, f"{self.id}-warmup-s{self.session}-{k}",
+                                   extra=["--no-save-final"])
                 rec = C.run_process(cmd, wdir, self.timeout, self.env, self.cpus)
                 wr.writerow([self.session, k, r0["workload_id"], r0["precision"], rec["exit_code"], rec["start_utc"],
                              rec["end_utc"], f"{rec['runner_wall_s']:.6f}"])
@@ -275,9 +327,14 @@ class Campaign:
         ref = self.refs.get(r["workload_id"])
         acc = {}
         if status == "ok" and ref and os.path.exists(os.path.join(rdir, FINAL_STATE)):
-            acc = C.compare_states(self.build, ref, "f64", os.path.join(rdir, FINAL_STATE), C.DTYPE[r["precision"]],
-                                   os.path.join(rdir, "accuracy.json"))
+            acc = C.compare_states(self.build, ref, os.path.join(rdir, FINAL_STATE), os.path.join(rdir, "accuracy.json"))
         digest, kept = keep_or_drop_state(rdir, self.keep_max)
+        # Trava de clock (DEC-021): o driver descarta em silêncio pares não aceitos; confere-se o clock SM observado.
+        expect_clock = (self.plat.get("controls") or {}).get("expect_sm_clock_mhz")
+        nv = res.get("nvml") or {}
+        clock_ok = "" if expect_clock is None else nv.get("sm_clock_min_mhz") == expect_clock == nv.get("sm_clock_max_mhz")
+        if clock_ok is False:
+            log(f"  clock SM na região {nv.get('sm_clock_min_mhz')}-{nv.get('sm_clock_max_mhz')} MHz, esperado {expect_clock}")
         row = dict(r)
         row.update({
             "attempt": attempt, "run_id": run_id, "campaign_id": self.id, "hostname": self.host,
@@ -290,11 +347,13 @@ class Campaign:
             "concurrency_wait_s": f"{waited:.1f}", "start_temp_c": "" if start_temp is None else start_temp,
             "temp_wait_s": f"{temp_wait:.1f}", "cpu_affinity": ",".join(map(str, self.cpus or [])),
             "run_dir": os.path.relpath(rdir, self.dir),
-            "final_state_sha256": digest, "final_state_kept": kept,
+            "final_state_sha256": digest, "final_state_kept": kept, "sm_clock_as_expected": clock_ok,
             "reference_sha256": C.sha256(ref) if ref else "",
         })
         row.update(flatten_result(res))
         row.update({"acc_" + k: acc.get(k, "") for k in ACCURACY_COLUMNS})
+        if acc.get("error"):
+            log(f"  acurácia indisponível: {acc['error']}")
         log(f"#{r['run_order']} tentativa {attempt} {r['precision']} {r['workload_id']} rep {r['replicate']}: "
             f"{status}{' CONTAMINADA' if contaminated else ''} "
             f"total={res.get('timing', {}).get('time_total_s', 'NA')} s, L2rel={acc.get('relative_l2_error', 'NA')}")
@@ -354,7 +413,8 @@ class Campaign:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--design", required=True, help="CSV do desenho experimental (gerado em R)")
-    ap.add_argument("--workloads", default=os.path.join(C.ROOT, "workloads", "hotspot3d", "workloads.csv"))
+    ap.add_argument("--workloads", action="append",
+                    help="catálogo de workloads (repetível); padrão: workloads/<aplicação>/workloads.csv de todas")
     ap.add_argument("--platform", default=os.path.join(C.ROOT, "experiments", "platforms", "default.json"))
     ap.add_argument("--build-dir", required=True, help="diretório de build (saída de environment/build.sh)")
     ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
