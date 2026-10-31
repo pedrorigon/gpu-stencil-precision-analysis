@@ -150,7 +150,7 @@ Dado de saída → hash → métricas → figura/tabela → discussão; cada eta
 **[ETAPA 1]:** 20 execuções independentes, outliers IQR/Tukey e IC95% t Student por configuração. **[AULA 7]:** replicação, aleatorização, independência, interações e pseudorreplicação.
 
 **[PROPOSTA] Procedimento**:
-1. Rodar piloto com semente e ordem aleatorizada; investigar variabilidade temporal, aquecimento e deriva de clocks.
+1. Rodar piloto com semente e ordem aleatorizada; investigar variabilidade temporal, aquecimento e deriva de clocks (executado em 31/10: ver docs/06, DEC-020 e DEC-021).
 2. Distinguir replicação independente de amostras coletadas dentro da mesma execução.
 3. Conservar dados brutos; detector IQR = `Q1 − 1,5 × IQR`, `Q3 + 1,5 × IQR`; *flag*, não apagamento.
 4. Aplicar IC t para média se inferência e pressupostos permitirem. IC t simples: `x̄ ± t_(1−α/2,n−1) s/√n`, para observações independentes aproximadamente adequadas; não interpretar n fixo como garantia de validade.

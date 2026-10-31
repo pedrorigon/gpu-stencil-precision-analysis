@@ -30,7 +30,7 @@ Este repositório foi inicialmente preparado como **pacote documental**; não pr
 - Evitar modificações externas destrutivas e commits automáticos sem solicitação. Se alguma validação não puder ocorrer, documentar a limitação.
 
 ## Procedimento de conclusão
-Ao finalizar trabalho técnico, informar: (1) mudanças e arquivos; (2) testes realmente executados; (3) resultados verificados; (4) o que segue pendente; (5) decisões a registrar. Atualizar `docs/06-decisoes-e-pendencias.md` quando houver mudança real e `docs/07-registro-de-uso-ia.md` para contribuições materialmente relevantes.
+Ao finalizar trabalho técnico, informar: (1) mudanças e arquivos; (2) testes realmente executados; (3) resultados verificados; (4) o que segue pendente; (5) decisões a registrar. Atualizar `docs/06-decisoes-e-pendencias.md` quando houver mudança real.
 
 ## Mapas
 - Requisitos oficiais e notas: `docs/01-requisitos-e-avaliacao.md`

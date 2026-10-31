@@ -24,7 +24,7 @@
 
 **Tarefas:** confirmar objetivos, compromissos da Etapa 1, pesos, questões abertas e hierarquia de fontes; produzir documentação inicial.
 
-**Evidências/aceite:** `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/01`–`docs/07` coerentes; PDFs originais identificados. **A geração do ZIP não é evidência de experimentação.**
+**Evidências/aceite:** `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/01`–`docs/06` coerentes; PDFs originais identificados. **A geração do ZIP não é evidência de experimentação.**
 
 ### M1 — Auditoria dos códigos base e dos workloads
 **Objetivo:** estabelecer **baseline FP32 confiável** de HotSpot3D e Fletcher.
@@ -151,6 +151,10 @@ Se o gerador for implementado, registrar commit, semente e hash do CSV produzido
 **Não é suficiente:** ter apenas pastas com TODOs; demonstrar números fabricados/simulados como medidos; ter figura sem dado original; omitir falhas; afirmar speedup com saídas numericamente inválidas.
 
 ## 7. Estado de execução
+> **Estado atualizado (31/10/2026): ver [`06-decisoes-e-pendencias.md`](06-decisoes-e-pendencias.md) §1.1**, incluindo
+> o mapeamento entre esta numeração de marcos e a usada na solicitação de implementação (DEC-013). Os itens
+> abaixo descrevem o estado na criação do pacote documental e são mantidos como histórico.
+
 - `M0`: **documentação inicial produzida neste pacote**, ainda **pendente de aprovação humana**.
 - `M1`–`M6`: **não realizados por este pacote**. Não marcar concluídos sem comandos, logs e arquivos verificáveis.
 - Nenhuma GPU foi reservada, código compilado ou medição executada na preparação deste ZIP.

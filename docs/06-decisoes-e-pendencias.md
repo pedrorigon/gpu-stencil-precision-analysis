@@ -24,6 +24,26 @@
 | DoE executado | **NÃO REALIZADO** | Exemplo de código no plano é apenas ilustrativo |
 | Documento literário executável | **NÃO REALIZADO** | A produzir durante desenvolvimento técnico |
 
+## 1.1 Estado verificado em 31/10/2026 (sessão de implementação assistida por IA)
+Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 para o mapeamento com `docs/04`).
+
+| Item | Estado | Evidência |
+|---|---|---|
+| Ambiente local caracterizado | VERIFICADO | `environment/README.md` §1; inventário automático `environment/collect_env.sh` |
+| PCAD | DESCOBERTA NÃO INVASIVA FEITA; nós de computação não acessados | `environment/README.md` §2 |
+| HotSpot3D original (Rodinia 3.1 @ `366b283`) | INCORPORADO INTOCADO, COMPILADO E EXECUTADO NA RTX 3070 | `third_party/rodinia_3.1/`; CTest `third_party_pristine`, `test_rodinia_buffer_swap` |
+| DEC-003 (buffers) | **CONFIRMADO E CORRIGIDO**, com teste de regressão | ver DEC-003 |
+| HotSpot3D FP32/FP64 adaptado | IMPLEMENTADO E TESTADO (aprovação humana pendente) | `src/hotspot3d/`; suíte CTest (9 testes) aprovada nos dois toolchains, sistema (CUDA 12.6, GCC 11) e Nix (CUDA 12.9, GCC 14), com estados finais idênticos bit a bit entre eles |
+| Fletcher (`fletcher-default` @ `93dd120`) | INCORPORADO INTOCADO + CÓPIA EDITÁVEL, COMPILADO E TESTADO (só Fp32; sem instrumentação do projeto) | DEC-001, DEC-019; CTest `test_fletcher_fp32_pristine` (26/26), `test_fletcher_sanitizer` (8/8) |
+| Runner, desenho em R, coleta | IMPLEMENTADOS (runner v2: aquecimento por tempo, afinidade de CPU, controles registrados); retomada, tentativa interrompida e aquecimento por sessão testados em rascunho | `experiments/`; DEC-009, DEC-012, DEC-020, DEC-021 |
+| Piloto HotSpot3D (12 execuções) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas, integridade 9/9 | `data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/`; DEC-009 |
+| Piloto v2 (protocolo DEC-020/DEC-021, workloads longos) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas; speedup na região de kernels 2,17 e 2,18 | `data/raw/hotspot3d_pilot_v2_pedrorigon_20261031T054705Z/`; DEC-020 |
+| Evolução temporal do erro | EXECUTADA: workloads de 100 passos (a cada 1 e 10 passos) e longos (20.000 a cada 500; 2.000 a cada 100) | `data/raw/accuracy_*` |
+| Análise R Markdown | **EXECUTADA** para os dois pilotos; figuras no padrão de artigo (PDF com fontes embutidas e PNG, sem título, nomes descritivos) | `results/hotspot3d_pilot*/`; `analysis/theme_article.R` |
+| Diagnóstico de interferência e regime de clock | EXECUTADO (3 campanhas); protocolo da DEC-020 validado (razão início/regime 0,993–1,000 com aquecimento) | DEC-012, DEC-020; `data/raw/interference_*` |
+| Ambiente Nix (`flake.nix`, `flake.lock`) | IMPLEMENTADO E TESTADO localmente (build e 9/9 testes); não testado no PCAD | DEC-018 |
+| Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO; `status` e simulação testados; `apply`/`restore` exigem root e não foram executados | DEC-021 |
+
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
 | ID | Item apresentado | Status |
 |---|---|---|
@@ -46,25 +66,65 @@
 **Problema:** referências são URLs de repositório, não commits imutáveis.  
 **Alternativas:** submódulos fixados, vendorização com licença, scripts de checkout com SHA.  
 **Critério:** implementação original identificável, compilação reproduzível, código licenciado apropriadamente.  
-**Evidência esperada:** commits SHAs, hash de fonte, build logs, testes.
+**Evidência esperada:** commits SHAs, hash de fonte, build logs, testes.  
+**Atualização 31/10/2026 — HotSpot3D: IMPLEMENTADO (aprovação humana pendente).** A pedido do usuário, o código
+fica dentro do repositório: cópia **intocada** de um subconjunto de HPC-FAIR/rodinia_3.1 @
+`366b283456506ef2fe2c2b7dc5e83e941ffc5524` em `third_party/rodinia_3.1/` (licença UVA mantida), manifesto
+SHA-256 e `third_party/verify_sources.sh` (detecta qualquer alteração; baixa sob demanda e verifica os dados
+512x*, ~93 MB, não versionados). Código derivado e editável em `src/hotspot3d/`. A variante usada é a única
+CUDA do Rodinia para este benchmark: `cuda/hotspot3D/opt1.cu` (incluída por `3D.cu`).
+**Fletcher: PENDENTE** — o usuário indicará um repositório mais atual e enxuto; o da Etapa 1
+(`pedrorigon/fletcher_petrobras` @ `273b586`, GPL-3.0, ~30 variantes) não será usado sem confirmação.
+**Atualização 31/10/2026 — Fletcher: FONTE DEFINIDA PELO USUÁRIO, INCORPORADA.** Diretório `fletcher-default/` do
+repositório privado `pedrorigon/fletcher-mixed-precision` @ `93dd120bc917f1d674f651f8cc9de06ffc109a23`
+(versão de kernel único com política de precisão), extraído com `git archive` para
+`third_party/fletcher-mixed-precision/` (38 arquivos, manifesto SHA-256 conferido com os blobs do commit) e
+copiado sem alterações para `src/fletcher/` (cópia editável). Detalhes da auditoria: DEC-019.
 
 ### DEC-002 — Referência FP64 nativa versus emulada
 **Status:** PENDENTE.  
 **Problema:** as variantes de código citadas na análise preliminar usam `float` em partes centrais. “FP64” não fica pronto apenas selecionando GPU.  
 **Alternativas:** reimplementação consistente com `double` (preferencialmente nativa); emulação por software identificada como categoria distinta.  
 **Critério:** fidelidade à mesma discretização e condições; testes de CPU/checkpoints, resultados finitos, análise de erro.  
-**Risco:** FP64 emulada pode distorcer comparação temporal e não deve ser agrupada silenciosamente com FP64 nativa.
+**Risco:** FP64 emulada pode distorcer comparação temporal e não deve ser agrupada silenciosamente com FP64 nativa.  
+**Atualização 31/10/2026 — HotSpot3D: IMPLEMENTADO E TESTADO (aprovação humana pendente).** FP64 **nativo**
+(`double` na GPU; `fp64_kind = native` no registro), obtido parametrizando por tipo o kernel e as fórmulas do
+original sem alterar equações, passo de tempo, contornos ou ordem das operações. Evidências: igualdade bit a
+bit com a referência CPU em build sem FMA; solução exata (aritmética racional) de casos uniformes; identidade de
+balanço global com resíduo ~1e-16; compute-sanitizer sem erros (`tests/correctness/`).
 
 ### DEC-003 — Corretude do buffer final no HotSpot3D
 **Status:** HIPÓTESE TÉCNICA A TESTAR.  
 **Origem:** inspeção anterior do `cuda/hotspot3D/opt1.cu` da versão pública apontou troca `tIn_d ↔ tOut_d` a cada timestep seguida de cópia do ponteiro `tOut_d`. Isso **pode** copiar o estado anterior.  
 **Teste:** casos de 1 e 2 timesteps, saída GPU × CPU e inspeção de qual buffer contém o último estado; checar outras implementações/correções antes de alterar.  
 **Evidência:** commit/trecho, saída, diagnóstico e teste de regressão.  
-**Não afirmar bug confirmado sem executar/validar.**
+**Não afirmar bug confirmado sem executar/validar.**  
+**Atualização 31/10/2026 — CONFIRMADO POR EXECUÇÃO E CORRIGIDO NA VERSÃO ADAPTADA (original intocado).**
+- Mecanismo (`opt1.cu:85-96`): após cada lançamento os ponteiros são trocados; o último estado fica em `tIn_d`,
+  mas o original copia `tOut_d`, que contém o estado do passo anterior.
+- Evidência bit a bit (`tests/regression/rodinia_harness.cu` inclui `3D.cu`/`opt1.cu` sem modificação e grava
+  os arrays): para 64×64×8 e 512×512×8 com n ∈ {1, 2, 3, 4, 7, 100}, a saída GPU do original após n passos é
+  **idêntica** à da versão adaptada após n−1 passos e diferente da de n passos; com n = 1 é a própria entrada.
+- Mascaramento: a referência CPU do original (`computeTempCPU`) troca ponteiros locais, e o buffer comparado
+  contém T_n para n ímpar e T_{n−1} para n par. A "Accuracy" impressa é ~0,13 (64×64×8) ou ~0,9 (512×512×8)
+  para n ímpar e ~1e-5 para n par; o caso padrão do Rodinia (n = 100) passa e esconde o problema.
+- Correção (`src/hotspot3d/hotspot3d_main.cu`, marcada `[CORREÇÃO DEC-003]`): copiar `tIn_d` após o laço.
+- A mesma comparação mostra que a versão adaptada FP32 reproduz **bit a bit** a aritmética do original.
+- Teste de regressão: CTest `test_rodinia_buffer_swap` (50 verificações).
 
 ### DEC-004 — Tipos numéricos e políticas de conversão
 **Status:** PENDENTE.  
-**Critério:** especificar separadamente armazenamento, cálculo e acumulação, tipos de coeficientes, FMA, arredondamento e tratamento de subnormais. FP8/FP4 podem requerer quantização explícita; Tensor Core throughput não garante vantagem para stencil.
+**Critério:** especificar separadamente armazenamento, cálculo e acumulação, tipos de coeficientes, FMA, arredondamento e tratamento de subnormais. FP8/FP4 podem requerer quantização explícita; Tensor Core throughput não garante vantagem para stencil.  
+**Atualização 31/10/2026 — política do HotSpot3D para fp32/fp64 (IMPLEMENTADA; aprovação humana pendente):**
+- `precision_storage = precision_compute = precision_accumulation` = tipo T; registrados separadamente em cada execução.
+- Coeficientes: fórmulas do original avaliadas com T no lugar de `float`, preservando os tipos dos literais
+  (macros double/int) — com T = float os coeficientes são os do original.
+- Entrada: texto do Rodinia convertido diretamente para T (`strtof`/`strtod`, como `sscanf("%f")`); sintética
+  gerada em double e arredondada para T. Cada precisão arredonda a mesma definição do problema; esse
+  arredondamento faz parte do efeito medido.
+- FMA: build de produção com o padrão do nvcc (`-fmad=true`, registrado em `build_fmad`); `-fmad=false` só em
+  testes. Sem `--use_fast_math`. Código de host com `-ffp-contract=off` (resultados idênticos entre x86_64 e aarch64).
+- Estratégias com armazenamento ≠ cálculo (FP16/BF16 etc.) ainda não implementadas.
 
 ### DEC-005 — Matriz de GPU × estratégia
 **Status:** PENDENTE.  
@@ -72,28 +132,288 @@
 
 ### DEC-006 — Workloads e parâmetros físicos
 **Status:** PENDENTE.  
-**Critério:** testar 1/2 timesteps para corretude; selecionar grids representativos e com duração adequada; especificar coeficientes/contornos, tamanhos e hash. Modelo TTI é específico do Fletcher, quando pertinente.
+**Critério:** testar 1/2 timesteps para corretude; selecionar grids representativos e com duração adequada; especificar coeficientes/contornos, tamanhos e hash. Modelo TTI é específico do Fletcher, quando pertinente.  
+**Atualização 31/10/2026 — HotSpot3D (PROPOSTO para o piloto; aprovação humana pendente):**
+- Os dados do Rodinia são ruído i.i.d. uniforme: T ~ U(320, 340), P ~ U(0, 1), 6 casas decimais;
+  autocorrelação de lag 1 |r| < 0,01 em x, y e z e χ² de 10 classes < 16,9 (crítico 5%) em 512×512×8 e 64×64×8.
+  O gerador sintético (`hotspot3d_model.hpp`, splitmix64 por índice, semente registrada) reproduz essas
+  distribuições para qualquer malha, de forma portátil.
+- Estabilidade: o esquema explícito é monótono se cc ≥ 0, isto é, 4·ce + 3·ct ≤ 1 para malhas quadradas, com
+  ce ≈ 1,30e-7·N² e ct ≈ 6,67e-5·nz (dt fixo do original). Logo N ≲ 1385 em x-y; malhas com cc < 0 são
+  recusadas (código 6). Também nz ≥ 2 e nx·ny·nz < 2³¹ (índices `int` do kernel original).
+- Workloads do piloto (`workloads/hotspot3d/workloads.csv`): 512×512×8 com 100 passos (configuração do script
+  `run` do Rodinia; cc = 0,862) e 1024×1024×32 com 100 passos (16× células; cc = 0,447; 0,75 GiB em FP64).
+  Ambos com entrada sintética (semente 1), para não confundir tamanho com tipo de entrada.
+- Observação exploratória (execução única, não é resultado): o throughput FP32 caiu de ~28 para ~15 G
+  células/s ao passar de nz = 8 para nz = 64 em 512×512 — `nz` deve ser tratado como característica do
+  workload, não só o número total de células.
 
 ### DEC-007 — Delimitação e método dos tempos
 **Status:** PENDENTE.  
-**Critério:** escopo `T_total`, eventos, cópias, streams, sincronizações, tempo de análise numérica separado; considerar instrumentação e sobreposição.
+**Critério:** escopo `T_total`, eventos, cópias, streams, sincronizações, tempo de análise numérica separado; considerar instrumentação e sobreposição.  
+**Atualização 31/10/2026 — janelas IMPLEMENTADAS (aprovação humana pendente):** definidas em
+`experiments/schemas/README.md`. `time_total_s` (host, alocação → H2D → kernels → D2H → liberação),
+`kernel_region_s` (eventos CUDA), `h2d_s`/`d2h_s` (eventos), `kernel_sum_s` opcional por eventos por passo.
+Aquecimento dentro do processo (lançamentos numa malha mínima separada) e execuções de aquecimento do runner
+ficam fora das medições. Modos `benchmark` e `validate` produzem estados idênticos bit a bit (teste).
+**Pendente:** experimento de efeito de sonda (NVML ligado/desligado; eventos por passo ligados/desligados).
+**Atualização 31/10/2026 (diagnóstico, não é o experimento de sonda):** com eventos por passo ligados, NVML a
+20 ms e desligada não se distinguiram quanto a picos (150–246 contra 152–295 picos/s; 6 execuções por nível,
+3 por precisão). O
+efeito dos próprios eventos por passo sobre `kernel_region_s` continua sem medição. O regime de clock afeta a
+definição das janelas: ver DEC-020.
 
 ### DEC-008 — NVML e estabilidade da plataforma
 **Status:** PENDENTE.  
-**Critério:** registrar janela/amostragem/valores, recursos compartilhados, idle memory, clocks e temperatura; identificar o que pode ser configurado legalmente/sem privilégios. Não inferir ocupação de SM da NVML.
+**Critério:** registrar janela/amostragem/valores, recursos compartilhados, idle memory, clocks e temperatura; identificar o que pode ser configurado legalmente/sem privilégios. Não inferir ocupação de SM da NVML.  
+**Atualização 31/10/2026 — IMPLEMENTADO (aprovação humana pendente):** amostrador NVML dentro do processo
+(thread, 20 ms por padrão, `dlopen` de `libnvidia-ml.so.1`: sem NVML o programa roda e registra
+"indisponível"), associando dispositivo CUDA e NVML pelo PCI bus id. Cada amostra registra seu custo, memória
+do dispositivo e do processo, número de processos de computação, utilização, temperatura, clocks, potência e
+motivos de redução de clock. Localmente não há permissão para fixar clocks (application clocks descontinuados
+no driver) nem governor: as condições são **registradas**, não controladas.
+**Atualização 31/10/2026 — resolução efetiva da NVML (VERIFICADO no piloto):** na RTX 3070 (driver 595.99.02),
+utilização, potência e clock ficaram **idênticos** em amostras consecutivas por até 400 ms com amostragem de
+20 ms; na execução 6 do piloto, as 20 amostras dentro de uma região de 287 ms de kernels consecutivos
+informaram utilização média de 9%. Clock e utilização NVML não servem para diagnosticar execuções curtas; a
+memória por `cudaMemGetInfo` (exata) é a medida principal de memória, e a duração por passo (eventos CUDA) é o
+diagnóstico de regime (DEC-020). Seção "Recursos" de `analysis/hotspot3d_pilot.Rmd`.
 
 ### DEC-009 — DoE e inferência estatística
 **Status:** PENDENTE.  
-**Critério:** selecionar fatores/níveis e blocos de aleatorização, registrar semente, diferenciação entre piloto e 20 repetições, avaliar independência/pseudorreplicação e construir IC do contraste relevante.
+**Critério:** selecionar fatores/níveis e blocos de aleatorização, registrar semente, diferenciação entre piloto e 20 repetições, avaliar independência/pseudorreplicação e construir IC do contraste relevante.  
+**Atualização 31/10/2026 — desenho do piloto GERADO (aprovação humana pendente):**
+`experiments/design/hotspot3d_pilot.R` → fatorial completo precisão {fp64, fp32} × workload {2 níveis} × 3
+replicações = 12 execuções, aleatorização completa, semente 20261030, `RNGkind` fixado
+(Mersenne-Twister/Inversion/Rejection); sidecar `.meta.json` com versões e hashes. Regenerar produz CSV
+idêntico (verificado). Unidade experimental = processo independente. Speedup estimado como razão de médias
+geométricas com IC de Welch em log(T) (`analysis/hotspot3d_pilot.Rmd`). **Pendente:** execução do piloto e
+desenho principal (20 replicações, blocos por GPU/sessão, workloads finais).
+**Atualização 31/10/2026 — piloto EXECUTADO na RTX 3070 local (valida o método; não é resultado de desempenho):**
+`data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/` (12/12 ok, 0 contaminadas, ordem do desenho
+respeitada, 9/9 verificações de integridade). Speedup FP32 sobre FP64 na região de kernels: 2,40 (IC95%
+2,31–2,49) em 512×512×8 e 2,17 (2,11–2,23) em 1024×1024×32; tempo total: 2,11 e 2,09. CV da região de kernels
+entre 1,1% e 1,9%. Estados finais idênticos entre replicações (SHA-256). Ressalvas que mudam a interpretação:
+DEC-020 (regime de clock) e DEC-012 (interferência gráfica). Código não versionado no momento da coleta
+(`build_git_dirty = TRUE`; commit base `536c6a9`; SHA-256 do binário em `campaign.json`).
 
 ### DEC-010 — Comparação de acurácia
 **Status:** PENDENTE.  
-**Critério:** referenciar mesma malha, timestep e grandeza; definir ULP por formato, política de `NaN`, `Inf`, zeros, conversões, checkpoints, tratamento de denominador nulo de L2 e propriedades físicas.
+**Critério:** referenciar mesma malha, timestep e grandeza; definir ULP por formato, política de `NaN`, `Inf`, zeros, conversões, checkpoints, tratamento de denominador nulo de L2 e propriedades físicas.  
+**Atualização 31/10/2026 — IMPLEMENTADO E TESTADO para fp32/fp64 (aprovação humana pendente):**
+`src/common/stencil_compare.cpp` + `float_compare.hpp`. ULP pela ordem monotônica dos padrões de bits (+0 e −0
+coincidem), no formato do **candidato**, com a referência FP64 arredondada para esse formato (round-to-nearest-even);
+NaN/Inf contados e excluídos; normas com soma compensada em double; L2 relativo `null` se ‖ref‖ = 0 (a norma da
+diferença continua informada); percentis de ULP exatos até 4095. Testes com respostas conhecidas em
+`tests/numerical/test_stencil_compare.py`. Evolução temporal: `experiments/runner/accuracy_evolution.py`
+(checkpoints sincronizados). FP16/BF16/FP8 exigirão estender a conversão e a ordem de bits.
 
 ### DEC-011 — Publicação e licença dos PDFs das aulas
 **Status:** PENDENTE DE AVALIAÇÃO HUMANA.  
 **Problema:** os slides foram fornecidos pelo usuário para consulta; disponibilizar material de terceiros em GitHub público pode exigir permissão/licença.  
 **Proposta:** manter cópias locais no ZIP, **ignorar `references/aulas/**/*.pdf` no Git por padrão** até verificar direito de redistribuição; os docs preservam nomes e links de proveniência.
+
+### DEC-012 — Uso concorrente da GPU local (contaminação das medições)
+**Status:** IMPLEMENTADO (aprovação humana pendente). **Data:** 31/10/2026.  
+**Contexto:** a RTX 3070 também controla o monitor e foi usada ao mesmo tempo por outra sessão do usuário
+(`fletcher_CUDA`). No teste de fumaça do runner (6 execuções de 512×512×8, política "sinalizar"), as
+execuções com outro processo de computação ativo tiveram região de kernels de ~15,5 ms (FP32) e ~35 ms (FP64)
+contra ~8,2 ms e ~16,8 ms nas execuções limpas.  
+**Decisão:** antes e depois de cada execução o runner consulta os processos de computação da GPU
+(`nvidia-smi --query-compute-apps`), e o amostrador NVML registra o número de processos durante a região
+medida. Tentativa com concorrência é marcada `contaminated`, preservada, e a linha do desenho é reexecutada
+(até `max_attempts` = 3; política padrão "aguardar GPU livre"). A análise usa a primeira tentativa válida e
+relata todas. Processos gráficos (display) não são detectáveis como concorrência de computação: limitação
+documentada da plataforma local.
+**Atualização 31/10/2026 — interferência gráfica QUANTIFICADA:** `experiments/runner/interference_check.py`
+mede a duração de cada passo (um evento CUDA por passo, 6000 passos de 512×512×8). Sem nenhum processo de
+computação concorrente, houve passos isolados de 0,3 a 1,4 ms (mediana normal: 66,6 µs em FP32, 140 µs em FP64),
+150–295 por segundo, com intervalo mediano de ~2,5 ms, somando 9–17% do tempo de kernels
+(`data/raw/interference_pedrorigon_20261031T051033Z/`; uma campanha anterior com 3000 passos, de 05:06 UTC,
+mostrou 8,7–21,9%). A intensidade variou entre campanhas próximas no tempo. Hipótese compatível, não comprovada:
+preempção pelo ambiente gráfico (dois monitores ativos, 75 Hz e 240 Hz, e processos gráficos do tipo G no
+inventário). Consequência: tempos locais servem para validar o fluxo, não para concluir sobre desempenho; o
+mesmo diagnóstico deve ser executado no nó do PCAD (sem monitor) para mostrar a ausência do efeito. A
+verificação de concorrência do runner não detecta essa interferência.
+
+### DEC-013 — Numeração dos marcos (conflito entre documentos)
+**Status:** PENDENTE DE DECISÃO HUMANA.  
+`docs/04` usa M0 contexto, M1 auditoria, M2 FP64, M3 instrumentação, M4 DoE/piloto, M5 análise, M6 entrega; a
+solicitação de 30/10 usa M0 auditoria/caracterização, M1 baselines + FP64, M2 infraestrutura de execução e
+coleta, M3 DoE + piloto, M4 análise. Mapeamento: sol. M0 ≈ docs/04 M0+M1 (parte); sol. M1 ≈ M1+M2;
+sol. M2 ≈ M3; sol. M3 ≈ M4; sol. M4 ≈ M5. **Proposta:** adotar a numeração da solicitação nos relatos e,
+após aprovação, atualizar `docs/04` com a tabela de correspondência (texto atual preservado).
+
+### DEC-015 — Versionamento dos dados brutos pequenos
+**Status:** RESOLVIDO (decisão do usuário, 31/10/2026): **versionar no Git a parte em texto das campanhas** e
+demais informações relevantes pequenas (`runs.csv`, `result.json`, logs, amostras NVML, `accuracy.json`,
+inventário do ambiente, cópias do desenho/configuração, `MANIFEST.sha256`); **não versionar binários**.
+Implementação: `.gitignore` ignora `data/raw/**/*.bin` (estados finais, referências e checkpoints) em vez de
+`data/raw/` inteiro, e a configuração padrão de plataforma não guarda estados binários
+(`keep_state_max_bytes = 0`): permanecem o SHA-256 de cada estado e as métricas de acurácia calculadas na
+coleta. Os estados são reproduzíveis bit a bit (mesmo binário e GPU), o que permite verificá-los pelo hash.
+Histórico: antes, `data/raw/` inteiro era ignorado, com a ideia de guardar os dados fora do Git com manifesto.
+Tamanhos em 31/10: piloto 788 KB, evolução do erro 1,5 MB + 332 KB, diagnósticos de interferência 1,5 MB cada.
+**Atualização 31/10/2026 — `results/` (decisão do usuário):** versionado, desde que sem builds pesados: tabelas
+CSV e figuras (PDF para o LaTeX e PNG) entram no Git (~0,6 MB por campanha); o HTML renderizado
+(`results/**/*.html`, ~1,2 MB, regenerável pelo Rmd e com as figuras embutidas de novo) fica fora.
+
+### DEC-016 — Disco local quase cheio
+**Status:** MITIGADO. Partição raiz de 468 GB com 2–8 GB livres (o disco encheu durante os testes de 30/10;
+em 31/10 havia 76 GB livres).
+Estados binários não são guardados nas campanhas (só o SHA-256; DEC-015); referências são removidas ao fim da
+campanha (reproduzíveis bit a bit); testes apagam intermediários grandes; `accuracy_evolution.py` estima o
+espaço e recusa execuções que não caibam. Liberar espaço é decisão do usuário.
+
+### DEC-017 — Outros problemas do HotSpot3D original (documentados; original não alterado)
+**Status:** VERIFICADO.
+- Makefile: `FLAGS = -g -G` (código de dispositivo em modo depuração, sem otimizações: tempos sem valor de
+  desempenho) e `include ~/rodinia_3.0/common/make.config` (caminho pessoal, não portável). O CMake compila o
+  original com essas flags exatas e também otimizado.
+- `nz = 1`: o kernel lê e escreve a camada z+1 inexistente — compute-sanitizer memcheck: 2853 erros
+  (escritas globais inválidas) em 64×64×1 com 2 passos. A versão adaptada exige nz ≥ 2.
+- nx não múltiplo de 64 (ou ny de 4): a grade usa divisão inteira e deixa células sem atualização —
+  initcheck: 3840 leituras de memória não inicializada em 96×96×8. A versão adaptada usa grade arredondada para
+  cima com guarda de limites; memcheck/initcheck sem erros (CTest `test_hotspot3d_sanitizer`).
+- `readinput` não aborta em erro de leitura (`fatal` só imprime); tempo impresso com resolução de 1 ms.
+
+### DEC-018 — Nix
+**Status:** PENDENTE. Nix 2.35.2 está instalado localmente; não foi encontrado no nó de login do PCAD.
+A reprodutibilidade atual se apoia em versões registradas automaticamente (toolchain, driver, commit, hashes
+dos binários) e em scripts de build. Driver e toolkit CUDA continuam dependentes do hospedeiro mesmo com Nix.
+**Atualização 31/10/2026 — IMPLEMENTADO E TESTADO LOCALMENTE (pedido do usuário):** `flake.nix` + `flake.lock`
+(nixpkgs `nixos-26.05` @ `6f06d204d8f2`, 29/10/2026) definem o ambiente de desenvolvimento: CUDA 12.9 (nvcc,
+cudart, cccl, cabeçalhos da NVML, compute-sanitizer, cuobjdump; software não livre permitido só para o CUDA),
+GCC 14.4 (o compatível com esse nvcc), CMake 4.1.6, Python 3.13.17, R 4.5.3 com os pacotes da análise, pandoc
+3.7 e as fontes das figuras (`FONTCONFIG_FILE`). O driver (libcuda, libnvidia-ml) vem do hospedeiro, porque
+precisa casar com o módulo do kernel: o `shellHook` o localiza (`/run/opengl-driver/lib` ou `ldconfig -p`) e
+expõe só essas bibliotecas por links, sem misturar a glibc do sistema. `STENCIL_ENV_TAG=nix` separa o build
+(`build/<arch>-sm<cc>-nix`). Uso: `nix develop`, depois os mesmos comandos de `environment/README.md` §4.
+Testado em 31/10: shell construído em ~1 min (store 2,4 → 6,9 GB); build completo; 9/9 testes; HotSpot3D
+512×512×8 (100 passos) com estados finais FP32 e FP64 **idênticos bit a bit** aos do build do sistema (CUDA 12.6,
+GCC 11) e mesmo número de registradores. Como o Nix só enxerga arquivos rastreados pelo Git, `flake.nix` e
+`flake.lock` foram marcados com `git add -N` (intenção de adicionar; nada preparado nem commitado).
+**Pendente:** PCAD (Nix ausente no login; opções: Nix sem root, se o nó permitir, ou imagem de contêiner gerada
+pelo flake e usada com Singularity/Apptainer, já empregado pelo usuário no PCAD).
+
+### DEC-019 — Fletcher (`fletcher-default`): incorporação, testes e auditoria
+**Status:** INCORPORADO E TESTADO NA POLÍTICA Fp32 (aprovação humana pendente). Integração à infraestrutura de
+medição: PENDENTE, a coordenar com a generalização de precisão que o usuário fará em `src/fletcher/`.
+**Data:** 31/10/2026. **Fonte:** DEC-001.
+**Build:** o `CMakeLists.txt` do próprio Fletcher é chamado como `ExternalProject` pelo CMake do projeto (`fletcher`
+a partir de `src/fletcher/`, `fletcher_pristine` a partir da cópia intocada), com as arquiteturas detectadas por
+`environment/build.sh` e `-ffp-contract=off` no código de host. Nenhum arquivo do Fletcher foi alterado.
+Em x86_64, o build com as flags do upstream (sem `-ffp-contract=off`) produziu `.rsf@` idêntico (MD5) ao do
+projeto em 48³ com 100 passos; em aarch64 a flag evita contrações em `Source()`, no contorno e no modelo.
+**Testes executados (RTX 3070, CUDA 12.6):**
+- `test_fletcher_fp32_pristine` (26/26): `.rsf@` e cabeçalho idênticos byte a byte entre `src/fletcher/` e a
+  cópia intocada em 48³ (blocos 32×8, 16×16, 64×8) e 37×29×23 (32×8, 24×4), 100 passos; execução repetida
+  idêntica; 10 instantâneos coerentes com o cabeçalho; último instantâneo finito e não nulo. É a regressão que
+  protege a política Fp32 durante as edições manuais.
+- `test_fletcher_sanitizer` (8/8): memcheck, initcheck, racecheck e synccheck sem erros em 24³ (32×8) e
+  21×13×11 (16×16), incluindo a extração de um instantâneo.
+- **Não reproduzido aqui:** a igualdade com o kernel_type 11 do `fletcher-baseline` declarada no commit (o
+  baseline não foi incorporado).
+**Achados da auditoria (código não alterado):**
+1. A política de precisão é de tempo de compilação (`include/precision.hpp`: `Field`, `Tile`, `Compute`, `Model`)
+   e só `Fp32` existe. Ela mapeia para `precision_storage` (Field e Model), `precision_compute` e
+   `precision_accumulation` (Compute). Construir várias políticas lado a lado exige escolher a política por
+   definição de compilação (hoje é um alias fixo); o teste de regressão precisa de um build Fp32.
+2. A saída é sempre float32 (componente p). Uma referência FP64 gravada assim fica arredondada para float32:
+   basta para ULP no formato FP32, mas soma até 0,5 ulp(FP32) relativo ao erro L2 e impede comparar candidatos
+   mais precisos que FP32. Recomendação: gravar o estado final no tipo nativo, como no HotSpot3D.
+3. Modelo (`model_setup.hpp`), fonte (`Source()`), `dt` e espaçamentos são calculados no host em float para
+   qualquer política. Uma política FP64 integraria em double um problema definido por coeficientes float: isso
+   isola o efeito da precisão do solver, mas difere do HotSpot3D (coeficientes no tipo T) e deve ser declarado.
+4. Tempos: `gettimeofday` (não monotônico, resolução de µs); `t_propagate` soma o tempo de host de cada
+   lançamento mais `cudaDeviceSynchronize`; `insertSource` sincroniza a cada passo; `t_loop_total` inclui as
+   cópias D2H periódicas (`updateHost` a cada 0,01 s simulado, mesmo com `WRITE_DATA=0`). Não há eventos CUDA,
+   janelas H2D/D2H, NVML nem `result.json`: a integração ao runner exige instrumentação (DEC-007, DEC-008).
+5. `--maxrregcount=127`: o kernel FP32 usa exatamente 127 registradores, sem spill (`cuobjdump`). Em FP64 o
+   limite tende a causar spill, efeito que precisa ser medido e registrado por build.
+6. GSamples/s conta (sx−8)(sy−8)(sz−8)·passos, incluindo a zona de absorção; a definição de amostra deve ser
+   explicitada e harmonizada com o HotSpot3D (células atualizadas × passos).
+7. `WRITE_DATA=1` grava a grade inteira a cada 0,01 s simulado (ex.: 244³, absorção 16, 0,5 s → ~4,6 GB):
+   usar só em validação, com malhas pequenas.
+8. Robustez: argumentos lidos com `atoi`/`atof` sem validação; `strcpy` do prefixo para um buffer de 128 bytes;
+   arquivos `.rsf`/`.rsf@` criados no diretório corrente mesmo com `WRITE_DATA=0`. O runner deve executar no
+   diretório da execução, com prefixo curto.
+9. Contorno aleatório com `rand()` sem semente explícita (sequência padrão da glibc): determinístico com glibc,
+   possivelmente diferente com outra libc.
+**Próximo passo proposto:** o usuário generaliza a política em `src/fletcher/`; em seguida, instrumentação no
+padrão do HotSpot3D (janelas por eventos, NVML, `result.json`, estado final nativo) em arquivos separados, para
+não conflitar com as edições. Coordenar antes de alterar código do Fletcher.
+
+### DEC-020 — Regime de clock da GPU e duração da região medida
+**Status:** IMPLEMENTADO E VALIDADO (recomendação aprovada pelo usuário em 31/10/2026; ver atualização abaixo).
+**Data:** 31/10/2026. **Evidência:** `data/raw/interference_pedrorigon_20261031T051033Z/` (512×512×8, 6000 passos, um evento CUDA por
+passo; tabela `clock_regime` da análise). A duração mediana do passo FP64 é 159,7 µs no início e 140,3 µs
+depois de uma transição entre 161 e 230 ms de kernels contínuos (razão 1,138 nas 6 execuções FP64); o FP32
+fica em 66,6–67,6 µs. É compatível com o aumento do clock SM pelo boost automático (clocks não fixados; leituras
+NVML de 1725 e 1980 MHz no piloto, sem resolução temporal: DEC-008), afetando o kernel FP64, limitado por
+cálculo na RTX 3070 (FP32:FP64 = 64:1), e não o FP32, limitado por memória.
+**Consequência no piloto:** toda a região FP64 de 512×512×8 (19,5 ms) ocorre no regime inicial: a razão
+FP64/FP32 por passo é 2,37 no início e 2,11 em regime, e o speedup medido nesse workload (2,40) reflete o regime
+inicial. A diferença para 1024×1024×32 (2,17; região de 287 ms, parte em cada regime) não pode ser atribuída só
+ao workload.
+**Alternativas:** (a) aquecimento por tempo dentro do processo, com o próprio kernel em buffers descartáveis do
+tamanho do problema, até a duração por passo estabilizar; (b) regiões medidas longas (passos calibrados por
+workload para alguns segundos), tornando a transição desprezível; (c) relatar também a mediana por passo em
+regime, o que exige medir o efeito de sonda dos eventos por passo (DEC-007); (d) fixar clocks onde houver
+permissão administrativa (nunca alterar clocks de equipamento compartilhado sem autorização).
+**Recomendação:** (a) + (b), executando `interference_check.py` em cada plataforma antes da campanha para
+caracterizar transição e interferência. Os tempos do piloto ficam como validação do fluxo, não como estimativa
+de speedup.
+**Critério de aceitação proposto:** em cada plataforma, a mediana do passo na região medida não difere entre o
+início e o fim mais que o ruído (ex.: razão ≤ 1,01) para todas as precisões.
+**Atualização 31/10/2026 — (a) + (b) IMPLEMENTADOS E VALIDADOS na RTX 3070:**
+- (a) `--warmup-ms MS` no HotSpot3D: o próprio kernel em buffers descartáveis do tamanho do problema, em lotes de
+  até ~20 ms, até completar MS; buffers liberados antes da região medida; `warmup_load_s` e
+  `warmup_load_launches` em `result.json`. Estado final idêntico bit a bit com e sem aquecimento (teste). A
+  plataforma padrão usa `warmup_ms = 1000`, repassado pelo runner só às execuções medidas.
+- (b) workloads longos `hs3d-512x512x8-s20000` e `hs3d-1024x1024x32-s2000` (regiões de 1,3 a 5,7 s nesta GPU);
+  os de 100 passos ficam no catálogo para o histórico.
+- Validação (`data/raw/interference_pedrorigon_20261031T054608Z/`, aquecimento 0 e 1000 ms, 3 repetições): sem
+  aquecimento, razão FP64 1,130–1,139; com 1000 ms, 0,993–1,000 (FP32: 1,000). **Critério atendido** em todas as
+  execuções com aquecimento.
+- Piloto v2 (`data/raw/hotspot3d_pilot_v2_pedrorigon_20261031T054705Z/`, desenho `hotspot3d_pilot_v2.R`,
+  semente 20261031): speedup FP32 sobre FP64 na região de kernels 2,17 (IC95% 2,15–2,20) em 512×512×8 e 2,18
+  (2,02–2,36) em 1024×1024×32. A diferença entre workloads do piloto v1 (2,40 contra 2,17) desapareceu.
+- Pendente: confirmar a duração do aquecimento em cada plataforma do PCAD com `interference_check.py`.
+
+### DEC-021 — Controle do ambiente de execução (variabilidade e reprodutibilidade)
+**Status:** IMPLEMENTADO (aprovação humana pendente); a aplicação dos controles que exigem root fica com o
+usuário (localmente, com `sudo`) e, no PCAD, depende de autorização da administração. **Data:** 31/10/2026.
+**Origem:** pedido do usuário (31/10): Nix, turbo boost desligado, frequência controlada e as demais práticas
+de HPC que reduzem a variabilidade e aumentam a reprodutibilidade.
+**Camadas:**
+1. Software fixado: flake Nix (DEC-018).
+2. Hardware, com root (`environment/hpc_controls.sh`): `status` (sem privilégios; chave=valor);
+   `apply --state F` grava o estado anterior em F e aplica governor `performance`, boost desligado
+   (`cpufreq/boost` ou `intel_pstate/no_turbo`), frequência fixa (mín. = máx.; base sem boost ou kHz dado),
+   opcionalmente estados ociosos desabilitados (`--cstates-max N`), e na GPU persistence mode, clocks travados
+   (`--gpu-clock-mhz`, `--gpu-mem-clock-mhz`) e modo `EXCLUSIVE_PROCESS` (`--gpu-exclusive`);
+   `restore --state F` desfaz tudo; `--dry-run` mostra as escritas sem executá-las.
+3. Processo, sem root (em toda execução do runner): afinidade fixa em duas CPUs com afinidade à GPU, em núcleos
+   físicos distintos, fora da CPU 0 (`cpu_affinity: "auto"`); `CUDA_MODULE_LOADING=EAGER`; aquecimento por
+   tempo (DEC-020); temperatura inicial registrada, com espera opcional (`max_start_temp_c`); concorrência de
+   computação verificada (DEC-012).
+4. Verificação: o runner lê `hpc_controls.sh status` no início e no fim de cada sessão
+   (`environment/controls_*`), compara com `controls.expect` da plataforma e registra as diferenças em
+   `campaign.json`. Política `record` (segue e registra) ou `require` (recusa iniciar).
+**Testado:** `status` real; recusa de `apply` sem root; `apply`/`restore` em `--dry-run` (para o Ryzen 5 5600X
+com acpi-cpufreq: boost 0, governor `performance`, 3,7 GHz fixos, reversão na ordem correta); afinidade
+automática (CPUs 9 e 11: a máscara herdada da sessão exclui as CPUs 4 e 10); piloto v2 com política `record`
+(registrados: governor `schedutil`, boost ligado, persistence desligado, modo `Default`).
+**Não testado:** `apply`/`restore` reais (`sudo` pede senha nesta sessão).
+**Para aplicar localmente (usuário):** `sudo environment/hpc_controls.sh apply --state /var/tmp/stencil-controls.state
+--gpu-exclusive --cstates-max 1` (e `--gpu-clock-mhz M`, com M escolhido pelo diagnóstico), `"policy": "require"`
+na plataforma, campanha, e então `sudo environment/hpc_controls.sh restore --state /var/tmp/stencil-controls.state`.
+**Fora do alcance atual:** isolamento de núcleos (`isolcpus`, `nohz_full`: exigem reinicialização), afinidade de
+IRQs, SMT desligado e GPU sem monitor (na máquina local a GPU controla o display, DEC-012). Esses itens dependem
+de configuração do sistema, e no PCAD da administração; nós exclusivos sem monitor já resolvem parte deles. O clock
+travado da GPU deve ser sustentável sob o limite de potência em todas as precisões: verificar com o diagnóstico
+(razão ≈ 1 e ausência de `clock_event_reasons` de potência ou temperatura).
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
@@ -116,6 +436,23 @@ Impacto na Etapa 1, rubrica e artigos:
 
 ## 6. Dificuldades e soluções — ledger (inicialmente vazio)
 Nenhum experimento foi realizado na geração deste pacote. **Não listar dificuldades fictícias para preencher DIFF.** Quando surgirem, registrar: ID, data, descrição, evidência da falha, diagnóstico, hipóteses descartadas, solução (ou pendência), teste de regressão e consequência metodológica.
+
+| ID | Data | Dificuldade (evidência) | Diagnóstico | Solução / estado | Teste |
+|---|---|---|---|---|---|
+| DIFF-01 | 30/10 | HotSpot3D original devolve o estado n−1 | troca de ponteiros + cópia de `tOut_d` (DEC-003) | corrigido na versão adaptada | `test_rodinia_buffer_swap` |
+| DIFF-02 | 30/10 | "Accuracy" do original alterna entre ~0,13 (n ímpar) e ~1e-5 (n par) | a referência CPU interna também troca ponteiros e devolve T_n ou T_{n−1} conforme a paridade | não usar a verificação interna do original como evidência | idem |
+| DIFF-03 | 30/10 | Makefile do Rodinia não compila fora da máquina original e usa `-g -G` | caminho pessoal no include; build de depuração | comando nvcc explícito no CMake (flags originais e otimizado) | build CMake |
+| DIFF-04 | 30/10 | `awk` calculou mínimos/máximos inteiros dos dados (320 e 339) | locale pt_BR (vírgula decimal) | `LC_ALL=C` fixado no runner e nos testes | coleta refeita |
+| DIFF-05 | 30/10 | PCAD bloqueia `gcc`/`nvcc` no login; nós `grace` são aarch64 | política do cluster; GCC contrai FMA por padrão em aarch64 | build e testes dentro do job; builds por plataforma; `-ffp-contract=off` no host | `campaign.sbatch` (não executado) |
+| DIFF-06 | 31/10 | tempos ~2× maiores em parte das execuções de teste | outro processo de computação na mesma GPU (DEC-012) | detecção, marcação e reexecução de tentativas contaminadas | teste de fumaça do runner |
+| DIFF-07 | 30/10 | disco cheio (ENOSPC) durante a suíte de testes | partição raiz praticamente cheia; estados 512×512×8 dos testes | apagados só artefatos gerados na sessão; testes e runner econômicos (DEC-016) | suíte refeita: 21 MB |
+| DIFF-08 | 31/10 | `git clone git@github.com:pedrorigon/fletcher-mixed-precision.git`: "Repository not found" | repositório privado; a chave SSH autentica, mas não tem acesso a ele; o `gh` (HTTPS, escopo `repo`) tem | clone com `gh repo clone`; cópia conferida com os blobs do commit | manifesto SHA-256 |
+| DIFF-09 | 31/10 | render do R Markdown falhou (pandoc: `jquery.min.js`/`highlight.js` inexistentes) | pacote `rmarkdown` 2.6 da biblioteca do usuário copiado do layout Debian, com 12 links simbólicos relativos quebrados | contornado com `theme = NULL`; depois, a pedido do usuário, `rmarkdown` 2.6 reinstalado do CRAN na biblioteca do usuário (backup da instalação anterior) | 0 links quebrados; render padrão |
+| DIFF-10 | 31/10 | clock NVML de 540 a 1980 MHz entre execuções equivalentes; utilização de 9% durante 287 ms de kernels | leituras do driver atualizadas com período maior que a amostragem (trechos idênticos de até 400 ms) | clock/utilização NVML não usados para execuções curtas; memória por `cudaMemGetInfo` (DEC-008) | seção NVML da análise |
+| DIFF-11 | 31/10 | passos isolados de 0,3–1,4 ms (até ~20× a mediana), 150–295 por segundo | sem concorrência de computação; compatível com preempção pelo ambiente gráfico (hipótese) | diagnóstico `interference_check.py`; medições formais em nó sem monitor (DEC-012) | 2 campanhas de diagnóstico |
+| DIFF-12 | 31/10 | speedup do workload curto (2,40) maior que o do longo (2,17) | passo FP64 cai de 159,7 para 140,3 µs após ~160–230 ms de carga (clock); FP32 constante | aquecimento por tempo + workloads longos (DEC-020) | razão 0,993–1,000 com aquecimento |
+| DIFF-13 | 31/10 | afinidade automática escolheu as CPUs 9 e 11, não 10 e 11 | a máscara de afinidade herdada da sessão é `0-3,5-9,11` | a escolha respeita a máscara; registrada em `affinity.txt` do inventário | runner v2 |
+| DIFF-14 | 31/10 | eixo log com rótulos 10^−4,52; segunda fonte (DejaVu) no PDF | quebras automáticas fora das potências de 10; plotmath usa fonte de símbolos | quebras em potências de 10 com marcas menores; `cairoSymbolFont` com a fonte do texto | `pdffonts`: só TeX Gyre Heros |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

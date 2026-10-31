@@ -12,7 +12,32 @@ Investigar experimentalmente o efeito de estratégias de precisão numérica sob
 A proposta apresentada considera GPUs NVIDIA L40S, RTX 4090 e H200 (esta conforme disponibilidade), com estratégias FP64, FP32, BF16, FP16, FP8 e FP4 condicional. As combinações **não são presumidas viáveis**; precisam de verificação de hardware, implementação e validez numérica.
 
 ## Situação atual
-**Pacote documental inicial da Etapa 2.** Este pacote não contém implementações das variantes, medições realizadas, resultados de desempenho nem análise estatística de experimentos reais. O primeiro trabalho técnico será validar baselines, construir referência FP64 e estabelecer a infraestrutura reproduzível.
+Estado verificado e decisões: [`docs/06-decisoes-e-pendencias.md`](docs/06-decisoes-e-pendencias.md) §1.1.
+Em resumo (31/10/2026): HotSpot3D original incorporado e testado; problema de buffers do original confirmado e
+corrigido na versão adaptada; FP32 e FP64 nativos validados por testes automáticos; runner, desenho em R e
+análise em R executados em dois pilotos locais. O segundo usa o protocolo que corrige o regime de clock
+(aquecimento por tempo e regiões longas, DEC-020), afinidade de CPU e registro dos controles de hardware
+(DEC-021). Ambiente fixado com Nix (`flake.nix`, DEC-018), com resultados idênticos bit a bit aos do toolchain do
+sistema. Fletcher (`fletcher-default`) incorporado e testado na política Fp32, ainda sem a instrumentação do
+projeto. Medições formais: nos nós do PCAD.
+
+## Estrutura do código e da coleta
+| Caminho | Conteúdo |
+|---|---|
+| [`third_party/`](third_party/) | Código original **intocado** (Rodinia 3.1, subconjunto HotSpot3D; Fletcher `fletcher-default`), manifestos SHA-256 e verificação |
+| [`src/hotspot3d/`](src/hotspot3d/) | HotSpot3D adaptado e editável: precisão por template, correção DEC-003, instrumentação |
+| [`src/fletcher/`](src/fletcher/) | Fletcher editável (cópia de `fletcher-default`): generalização da política de precisão; regressão Fp32 contra a cópia intocada |
+| [`src/common/`](src/common/) | Código compartilhado: tempos, NVML, JSON, descoberta do dispositivo, `stencil_compare` (métricas de acurácia) |
+| [`tests/`](tests/) | Corretude (CPU bit a bit, casos analíticos, balanço, sanitizer), regressão do original, métricas |
+| [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes |
+| [`environment/`](environment/) | Build portátil, inventário do ambiente, controles de hardware (`hpc_controls.sh`), descrição dos ambientes e Slurm de descoberta |
+| [`workloads/`](workloads/) | Catálogo de workloads (dados, não código) |
+| [`experiments/`](experiments/) | Desenho em R, runner, configurações de plataforma, Slurm, dicionário de dados |
+| [`analysis/`](analysis/) | Fase 2: R Markdown a partir dos dados brutos; estilo das figuras de artigo (`theme_article.R`) |
+| [`data/raw/`](data/raw/) | Dados brutos das campanhas (texto versionado; binários fora do Git, só SHA-256; DEC-015) |
+| `results/` | Saídas da Fase 2 por campanha: tabelas e figuras (PDF/PNG) versionadas; HTML regenerável fora do Git |
+
+Reprodução (build, testes, desenho, campanha local ou no PCAD): [`environment/README.md`](environment/README.md) §4.
 
 ## Arquivos de referência
 | Documento | Função |
@@ -33,7 +58,7 @@ Os **links sem PDF** foram indexados no documento de fundamentação metodológi
 ## Como começar em Codex ou Claude Code
 1. Abrir terminal **na raiz do repositório** para os agentes carregarem suas instruções.
 2. Solicitar: “Leia `AGENTS.md`, `docs/01` a `docs/06`, conforme necessário; explique o estado atual e proponha apenas a auditoria do baseline, sem presumir testes executados.”
-3. Confirmar manualmente hipóteses/decisões e manter registros em `docs/06` e `docs/07`.
+3. Confirmar manualmente hipóteses/decisões e manter registros em `docs/06`.
 4. Realizar implementação e medições em marcos incrementais, produzindo evidências antes da apresentação.
 
 ## Metodologia do trabalho

@@ -106,8 +106,6 @@ O uso de IA é permitido, mas **nas apresentações e no relatório final** deve
 5. verificação e validação **por humanos** da corretude, reprodutibilidade e ausência de erros conceituais/implementação;
 6. seções, códigos e resultados produzidos total ou parcialmente com assistência de IA.
 
-Registrar ocorrências relevantes em [`07-registro-de-uso-ia.md`](07-registro-de-uso-ia.md); isso não substitui a apresentação da declaração nos slides e relatório.
-
 ## 6. Entrega e integridade (seção 6)
 - O **diretório de trabalho versionado** centraliza todos os arquivos necessários à avaliação (scripts, cadernos, código-fonte, slides, texto etc.). Estrutura é livre.
 - **Submissão:** enviar arquivo **`.tgz` contendo a integralidade do diretório de trabalho**, no Moodle, conforme orientações e cronograma.
@@ -117,7 +115,6 @@ Registrar ocorrências relevantes em [`07-registro-de-uso-ia.md`](07-registro-de
 ## 7. Referências operacionais
 - Critérios de cada marco: [`04-plano-etapa-2.md`](04-plano-etapa-2.md).
 - Definições propostas na Etapa 1: [`02-proposta-cientifica.md`](02-proposta-cientifica.md).
-- Registro de IA: [`07-registro-de-uso-ia.md`](07-registro-de-uso-ia.md).
 
 ### Não afirmado pelo enunciado
 Não foram especificados: comandos de implementação, ferramenta única obrigatória de análise, quantidade fixa de slides, obrigatoriedade de CUDA Events/NVML/R em particular, ou limite estatístico universal. Esses aspectos são decisões técnicas do grupo a fundamentar nas aulas.
