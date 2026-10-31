@@ -1,0 +1,387 @@
+// [ADAPTAÇÃO] Modo instrumentado do projeto (ver instrumented.hpp). Mesmo laço de tempo do original
+// (insertSource + propagate por passo, com as mesmas sincronizações); acrescenta janelas de tempo por eventos
+// CUDA, amostragem NVML, aquecimento por tempo, estado final no tipo nativo e result.json no padrão do
+// HotSpot3D adaptado (experiments/schemas/README.md). Instantâneos .rsf só com WRITE_DATA=1, como saída.
+#include "instrumented.hpp"
+
+#include <cuda_runtime.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <vector>
+
+#include "device_info.hpp"
+#include "driver.hpp"
+#include "json_writer.hpp"
+#include "minifloat.hpp"
+#include "model_setup.hpp"
+#include "nvml_sampler.hpp"
+#include "nvml_summary.hpp"
+#include "source.hpp"
+#include "timing.hpp"
+
+#if __has_include("git_info.hpp")
+  #include "git_info.hpp"
+#else
+  #define STENCIL_GIT_COMMIT ""
+  #define STENCIL_GIT_DIRTY 0
+#endif
+
+using stencil::HostClock;
+using stencil::JsonWriter;
+
+namespace {
+
+bool make_dir(const std::string& path) {
+    std::string partial;
+    for (std::size_t pos = 0; pos != std::string::npos;) {
+        pos = path.find('/', pos + 1);
+        partial = path.substr(0, pos);
+        if (!partial.empty() && mkdir(partial.c_str(), 0775) != 0 && errno != EEXIST) return false;
+    }
+    return true;
+}
+
+std::vector<double> split_numbers(const std::string& s, char sep) {
+    std::vector<double> v;
+    std::size_t start = 0;
+    while (start <= s.size()) {
+        const std::size_t end = s.find(sep, start);
+        const std::string tok = s.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        char* stop = nullptr;
+        v.push_back(std::strtod(tok.c_str(), &stop));
+        if (tok.empty() || *stop) return {};
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return v;
+}
+
+struct Stats { double min = INFINITY, max = -INFINITY, sum = 0, max_abs = 0; long long nonfinite = 0; };
+
+// Estatísticas do estado gravado (p no tipo nativo), decodificado em double.
+Stats state_stats(const std::string& path, const std::string& dtype, std::size_t n) {
+    Stats s;
+    stencil::Fmt f;
+    if (!stencil::parse_fmt(dtype, f)) return s;
+    const int esize = stencil::fmt_info(f).bytes;
+    std::vector<unsigned char> raw(n * esize);
+    std::FILE* fp = std::fopen(path.c_str(), "rb");
+    if (!fp || std::fread(raw.data(), esize, n, fp) != n) { if (fp) std::fclose(fp); return s; }
+    std::fclose(fp);
+    std::unique_ptr<stencil::MiniFloat> mf;
+    if (stencil::is_minifloat(f)) mf = std::make_unique<stencil::MiniFloat>(f);
+    stencil::NeumaierSum acc;
+    for (std::size_t i = 0; i < n; ++i) {
+        double d;
+        if (f == stencil::Fmt::F64) std::memcpy(&d, &raw[i * 8], 8);
+        else if (f == stencil::Fmt::F32) { float x; std::memcpy(&x, &raw[i * 4], 4); d = x; }
+        else { std::uint32_t b = 0; std::memcpy(&b, &raw[i * esize], esize); d = mf->decode(b); }
+        if (!std::isfinite(d)) { ++s.nonfinite; continue; }
+        s.min = std::min(s.min, d);
+        s.max = std::max(s.max, d);
+        s.max_abs = std::max(s.max_abs, std::fabs(d));
+        acc.add(d);
+    }
+    s.sum = acc.value();
+    return s;
+}
+
+[[noreturn]] void fail(const RunOptions& o, const char* status, const std::string& msg, int code) {
+    std::fprintf(stderr, "%s: %s\n", status, msg.c_str());
+    JsonWriter w;
+    w.begin_object();
+    w.kv("schema", "fletcher_result/1");
+    w.kv("run_id", o.run_id);
+    w.kv("status", status);
+    w.kv("message", msg);
+    w.kv("exit_code", code);
+    w.end_object();
+    w.write_file("result.json");
+    std::exit(code);
+}
+
+}  // namespace
+
+bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
+    const std::string k = argv[i];
+    auto val = [&](std::string& out) {
+        if (i + 1 >= argc) { std::fprintf(stderr, "falta valor para %s\n", k.c_str()); return false; }
+        out = argv[++i];
+        return true;
+    };
+    auto num = [&](double& out) {
+        std::string v;
+        if (!val(v)) return false;
+        char* end = nullptr;
+        out = std::strtod(v.c_str(), &end);
+        if (end == v.c_str() || *end) { std::fprintf(stderr, "número inválido em %s\n", k.c_str()); return false; }
+        return true;
+    };
+    double d = 0;
+    if (k == "--output-dir") return val(o.output_dir);
+    if (k == "--run-id") return val(o.run_id);
+    if (k == "--mode") return val(o.mode) && (o.mode == "benchmark" || o.mode == "validate");
+    if (k == "--medium") return val(o.medium) && split_numbers(o.medium, ',').size() == 5;
+    if (k == "--receivers") return val(o.receivers);
+    if (k == "--no-save-final") { o.save_final = false; return true; }
+    if (k == "--device") { if (!num(d)) return false; o.device = static_cast<int>(d); return true; }
+    if (k == "--nvml-interval-ms") return num(o.nvml_interval_ms) && o.nvml_interval_ms >= 0;
+    if (k == "--warmup-ms") return num(o.warmup_ms) && o.warmup_ms >= 0;
+    std::fprintf(stderr, "opção desconhecida ou inválida: %s\n", k.c_str());
+    return false;
+}
+
+void enterOutputDir(const RunOptions& o) {
+    if (!make_dir(o.output_dir) || chdir(o.output_dir.c_str()) != 0) {
+        std::fprintf(stderr, "io_error: não foi possível usar %s\n", o.output_dir.c_str());
+        std::exit(4);
+    }
+}
+
+void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point t_proc0,
+                     int st, int iSource, float dtOutput,
+                     int nx, int ny, int nz, int sx, int sy, int sz,
+                     float dx, float dy, float dz, float dt, float tmax,
+                     int bord, int absorb, SlicePtr sPtr,
+                     int argc, char** argv, int block_x, int block_y, int write_data) {
+    const bool validate = o.mode == "validate";
+    Medium medium;  // padrão: o meio do original
+    if (!o.medium.empty()) {
+        const auto m = split_numbers(o.medium, ',');
+        medium.vpz = static_cast<float>(m[0]);
+        medium.epsilon = static_cast<float>(m[1]);
+        medium.delta = static_cast<float>(m[2]);
+        medium.theta = static_cast<float>(m[3]);
+        medium.phi = static_cast<float>(m[4]);
+    }
+    std::vector<long long> receivers;
+    std::vector<std::string> receiver_names;
+    if (!o.receivers.empty()) {
+        if (!validate) fail(o, "usage_error", "--receivers exige --mode validate", 2);
+        std::size_t start = 0;
+        while (start < o.receivers.size()) {
+            const std::size_t end = o.receivers.find(';', start);
+            const auto xyz = split_numbers(o.receivers.substr(start, end == std::string::npos ? std::string::npos : end - start), ',');
+            if (xyz.size() != 3 || xyz[0] < 0 || xyz[0] >= sx || xyz[1] < 0 || xyz[1] >= sy || xyz[2] < 0 || xyz[2] >= sz)
+                fail(o, "usage_error", "receptor inválido em --receivers", 2);
+            receivers.push_back((static_cast<long long>(xyz[2]) * sy + static_cast<long long>(xyz[1])) * sx +
+                                static_cast<long long>(xyz[0]));
+            receiver_names.push_back("p_" + std::to_string(static_cast<int>(xyz[0])) + "_" +
+                                     std::to_string(static_cast<int>(xyz[1])) + "_" + std::to_string(static_cast<int>(xyz[2])));
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+    }
+
+    // Contexto CUDA (fora das janelas medidas).
+    const auto tc0 = HostClock::now();
+    if (cudaSetDevice(o.device) != cudaSuccess || cudaFree(nullptr) != cudaSuccess)
+        fail(o, "cuda_error", "não foi possível iniciar o dispositivo", 3);
+    const auto tc1 = HostClock::now();
+    stencil::NvmlSampler nvml(t_proc0);
+    const bool nvml_requested = o.nvml_interval_ms > 0;
+    if (nvml_requested) nvml.init(o.device);
+
+    std::unique_ptr<Driver> driver = createDriver(argc, argv);
+    driver->setMedium(&medium);
+    std::size_t free0 = 0, total0 = 0, free1 = 0, total1 = 0;
+    cudaMemGetInfo(&free0, &total0);
+    driver->initialize(sx, sy, sz, dx, dy, dz, dt, nx, ny, nz, bord, absorb, block_x, block_y);
+    cudaMemGetInfo(&free1, &total1);
+    double warmup_s = 0;
+    long long warmup_launches = 0;
+    driver->warmup(o.warmup_ms, warmup_s, warmup_launches);
+
+    std::vector<double> rec_values;  // passo-major: [passo][receptor]
+    if (nvml.available()) nvml.start(o.nvml_interval_ms * 1e-3);
+
+    // ---------------- região medida: laço de tempo do original ----------------
+    float tSim = 0.0;
+    int nOut = 1;
+    float tOut = nOut * dtOutput;
+    double t_propagate = 0.0;  // como no original: tempo de host de propagate() (lançamento + sincronização)
+    const auto tk0 = HostClock::now();
+    driver->beginRegion();
+    for (int it = 1; it <= st; it++) {
+        const float src_value = Source(dt, it - 1);
+        driver->insertSource(iSource, src_value);
+        const auto tp0 = HostClock::now();
+        driver->propagate();
+        t_propagate += HostClock::seconds(tp0, HostClock::now());
+        tSim = it * dt;
+        for (long long idx : receivers) rec_values.push_back(driver->readPoint(idx));
+        if (write_data && tSim >= tOut) {  // instantâneos: saída opcional, como no original
+            driver->updateHost();
+            DumpSliceFile_Nofor(sx, sy, sz, driver->getData(), sPtr);
+            tOut = (++nOut) * dtOutput;
+        }
+    }
+    const double kernel_region_s = driver->endRegion();
+    const auto tk1 = HostClock::now();
+    // ---------------- fim da região medida ----------------
+
+    const DriverInfo info = driver->info();
+    const double d2h_s = driver->saveFinalState(o.save_final ? "final_state.bin" : "");
+    driver->finalize();
+    nvml.stop();
+    const DriverTimes tm = driver->times();
+    const std::size_t n = static_cast<std::size_t>(sx) * sy * sz;
+    const long long updated = static_cast<long long>(sx - 2 * bord) * (sy - 2 * bord) * (sz - 2 * bord);
+
+    if (o.save_final) {
+        JsonWriter d;
+        d.begin_object();
+        d.kv("schema", "stencil_state/1");
+        d.kv("dtype", info.field_dtype);
+        d.kv("field", "p");
+        d.kv("endianness", "little");
+        d.kv("layout", "C-order [z][y][x] da malha completa (sx, sy, sz), x mais rápido");
+        d.kv("nx", sx);
+        d.kv("ny", sy);
+        d.kv("nz", sz);
+        d.kv("step", st);
+        d.kv("run_id", o.run_id);
+        d.end_object();
+        if (!d.write_file("final_state.json")) fail(o, "io_error", "falha ao gravar final_state.json", 4);
+    }
+    const Stats stat = o.save_final ? state_stats("final_state.bin", info.field_dtype, n) : Stats{};
+    if (!receivers.empty()) {
+        std::FILE* f = std::fopen("receivers.csv", "w");
+        if (!f) fail(o, "io_error", "falha ao gravar receivers.csv", 4);
+        std::fprintf(f, "step,t_s");
+        for (const auto& r : receiver_names) std::fprintf(f, ",%s", r.c_str());
+        std::fprintf(f, "\n");
+        for (int it = 1; it <= st; ++it) {
+            std::fprintf(f, "%d,%.9g", it, it * static_cast<double>(dt));
+            for (std::size_t k = 0; k < receivers.size(); ++k)
+                std::fprintf(f, ",%.17g", rec_values[(it - 1) * receivers.size() + k]);
+            std::fprintf(f, "\n");
+        }
+        std::fclose(f);
+    }
+    if (nvml.available() && !nvml.write_samples_csv("nvml_samples.csv")) fail(o, "io_error", "falha ao gravar nvml_samples.csv", 4);
+
+    JsonWriter w;
+    w.begin_object();
+    w.kv("schema", "fletcher_result/1");
+    w.kv("run_id", o.run_id);
+    w.kv("status", "ok");
+    w.kv("exit_code", 0);
+    w.kv("application", "fletcher");
+    w.kv("variant", "fletcher-default-adapted");
+    w.begin_array("argv");
+    for (int i = 0; i < argc; ++i) w.value(std::string(argv[i]));
+    w.end_array();
+
+    w.begin_object("config");
+    w.kv("mode", o.mode);
+    w.kv("timing_comparable", !validate && !write_data && receivers.empty());
+    w.kv("precision", info.precision);
+    w.kv("precision_storage", info.field);
+    w.kv("precision_tile", info.tile);
+    w.kv("precision_compute", info.compute);
+    w.kv("precision_accumulation", info.compute);
+    w.kv("precision_model", info.model);
+    w.kv("fp64_kind", info.compute == "fp64" ? "native" : "n/a");
+    w.kv("nx", nx);
+    w.kv("ny", ny);
+    w.kv("nz", nz);
+    w.kv("absorb", absorb);
+    w.kv("bord", bord);
+    w.kv("sx", sx);
+    w.kv("sy", sy);
+    w.kv("sz", sz);
+    w.kv("steps", st);
+    w.kv("cells", static_cast<unsigned long long>(n));
+    w.kv("updated_points_per_step", updated);
+    // Amostra harmonizada (DEC-025): ponto atualizado pelo kernel de passo de tempo, por passo.
+    w.kv("cell_updates", static_cast<unsigned long long>(updated) * static_cast<unsigned long long>(st));
+    w.kv("dx", static_cast<double>(dx));
+    w.kv("dy", static_cast<double>(dy));
+    w.kv("dz", static_cast<double>(dz));
+    w.kv("dt", static_cast<double>(dt));
+    w.kv("tmax", static_cast<double>(tmax));
+    w.kv("source_index", iSource);
+    w.begin_object("medium");
+    w.kv("vpz", static_cast<double>(medium.vpz));
+    w.kv("epsilon", static_cast<double>(medium.epsilon));
+    w.kv("delta", static_cast<double>(medium.delta));
+    w.kv("theta", static_cast<double>(medium.theta));
+    w.kv("phi", static_cast<double>(medium.phi));
+    w.end_object();
+    w.begin_array("block");
+    w.value(static_cast<long long>(block_x));
+    w.value(static_cast<long long>(block_y));
+    w.end_array();
+    w.kv("write_data", write_data != 0);
+    w.kv("warmup_ms", o.warmup_ms);
+    w.kv("nvml_interval_ms", o.nvml_interval_ms);
+    w.end_object();
+
+    stencil::write_cuda_device_json(w, "device", o.device);
+    nvml.write_static_json(w, "nvml_device");
+
+    w.begin_object("build");
+    w.kv("git_commit", STENCIL_GIT_COMMIT);
+    w.kv("git_dirty", STENCIL_GIT_DIRTY != 0);
+    w.kv("cuda_compiler", info.cuda_compiler);
+    w.kv("fmad", true);  // o CMake do Fletcher não altera o padrão do nvcc (--fmad=true), como no original
+    w.kv("kernel_num_regs", info.kernel_num_regs);
+    w.kv("kernel_local_bytes", info.kernel_local_bytes);
+    w.end_object();
+
+    w.begin_object("timing");
+    // Soma das janelas medidas (o aquecimento precisa do modelo já alocado, por isso não há um intervalo único).
+    w.kv("time_total_s", tm.alloc_s + tm.h2d_s + HostClock::seconds(tk0, tk1) + d2h_s + tm.free_s);
+    w.kv("model_build_s", tm.model_build_s);
+    w.kv("alloc_s", tm.alloc_s);
+    w.kv("h2d_s", tm.h2d_s);
+    w.kv("kernel_region_s", kernel_region_s);
+    w.kv("kernel_region_host_s", HostClock::seconds(tk0, tk1));
+    w.kv_null("kernel_sum_s");
+    w.kv("d2h_s", d2h_s);
+    w.kv("free_s", tm.free_s);
+    w.kv("context_init_s", HostClock::seconds(tc0, tc1));
+    w.kv("warmup_load_s", warmup_s);
+    w.kv("warmup_load_launches", warmup_launches);
+    w.kv("propagate_host_sum_s", t_propagate);
+    w.kv("h2d_bytes", tm.h2d_bytes);
+    w.kv("d2h_bytes", static_cast<double>(n) * 2.0 * (info.field_dtype == "f64" ? 8 : info.field_dtype == "f32" ? 4 : 2));
+    w.kv("kernel_launches", 2LL * st);
+    w.end_object();
+
+    w.begin_object("memory");
+    w.kv("app_device_bytes", info.device_bytes);
+    w.kv("cuda_free_before_alloc_bytes", static_cast<unsigned long long>(free0));
+    w.kv("cuda_free_after_alloc_bytes", static_cast<unsigned long long>(free1));
+    w.kv("cuda_total_bytes", static_cast<unsigned long long>(total0));
+    w.end_object();
+
+    stencil::write_nvml_summary(w, nvml, nvml_requested, std::chrono::duration<double>(tk0 - t_proc0).count(),
+                                std::chrono::duration<double>(tk1 - t_proc0).count());
+
+    w.begin_object("output");
+    w.kv("final_state_file", o.save_final ? "final_state.bin" : "");
+    w.kv("dtype", info.field_dtype);
+    w.kv("field", "p");
+    w.kv("min", stat.min);
+    w.kv("max", stat.max);
+    w.kv("max_abs", stat.max_abs);
+    w.kv("sum", stat.sum);
+    w.kv("mean", o.save_final && n > static_cast<std::size_t>(stat.nonfinite)
+                     ? stat.sum / static_cast<double>(n - static_cast<std::size_t>(stat.nonfinite)) : NAN);
+    w.kv("nonfinite_count", stat.nonfinite);
+    w.kv("receivers_file", receivers.empty() ? "" : "receivers.csv");
+    w.end_object();
+    w.kv("wall_process_s", HostClock::seconds(t_proc0, HostClock::now()));
+    w.end_object();
+    if (!w.write_file("result.json")) fail(o, "io_error", "falha ao gravar result.json", 4);
+}

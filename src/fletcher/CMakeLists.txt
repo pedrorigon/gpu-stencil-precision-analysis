@@ -36,6 +36,23 @@ target_include_directories(fletcher_${BACKEND}
         ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
+# [ADAPTAÇÃO] Modo instrumentado do projeto (src/instrumented.cpp; usa o código comum em ../common). Só no
+# backend CUDA; nos demais, as opções nomeadas são recusadas. STENCIL_GENERATED_DIR (passado pelo CMake do
+# projeto) fornece o commit Git registrado em result.json.
+if(BACKEND STREQUAL "CUDA")
+    find_package(Threads REQUIRED)
+    target_sources(fletcher_${BACKEND} PRIVATE
+        src/instrumented.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/nvml_sampler.cpp)
+    target_include_directories(fletcher_${BACKEND} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../common)
+    if(STENCIL_GENERATED_DIR)
+        target_include_directories(fletcher_${BACKEND} PRIVATE ${STENCIL_GENERATED_DIR})
+    endif()
+    target_link_libraries(fletcher_${BACKEND} PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+else()
+    target_sources(fletcher_${BACKEND} PRIVATE src/instrumented_none.cpp)
+endif()
+
 if(BACKEND STREQUAL "CUDA")
     # Must be set before enable_language(CUDA), which otherwise fills in the
     # compiler's own default architecture.

@@ -22,6 +22,15 @@ class CudaDriver : public Driver {
         void finalize() override;
         float* getData() override;
 
+        // [ADAPTAÇÃO] Instrumentação do projeto (driver.hpp).
+        void warmup(double ms, double& seconds, long long& launches) override;
+        void beginRegion() override;
+        double endRegion() override;
+        double saveFinalState(const std::string& path) override;
+        double readPoint(long long index) override;
+        DriverTimes times() const override { return times_; }
+        DriverInfo info() const override;
+
     private:
         using Field   = Precision::Field;
         using Tile    = Precision::Tile;
@@ -52,4 +61,8 @@ class CudaDriver : public Driver {
         // the output writer reads.
         float* dev_out  = nullptr;
         float* host_out = nullptr;
+
+        void launchPropagate(const Field2<Field>* wc, Field2<Field>* wp);
+        DriverTimes times_;
+        cudaEvent_t region_start_ = nullptr, region_stop_ = nullptr;
 };

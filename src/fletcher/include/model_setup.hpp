@@ -7,6 +7,17 @@
 #include "boundary.hpp"
 #include "driver.hpp"
 
+// [ADAPTAÇÃO] Parâmetros do meio homogêneo, antes fixos no laço abaixo. Os valores padrão são exatamente os do
+// original (mesmas expressões em float), de modo que o modelo construído é idêntico bit a bit; outros valores
+// servem à validação física (ex.: meio isotrópico ou VTI com velocidades conhecidas).
+struct Medium {
+    float vpz     = 3000.0f;
+    float epsilon = 0.24f;
+    float delta   = 0.1f;
+    float phi     = 1.0f;
+    float theta   = atanf(1.0f);
+};
+
 // Per-point model coefficients, built on the host in float with
 // fletcher-baseline's expressions and loop order (the rand() stream of the
 // absorbing zone depends on that order). The drivers convert them to the
@@ -18,7 +29,8 @@ struct HostModel {
 
 inline HostModel buildHostModel(const int sx, const int sy, const int sz,
                                 const int nx, const int ny, const int nz,
-                                const int bord, const int absorb)
+                                const int bord, const int absorb,
+                                const Medium& medium = Medium{})
 {
     const size_t n = (size_t)sx * sy * sz;
 
@@ -30,11 +42,11 @@ inline HostModel buildHostModel(const int sx, const int sy, const int sz,
     }
 
     for (size_t i = 0; i < n; i++) {
-        vpz[i]      = 3000.0f;
-        epsilon[i]  = 0.24f;
-        delta[i]    = 0.1f;
-        phi[i]      = 1.0f;
-        theta[i]    = atanf(1.0f);
+        vpz[i]      = medium.vpz;
+        epsilon[i]  = medium.epsilon;
+        delta[i]    = medium.delta;
+        phi[i]      = medium.phi;
+        theta[i]    = medium.theta;
         if (SIGMA > MAX_SIGMA) {
             vsv[i]  = 0.0f;
         } else {

@@ -3,6 +3,7 @@
 #include "kernels/kernel_extract_output.hpp"
 #include "kernels/kernel_insert_source.hpp"
 #include "kernels/kernel_propagate.hpp"
+#include <chrono>
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
@@ -38,16 +39,15 @@ const M* asModel(const std::vector<float>& host, std::vector<M>& converted)
     return converted.data();
 }
 
-template<class M>
-M* uploadModel(const std::vector<float>& host)
+using Clock = std::chrono::steady_clock;
+double since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
+
+double elapsed(cudaEvent_t a, cudaEvent_t b)
 {
-    std::vector<M> converted;
-    const M* const src = asModel(host, converted);
-    const size_t bytes = host.size() * sizeof(M);
-    M* dev = nullptr;
-    CUDA_CALL(cudaMalloc(&dev, bytes));
-    CUDA_CALL(cudaMemcpy(dev, src, bytes, cudaMemcpyHostToDevice));
-    return dev;
+    CUDA_CALL(cudaEventSynchronize(b));
+    float ms = 0;
+    CUDA_CALL(cudaEventElapsedTime(&ms, a, b));
+    return ms * 1e-3;
 }
 
 } // namespace
@@ -75,29 +75,46 @@ void CudaDriver::initialize(
         exit(1);
     }
 
-    {
-        const HostModel model = buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
-        dev_ch1dxx = uploadModel<Model>(model.ch1dxx);
-        dev_ch1dyy = uploadModel<Model>(model.ch1dyy);
-        dev_ch1dzz = uploadModel<Model>(model.ch1dzz);
-        dev_ch1dxy = uploadModel<Model>(model.ch1dxy);
-        dev_ch1dyz = uploadModel<Model>(model.ch1dyz);
-        dev_ch1dxz = uploadModel<Model>(model.ch1dxz);
-        dev_v2px   = uploadModel<Model>(model.v2px);
-        dev_v2pz   = uploadModel<Model>(model.v2pz);
-        dev_v2sz   = uploadModel<Model>(model.v2sz);
-        dev_v2pn   = uploadModel<Model>(model.v2pn);
-    }
+    // [ADAPTAÇÃO] Fases medidas separadamente (DEC-007): construção do modelo no host, alocações, envio do modelo
+    // (eventos) e zeragem dos campos. Mesmos dados e tipos do original; só a ordem das chamadas muda (o original
+    // alocava e copiava cada array em sequência), o que não afeta o resultado numérico.
+    const auto tm0 = Clock::now();
+    const HostModel model = medium_ ? buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb, *medium_)
+                                    : buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
+    Model** const model_dev[10] = {&dev_ch1dxx, &dev_ch1dyy, &dev_ch1dzz, &dev_ch1dxy, &dev_ch1dyz, &dev_ch1dxz,
+                                   &dev_v2px, &dev_v2pz, &dev_v2sz, &dev_v2pn};
+    const std::vector<float>* const model_host[10] = {&model.ch1dxx, &model.ch1dyy, &model.ch1dzz, &model.ch1dxy,
+                                                      &model.ch1dyz, &model.ch1dxz, &model.v2px, &model.v2pz,
+                                                      &model.v2sz, &model.v2pn};
+    std::vector<Model> converted[10];  // conversão para Model fora da janela de cópia
+    const Model* model_src[10];
+    for (int k = 0; k < 10; ++k) model_src[k] = asModel(*model_host[k], converted[k]);
+    times_.model_build_s = since(tm0);
 
+    const size_t model_bytes = n * sizeof(Model);
     const size_t field_bytes = n * sizeof(Field2<Field>);
+    const auto ta0 = Clock::now();
+    for (Model** d : model_dev) CUDA_CALL(cudaMalloc(d, model_bytes));
     CUDA_CALL(cudaMalloc(&dev_wc, field_bytes));
     CUDA_CALL(cudaMalloc(&dev_wp, field_bytes));
-    CUDA_CALL(cudaMemset(dev_wc, 0, field_bytes));
-    CUDA_CALL(cudaMemset(dev_wp, 0, field_bytes));
-
     CUDA_CALL(cudaMalloc(&dev_out, n * sizeof(float)));
     CUDA_CALL(cudaMallocHost(&host_out, n * sizeof(float)));
+    times_.alloc_s = since(ta0);
 
+    cudaEvent_t h0, h1;
+    CUDA_CALL(cudaEventCreate(&h0));
+    CUDA_CALL(cudaEventCreate(&h1));
+    CUDA_CALL(cudaEventRecord(h0));
+    for (int k = 0; k < 10; ++k)
+        CUDA_CALL(cudaMemcpy(*model_dev[k], model_src[k], model_bytes, cudaMemcpyHostToDevice));
+    CUDA_CALL(cudaEventRecord(h1));
+    times_.h2d_s = elapsed(h0, h1);
+    times_.h2d_bytes = 10.0 * static_cast<double>(model_bytes);
+    CUDA_CALL(cudaEventDestroy(h0));
+    CUDA_CALL(cudaEventDestroy(h1));
+
+    CUDA_CALL(cudaMemset(dev_wc, 0, field_bytes));
+    CUDA_CALL(cudaMemset(dev_wp, 0, field_bytes));
     CUDA_CALL(cudaDeviceSynchronize());
 }
 
@@ -109,6 +126,15 @@ void CudaDriver::insertSource(int index, float value)
 }
 
 void CudaDriver::propagate()
+{
+    launchPropagate(dev_wc, dev_wp);
+    CUDA_CALL(cudaGetLastError());        // launch error
+    CUDA_CALL(cudaDeviceSynchronize());   // asynchronous execution error
+
+    std::swap(dev_wp, dev_wc);
+}
+
+void CudaDriver::launchPropagate(const Field2<Field>* wc, Field2<Field>* wp)
 {
     const Compute hx = static_cast<Compute>(dx);
     const Compute hy = static_cast<Compute>(dy);
@@ -138,12 +164,7 @@ void CudaDriver::propagate()
         dxyinv, dxzinv, dyzinv,
         dev_ch1dxx, dev_ch1dyy, dev_ch1dzz, dev_ch1dxy, dev_ch1dyz, dev_ch1dxz,
         dev_v2px, dev_v2pz, dev_v2sz, dev_v2pn,
-        dev_wc, dev_wp);
-
-    CUDA_CALL(cudaGetLastError());        // launch error
-    CUDA_CALL(cudaDeviceSynchronize());   // asynchronous execution error
-
-    std::swap(dev_wp, dev_wc);
+        wc, wp);
 }
 
 void CudaDriver::updateHost()
@@ -161,6 +182,7 @@ float* CudaDriver::getData(){
 }
 
 void CudaDriver::finalize(){
+    const auto tf0 = Clock::now();
     CUDA_CALL(cudaFree(dev_ch1dxx));
     CUDA_CALL(cudaFree(dev_ch1dyy));
     CUDA_CALL(cudaFree(dev_ch1dzz));
@@ -176,6 +198,113 @@ void CudaDriver::finalize(){
     CUDA_CALL(cudaFree(dev_out));
     CUDA_CALL(cudaFreeHost(host_out));
     CUDA_CALL(cudaDeviceSynchronize());
+    times_.free_s = since(tf0);
+}
+
+// [ADAPTAÇÃO, DEC-020] Aquecimento por tempo: o próprio kernel de propagação, com o modelo já carregado e campos
+// descartáveis zerados, em lotes de até ~20 ms, para a região medida começar no regime de carga sustentada.
+void CudaDriver::warmup(double ms, double& seconds, long long& launches)
+{
+    seconds = 0;
+    launches = 0;
+    if (ms <= 0) return;
+    const size_t bytes = (size_t)sx * sy * sz * sizeof(Field2<Field>);
+    Field2<Field> *a = nullptr, *b = nullptr;
+    CUDA_CALL(cudaMalloc(&a, bytes));
+    CUDA_CALL(cudaMalloc(&b, bytes));
+    CUDA_CALL(cudaMemset(a, 0, bytes));
+    CUDA_CALL(cudaMemset(b, 0, bytes));
+    const auto t0 = Clock::now();
+    long long batch = 1;
+    while (since(t0) * 1e3 < ms) {
+        const auto tb = Clock::now();
+        for (long long i = 0; i < batch; ++i) {
+            launchPropagate(a, b);
+            std::swap(a, b);
+        }
+        CUDA_CALL(cudaGetLastError());
+        CUDA_CALL(cudaDeviceSynchronize());
+        launches += batch;
+        if (since(tb) < 0.02) batch *= 2;
+    }
+    seconds = since(t0);
+    CUDA_CALL(cudaFree(a));
+    CUDA_CALL(cudaFree(b));
+}
+
+void CudaDriver::beginRegion()
+{
+    if (!region_start_) {
+        CUDA_CALL(cudaEventCreate(&region_start_));
+        CUDA_CALL(cudaEventCreate(&region_stop_));
+    }
+    CUDA_CALL(cudaEventRecord(region_start_));
+}
+
+double CudaDriver::endRegion()
+{
+    CUDA_CALL(cudaEventRecord(region_stop_));
+    return elapsed(region_start_, region_stop_);
+}
+
+// Estado final (p, q) copiado do dispositivo; grava a componente p no tipo nativo do campo (DEC-019).
+double CudaDriver::saveFinalState(const std::string& path)
+{
+    const size_t n = (size_t)sx * sy * sz;
+    std::vector<Field2<Field>> host(n);
+    cudaEvent_t e0, e1;
+    CUDA_CALL(cudaEventCreate(&e0));
+    CUDA_CALL(cudaEventCreate(&e1));
+    CUDA_CALL(cudaEventRecord(e0));
+    CUDA_CALL(cudaMemcpy(host.data(), dev_wc, n * sizeof(Field2<Field>), cudaMemcpyDeviceToHost));
+    CUDA_CALL(cudaEventRecord(e1));
+    const double s = elapsed(e0, e1);
+    CUDA_CALL(cudaEventDestroy(e0));
+    CUDA_CALL(cudaEventDestroy(e1));
+    if (!path.empty()) {
+        std::vector<Field> p(n);
+        for (size_t i = 0; i < n; ++i) p[i] = host[i].x;
+        FILE* f = std::fopen(path.c_str(), "wb");
+        if (!f || std::fwrite(p.data(), sizeof(Field), n, f) != n || std::fclose(f) != 0) {
+            std::fprintf(stderr, "falha ao gravar %s\n", path.c_str());
+            std::exit(4);
+        }
+    }
+    return s;
+}
+
+double CudaDriver::readPoint(long long index)
+{
+    Field v;
+    CUDA_CALL(cudaMemcpy(&v, &dev_wc[index].x, sizeof(Field), cudaMemcpyDeviceToHost));
+    return static_cast<double>(static_cast<float>(v));
+}
+
+template<class T> constexpr const char* dtypeOf();
+template<> constexpr const char* dtypeOf<float>() { return "f32"; }
+template<> constexpr const char* dtypeOf<double>() { return "f64"; }
+template<> constexpr const char* dtypeOf<__half>() { return "f16"; }
+template<> constexpr const char* dtypeOf<__nv_bfloat16>() { return "bf16"; }
+
+DriverInfo CudaDriver::info() const
+{
+    DriverInfo d;
+    d.precision = Precision::id;
+    d.field = Precision::names[0];
+    d.tile = Precision::names[1];
+    d.compute = Precision::names[2];
+    d.model = Precision::names[3];
+    d.field_dtype = dtypeOf<Field>();
+    const double n = (double)sx * sy * sz;
+    d.device_bytes = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + n * sizeof(float);
+    cudaFuncAttributes attr{};
+    if (cudaFuncGetAttributes(&attr, kernel_propagate<Field, Tile, Compute, Model>) == cudaSuccess) {
+        d.kernel_num_regs = attr.numRegs;
+        d.kernel_local_bytes = (long long)attr.localSizeBytes;
+    }
+    d.cuda_compiler = "nvcc " + std::to_string(__CUDACC_VER_MAJOR__) + "." + std::to_string(__CUDACC_VER_MINOR__) +
+                      "." + std::to_string(__CUDACC_VER_BUILD__);
+    return d;
 }
 
 std::unique_ptr<Driver> createDriver(int argc, char** argv) {

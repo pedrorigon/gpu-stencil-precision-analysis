@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cmath>
+#include <cstddef>
 #include <memory>
+#include <string>
 
 #if defined(USE_CUDA)
     #define BACKEND "CUDA"
@@ -15,6 +18,26 @@
 
 #define BSIZE_X 32
 #define BSIZE_Y 8
+
+struct Medium;
+
+// [ADAPTAÇÃO] Medidas internas do driver para a instrumentação do projeto (modo com --output-dir; DEC-007).
+struct DriverTimes {
+    double model_build_s = NAN;  // construção do modelo no host (fora de time_total_s)
+    double alloc_s = NAN;        // alocações no dispositivo (host)
+    double h2d_s = NAN;          // envio do modelo (eventos)
+    double h2d_bytes = NAN;
+    double free_s = NAN;         // liberação (host)
+};
+
+struct DriverInfo {
+    std::string precision, field, tile, compute, model;  // política de precisão (DEC-004)
+    std::string field_dtype;                             // dtype do estado final gravado
+    double device_bytes = NAN;                           // memória alocada pela aplicação
+    int kernel_num_regs = -1;
+    long long kernel_local_bytes = -1;                   // spill para memória local
+    std::string cuda_compiler;
+};
 
 class Driver {
 public:
@@ -32,6 +55,19 @@ public:
     virtual void finalize() = 0;
     virtual float* getData() = 0;
     virtual ~Driver() = default;
+
+    // [ADAPTAÇÃO] Instrumentação do projeto. O driver CUDA implementa; os demais herdam estas versões neutras.
+    void setMedium(const Medium* m) { medium_ = m; }
+    virtual void warmup(double /*ms*/, double& seconds, long long& launches) { seconds = 0; launches = 0; }
+    virtual void beginRegion() {}
+    virtual double endRegion() { return NAN; }                                   // segundos entre eventos
+    virtual double saveFinalState(const std::string& /*path*/) { return NAN; }  // d2h_s; grava p no tipo nativo
+    virtual double readPoint(long long /*index*/) { return NAN; }               // p num ponto (receptores)
+    virtual DriverTimes times() const { return {}; }
+    virtual DriverInfo info() const { return {}; }
+
+protected:
+    const Medium* medium_ = nullptr;  // nullptr: meio padrão do original
 };
 
 // Implemented by each backend.

@@ -80,11 +80,16 @@ add_executable(rodinia_hotspot3d_harness tests/regression/rodinia_harness.cu)
 target_include_directories(rodinia_hotspot3d_harness PRIVATE ${RODINIA_HS3D})
 
 # ---- Fletcher (fletcher-default) ----
-# Construído pelo CMakeLists do próprio Fletcher, sem alterá-lo: src/fletcher/ é a cópia editável e a
-# intocada de third_party/ é a referência de regressão da política Fp32. As duas recebem as arquiteturas do
-# projeto e o host sem contração FMA (o modelo de model_setup.hpp e Source() são calculados no host em float).
+# Construído pelo CMakeLists do próprio Fletcher: src/fletcher/ é a cópia adaptada (políticas de precisão e
+# modo instrumentado; DEC-019) e a intocada de third_party/ é a referência de regressão da política Fp32.
+# Todas recebem as arquiteturas do projeto e o host sem contração FMA (o modelo de model_setup.hpp e Source()
+# são calculados no host em float). Uma política de precisão por binário (FLETCHER_PRECISION, precision.hpp).
 include(ExternalProject)
-function(add_fletcher name source_dir)
+function(add_fletcher name source_dir)  # ARGN: definições extras de compilação
+  set(defs "")
+  foreach(d ${ARGN})
+    string(APPEND defs " -D${d}")
+  endforeach()
   ExternalProject_Add(${name}
     SOURCE_DIR ${source_dir}
     BINARY_DIR ${CMAKE_BINARY_DIR}/${name}
@@ -94,12 +99,18 @@ function(add_fletcher name source_dir)
       -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}
       -DCMAKE_CUDA_COMPILER:FILEPATH=${CMAKE_CUDA_COMPILER}
       -DCMAKE_CUDA_ARCHITECTURES:STRING=${CMAKE_CUDA_ARCHITECTURES}
-      -DCMAKE_CXX_FLAGS:STRING=-ffp-contract=off
-      -DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=-ffp-contract=off
+      -DCMAKE_CXX_FLAGS:STRING=-ffp-contract=off${defs}
+      -DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=-ffp-contract=off${defs}
+      -DSTENCIL_GENERATED_DIR:PATH=${GENERATED_DIR}
+    DEPENDS git_info
     INSTALL_COMMAND ""
     BUILD_ALWAYS ON)
 endfunction()
-add_fletcher(fletcher ${CMAKE_SOURCE_DIR}/src/fletcher)
+add_fletcher(fletcher ${CMAKE_SOURCE_DIR}/src/fletcher)  # Fp32: controle, idêntico ao intocado
+add_fletcher(fletcher_fp64 ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Fp64)
+add_fletcher(fletcher_fp16s ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Fp16s)
+add_fletcher(fletcher_bf16s ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Bf16s)
+add_fletcher(fletcher_bf16 ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Bf16)
 add_fletcher(fletcher_pristine ${CMAKE_SOURCE_DIR}/third_party/fletcher-mixed-precision/fletcher-default)
 
 # ---- Testes ----
@@ -113,6 +124,7 @@ foreach(t
     tests/numerical/test_stencil_compare.py
     tests/regression/test_rodinia_buffer_swap.py
     tests/regression/test_fletcher_fp32_pristine.py
+    tests/correctness/test_fletcher_physics.py
     tests/correctness/test_fletcher_sanitizer.py)
   get_filename_component(_n ${t} NAME_WE)
   add_test(NAME ${_n} COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/${t} --build-dir ${CMAKE_BINARY_DIR})
