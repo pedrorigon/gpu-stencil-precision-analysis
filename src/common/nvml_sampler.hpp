@@ -1,0 +1,71 @@
+// Monitor NVML amostrado em thread própria.
+// - Carrega libnvidia-ml.so.1 via dlopen: o programa roda (e registra "indisponível") onde NVML não existir.
+// - Associa o dispositivo CUDA ao NVML pelo PCI bus id (robusto a CUDA_VISIBLE_DEVICES).
+// - Cada amostra registra o próprio custo (tempo gasto nas chamadas NVML), para avaliar o efeito de sonda.
+// Limitações (ver docs/05): utilização NVML é fração de tempo com kernel ativo no período interno do
+// driver (1/6 s a 1 s conforme o produto), não ocupação de SM; picos de memória mais curtos que o
+// intervalo de amostragem podem não ser capturados.
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "json_writer.hpp"
+
+namespace stencil {
+
+struct NvmlSample {
+    double t_s = 0;                  // segundos desde a origem de tempo do processo (steady_clock)
+    double cost_s = 0;               // duração das chamadas NVML desta amostra
+    long long mem_used_bytes = -1;   // memória usada no dispositivo (todos os processos)
+    long long proc_mem_bytes = -1;   // memória usada por este processo (-1 = indisponível)
+    int n_compute_procs = -1;        // processos de computação no dispositivo (inclui este); >1 = concorrência
+    int util_gpu_pct = -1;
+    int util_mem_pct = -1;
+    int temp_c = -1;
+    int sm_clock_mhz = -1;
+    int mem_clock_mhz = -1;
+    long long power_mw = -1;
+    long long clock_event_reasons = -1;  // bitmask nvmlClocksEventReasons
+};
+
+class NvmlSampler {
+public:
+    explicit NvmlSampler(std::chrono::steady_clock::time_point origin) : origin_(origin) {}
+    ~NvmlSampler();
+    NvmlSampler(const NvmlSampler&) = delete;
+    NvmlSampler& operator=(const NvmlSampler&) = delete;
+
+    // Inicializa NVML para o dispositivo CUDA indicado; devolve false (com motivo) se indisponível.
+    bool init(int cuda_device);
+    bool available() const { return available_; }
+    const std::string& unavailable_reason() const { return reason_; }
+
+    NvmlSample sample_now();
+    void start(double interval_s);  // inicia a thread de amostragem
+    void stop();                    // encerra a thread (idempotente)
+    const std::vector<NvmlSample>& samples() const { return samples_; }
+    double interval_s() const { return interval_s_; }
+
+    // Informações estáticas/estado do dispositivo segundo NVML (driver, limites, modos, clocks).
+    void write_static_json(JsonWriter& w, const char* key);
+    bool write_samples_csv(const std::string& path) const;
+
+private:
+    std::chrono::steady_clock::time_point origin_;
+    bool available_ = false;
+    std::string reason_;
+    void* lib_ = nullptr;
+    void* device_ = nullptr;  // nvmlDevice_t
+    std::vector<NvmlSample> samples_;
+    std::thread thread_;
+    std::atomic<bool> running_{false};
+    double interval_s_ = 0;
+    struct Api;
+    Api* api_ = nullptr;
+};
+
+}  // namespace stencil
