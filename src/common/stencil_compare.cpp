@@ -1,37 +1,78 @@
 // stencil_compare: compara um estado (candidato) com uma referência, ambos arrays binários crus
-// little-endian (float32 ou float64), e emite as métricas de acurácia em JSON (docs/05, seção 4).
-// Processa em blocos para suportar arrays maiores que a memória disponível.
+// little-endian, e emite as métricas de acurácia em JSON (docs/05, seção 4). Formatos: f64, f32, f16, bf16,
+// e4m3 e e5m2, cada lado com escala e deslocamento opcionais (valor = armazenado / scale + offset): o FP8
+// do HotSpot3D grava os seus no descritor do estado; na estimativa do erro de truncamento do Fletcher a
+// referência com dt/2 entra com escala 4 (DEC-024). Processa em blocos para arrays maiores que a memória.
 //
 // Uso: stencil_compare --reference F --reference-dtype f64 --candidate F --candidate-dtype f32
+//                      [--candidate-scale S --candidate-offset O] [--reference-scale S --reference-offset O]
 //                      [--shape nx,ny,nz] [--output metrics.json]
 // Código de saída: 0 se a comparação foi feita (independentemente do erro), 2 uso inválido, 4 E/S.
+//
+// ULP: no formato do candidato, com a referência arredondada para esse formato (RN; com a mesma escala e
+// deslocamento do candidato e, em FP8, a mesma saturação). Erros absolutos e L2 em valores decodificados.
+// Com --shape, também o critério do comparador do Fletcher (scripts/compare_fp.py do original): erro absoluto
+// relativo ao máximo acumulado de |referência| ao longo dos planos z (max_abs_error_rel_running_plane_max).
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "float_compare.hpp"
 #include "json_writer.hpp"
+#include "minifloat.hpp"
 
 namespace {
 
+using stencil::Fmt;
 using stencil::JsonWriter;
 
+struct Side {
+    std::string path, dtype;
+    Fmt fmt = Fmt::F64;
+    double scale = 1.0, offset = 0.0;
+    std::unique_ptr<stencil::MiniFloat> mf;  // formatos de 8 e 16 bits
+
+    std::size_t esize() const { return stencil::fmt_info(fmt).bytes; }
+    std::uint64_t bits_at(const unsigned char* p) const {
+        std::uint64_t b = 0;
+        std::memcpy(&b, p, esize());  // little-endian
+        return b;
+    }
+    bool plain() const { return scale == 1.0 && offset == 0.0; }
+    // Valor decodificado (armazenado / scale + offset). Em 32/64 bits, em double; em 8/16 bits, como a
+    // aplicação: em float, com 1/scale exato (potência de 2).
+    double value(std::uint64_t b) const {
+        switch (fmt) {
+            case Fmt::F64: { double d; std::memcpy(&d, &b, 8); return plain() ? d : d / scale + offset; }
+            case Fmt::F32: { float f; std::memcpy(&f, &b, 4); return plain() ? f : f / scale + offset; }
+            default: {
+                const double v = mf->decode(static_cast<std::uint32_t>(b));
+                if (plain()) return v;
+                return static_cast<float>(v) * static_cast<float>(1.0 / scale) + static_cast<float>(offset);
+            }
+        }
+    }
+};
+
 struct Args {
-    std::string ref_path, ref_dtype, cand_path, cand_dtype, output;
+    Side ref, cand;
+    std::string output;
     long long nx = -1, ny = -1, nz = -1;
 };
 
 [[noreturn]] void usage(const char* msg) {
     std::fprintf(stderr, "stencil_compare: %s\n", msg);
     std::fprintf(stderr,
-                 "uso: stencil_compare --reference F --reference-dtype f32|f64 --candidate F "
-                 "--candidate-dtype f32|f64 [--shape nx,ny,nz] [--output arquivo.json]\n");
+                 "uso: stencil_compare --reference F --reference-dtype D --candidate F --candidate-dtype D\n"
+                 "                     [--candidate-scale S --candidate-offset O] [--reference-scale S --reference-offset O]\n"
+                 "                     [--shape nx,ny,nz] [--output arquivo.json]   (D: f64 f32 f16 bf16 e4m3 e5m2;\n"
+                 "                     valor = armazenado / S + O)\n");
     std::exit(2);
 }
 
@@ -78,39 +119,74 @@ struct UlpStats {
     }
 };
 
-template <typename R, typename C>
+// Distância ULP entre o candidato (bits) e a referência (valor decodificado), no formato do candidato.
+// Devolve false se a referência arredondada não for finita.
+bool ulp_to_reference(const Side& c, std::uint64_t cbits, double r, std::uint64_t& out) {
+    switch (c.fmt) {
+        case Fmt::F64: {
+            const double rr = c.plain() ? r : (r - c.offset) * c.scale;
+            if (!std::isfinite(rr)) return false;
+            double cv; std::memcpy(&cv, &cbits, 8);
+            out = stencil::ulp_distance(cv, rr);
+            return true;
+        }
+        case Fmt::F32: {
+            const float rr = static_cast<float>(c.plain() ? r : (r - c.offset) * c.scale);
+            if (!std::isfinite(rr)) return false;
+            float cv; std::memcpy(&cv, &cbits, 4);
+            out = stencil::ulp_distance(cv, rr);
+            return true;
+        }
+        default: {
+            const bool sat = c.fmt == Fmt::E4M3 || c.fmt == Fmt::E5M2;  // conversão do armazenamento FP8
+            const std::uint32_t rb = c.mf->encode((r - c.offset) * c.scale, sat);
+            if (!c.mf->is_finite(rb)) return false;
+            out = c.mf->ulp_distance(static_cast<std::uint32_t>(cbits), rb);
+            return true;
+        }
+    }
+}
+
 int compare(const Args& a, long long n) {
-    std::FILE* fr = std::fopen(a.ref_path.c_str(), "rb");
-    std::FILE* fc = std::fopen(a.cand_path.c_str(), "rb");
+    std::FILE* fr = std::fopen(a.ref.path.c_str(), "rb");
+    std::FILE* fc = std::fopen(a.cand.path.c_str(), "rb");
     if (!fr || !fc) { std::fprintf(stderr, "stencil_compare: falha ao abrir arquivos\n"); return 4; }
 
-    const std::size_t chunk = 1u << 20;
-    std::vector<R> rbuf(chunk);
-    std::vector<C> cbuf(chunk);
+    const std::size_t chunk = 1u << 20, re = a.ref.esize(), ce = a.cand.esize();
+    std::vector<unsigned char> rbuf(chunk * re), cbuf(chunk * ce);
+    const bool same_encoding = a.ref.fmt == a.cand.fmt && a.ref.scale == a.cand.scale && a.ref.offset == a.cand.offset;
     stencil::NeumaierSum ref2, diff2, absdiff;
     UlpStats ulp;
     long long nonfinite_ref = 0, nonfinite_cand = 0, compared = 0, bit_identical = 0;
-    double max_abs = -1.0;
+    double max_abs = -1.0, ref_max_abs = 0.0;
     long long argmax = -1;
     double ref_at_max = 0, cand_at_max = 0;
+    // Por plano z (com --shape): máximos de |referência| e de |diferença|, para o critério do Fletcher.
+    const long long plane = a.nx > 0 ? a.nx * a.ny : 0;
+    std::vector<double> plane_ref(plane ? static_cast<std::size_t>(a.nz) : 0, 0.0), plane_diff(plane_ref);
 
     for (long long off = 0; off < n; off += static_cast<long long>(chunk)) {
         const std::size_t m = static_cast<std::size_t>(std::min<long long>(chunk, n - off));
-        if (std::fread(rbuf.data(), sizeof(R), m, fr) != m || std::fread(cbuf.data(), sizeof(C), m, fc) != m) {
+        if (std::fread(rbuf.data(), re, m, fr) != m || std::fread(cbuf.data(), ce, m, fc) != m) {
             std::fprintf(stderr, "stencil_compare: leitura incompleta\n");
             return 4;
         }
         for (std::size_t i = 0; i < m; ++i) {
-            const R rv = rbuf[i];
-            const C cv = cbuf[i];
-            if (std::is_same<R, C>::value && stencil::same_bits(rv, static_cast<R>(cv))) ++bit_identical;
-            const bool rf = std::isfinite(static_cast<double>(rv)), cf = std::isfinite(static_cast<double>(cv));
+            const std::uint64_t rb = a.ref.bits_at(&rbuf[i * re]), cb = a.cand.bits_at(&cbuf[i * ce]);
+            if (same_encoding && rb == cb) ++bit_identical;
+            const double r = a.ref.value(rb), c = a.cand.value(cb);
+            const bool rf = std::isfinite(r), cf = std::isfinite(c);
             if (!rf) ++nonfinite_ref;
             if (!cf) ++nonfinite_cand;
             if (!rf || !cf) continue;
             ++compared;
-            const double r = static_cast<double>(rv), c = static_cast<double>(cv);
             const double d = c - r;
+            ref_max_abs = std::max(ref_max_abs, std::fabs(r));
+            if (plane) {
+                const std::size_t k = static_cast<std::size_t>((off + static_cast<long long>(i)) / plane);
+                plane_ref[k] = std::max(plane_ref[k], std::fabs(r));
+                plane_diff[k] = std::max(plane_diff[k], std::fabs(d));
+            }
             ref2.add(r * r);
             diff2.add(d * d);
             absdiff.add(std::fabs(d));
@@ -120,9 +196,8 @@ int compare(const Args& a, long long n) {
                 ref_at_max = r;
                 cand_at_max = c;
             }
-            // ULP no formato do candidato: referência arredondada para C.
-            const C rr = static_cast<C>(rv);
-            if (std::isfinite(static_cast<double>(rr))) ulp.add(stencil::ulp_distance(cv, rr));
+            std::uint64_t u = 0;
+            if (ulp_to_reference(a.cand, cb, r, u)) ulp.add(u);
         }
     }
     std::fclose(fr);
@@ -131,19 +206,21 @@ int compare(const Args& a, long long n) {
     JsonWriter w;
     w.begin_object();
     w.kv("schema", "stencil_compare/1");
-    w.begin_object("reference");
-    w.kv("path", a.ref_path);
-    w.kv("dtype", a.ref_dtype);
-    w.end_object();
-    w.begin_object("candidate");
-    w.kv("path", a.cand_path);
-    w.kv("dtype", a.cand_dtype);
-    w.end_object();
+    for (const Side* s : {&a.ref, &a.cand}) {
+        w.begin_object(s == &a.ref ? "reference" : "candidate");
+        w.kv("path", s->path);
+        w.kv("dtype", s->dtype);
+        if (!s->plain()) {
+            w.kv("scale", s->scale);
+            w.kv("offset", s->offset);
+        }
+        w.end_object();
+    }
     w.kv("n", n);
     w.kv("n_compared", compared);
     w.kv("nonfinite_reference", nonfinite_ref);
     w.kv("nonfinite_candidate", nonfinite_cand);
-    if (std::is_same<R, C>::value) {
+    if (same_encoding) {
         w.kv("bitwise_identical_count", bit_identical);
         w.kv("bitwise_equal", bit_identical == n);
     } else {
@@ -166,9 +243,23 @@ int compare(const Args& a, long long n) {
     }
     w.kv("reference_at_max", ref_at_max);
     w.kv("candidate_at_max", cand_at_max);
+    w.kv("reference_max_abs", ref_max_abs);
+    if (compared && ref_max_abs > 0.0) w.kv("max_abs_error_rel_reference_max", max_abs / ref_max_abs);
+    else w.kv_null("max_abs_error_rel_reference_max");
+    if (plane) {
+        // compare_fp.py do Fletcher: em cada plano z, |a - b| é comparado com max_error vezes o maior |referência|
+        // visto até esse plano, inclusive (iniciado em 1e-15). O estado passa nesse critério se e somente se
+        // este valor for <= max_error (0,1 no original). Elementos não finitos ficam de fora (contados acima).
+        double running = 1.0e-15, worst = 0.0;
+        for (std::size_t k = 0; k < plane_ref.size(); ++k) {
+            running = std::max(running, plane_ref[k]);
+            worst = std::max(worst, plane_diff[k] / running);
+        }
+        w.kv("max_abs_error_rel_running_plane_max", compared ? worst : std::numeric_limits<double>::quiet_NaN());
+    }
     w.kv("mean_abs_error", compared ? absdiff.value() / static_cast<double>(compared) : 0.0);
     w.kv("rmse", compared ? std::sqrt(diff2.value() / static_cast<double>(compared)) : 0.0);
-    w.kv("ulp_format", a.cand_dtype);
+    w.kv("ulp_format", a.cand.dtype);
     w.kv("ulp_n", static_cast<long long>(ulp.n));
     w.kv("ulp_zero_count", static_cast<long long>(ulp.exact[0]));
     w.kv("ulp_max", static_cast<unsigned long long>(ulp.max));
@@ -215,26 +306,37 @@ int main(int argc, char** argv) {
             if (i + 1 >= argc) usage(("falta valor para " + k).c_str());
             return argv[++i];
         };
-        if (k == "--reference") a.ref_path = next();
-        else if (k == "--reference-dtype") a.ref_dtype = next();
-        else if (k == "--candidate") a.cand_path = next();
-        else if (k == "--candidate-dtype") a.cand_dtype = next();
+        auto number = [&]() -> double {
+            const std::string v = next();
+            char* end = nullptr;
+            const double d = std::strtod(v.c_str(), &end);
+            if (end == v.c_str() || *end) usage(("número inválido em " + k).c_str());
+            return d;
+        };
+        if (k == "--reference") a.ref.path = next();
+        else if (k == "--reference-dtype") a.ref.dtype = next();
+        else if (k == "--reference-scale") a.ref.scale = number();
+        else if (k == "--reference-offset") a.ref.offset = number();
+        else if (k == "--candidate") a.cand.path = next();
+        else if (k == "--candidate-dtype") a.cand.dtype = next();
+        else if (k == "--candidate-scale") a.cand.scale = number();
+        else if (k == "--candidate-offset") a.cand.offset = number();
         else if (k == "--output") a.output = next();
         else if (k == "--shape") {
             if (std::sscanf(next().c_str(), "%lld,%lld,%lld", &a.nx, &a.ny, &a.nz) != 3) usage("--shape nx,ny,nz");
         } else usage(("opção desconhecida: " + k).c_str());
     }
-    auto esize = [](const std::string& d) -> std::size_t { return d == "f32" ? 4 : d == "f64" ? 8 : 0; };
-    if (a.ref_path.empty() || a.cand_path.empty() || !esize(a.ref_dtype) || !esize(a.cand_dtype))
-        usage("argumentos obrigatórios ausentes ou dtype inválido");
-    const long long nr = element_count(a.ref_path, esize(a.ref_dtype));
-    const long long nc = element_count(a.cand_path, esize(a.cand_dtype));
+    if (a.ref.path.empty() || a.cand.path.empty()) usage("argumentos obrigatórios ausentes");
+    for (Side* s : {&a.ref, &a.cand}) {
+        if (!stencil::parse_fmt(s->dtype, s->fmt)) usage("dtype inválido");
+        if (!(s->scale > 0) || !std::isfinite(s->scale) || !std::isfinite(s->offset))
+            usage("escala deve ser finita e > 0 e deslocamento finito");
+        if (stencil::is_minifloat(s->fmt)) s->mf = std::make_unique<stencil::MiniFloat>(s->fmt);
+    }
+    const long long nr = element_count(a.ref.path, a.ref.esize());
+    const long long nc = element_count(a.cand.path, a.cand.esize());
     if (nr < 0 || nc < 0) { std::fprintf(stderr, "stencil_compare: arquivo inexistente ou tamanho inválido\n"); return 4; }
     if (nr != nc) { std::fprintf(stderr, "stencil_compare: contagens diferentes (%lld vs %lld)\n", nr, nc); return 2; }
     if (a.nx > 0 && a.nx * a.ny * a.nz != nr) usage("--shape incompatível com o tamanho do arquivo");
-    const bool rf = a.ref_dtype == "f32", cf = a.cand_dtype == "f32";
-    if (rf && cf) return compare<float, float>(a, nr);
-    if (rf && !cf) return compare<float, double>(a, nr);
-    if (!rf && cf) return compare<double, float>(a, nr);
-    return compare<double, double>(a, nr);
+    return compare(a, nr);
 }

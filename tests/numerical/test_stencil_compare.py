@@ -4,6 +4,7 @@ Casos com resposta conhecida calculada independentemente em Python (frações ex
 arrays idênticos; perturbação de k ulp num ponto; referência FP64 x candidato FP32 = float(ref);
 valores não finitos; sinais opostos e zeros com sinal.
 """
+import json
 import math
 import os
 import struct
@@ -80,4 +81,58 @@ p = write("zero_ref.bin", [0.0] * 4, "d")
 q = write("zero_cand.bin", [0.0, 0.0, 0.0, 1e-3], "d")
 c = t.compare(p, "f64", q, "f64")
 t.check(c["relative_l2_error"] is None and c["diff_l2_norm"] == 1e-3, "denominador nulo -> relative_l2_error null")
+
+
+# 7. formatos de 8 e 16 bits (DEC-004): ULP no formato do candidato; FP8 com escala e deslocamento
+def write_bits(name, values, code):  # 'H': padrões de 16 bits; 'B': de 8 bits
+    return write(name, values, code)
+
+
+def compare_ext(ref_path, ref_dtype, cand_path, cand_dtype, *extra, expect=0):
+    p = t.run([t.exe("stencil_compare"), "--reference", ref_path, "--reference-dtype", ref_dtype,
+               "--candidate", cand_path, "--candidate-dtype", cand_dtype, *extra], expect=expect)
+    return json.loads(p.stdout) if expect == 0 else p
+
+
+def f16_bits(x):  # struct "e": IEEE half com arredondamento ao par
+    return struct.unpack("<H", struct.pack("<e", x))[0]
+
+
+p = write("mf_ref.bin", [1.0, 2.0, 65504.0, 0.1], "d")
+q = write_bits("mf_f16.bin", [0x3C01, 0x4000, 0x7BFF, f16_bits(0.1)], "H")
+c = compare_ext(p, "f64", q, "f16")
+t.check(c["ulp_max"] == 1 and c["ulp_zero_count"] == 3 and c["max_abs_error"] == 2.0 ** -10
+        and c["max_abs_error_index"] == 0, "FP16: 1 ulp em 1 + 2^-10; demais exatos após arredondar a referência")
+p = write("mf_ref_bf.bin", [1.0, 3.0], "d")
+q = write_bits("mf_bf16.bin", [0x3F81, 0x4040], "H")
+c = compare_ext(p, "f64", q, "bf16")
+t.check(c["ulp_max"] == 1 and c["ulp_zero_count"] == 1 and c["max_abs_error"] == 2.0 ** -7, "BF16: 1 ulp em 1 + 2^-7")
+p = write("mf_ref_fp8.bin", [330.5, 330.0, 331.0], "d")
+q = write_bits("mf_e4m3.bin", [0x48, 0x00, 0x51], "B")  # 4, 0 e 9 na escala 8 -> 330,5; 330; 331,125
+c = compare_ext(p, "f64", q, "e4m3", "--candidate-scale", "8", "--candidate-offset", "330")
+t.check(c["ulp_max"] == 1 and c["ulp_zero_count"] == 2 and c["max_abs_error"] == 0.125 and c["max_abs_error_index"] == 2,
+        "E4M3 com escala 8 e deslocamento 330: valor decodificado e ULP no domínio codificado")
+p = write("mf_ref_e5.bin", [330.0, 331.0], "d")
+q = write_bits("mf_e5m2.bin", [0x00, 0x65], "B")  # 0 e 1280 na escala 1024 -> 330; 331,25
+c = compare_ext(p, "f64", q, "e5m2", "--candidate-scale", "1024", "--candidate-offset", "330")
+t.check(c["ulp_max"] == 1 and c["max_abs_error"] == 0.25, "E5M2 com escala 1024: 1 ulp, erro 0,25")
+r = compare_ext(p, "f64", p, "f64", "--candidate-scale", "0", expect=2)
+t.check(r.returncode == 2, "escala nula é uso inválido (código 2)")
+
+# 8. escala também em 32/64 bits: referência com dt/2 do Fletcher, decodificada como armazenado / 4 (DEC-024)
+p = write("halving_ref.bin", [4.0, 8.0, -2.0], "d")
+q = write("halving_cand.bin", [1.0, 2.5, -0.5], "d")
+c = compare_ext(p, "f64", q, "f64", "--reference-scale", "4")
+t.check(c["max_abs_error"] == 0.5 and c["max_abs_error_index"] == 1 and c["reference_max_abs"] == 2.0
+        and c["ulp_zero_count"] == 2 and c["reference"]["scale"] == 4.0,
+        "referência f64 com escala 4: comparada como armazenado / 4")
+
+# 9. critério do comparador do Fletcher (compare_fp.py): máximo acumulado de |referência| por plano z
+p = write("planes_ref.bin", [0.125, -0.25, 1.0, 0.5], "d")
+q = write("planes_cand.bin", [0.125, -0.21875, 1.0625, 0.5], "d")
+c = compare_ext(p, "f64", q, "f64", "--shape", "2,1,2")
+t.check(c["max_abs_error_rel_running_plane_max"] == 0.125 and c["max_abs_error_rel_reference_max"] == 0.0625,
+        "Fletcher: erro relativo ao máximo acumulado por plano (0,125, no 1º plano) e ao máximo global (0,0625)")
+c = compare_ext(p, "f64", q, "f64")
+t.check("max_abs_error_rel_running_plane_max" not in c, "sem --shape, o critério por plano não é calculado")
 t.finish()

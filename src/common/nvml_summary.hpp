@@ -1,0 +1,63 @@
+// Resumo das amostras NVML restrito à região medida [a, b] (segundos desde o início do processo), gravado na
+// seção "nvml" de result.json; as amostras completas ficam em nvml_samples.csv (DEC-008).
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+
+#include "float_compare.hpp"
+#include "json_writer.hpp"
+#include "nvml_sampler.hpp"
+
+namespace stencil {
+
+inline void write_nvml_summary(JsonWriter& w, const NvmlSampler& nvml, bool requested, double a, double b) {
+    w.begin_object("nvml");
+    w.kv("requested", requested);
+    w.kv("available", nvml.available());
+    if (requested && !nvml.available()) w.kv("reason", nvml.unavailable_reason());
+    if (nvml.available()) {
+        long long mem_max = -1, proc_max = -1, reasons = 0, power_max = -1;
+        int temp_max = -1, temp_min = 1 << 30, sm_min = 1 << 30, sm_max = -1, util_max = -1, procs_max = -1;
+        double util_sum = 0, cost_max = 0;
+        NeumaierSum cost_sum;
+        long long in_window = 0;
+        for (const auto& s : nvml.samples()) {
+            cost_sum.add(s.cost_s);
+            cost_max = std::max(cost_max, s.cost_s);
+            mem_max = std::max(mem_max, s.mem_used_bytes);
+            proc_max = std::max(proc_max, s.proc_mem_bytes);
+            if (s.t_s < a || s.t_s > b) continue;
+            ++in_window;
+            procs_max = std::max(procs_max, s.n_compute_procs);
+            if (s.temp_c >= 0) { temp_max = std::max(temp_max, s.temp_c); temp_min = std::min(temp_min, s.temp_c); }
+            if (s.sm_clock_mhz >= 0) { sm_max = std::max(sm_max, s.sm_clock_mhz); sm_min = std::min(sm_min, s.sm_clock_mhz); }
+            if (s.util_gpu_pct >= 0) { util_max = std::max(util_max, s.util_gpu_pct); util_sum += s.util_gpu_pct; }
+            if (s.clock_event_reasons >= 0) reasons |= s.clock_event_reasons;
+            power_max = std::max(power_max, s.power_mw);
+        }
+        const auto& all = nvml.samples();
+        w.kv("n_samples", static_cast<long long>(all.size()));
+        w.kv("n_samples_in_region", in_window);
+        w.kv("sample_cost_mean_s", all.empty() ? NAN : cost_sum.value() / static_cast<double>(all.size()));
+        w.kv("sample_cost_max_s", cost_max);
+        if (!all.empty()) w.kv("mem_used_first_sample_bytes", all.front().mem_used_bytes);
+        w.kv("mem_used_peak_bytes", mem_max);
+        w.kv("proc_mem_peak_bytes", proc_max);  // -1: não disponível neste driver/ambiente
+        if (in_window > 0) {
+            // > 1: outro processo de computação usou a GPU durante a região medida (contaminação).
+            w.kv("compute_procs_max_in_region", procs_max);
+            w.kv("util_gpu_mean_pct", util_sum / static_cast<double>(in_window));
+            w.kv("util_gpu_max_pct", util_max);
+            w.kv("temp_min_c", temp_min);
+            w.kv("temp_max_c", temp_max);
+            w.kv("sm_clock_min_mhz", sm_min);
+            w.kv("sm_clock_max_mhz", sm_max);
+            w.kv("power_max_mw", power_max);
+            w.kv("clock_event_reasons_union", reasons);
+        }
+    }
+    w.end_object();
+}
+
+}  // namespace stencil

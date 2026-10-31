@@ -43,6 +43,10 @@ target_link_libraries(stencil_common PUBLIC CUDA::cudart Threads::Threads ${CMAK
 add_executable(stencil_compare src/common/stencil_compare.cpp)
 target_include_directories(stencil_compare PRIVATE src/common)
 
+# Formatos de 8 e 16 bits: biblioteca do host x conversões do CUDA na GPU (teste autoverificável).
+add_executable(minifloat_check tests/numerical/minifloat_check.cu)
+target_include_directories(minifloat_check PRIVATE src/common)
+
 # ---- HotSpot3D adaptado ----
 # hotspot3d: build de produção (contração FMA padrão do nvcc).
 # hotspot3d_nofma: -fmad=false, usado somente nos testes de igualdade bit a bit com a referência CPU.
@@ -115,3 +119,4 @@ foreach(t
   set_tests_properties(${_n} PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "CUDA_BIN_DIR=${CUDAToolkit_BIN_DIR}")
 endforeach()
 add_test(NAME third_party_pristine COMMAND ${CMAKE_SOURCE_DIR}/third_party/verify_sources.sh)
+add_test(NAME test_minifloat COMMAND minifloat_check)
