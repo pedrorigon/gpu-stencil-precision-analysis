@@ -1,0 +1,181 @@
+# 05 — Protocolo proposto de métricas, instrumentação e validação
+
+> **Fontes:** slides 9–11 da [`Etapa 1 atualizada`](../references/oficiais/etapa-1-atualizada.pdf) e Aulas 4, 6, 7, 9 e 10.  
+> **[ETAPA 1]**: nome/definição apresentados; **[PROPOSTA]**: procedimento de implementação ainda não validado.  
+> **Status:** protocolo **a especificar/validar em código**, não afirmar que a instrumentação já foi implementada.
+
+## 1. Princípios gerais
+Toda métrica deve indicar: **nome, objeto, unidade, direção de preferência (HB/LB/NB), intervalo de medição, instrumento, fórmula, tratamento de dados ausentes, erros conhecidos e verificação da implementação**.
+
+Estabelecer a unidade experimental: `(application, gpu, strategy, workload, replicate)` e seu `run_id` único. `strategy` precisa identificar a precisão **de armazenamento, cálculo, acumulação** e a política de conversão/arredondamento. Comparar somente estados finais fisicamente equivalentes.
+
+### Invariantes gerais
+- `run_id`, UTC/local timestamp com timezone, ordem efetiva, hash da entrada, versão de código, compilador/flags, driver, runtime CUDA, UUID da GPU, tamanho grid, iterações, parâmetros físicos, estado do controlador de frequência, logs de sucesso/erro.
+- Todos os dados brutos imutáveis; processos de análise criam dados derivados em novas pastas.
+- Toda medição de tempo termina após garantir conclusão da operação relevante; sem sincronização adequada, tempo de lançamento no host **não** mede duração real GPU.
+- Não confundir precisão instrumental com validade científica.
+
+## 2. Métricas de desempenho (slide 9)
+
+### 2.1 Tempo total — `total_time_s` [LB]
+**[ETAPA 1]:** `T = t_final − t_inicial` (segundos), “tempo total necessário para executar a aplicação”.
+
+**[PROPOSTA]:** medir tempo decorrido no host com relógio monotônico, definindo início/fim e operações incluídas. Recomenda-se uma medida **end-to-end** (preparação/alocações, cópias, computação, sincronização, transferências finais e outras atividades especificadas) e uma medida separada de região computacional, para evitar atribuir overhead não declarado aos kernels. Se I/O de disco for excluído, não chamar a métrica de execução integral sem qualificador.
+
+**Validar:** janela deve abarcar conclusão GPU e registrar custo do monitor; ao alterar a precisão, **não** alterar o início/fim da janela. Registrar `T>0` e unidades com resolução suficiente.
+
+### 2.2 Tempo de kernels — `kernel_sum_s` e `gpu_region_elapsed_s` [LB]
+**[ETAPA 1]:** soma dos tempos individuais: `T_kernel = Σ_k t_kernel,k`.
+
+**[PROPOSTA]:** capturar durações com CUDA Events ou profiler conforme o caso. **Distinguir** `kernel_sum_s` (soma de durações) do tempo decorrido da região GPU (`gpu_region_elapsed_s`) quando houver kernels concorrentes ou sobreposição; somas não necessariamente equivalem a duração de parede. Se instrumentação de eventos individuais alterar o desempenho, comparar com medição menos intrusiva.
+
+**Validar:** número de invocações, streams, sincronização, possíveis erros CUDA, repetição de eventos e overhead; verificar se a soma não foi presumida erroneamente igual a `T_total`.
+
+### 2.3 Tempo de transferências — `copy_h2d_s`, `copy_d2h_s` etc. [LB]
+**[ETAPA 1]:** `T_copy = Σ_i t_copy,i`.
+
+**[PROPOSTA]:** discriminar **H2D, D2H, D2D** quando existirem; registrar contagem, bytes, API síncrona/assíncrona e stream. A soma de tempos de transferências pode **se sobrepor** aos kernels; não calcular “tempo não coberto” por subtração sem verificar concorrência.
+
+**Validar:** fluxo de dados e total de bytes correspondentes à estratégia, não apenas payload teórico de arrays; considerar buffers/temporários e overhead de conversão.
+
+### 2.4 Throughput — `throughput_msamples_s` [HB]
+**[ETAPA 1]:** número de amostras processadas por segundo, apresentado em milhões de amostras/s.
+
+\[
+\operatorname{MSamples/s} = \frac{N_{\text{samples}}}{10^6\ T_{\text{denominator}}}
+\]
+
+**[PENDENTE]** definição operacional de `sample` e do denominador (slide 9 indica tempo total). Uma aproximação adequada para stencil é **número de pontos efetivamente atualizados em todos os timesteps**, com definição por aplicação e tratamento explícito de halos/bordas/múltiplos campos. Manter `total_samples` e `T` brutos.
+
+**Validar:** não incluir atualização inexistente em padding; não comparar o mesmo número de samples de Fletcher e HotSpot3D como se fosse igual trabalho aritmético/físico.
+
+### 2.5 Speedup relativo ao FP64 — `speedup_fp64` [HB]
+\[
+S_{p,g,w,a} = \frac{T_{\mathrm{FP64},g,w,a}}{T_{p,g,w,a}}
+\]
+
+Mesma **aplicação a, GPU g, workload w e janela temporal**. `S>1`: menor tempo da variante p; `S<1`: regressão. Registrar versão FP64 (nativa ou emulada). Speedup contra FP64 é distinto de ganho contra FP32. Não misturar tempos de GPUs diferentes no denominador.
+
+**Estatística:** preferir contrastes definidos no DoE; não calcular IC simplesmente dividindo limites de ICs individuais. Para tempos pareados, explorar razão por par/bloco; para independentes, método adequado com incerteza; explicitar método e pressupostos.
+
+## 3. Métricas de recursos (slide 10)
+
+### 3.1 Memória de pico GPU — `gpu_used_peak_bytes` [LB ou contextual]
+**[ETAPA 1]:** `M_peak = max_t M_used(t)` usando NVML; converter unidades cuidadosamente (`bytes` base; GiB = bytes/2^30).
+
+**Limites:** memória NVML pode incluir contexto CUDA, caches/driver e outros processos; monitor amostrado pode não capturar pico instantâneo. Guardar baseline `M_idle`, janela e intervalo de amostragem. Complementar por métricas de alocação **específicas da aplicação** (alocações CUDA, `cudaMemGetInfo` sob condições controladas ou contador próprio), diferenciando essas métricas do uso total do dispositivo.
+
+**Validar:** confirmar idle/isolamento, identificador do dispositivo e impacto de resolução temporal; não concluir redução exata de bytes de arrays apenas pelo pico NVML.
+
+### 3.2 Redução de memória — `memory_reduction_fraction` [HB]
+\[
+R_M = 1-\frac{M_{\mathrm{peak},p}}{M_{\mathrm{peak},\mathrm{FP64}}}
+\]
+
+Multiplicar por 100 para percentual. Mesma GPU, aplicação, workload, referência e metodologia de pico. Pode ser negativa se variante reduzida consome mais memória por conversões/buffers.
+
+### 3.3 Utilização NVML — `gpu_util_pct` [NB/contextual]
+**[ETAPA 1]:** percentual de utilização da GPU reportado na janela NVML (por exemplo, `nvmlDeviceGetUtilizationRates`).
+
+**Significado:** fração do período amostral com trabalho GPU, **não** ocupação média de SM, throughput FP ou eficiência do kernel. Não converter arbitrariamente em `T_busy/T_total` medido pela aplicação sem evidência da equivalência das janelas. Registrar sequência temporal, período de amostragem, média/intervalo, e se amostragem cobre todo o evento.
+
+**Validação:** workloads curtos podem não oferecer amostras suficientes; se faltar dado, marcar NA. Utilizar Nsight Compute/Systems apenas para diagnósticos separados (com possível efeito de sonda), se disponíveis.
+
+## 4. Métricas de acurácia (slide 11)
+
+### 4.1 Referência numérica `x_ref`
+**[ETAPA 1]:** FP64 nativo/emulado. **[PROPOSTA]** usar FP64 nativo da GPU quando possível e validar contra método independente/caso conhecido. Uma referência discretizada FP64 **não é solução analítica exata**, nem garante correção física.
+
+Preservar arrays finais e checkpoints de referência, com formato, indexação, ordem de armazenamento, endianness, metadados, hash, parâmetros e timestep. **Não converter FP64 para FP32 antes do cálculo do erro global**.
+
+### 4.2 Erro L2 relativo `relative_l2_error` [LB]
+\[
+E_{L2} = \frac{\sqrt{\sum_i (x_{p,i}-x_{ref,i})^2}}{\sqrt{\sum_i x_{ref,i}^2}}
+\]
+
+Comparar pontos representando a mesma quantidade física; acumular diferenças e normas em precisão suficiente (idealmente FP64). **Caso denominador = 0 ou muito pequeno:** documentar política; apresentar erro absoluto também, não substituir silenciosamente por divisão com epsilon arbitrário.
+
+**Validar:** testes onde `x_p==x_ref` dão zero; diferença pontual controlada permite checagem manual. Tratar NA/NaN/Inf explicitamente e não descartar células problemáticas sem registro.
+
+### 4.3 Distância ULP `ulp_distance` [LB]
+**[ETAPA 1]:** distância entre dois valores na ordem dos representáveis da precisão p, comparando `x_p` e a referência FP64 **arredondada para p**.
+
+**[PENDENTE] Convenção crítica:** definir para cada formato (FP32, FP16, BF16, FP8/FP4, se houver): codificação e ordem numérica dos bits, sinal negativo, `+0/-0`, subnormais, overflow/underflow, infinitos e NaNs; política de `round_p`, saturação/flush-to-zero, tratamentos não IEEE. Para precisão mista, definir p pelo **tipo de armazenamento da saída**, não automaticamente pelo tipo de acumulação.
+
+**[PROPOSTA]:** guardar histograma, mediana, p95/p99 e máximo de ULP das células válidas, além de contagem de casos especiais. Não apresentar uma única “ULP global” sem agregador especificado. ULP=0 **não implica** erro FP64 original zero se a referência foi arredondada para p.
+
+### 4.4 Erro máximo absoluto `absolute_max_error` [LB]
+\[
+E_{max}=\max_i |x_{p,i}-x_{ref,i}|
+\]
+
+Registrar também localização do máximo (índice, coordenadas físicas) e valor de referência; cuidado com escala/unidade da grandeza, pontos de fronteira e exceções numéricas. Funciona como complemento ao erro global.
+
+### 4.5 Evolução temporal do erro `relative_l2_error_at_step` [LB]
+\[
+E(t_k)=\frac{\|x_p(t_k)-x_{ref}(t_k)\|_2}{\|x_{ref}(t_k)\|_2}
+\]
+
+**[PROPOSTA]:** comparar checkpoints sincronizados em timesteps idênticos; não medir apenas o último estado e chamá-lo de evolução. Registrar custo/overhead das cópias de checkpoints: perfis para **acurácia** podem ser executados separadamente dos perfis para **desempenho** quando a extração perturbar tempos.
+
+## 5. Validação científico-numérica
+
+### 5.1 Corretude de implementação
+- Entradas e formatos idênticos, mesma discretização e coeficientes físicos; tipos e arredondamentos declarados.
+- Buffers e troca de estados corretos após timesteps ímpares/pares; output final corresponde ao estado desejado.
+- Atualização das bordas/halos e divisão de blocos coerentes, inclusive dimensões não múltiplas do tile.
+- Índices válidos; sem leitura não inicializada; verificações CUDA de lançamento e sincronização; reproduzir casos pequenos em CPU.
+- Verificar FMA, `fast-math`, reduções, determinismo e bibliotecas caso alterem comparabilidade.
+
+### 5.2 Validade física
+**HotSpot3D:** avaliar sinal/tendência da evolução térmica, contornos, coeficientes e passo temporal de acordo com o modelo efetivo; não exigir conservação de energia global se o modelo incluir fonte/termostato/trocas que a violem.
+
+**Fletcher:** avaliar consistência do esquema de ondas, contornos/absorção, parâmetros físicos, passo de tempo e condições de estabilidade efetivas; não impor um limite numérico “universal” sem derivação da discretização e do caso.
+
+### 5.3 Testes de sanidade de instrumentação
+| Teste | Resultado esperado, sem inventar limiar |
+|---|---|
+| Dormir/aguardar sem GPU ativa | Medida host cresce, atividade GPU deve refletir cenário e resolução |
+| Kernel repetitivo controlado | Tempo GPU positivo e estável o suficiente para comparação de métodos |
+| Transferência conhecida de bytes | Contagem de H2D/D2H bate com chamadas e parâmetros |
+| Execução com e sem monitor | Diferença permite estimar efeito da instrumentação |
+| Mesmo workload FP32 repetido | Times variam de forma explicável e metadados acompanham observações |
+| Falha CUDA proposital em teste isolado | Execução é registrada como falha, sem contaminar resultados válidos |
+| FP64 vs FP32 em grid pequena | Referência/erros reproduzidos por teste independente quando disponível |
+
+### 5.4 Auditoria de artefatos
+Dado de saída → hash → métricas → figura/tabela → discussão; cada etapa precisa indicar scripts e versão. Resultados negativos, outliers e configurações inválidas não são omitidos.
+
+## 6. Tratamento estatístico e DoE
+**[ETAPA 1]:** 20 execuções independentes, outliers IQR/Tukey e IC95% t Student por configuração. **[AULA 7]:** replicação, aleatorização, independência, interações e pseudorreplicação.
+
+**[PROPOSTA] Procedimento**:
+1. Rodar piloto com semente e ordem aleatorizada; investigar variabilidade temporal, aquecimento e deriva de clocks.
+2. Distinguir replicação independente de amostras coletadas dentro da mesma execução.
+3. Conservar dados brutos; detector IQR = `Q1 − 1,5 × IQR`, `Q3 + 1,5 × IQR`; *flag*, não apagamento.
+4. Aplicar IC t para média se inferência e pressupostos permitirem. IC t simples: `x̄ ± t_(1−α/2,n−1) s/√n`, para observações independentes aproximadamente adequadas; não interpretar n fixo como garantia de validade.
+5. Comparar tratamentos por diferenças/razões com desenho adequado; interpretar efeitos e interações e, quando fizer sentido, modelos lineares/ANOVA com diagnóstico de resíduos.
+6. Relatar método, amostras válidas, faltantes e anômalas, valores centrais, dispersão e incerteza; evitar somente “melhor execução”.
+
+## 7. Exibição dos resultados e trade-off
+Recomendação inicial de figuras (a produzir **apenas com dados medidos**):
+- Tempo total e speedup por precisão × workload, com IC ou distribuição observada;
+- Durações de kernel e transferências (sem presumir aditividade);
+- Scatter `speedup` × `relative_l2_error`, destacando variantes inválidas e compromisso;
+- `relative_l2_error_at_step` por estratégia; pontos de checkpoints claros;
+- Pico NVML e memória contabilizada pela aplicação, apresentados **separadamente**;
+- Ordem das execuções × tempo/temperatura/frequência para analisar variabilidade.
+
+Regras da Aula 13: eixos/unidades e origem claros, não ocultar incerteza, não exagerar diferenças com barras truncadas ou múltiplos eixos Y, documentar ausência de dados e distinguir **resultado experimental de ilustração**.
+
+## 8. Pendências de definição antes da implementação
+- Fronteiras precisas de medição total, denominação e conversões incluídas;
+- Ferramenta e método concreto de perfilamento/eventos CUDA, disponibilidade de NVML e sampling;
+- Política operacional de contagem de `sample` em Fletcher/HotSpot3D;
+- Formato de armazenamento e política de ULP por tipo;
+- Verificação física e limites de erro de cada problema;
+- Alocação/memória de aplicação versus memória NVML;
+- Estratégia de IC/estimativa de speedup e quais dados são pareados/blocados;
+- Quais dispositivos e precisões serão de fato suportados.
+
+Documentar aprovação e evidências em [`06-decisoes-e-pendencias.md`](06-decisoes-e-pendencias.md).

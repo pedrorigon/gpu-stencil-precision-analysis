@@ -1,0 +1,39 @@
+# Artefatos de build e execução (quando criados)
+build/
+cmake-build-*/
+*.o
+*.a
+*.so
+*.so.*
+*.exe
+*.core
+core
+__pycache__/
+.pytest_cache/
+.Rhistory
+.RData
+.Rproj.user/
+.ipynb_checkpoints/
+
+# Dados grandes/temporários; não apagar ou perder originais:
+# armazenar fora do Git com manifesto, hash e mecanismo de recuperação.
+data/raw/
+data/processed/
+data/tmp/
+results/tmp/
+logs/tmp/
+*.nsys-rep
+*.ncu-rep
+
+# Credenciais/ambientes locais
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Os PDFs de references/ são fontes locais: se for publicar o GitHub,
+# confirmar permissões de redistribuição antes de git add/push.
+
+# Por padrão, não publicar PDFs das aulas de terceiros sem checar licença.
+/references/aulas/**/*.pdf
