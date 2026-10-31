@@ -5,7 +5,10 @@ execute_process(COMMAND git -C ${SOURCE_DIR} rev-parse HEAD
 if(NOT rc EQUAL 0)
   set(commit "unknown")
 endif()
-execute_process(COMMAND git -C ${SOURCE_DIR} status --porcelain --untracked-files=no
+# Sujo: arquivos versionados alterados ou não versionados (um fonte novo também entra no build), exceto as
+# saídas de campanhas e da análise (data/, results/); o mesmo critério do runner (common.git_state; DEC-026).
+execute_process(COMMAND git -C ${SOURCE_DIR} status --porcelain --untracked-files=all -- .
+                        ":(exclude)data" ":(exclude)results"
                 OUTPUT_VARIABLE status ERROR_QUIET)
 if(status STREQUAL "")
   set(dirty 0)
