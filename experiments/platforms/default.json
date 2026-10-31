@@ -1,0 +1,32 @@
+{
+  "_doc": "Políticas de execução (não características de hardware, que são detectadas e registradas). Copie e ajuste por plataforma; o arquivo usado é copiado para a campanha.",
+  "device": 0,
+  "nvml_interval_ms": 20,
+  "warmup_runs": 2,
+  "_doc_warmup_ms": "DEC-020: aquecimento por tempo dentro do processo, antes da região medida. Confirmar por plataforma com experiments/runner/interference_check.py (razão início/regime ~1).",
+  "warmup_ms": 1000,
+  "_doc_cpu_affinity": "\"auto\": duas CPUs com afinidade à GPU, em núcleos físicos distintos, fora da CPU 0; lista explícita ou null para não fixar.",
+  "cpu_affinity": "auto",
+  "_doc_max_start_temp_c": "Se definido, cada execução espera a GPU esfriar até este valor (°C); a temperatura inicial é sempre registrada.",
+  "max_start_temp_c": null,
+  "temp_wait_max_s": 600,
+  "temp_poll_s": 5,
+  "sleep_between_runs_s": 2.0,
+  "run_timeout_s": 1800,
+  "keep_state_max_bytes": 0,
+  "concurrency_policy": "wait",
+  "concurrency_wait_max_s": 1800,
+  "concurrency_poll_s": 10,
+  "max_attempts": 3,
+  "_doc_controls": "DEC-021: estado esperado (chaves de environment/hpc_controls.sh status). policy \"record\" registra as diferenças e segue; \"require\" recusa iniciar a campanha.",
+  "controls": {
+    "policy": "record",
+    "expect": {
+      "cpu.governor": "performance",
+      "cpu.boost": "0",
+      "gpu.persistence_mode": "Enabled",
+      "gpu.compute_mode": "Exclusive_Process"
+    }
+  },
+  "extra_env": {}
+}

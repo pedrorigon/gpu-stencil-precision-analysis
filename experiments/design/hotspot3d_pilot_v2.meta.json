@@ -1,0 +1,27 @@
+{
+  "generator": "experiments/design/hotspot3d_pilot_v2.R",
+  "generator_sha256": "0e75d11219a10578b94a69632bee2412e8534b23e59b1423832f6a3ce873f7b9",
+  "output": "hotspot3d_pilot_v2.csv",
+  "output_sha256": "8c654abfcaa06953a94f5e6328b09cab90c8112bd2349328e6d9677cc43ad40d",
+  "seed": 20261031,
+  "rng_kind": [
+    "Mersenne-Twister",
+    "Inversion",
+    "Rejection"
+  ],
+  "r_version": "R version 4.1.2 (2021-11-01)",
+  "packages": {
+    "dplyr": "1.0.8",
+    "tidyr": "1.2.0",
+    "readr": "2.1.2"
+  },
+  "factors": {
+    "application": "hotspot3d",
+    "precision": ["fp64", "fp32"],
+    "workload_id": ["hs3d-512x512x8-s20000", "hs3d-1024x1024x32-s2000"]
+  },
+  "replicates": 3,
+  "n_runs": 12,
+  "randomization": "completa: permutação uniforme de todas as execuções (slice_sample(prop = 1))",
+  "created_utc": "2026-10-31 05:40:57 UTC"
+}

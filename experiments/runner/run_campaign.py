@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""Runner de campanhas — Fase 1 (controle e coleta), docs/03 Aula 10.
+
+Lê um desenho experimental (CSV gerado em R, experiments/design/) e executa cada linha NA ORDEM
+`run_order`, em processos independentes, no nó onde for invocado (máquina local ou nó alocado pelo
+Slurm). Para cada campanha cria data/raw/<campaign_id>/ (nunca sobrescreve):
+
+  inputs/            cópias do desenho (+ .meta.json), do catálogo de workloads e da configuração de plataforma
+  environment/       inventário do ambiente no início e no fim de cada sessão (environment/collect_env.sh)
+  references/<w>/    referência FP64 de cada workload (modo validate, não medida) para a acurácia
+  warmup/s<sessão>_<k>/  aquecimento no início de cada sessão (fora do desenho; registrado em warmup.csv)
+  runs/<ordem>_a<tentativa>_.../  result.json, stdout/stderr, nvml_samples.csv, accuracy.json, hash do estado
+  runs.csv           uma linha por tentativa, inclusive falhas e contaminadas (gravada incrementalmente)
+  campaign.json      metadados da campanha; MANIFEST.sha256 com o hash de todos os arquivos
+
+Tentativas: se outro processo de computação usar a GPU antes, durante ou logo após uma execução, a
+tentativa é marcada como contaminada, preservada, e a linha é reexecutada (até max_attempts).
+Métricas derivadas (speedup, throughput) são calculadas na Fase 2 (analysis/), a partir dos brutos.
+"""
+import argparse
+import csv
+import os
+import shutil
+import socket
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import common as C  # noqa: E402
+
+RUNNER_VERSION = "2"  # 2: aquecimento por tempo (DEC-020), afinidade de CPU, controles (DEC-021)
+FINAL_STATE = "final_state.bin"
+DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workload_id", "replicate")
+
+# Colunas de runs.csv extraídas de result.json: (seção, chave).
+RESULT_COLUMNS = [
+    ("config", "nx"), ("config", "ny"), ("config", "nz"), ("config", "steps"), ("config", "cells"),
+    ("config", "cell_updates"), ("config", "input"), ("config", "precision_storage"),
+    ("config", "precision_compute"), ("config", "precision_accumulation"), ("config", "fp64_kind"),
+    ("config", "warmup_ms"),
+    ("timing", "time_total_s"), ("timing", "alloc_s"), ("timing", "h2d_s"), ("timing", "kernel_region_s"),
+    ("timing", "kernel_region_host_s"), ("timing", "kernel_sum_s"), ("timing", "d2h_s"), ("timing", "free_s"),
+    ("timing", "context_init_s"), ("timing", "warmup_s"), ("timing", "warmup_load_s"),
+    ("timing", "warmup_load_launches"), ("timing", "input_prep_s"),
+    ("timing", "h2d_bytes"), ("timing", "d2h_bytes"),
+    ("memory", "app_device_bytes"), ("memory", "cuda_free_before_alloc_bytes"),
+    ("memory", "cuda_free_after_alloc_bytes"), ("memory", "cuda_total_bytes"),
+    ("nvml", "available"), ("nvml", "n_samples_in_region"), ("nvml", "mem_used_first_sample_bytes"),
+    ("nvml", "mem_used_peak_bytes"), ("nvml", "proc_mem_peak_bytes"), ("nvml", "compute_procs_max_in_region"),
+    ("nvml", "util_gpu_mean_pct"), ("nvml", "util_gpu_max_pct"), ("nvml", "temp_min_c"), ("nvml", "temp_max_c"),
+    ("nvml", "sm_clock_min_mhz"), ("nvml", "sm_clock_max_mhz"), ("nvml", "power_max_mw"),
+    ("nvml", "clock_event_reasons_union"), ("nvml", "sample_cost_mean_s"),
+    ("device", "name"), ("device", "uuid"), ("device", "compute_capability"), ("device", "cuda_driver_version"),
+    ("device", "cuda_runtime_version"), ("build", "git_commit"), ("build", "git_dirty"), ("build", "fmad"),
+    ("build", "cuda_compiler"), ("build", "kernel_num_regs"),
+    ("output", "min"), ("output", "max"), ("output", "mean"), ("output", "nonfinite_count"),
+]
+SECTION_PREFIX = {"config": "", "timing": "", "memory": "mem_", "nvml": "nvml_", "device": "gpu_",
+                  "build": "build_", "output": "output_"}
+ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "ulp_max", "ulp_mean", "ulp_p50", "ulp_p95",
+                    "ulp_p99", "ulp_percentiles_exact", "bitwise_equal", "nonfinite_candidate"]
+
+
+def log(msg):
+    print(f"[{C.utcnow()}] {msg}", flush=True)
+
+
+def flatten_result(res):
+    return {SECTION_PREFIX[s] + k: (res.get(s) or {}).get(k, "") for s, k in RESULT_COLUMNS}
+
+
+def validate_design(design, workloads):
+    if not design:
+        raise SystemExit("desenho vazio")
+    missing = [c for c in DESIGN_REQUIRED if c not in design[0]]
+    if missing:
+        raise SystemExit(f"colunas ausentes no desenho: {missing}")
+    if sorted(int(r["run_order"]) for r in design) != list(range(1, len(design) + 1)):
+        raise SystemExit("run_order deve ser 1..N sem repetições")
+    for r in design:
+        w = workloads.get(r["workload_id"])
+        if w is None:
+            raise SystemExit(f"workload desconhecido: {r['workload_id']}")
+        if r["precision"] not in C.PRECISIONS:
+            raise SystemExit(f"precisão não implementada: {r['precision']}")
+        if w["application"] != r["application"] or r["application"] != "hotspot3d":
+            raise SystemExit(f"aplicação não suportada ou incompatível na linha {r['run_order']}")
+
+
+def keep_or_drop_state(run_dir, keep_max_bytes):
+    """Registra o hash do estado final e o remove se exceder o limite (economia de disco)."""
+    path = os.path.join(run_dir, FINAL_STATE)
+    if not os.path.exists(path):
+        return "", False
+    digest = C.sha256(path)
+    with open(path + ".sha256", "w") as f:
+        f.write(f"{digest}  {FINAL_STATE}\n")
+    if os.path.getsize(path) > keep_max_bytes:
+        os.remove(path)
+        return digest, False
+    return digest, True
+
+
+class Campaign:
+    def __init__(self, args):
+        self.design = C.read_csv(args.design)
+        self.workloads = {w["workload_id"]: w for w in C.read_csv(args.workloads)}
+        validate_design(self.design, self.workloads)
+        self.design.sort(key=lambda r: int(r["run_order"]))
+        self.selection = {}
+        for s in args.select:
+            key, sep, value = s.partition("=")
+            if not sep:
+                raise SystemExit("--select espera COL=VAL")
+            self.selection[key] = value
+        self.rows = [r for r in self.design if all(r.get(k) == v for k, v in self.selection.items())]
+        self.plat = C.load_json(args.platform)
+        self.build = os.path.abspath(args.build_dir)
+        self.exe = os.path.join(self.build, "hotspot3d")
+        if not os.access(self.exe, os.X_OK):
+            raise SystemExit(f"binário não encontrado: {self.exe} (execute environment/build.sh)")
+        self.args = args
+        self.host = socket.gethostname()
+        stamp = C.utcnow().replace(":", "").replace("-", "")[:15]
+        name = os.path.splitext(os.path.basename(args.design))[0]
+        self.id = args.campaign_id or f"{name}_{self.host}_{stamp}Z"
+        self.dir = os.path.join(os.path.abspath(args.output_root), self.id)
+        self.env = C.run_env(self.plat.get("extra_env"))
+        self.device = str(self.plat.get("device", 0))
+        self.timeout = float(self.plat.get("run_timeout_s", 1800))
+        self.keep_max = int(self.plat.get("keep_state_max_bytes", 0))
+        self.warmup_ms = float(self.plat.get("warmup_ms", 0))
+        self.cpus = C.resolve_cpus(self.plat.get("cpu_affinity"), self.device)
+        self.uuid = None
+        self.refs = {}
+        self.meta_path = os.path.join(self.dir, "campaign.json")
+        self.runs_csv = os.path.join(self.dir, "runs.csv")
+
+    def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True):
+        nvml_ms = str(self.plat.get("nvml_interval_ms", 20)) if nvml else "0"
+        cmd = [self.exe, "--precision", precision, *C.workload_args(self.workloads[wid]), "--output-dir", outdir,
+               "--run-id", run_id, "--device", self.device, "--mode", mode, "--nvml-interval-ms", nvml_ms]
+        if mode == "benchmark" and self.warmup_ms > 0:  # DEC-020: região medida no regime de carga sustentada
+            cmd += ["--warmup-ms", str(self.warmup_ms)]
+        return cmd
+
+    def controls(self):
+        """Estado dos controles de hardware e diferenças em relação ao esperado pela plataforma (DEC-021)."""
+        status = C.controls_status(self.device)
+        return status, C.check_controls(status, (self.plat.get("controls") or {}).get("expect") or {})
+
+    def record_controls(self, when, status, mismatches):
+        C.write_json(os.path.join(self.dir, "environment", f"controls_{when}_{self.session}.json"), status)
+        meta = C.load_json(self.meta_path)
+        meta["sessions"][-1][f"controls_{when}"] = {"ok": not mismatches, "mismatches": mismatches}
+        C.write_json(self.meta_path, meta)
+        for m in mismatches:
+            log(f"  controle fora do esperado ({when}): {m['key']} = {m['actual']!r}, esperado {m['expected']!r}")
+
+    def prepare(self):
+        if os.path.exists(self.dir) and not self.args.resume:
+            raise SystemExit(f"campanha já existe (use --resume ou outro --campaign-id): {self.dir}")
+        status, mismatches = self.controls()
+        if mismatches and (self.plat.get("controls") or {}).get("policy") == "require":
+            raise SystemExit("controles de hardware fora do esperado e política 'require' (nada foi criado): "
+                             + "; ".join(f"{m['key']}={m['actual']} (esperado {m['expected']})" for m in mismatches)
+                             + ". Aplique com sudo environment/hpc_controls.sh apply (environment/README.md).")
+        inputs = os.path.join(self.dir, "inputs")
+        sidecar = os.path.splitext(self.args.design)[0] + ".meta.json"
+        sources = [s for s in (self.args.design, sidecar, self.args.workloads, self.args.platform) if os.path.exists(s)]
+        if os.path.exists(self.meta_path):
+            # Retomada: as entradas têm de ser as mesmas da sessão original (nada em inputs/ é sobrescrito).
+            for src in sources:
+                copy = os.path.join(inputs, os.path.basename(src))
+                if not os.path.exists(copy) or C.sha256(copy) != C.sha256(src):
+                    raise SystemExit(f"--resume com entrada diferente da original: {src} (compare com {copy})")
+        else:
+            os.makedirs(inputs, exist_ok=True)
+            for src in sources:
+                shutil.copy2(src, os.path.join(inputs, os.path.basename(src)))
+        self.uuid = C.device_uuid(self.device)
+        meta = C.load_json(self.meta_path) if os.path.exists(self.meta_path) else {
+            "campaign_id": self.id, "runner_version": RUNNER_VERSION, "hostname": self.host,
+            "created_utc": C.utcnow(), "design_file": os.path.relpath(self.args.design, C.ROOT),
+            "design_sha256": C.sha256(self.args.design), "workloads_sha256": C.sha256(self.args.workloads),
+            "platform_config": self.plat, "build_dir": self.build, "binary_sha256": C.sha256(self.exe),
+            "git": C.git_state(), "device_index": self.device, "device_uuid": self.uuid,
+            "selection": self.selection, "fixed_env": C.BASE_ENV, "argv": sys.argv, "cpu_affinity": self.cpus,
+            "sessions": []}
+        meta["sessions"].append({"start_utc": C.utcnow(), "resume": self.args.resume, "selection": self.selection,
+                                 "argv": sys.argv})
+        C.write_json(self.meta_path, meta)
+        self.session = len(meta["sessions"])
+        log(f"campanha {self.id}: {len(self.rows)} linhas do desenho em {self.host}, GPU {self.uuid}, "
+            f"CPUs {self.cpus}, aquecimento {self.warmup_ms:.0f} ms")
+        C.collect_environment(os.path.join(self.dir, "environment", f"start_{self.session}"), self.build)
+        self.record_controls("start", status, mismatches)
+
+    def make_references(self):
+        """Referência FP64 por workload (modo validate, sem NVML): base para as métricas de acurácia.
+
+        Numa retomada, se o estado da referência já foi removido (finish), ela é regerada em outro diretório
+        (nada é sobrescrito) e o SHA-256 é conferido com o da referência original.
+        """
+        for wid in sorted({r["workload_id"] for r in self.pending()}):
+            base = os.path.join(self.dir, "references", wid)
+            if os.path.exists(os.path.join(base, FINAL_STATE)):
+                self.refs[wid] = os.path.join(base, FINAL_STATE)
+                continue
+            rdir = f"{base}_s{self.session}" if os.path.exists(base) else base
+            log(f"referência FP64: {wid} -> {os.path.relpath(rdir, self.dir)}")
+            rec = C.run_process(self.command(wid, "fp64", rdir, f"{self.id}-ref-{wid}", "validate", nvml=False),
+                                rdir, self.timeout, self.env, self.cpus)
+            ref_state = os.path.join(rdir, FINAL_STATE)
+            if rec["exit_code"] != 0 or not os.path.exists(ref_state):
+                log(f"  falha na referência {wid} (código {rec['exit_code']}); acurácia indisponível")
+                self.refs[wid] = None
+                continue
+            previous = os.path.join(base, FINAL_STATE + ".sha256")
+            if rdir != base and os.path.exists(previous):
+                with open(previous) as f:
+                    same = f.read().split()[0] == C.sha256(ref_state)
+                log(f"  referência regerada {'IDÊNTICA' if same else 'DIFERENTE'} da original (SHA-256)")
+            self.refs[wid] = ref_state
+
+    def warmup(self):
+        """Aquecimento da GPU no início de cada sessão (fora do desenho), com a configuração da primeira linha
+        pendente; uma retomada também começa aquecida."""
+        rows = self.pending()
+        if not rows:
+            return
+        r0 = rows[0]
+        path = os.path.join(self.dir, "warmup.csv")
+        new = not os.path.exists(path)
+        with open(path, "a", newline="") as f:
+            wr = csv.writer(f)
+            if new:
+                wr.writerow(["session", "warmup", "workload_id", "precision", "exit_code", "start_utc", "end_utc",
+                             "runner_wall_s"])
+            for k in range(1, int(self.plat.get("warmup_runs", 0)) + 1):
+                wdir = os.path.join(self.dir, "warmup", f"s{self.session}_{k}")
+                cmd = (self.command(r0["workload_id"], r0["precision"], wdir, f"{self.id}-warmup-s{self.session}-{k}")
+                       + ["--no-save-final"])
+                rec = C.run_process(cmd, wdir, self.timeout, self.env, self.cpus)
+                wr.writerow([self.session, k, r0["workload_id"], r0["precision"], rec["exit_code"], rec["start_utc"],
+                             rec["end_utc"], f"{rec['runner_wall_s']:.6f}"])
+                log(f"aquecimento s{self.session} {k}: código {rec['exit_code']}")
+
+    def pending(self):
+        """Linhas selecionadas ainda sem tentativa registrada em runs.csv (falhas registradas não são refeitas)."""
+        done = {r["run_order"] for r in C.read_csv(self.runs_csv)} if os.path.exists(self.runs_csv) else set()
+        return [r for r in self.rows if r["run_order"] not in done]
+
+    def run_dir(self, r, attempt):
+        return os.path.join(self.dir, "runs", f"{int(r['run_order']):04d}_a{attempt}_{r['precision']}_{r['workload_id']}")
+
+    def attempt(self, r, attempt):
+        """Executa uma tentativa de uma linha do desenho e devolve a linha de runs.csv."""
+        run_id = f"{self.id}-{int(r['run_order']):04d}-a{attempt}"
+        rdir = self.run_dir(r, attempt)
+        before, waited = C.wait_for_exclusive_gpu(self.uuid, self.plat.get("concurrency_policy", "wait"),
+                                                  float(self.plat.get("concurrency_wait_max_s", 0)),
+                                                  float(self.plat.get("concurrency_poll_s", 10)), log)
+        start_temp, temp_wait = C.wait_for_temperature(self.uuid, self.plat.get("max_start_temp_c"),
+                                                       float(self.plat.get("temp_wait_max_s", 600)),
+                                                       float(self.plat.get("temp_poll_s", 5)), log)
+        rec = C.run_process(self.command(r["workload_id"], r["precision"], rdir, run_id), rdir, self.timeout, self.env,
+                            self.cpus)
+        after = C.compute_apps(self.uuid)
+        res_path = os.path.join(rdir, "result.json")
+        res = C.load_json(res_path) if os.path.exists(res_path) else {}
+        status = "timeout" if rec["timed_out"] else res.get("status", "no_result")
+        procs = (res.get("nvml") or {}).get("compute_procs_max_in_region")
+        contaminated = bool(before) or bool(after) or (isinstance(procs, int) and procs > 1)
+        ref = self.refs.get(r["workload_id"])
+        acc = {}
+        if status == "ok" and ref and os.path.exists(os.path.join(rdir, FINAL_STATE)):
+            acc = C.compare_states(self.build, ref, "f64", os.path.join(rdir, FINAL_STATE), C.DTYPE[r["precision"]],
+                                   os.path.join(rdir, "accuracy.json"))
+        digest, kept = keep_or_drop_state(rdir, self.keep_max)
+        row = dict(r)
+        row.update({
+            "attempt": attempt, "run_id": run_id, "campaign_id": self.id, "hostname": self.host,
+            "status": status, "contaminated": contaminated, "exit_code": rec["exit_code"],
+            "timed_out": rec["timed_out"], "start_utc": rec["start_utc"], "end_utc": rec["end_utc"],
+            "runner_wall_s": f"{rec['runner_wall_s']:.6f}",
+            "concurrent_apps_before": "" if before is None else len(before),
+            "concurrent_apps_after": "" if after is None else len(after),
+            "concurrent_app_names": ";".join(sorted({os.path.basename(a["name"]) for a in (before or []) + (after or [])})),
+            "concurrency_wait_s": f"{waited:.1f}", "start_temp_c": "" if start_temp is None else start_temp,
+            "temp_wait_s": f"{temp_wait:.1f}", "cpu_affinity": ",".join(map(str, self.cpus or [])),
+            "run_dir": os.path.relpath(rdir, self.dir),
+            "final_state_sha256": digest, "final_state_kept": kept,
+            "reference_sha256": C.sha256(ref) if ref else "",
+        })
+        row.update(flatten_result(res))
+        row.update({"acc_" + k: acc.get(k, "") for k in ACCURACY_COLUMNS})
+        log(f"#{r['run_order']} tentativa {attempt} {r['precision']} {r['workload_id']} rep {r['replicate']}: "
+            f"{status}{' CONTAMINADA' if contaminated else ''} "
+            f"total={res.get('timing', {}).get('time_total_s', 'NA')} s, L2rel={acc.get('relative_l2_error', 'NA')}")
+        return row
+
+    def append_row(self, row):
+        exists = os.path.exists(self.runs_csv)
+        if exists:
+            with open(self.runs_csv, newline="") as f:
+                fieldnames = next(csv.reader(f))
+        else:
+            fieldnames = list(row.keys())
+        with open(self.runs_csv, "a", newline="") as f:
+            wr = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
+            if not exists:
+                wr.writeheader()
+            wr.writerow(row)
+
+    def run_design(self):
+        max_attempts = int(self.plat.get("max_attempts", 1))
+        pause = float(self.plat.get("sleep_between_runs_s", 0))
+        failures = executed = 0
+        for r in self.pending():
+            # Diretório de uma tentativa interrompida (sem linha em runs.csv) é preservado: numeração segue.
+            first = 1
+            while os.path.exists(self.run_dir(r, first)):
+                first += 1
+            for attempt in range(first, first + max_attempts):
+                row = self.attempt(r, attempt)
+                self.append_row(row)
+                time.sleep(pause)
+                if row["status"] != "ok" or not row["contaminated"]:
+                    break
+            executed += 1
+            failures += row["status"] != "ok"
+        return executed, failures
+
+    def finish(self, executed, failures):
+        C.collect_environment(os.path.join(self.dir, "environment", f"end_{self.session}"), self.build)
+        self.record_controls("end", *self.controls())
+        # Referências grandes saem do disco ao final, com hash registrado: são reproduzíveis bit a bit
+        # (mesmo binário e GPU; ver tests/correctness/test_hotspot3d_modes.py).
+        for ref_state in filter(None, self.refs.values()):
+            keep_or_drop_state(os.path.dirname(ref_state), self.keep_max)
+        meta = C.load_json(self.meta_path)
+        meta["sessions"][-1].update({"end_utc": C.utcnow(), "executed_rows": executed, "failed_rows": failures})
+        C.write_json(self.meta_path, meta)
+        with open(os.path.join(self.dir, "MANIFEST.sha256"), "w") as man:
+            for dirpath, _, files in sorted(os.walk(self.dir)):
+                for name in sorted(files):
+                    if name != "MANIFEST.sha256":
+                        path = os.path.join(dirpath, name)
+                        man.write(f"{C.sha256(path)}  {os.path.relpath(path, self.dir)}\n")
+        log(f"fim: {executed} linhas executadas, {failures} com falha -> {self.dir}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--design", required=True, help="CSV do desenho experimental (gerado em R)")
+    ap.add_argument("--workloads", default=os.path.join(C.ROOT, "workloads", "hotspot3d", "workloads.csv"))
+    ap.add_argument("--platform", default=os.path.join(C.ROOT, "experiments", "platforms", "default.json"))
+    ap.add_argument("--build-dir", required=True, help="diretório de build (saída de environment/build.sh)")
+    ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
+    ap.add_argument("--campaign-id", help="padrão: <desenho>_<host>_<UTC>")
+    ap.add_argument("--select", action="append", default=[], metavar="COL=VAL",
+                    help="executa apenas linhas com COL=VAL (repetível); registrado em campaign.json")
+    ap.add_argument("--resume", action="store_true", help="continua campanha existente sem repetir execuções")
+    ap.add_argument("--dry-run", action="store_true", help="mostra os comandos sem executar")
+    camp = Campaign(ap.parse_args())
+    if camp.args.dry_run:
+        for r in camp.rows:
+            print(" ".join(camp.command(r["workload_id"], r["precision"], "<run_dir>", "<run_id>")))
+        return 0
+    camp.prepare()
+    camp.make_references()
+    camp.warmup()
+    executed, failures = camp.run_design()
+    camp.finish(executed, failures)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
