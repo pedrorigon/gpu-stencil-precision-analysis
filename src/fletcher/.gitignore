@@ -1,0 +1,12 @@
+build/
+binaries/
+logs/
+.cache/
+
+*.o
+*.out
+*.log
+*.swp
+
+*.rsf
+*.rsf@
