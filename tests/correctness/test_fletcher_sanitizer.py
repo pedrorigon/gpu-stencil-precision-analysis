@@ -37,7 +37,8 @@ for tool in TOOLS:
         if os.path.exists(dump):
             os.remove(dump)
 
-for build in ("fletcher_fp64", "fletcher_fp16s", "fletcher_bf16s", "fletcher_bf16"):
+for build in ("fletcher_fp64", "fletcher_fp16s", "fletcher_bf16s", "fletcher_bf16", "fletcher_fp8e4m3s", "fletcher_fp8e5m2s",
+              "fletcher_fp32mbf16", "fletcher_fp16smbf16", "fletcher_bf16smbf16", "fletcher_fp16ssr", "fletcher_bf16ssr"):
     for tool in TOOLS:
         tag = f"{build}-{tool}"
         out = os.path.join(t.out, tag)

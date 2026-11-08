@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from testlib import Test, same_bytes  # noqa: E402
 
 t = Test("test_fletcher_modes")
-BYTES = {"fp64": 8, "fp32": 4, "fp16": 2, "bf16": 2}
+BYTES = {"fp64": 8, "fp32": 4, "fp16": 2, "bf16": 2, "fp8-e4m3": 1, "fp8-e5m2": 1}
 
 
 def f32(x):
@@ -74,7 +74,10 @@ t.check(w["timing"]["warmup_load_launches"] > 0 and w["memory"]["app_device_byte
 # 2. Memória e tráfego mínimo por política
 for build, field, model in (("fletcher_fp64", "fp64", "fp64"), ("fletcher", "fp32", "fp32"),
                             ("fletcher_fp16s", "fp16", "fp32"), ("fletcher_bf16s", "bf16", "fp32"),
-                            ("fletcher_bf16", "bf16", "bf16")):
+                            ("fletcher_bf16", "bf16", "bf16"), ("fletcher_fp8e4m3s", "fp8-e4m3", "fp32"),
+                            ("fletcher_fp8e5m2s", "fp8-e5m2", "fp32"), ("fletcher_fp32mbf16", "fp32", "bf16"),
+                            ("fletcher_fp16smbf16", "fp16", "bf16"), ("fletcher_bf16smbf16", "bf16", "bf16"),
+                            ("fletcher_fp16ssr", "fp16", "fp32"), ("fletcher_bf16ssr", "bf16", "fp32")):
     r = run(build, f"mem-{build}")
     m, cfg = r["memory"], r["config"]
     n, fb, mb = cfg["cells"], BYTES[field], BYTES[model]

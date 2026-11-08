@@ -4,6 +4,7 @@
 #include "field2.hpp"
 #include "precision.hpp"
 #include <cuda_runtime.h>
+#include <cstdint>
 
 class CudaDriver : public Driver {
 
@@ -65,4 +66,5 @@ class CudaDriver : public Driver {
         void launchPropagate(const Field2<Field>* wc, Field2<Field>* wp);
         DriverTimes times_;
         cudaEvent_t region_start_ = nullptr, region_stop_ = nullptr;
+        std::uint32_t step_ = 0;  // sorteio do arredondamento estocástico (DEC-028)
 };

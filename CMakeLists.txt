@@ -111,6 +111,11 @@ add_fletcher(fletcher_fp64 ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=F
 add_fletcher(fletcher_fp16s ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Fp16s)
 add_fletcher(fletcher_bf16s ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Bf16s)
 add_fletcher(fletcher_bf16 ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Bf16)
+# Estendidas (DEC-028).
+foreach(policy Fp8e4m3s Fp8e5m2s Fp32mbf16 Fp16smbf16 Bf16smbf16 Fp16ssr Bf16ssr)
+  string(TOLOWER ${policy} policy_id)
+  add_fletcher(fletcher_${policy_id} ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=${policy})
+endforeach()
 add_fletcher(fletcher_pristine ${CMAKE_SOURCE_DIR}/third_party/fletcher-mixed-precision/fletcher-default)
 
 # ---- Testes ----

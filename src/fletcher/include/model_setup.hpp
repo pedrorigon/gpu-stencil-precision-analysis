@@ -64,13 +64,21 @@ inline HostModel buildHostModel(const int sx, const int sy, const int sz,
     m.ch1dxy.resize(n); m.ch1dyz.resize(n); m.ch1dxz.resize(n);
     m.v2px.resize(n);   m.v2pz.resize(n);   m.v2sz.resize(n);   m.v2pn.resize(n);
 
+    // [ADAPTAÇÃO, DEC-028] As funções trigonométricas só são recalculadas quando o ângulo muda (meio homogêneo: uma
+    // vez); os valores são os mesmos, sem bilhões de chamadas nas malhas grandes.
+    float lastTheta = 0.0f, lastPhi = 0.0f;
+    float sinTheta = 0.0f, cosTheta = 1.0f, sin2Theta = 0.0f, sinPhi = 0.0f, cosPhi = 1.0f, sin2Phi = 0.0f;
     for (size_t i = 0; i < n; i++) {
-        float sinTheta=sinf(theta[i]);
-        float cosTheta=cosf(theta[i]);
-        float sin2Theta=sinf(2.0f*theta[i]);
-        float sinPhi=sinf(phi[i]);
-        float cosPhi=cosf(phi[i]);
-        float sin2Phi=sinf(2.0f*phi[i]);
+        if (i == 0 || theta[i] != lastTheta || phi[i] != lastPhi) {
+            lastTheta = theta[i];
+            lastPhi = phi[i];
+            sinTheta=sinf(theta[i]);
+            cosTheta=cosf(theta[i]);
+            sin2Theta=sinf(2.0f*theta[i]);
+            sinPhi=sinf(phi[i]);
+            cosPhi=cosf(phi[i]);
+            sin2Phi=sinf(2.0f*phi[i]);
+        }
         m.ch1dxx[i]=sinTheta*sinTheta * cosPhi*cosPhi;
         m.ch1dyy[i]=sinTheta*sinTheta * sinPhi*sinPhi;
         m.ch1dzz[i]=cosTheta*cosTheta;

@@ -24,6 +24,17 @@
     }                                                                         \
 } while (0)
 
+// [ADAPTAÇÃO, DEC-028] Alocação grande sem memória: código 5, o mesmo de "não coube" do HotSpot3D.
+#define CUDA_ALLOC(call) do {                                                 \
+    const cudaError_t err = (call);                                           \
+    if (err == cudaErrorMemoryAllocation) {                                   \
+        fprintf(stderr, "resource_unavailable: %s at %s:%d\n",                \
+                cudaGetErrorString(err), __FILE__, __LINE__);                 \
+        exit(5);                                                              \
+    }                                                                         \
+    CUDA_CALL(err);                                                           \
+} while (0)
+
 namespace {
 
 // Host data of a model array in precision M: float goes up as built, any other
@@ -33,10 +44,21 @@ inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
     return host.data();
 }
 
+// [ADAPTAÇÃO, DEC-028] O meio é homogêneo fora da zona de absorção: repete a última conversão quando o valor se repete
+// (mesmo resultado de assign, sem converter bilhões de valores iguais nas malhas grandes).
 template<class M>
 const M* asModel(const std::vector<float>& host, std::vector<M>& converted)
 {
-    converted.assign(host.begin(), host.end());
+    converted.resize(host.size());
+    float last = 0.0f;
+    M last_converted = static_cast<M>(last);
+    for (size_t i = 0; i < host.size(); ++i) {
+        if (host[i] != last) {
+            last = host[i];
+            last_converted = static_cast<M>(last);
+        }
+        converted[i] = last_converted;
+    }
     return converted.data();
 }
 
@@ -76,6 +98,15 @@ void CudaDriver::initialize(
         exit(1);
     }
 
+    // [ADAPTAÇÃO, DEC-028] Recusa antes de construir o modelo, que levaria dezenas de segundos nas malhas maiores.
+    const double need = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + (double)n * sizeof(float);
+    size_t mem_free = 0, mem_total = 0;
+    CUDA_CALL(cudaMemGetInfo(&mem_free, &mem_total));
+    if (need > (double)mem_free) {
+        fprintf(stderr, "resource_unavailable: necessários %.0f bytes, livres %zu\n", need, mem_free);
+        exit(5);
+    }
+
     // [ADAPTAÇÃO] Fases medidas separadamente (DEC-007): construção do modelo no host, alocações, envio do modelo
     // (eventos) e zeragem dos campos. Mesmos dados e tipos do original; só a ordem das chamadas muda (o original
     // alocava e copiava cada array em sequência), o que não afeta o resultado numérico.
@@ -95,10 +126,10 @@ void CudaDriver::initialize(
     const size_t model_bytes = n * sizeof(Model);
     const size_t field_bytes = n * sizeof(Field2<Field>);
     const auto ta0 = Clock::now();
-    for (Model** d : model_dev) CUDA_CALL(cudaMalloc(d, model_bytes));
-    CUDA_CALL(cudaMalloc(&dev_wc, field_bytes));
-    CUDA_CALL(cudaMalloc(&dev_wp, field_bytes));
-    CUDA_CALL(cudaMalloc(&dev_out, n * sizeof(float)));
+    for (Model** d : model_dev) CUDA_ALLOC(cudaMalloc(d, model_bytes));
+    CUDA_ALLOC(cudaMalloc(&dev_wc, field_bytes));
+    CUDA_ALLOC(cudaMalloc(&dev_wp, field_bytes));
+    CUDA_ALLOC(cudaMalloc(&dev_out, n * sizeof(float)));
     CUDA_CALL(cudaMallocHost(&host_out, n * sizeof(float)));
     times_.alloc_s = since(ta0);
 
@@ -157,7 +188,7 @@ void CudaDriver::launchPropagate(const Field2<Field>* wc, Field2<Field>* wp)
     const size_t tile_bytes = (size_t)(block_x + 2 * STENCIL_R) * (block_y + 2 * STENCIL_R)
                             * sizeof(Field2<Tile>);
 
-    kernel_propagate<Field, Tile, Compute, Model><<<numBlocks, threadsPerBlock, tile_bytes>>>(
+    kernel_propagate<Field, Tile, Compute, Model, Precision::stochastic><<<numBlocks, threadsPerBlock, tile_bytes>>>(
         bord, static_cast<Compute>(dt),
         sx, sy, sz,
         strideX, strideY, strideZ,
@@ -165,7 +196,7 @@ void CudaDriver::launchPropagate(const Field2<Field>* wc, Field2<Field>* wp)
         dxyinv, dxzinv, dyzinv,
         dev_ch1dxx, dev_ch1dyy, dev_ch1dzz, dev_ch1dxy, dev_ch1dyz, dev_ch1dxz,
         dev_v2px, dev_v2pz, dev_v2sz, dev_v2pn,
-        wc, wp);
+        wc, wp, Precision::stochastic ? stencil::mix32(++step_) : 0u);
 }
 
 void CudaDriver::updateHost()
@@ -231,6 +262,7 @@ void CudaDriver::warmup(double ms, double& seconds, long long& launches)
     CUDA_CALL(cudaMemset(dev_wc, 0, bytes));
     CUDA_CALL(cudaMemset(dev_wp, 0, bytes));
     CUDA_CALL(cudaDeviceSynchronize());
+    step_ = 0;  // o sorteio da região medida não depende de quantos lançamentos o aquecimento fez
 }
 
 void CudaDriver::beginRegion()
@@ -286,6 +318,8 @@ template<> constexpr const char* dtypeOf<float>() { return "f32"; }
 template<> constexpr const char* dtypeOf<double>() { return "f64"; }
 template<> constexpr const char* dtypeOf<__half>() { return "f16"; }
 template<> constexpr const char* dtypeOf<__nv_bfloat16>() { return "bf16"; }
+template<> constexpr const char* dtypeOf<__nv_fp8_e4m3>() { return "e4m3"; }
+template<> constexpr const char* dtypeOf<__nv_fp8_e5m2>() { return "e5m2"; }
 
 DriverInfo CudaDriver::info() const
 {
@@ -303,7 +337,7 @@ DriverInfo CudaDriver::info() const
     // kernel_propagate, por ponto atualizado: lê wc (p, q), os 10 coeficientes e wp (p, q); escreve wp (p, q).
     d.min_bytes_per_update = 3.0 * sizeof(Field2<Field>) + 10.0 * sizeof(Model);
     cudaFuncAttributes attr{};
-    if (cudaFuncGetAttributes(&attr, kernel_propagate<Field, Tile, Compute, Model>) == cudaSuccess) {
+    if (cudaFuncGetAttributes(&attr, kernel_propagate<Field, Tile, Compute, Model, Precision::stochastic>) == cudaSuccess) {
         d.kernel_num_regs = attr.numRegs;
         d.kernel_local_bytes = (long long)attr.localSizeBytes;
     }

@@ -76,7 +76,8 @@ for name, medium, vx, vz in (("isotrópico", (3000, 0, 0, 0, 0), 3000.0, 3000.0)
                 f"meio {name}, eixo {axis}: velocidade {v:.0f} m/s, esperado {expected:.0f} m/s (tolerância 3%)")
 
 # 3. Estratégias reduzidas: campos finitos e não nulos
-for build in ("fletcher_fp16s", "fletcher_bf16s", "fletcher_bf16"):
+for build in ("fletcher_fp16s", "fletcher_bf16s", "fletcher_bf16", "fletcher_fp32mbf16", "fletcher_fp16smbf16",
+              "fletcher_bf16smbf16", "fletcher_fp16ssr", "fletcher_bf16ssr", "fletcher_fp8e5m2s"):
     tr, res = run(build, f"finite-{build}", 48, 8, 0.1, [(36, 36, 36), (40, 36, 36)])
     finite = all(math.isfinite(v) for trace in tr for v in trace)
     t.check(finite and max(abs(v) for v in tr[0]) > 0,
