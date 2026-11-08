@@ -19,8 +19,9 @@
 #          ficam só para a campanha: os demais processos (system.slice, user.slice, init.scope) e as interrupções
 #          de hardware vão para as outras CPUs, com o irqbalance parado (--no-cpu-shield desliga)
 #   GPU    persistence mode, modo EXCLUSIVE_PROCESS e trava dos clocks gráfico e de memória, escolhida pela sonda
-#          (experiments/runner/clock_probe.py: o maior clock aceito abaixo do menor clock sustentado na carga
-#          mais pesada) e verificada com a trava aplicada; se não se sustentar, tenta os clocks seguintes
+#          (experiments/runner/clock_probe.py: o maior clock aceito abaixo do menor clock sustentado em todas as
+#          estratégias dos maiores workloads) e verificada com a trava aplicada; se não se sustentar, tenta os
+#          clocks seguintes
 #          (--no-clock-lock: sem trava)
 #   Vídeo  --stop-display: para o ambiente gráfico (systemctl isolate multi-user.target) e o restaura no fim, e a
 #          GPU deixa de atender os monitores (interferência medida: 9-20% do tempo de kernels, DEC-012). Encerra a
@@ -250,7 +251,7 @@ observed="" lock_note="sem trava (--no-clock-lock)"
 (( dry )) || make_platform ""
 if (( clock_lock )); then
   lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
-  log "sonda de clock sem trava: cargas mais pesadas (FP64 e FP32 dos maiores workloads)"
+  log "sonda de clock sem trava: todas as estratégias dos maiores workloads (HotSpot3D com 4x os passos)"
   probe --campaign-id clock_probe
   if (( ! dry )) && [[ -f "$session/clock_probe/result.json" ]]; then
     suggested="$(json_get "$session/clock_probe/result.json" lock_mhz)"
@@ -271,7 +272,7 @@ if (( clock_lock )); then
             && mv "$state/clock.state.restored" "$state/clock.state.fail$n"
           continue; }
       fi
-      if probe --campaign-id "clock_verify_$n" --expect-clock "$candidate"; then
+      if probe --campaign-id "clock_verify_$n" --expect-clock "$candidate" --repetitions 1; then
         observed="$(json_get "$session/clock_verify_$n/result.json" observed_mhz)"
         lock_note="trava de $candidate MHz verificada na tentativa $n ($observed MHz constantes sob carga)"
         break
