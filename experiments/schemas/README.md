@@ -62,8 +62,18 @@ Mesmas seções e nomes do HotSpot3D quando o significado é o mesmo. Diferença
 - `output`: estatísticas de p (decodificado) e `receivers_file`.
 - `receivers.csv` (só `--mode validate` com `--receivers`): `step`, `t_s` e p em cada ponto pedido, a cada passo.
 
+## Sessão isolada local (`environment/isolated_session.sh`, DEC-021)
+`data/raw/session_<host>_<UTC>Z/`: `session.json` (controles aplicados, CPUs de medição e as demais, SMT,
+irqbalance, ambiente gráfico, trava de clock observada, código da campanha e diretórios criados), `session.log`,
+`controls_before.txt`/`controls_after.txt` (`hpc_controls.sh status`), arquivos de estado e afinidades de
+interrupção anteriores, `platform.json` da sessão (copiada para cada campanha) e as sondas `clock_probe/` e
+`clock_verify_<n>/` (`experiments/runner/clock_probe.py`: `probe.csv` por execução — clock SM mínimo e máximo nas
+amostras da região após o primeiro segundo, amostras usadas, motivos de limitação, temperatura, potência —,
+`supported_clocks.csv` e `result.json` com a trava sugerida ou a verificação).
+
 ## `nvml_samples.csv`
-Uma linha por amostra da thread NVML (padrão a cada 20 ms): `t_s` (desde o início do processo), `cost_s`
+Uma linha por amostra da thread NVML (padrão a cada 20 ms): `t_s` (desde o início do processo; a janela do resumo
+em `result.json` é `nvml.region_start_s`–`region_end_s`, na mesma escala), `cost_s`
 (custo das chamadas NVML da amostra), `mem_used_bytes` (dispositivo inteiro), `proc_mem_bytes` (este
 processo; −1 se indisponível), `n_compute_procs` (>1 indica concorrência), utilização (%), temperatura,
 clocks SM/memória, potência, `clock_event_reasons` (bitmask NVML). Utilização NVML é a fração de tempo com
