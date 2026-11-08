@@ -245,6 +245,7 @@ json_get() { python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get(
 observed="" lock_note="sem trava (--no-clock-lock)"
 (( dry )) || make_platform ""
 if (( clock_lock )); then
+  lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
   log "sonda de clock sem trava: cargas mais pesadas (FP64 e FP32 dos maiores workloads)"
   probe --campaign-id clock_probe
   if (( ! dry )) && [[ -f "$session/clock_probe/result.json" ]]; then
