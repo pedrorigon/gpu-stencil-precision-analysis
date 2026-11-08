@@ -59,7 +59,7 @@ print(" ".join(c.get("apply") or []))' "$platform")
         if [[ -f "$archive.sha256" ]]; then
           (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")
         fi
-        podman load -i "$archive"
+        gzip -dcf "$archive" | podman load  # descomprimido antes: o podman 4.3 do PCAD recusa o .tar.gz (DIFF-26)
       fi
       podman run --rm --device nvidia.com/gpu=all --hostname "$(hostname -s)" -v "$PWD:/work" -w /work \
         -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST "$image" "${inner[@]}" ;;

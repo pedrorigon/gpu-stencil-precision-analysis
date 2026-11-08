@@ -111,7 +111,8 @@ if ! podman image exists "$image"; then
     (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256") || die "imagem corrompida: $archive"
   fi
   log "carregando a imagem de $archive"
-  podman load -i "$archive" 9>&- || die "podman load falhou"
+  # Descomprimido antes: o podman 4.3 do PCAD recusa ler este .tar.gz diretamente (DIFF-26).
+  gzip -dcf "$archive" | podman load 9>&- || die "podman load falhou"
 fi
 log "build e suíte de testes no contêiner"
 build="$(in_container bash -c 'environment/build.sh | tail -n 1' | tail -n 1)"
