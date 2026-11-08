@@ -111,9 +111,13 @@ apps="$(nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2
 if (( is_root )); then runuser -u "$user" -- bash -lc 'command -v nix' >/dev/null; else bash -lc 'command -v nix' >/dev/null; fi \
   || die "nix não encontrado no shell de login de $user"
 if (( stop_display && ! dry )); then
-  tty_name="$(tty 2>/dev/null || true)"
-  [[ "$tty_name" =~ ^/dev/tty[0-9]+$ ]] || die "--stop-display encerra a sessão gráfica: rode de um console de texto
-(Ctrl+Alt+F3, login, cd no repositório, sudo $0 ...); terminal atual: ${tty_name:-nenhum}"
+  # A sessão de login (logind) de onde o comando veio, pelo cgroup do processo (session-N.scope): o sudo do
+  # Ubuntu não cria sessão nova, mas roda o comando num pseudoterminal próprio (use_pty), por isso `tty` não serve.
+  sid="$(sed -n 's#.*/session-\([0-9][0-9]*\)\.scope$#\1#p' /proc/self/cgroup | head -n 1)"
+  stype="$( [[ -n "$sid" ]] && loginctl show-session "$sid" -p Type --value 2>/dev/null)"
+  [[ "$stype" == tty ]] || die "--stop-display encerra a sessão gráfica: rode de um console de texto
+(Ctrl+Alt+F3, login, cd no repositório, sudo $0 ...); sessão atual: ${sid:-nenhuma}, tipo ${stype:-gráfica ou desconhecido}"
+  log "sessão de login $sid, tipo $stype ($(loginctl show-session "$sid" -p TTY --value)): o ambiente gráfico pode ser parado"
 fi
 gpu="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("device", 0))' "$platform")"
 
