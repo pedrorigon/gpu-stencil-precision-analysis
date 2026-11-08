@@ -11,7 +11,8 @@
 #   (b) em lote, da raiz do repositório:
 #         sbatch -p <partição> [--time=HH:MM:SS] experiments/runner/slurm/campaign.sbatch <desenho.csv> [plataforma.json]
 #   Argumentos depois da plataforma vão para o runner (ex.: --select replicate=1, --campaign-id ID, --resume).
-#   STENCIL_ERROR_LIMITS=1: depois da campanha, error_limits.py para os workloads do desenho (DEC-024).
+#   STENCIL_ERROR_LIMITS=1: depois da campanha, error_limits.py para os workloads do desenho (DEC-024) ou, com
+#   STENCIL_LIMITS_WORKLOADS=a,b,c, para esses (a varredura de malhas tem workloads demais; DEC-028).
 #   STENCIL_SKIP_DIAGNOSTIC=1: pula interference_check.py (ex.: numa retomada, com o diagnóstico já feito).
 #   STENCIL_SKIP_TESTS=1: pula a suíte de testes, já executada com o mesmo build na mesma sessão
 #   (environment/isolated_session.sh roda a suíte antes de pôr a GPU em modo exclusivo).
@@ -62,7 +63,7 @@ print(" ".join(c.get("apply") or []))' "$platform")
         gzip -dcf "$archive" | podman load  # descomprimido antes: o podman 4.3 do PCAD recusa o .tar.gz (DIFF-26)
       fi
       podman run --rm --device nvidia.com/gpu=all --hostname "$(hostname -s)" -v "$PWD:/work" -w /work \
-        -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST "$image" "${inner[@]}" ;;
+        -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST -e STENCIL_LIMITS_WORKLOADS "$image" "${inner[@]}" ;;
     apptainer:*)
       apptainer exec --cleanenv --nv --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-}" \
         "${STENCIL_CONTAINER#apptainer:}" stencil-env "${inner[@]}" ;;
@@ -97,8 +98,12 @@ done
 rc=0
 python3 experiments/runner/run_campaign.py --design "$design" --platform "$platform" --build-dir "$build_dir" "$@" || rc=$?
 if [[ "$limits" == 1 ]]; then
-  mapfile -t workloads < <(python3 -c 'import csv, sys
+  if [[ -n "${STENCIL_LIMITS_WORKLOADS:-}" ]]; then
+    IFS=, read -r -a workloads <<<"$STENCIL_LIMITS_WORKLOADS"
+  else
+    mapfile -t workloads < <(python3 -c 'import csv, sys
 print("\n".join(sorted({r["workload_id"] for r in csv.DictReader(open(sys.argv[1]))})))' "$design")
+  fi
   ids=()
   for w in "${workloads[@]}"; do ids+=(--workload-id "$w"); done
   lrc=0

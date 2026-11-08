@@ -16,8 +16,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 # Estratégias de precisão implementadas por aplicação (DEC-004; --help do HotSpot3D, precision.hpp do Fletcher).
 # A referência das métricas de acurácia é sempre fp64, executada no mesmo nó.
 PRECISIONS = {
-    "hotspot3d": ("fp64", "fp32", "fp16s", "bf16s", "fp16", "fp16a32", "bf16", "bf16a32", "fp8e4m3s", "fp8e5m2s"),
-    "fletcher": ("fp64", "fp32", "fp16s", "bf16s", "bf16"),
+    "hotspot3d": ("fp64", "fp32", "fp16s", "bf16s", "fp16", "fp16a32", "bf16", "bf16a32", "fp8e4m3s", "fp8e5m2s",
+                  # Estendidas (DEC-028): d = forma de incremento, sr = arredondamento estocástico, q = ponto fixo.
+                  "fp32d", "fp32dsr", "fp16d", "fp16dsr", "bf16d", "bf16dsr", "fp8e4m3d", "fp8e4m3dsr", "fp8e5m2d", "fp8e5m2dsr",
+                  "fp7e3m3d", "fp7e3m3dsr", "fp6e2m3d", "fp6e2m3dsr", "fp6e3m2d", "fp6e3m2dsr", "fp5e2m2d", "fp5e2m2dsr",
+                  "fp5e3m1d", "fp5e3m1dsr", "fp4e2m1d", "fp4e2m1dsr", "q32d", "q16d", "q16dsr", "q12dsr", "q8d", "q8dsr",
+                  "q6dsr", "q5dsr", "q4dsr", "oz64"),
+    "fletcher": ("fp64", "fp32", "fp16s", "bf16s", "bf16",
+                 "fp8e4m3s", "fp8e5m2s", "fp32mbf16", "fp16smbf16", "bf16smbf16", "fp16ssr", "bf16ssr"),
 }
 REFERENCE = "fp64"
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.
@@ -236,8 +242,9 @@ def check_controls(status, expect):
 
 
 def workload_catalogs():
-    """Catálogos de workloads padrão: workloads/<aplicação>/workloads.csv."""
-    return [os.path.join(ROOT, "workloads", app, "workloads.csv") for app in PRECISIONS]
+    """Catálogos de workloads padrão: workloads/<aplicação>/workloads.csv e as malhas cúbicas (DEC-028)."""
+    paths = [os.path.join(ROOT, "workloads", app, name) for app in PRECISIONS for name in ("workloads.csv", "workloads_cubic.csv")]
+    return [p for p in paths if os.path.exists(p)]
 
 
 def load_workloads(paths):
@@ -264,6 +271,8 @@ def executable(build_dir, application, precision):
 def workload_args(w):
     """Argumentos de linha de comando do HotSpot3D para um workload do catálogo."""
     args = ["--nx", w["nx"], "--ny", w["ny"], "--nz", w["nz"], "--steps", w["steps"], "--input", w["input"]]
+    if (w.get("dt_scale") or "").strip():
+        args += ["--dt-scale", w["dt_scale"]]
     if w["input"] == "synthetic":
         args += ["--seed", w["seed"]]
     elif w["input"] == "rodinia":

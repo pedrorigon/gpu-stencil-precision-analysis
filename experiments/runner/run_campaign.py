@@ -35,7 +35,8 @@ import common as C  # noqa: E402
 # 2: aquecimento por tempo (DEC-020), afinidade de CPU, controles (DEC-021)
 # 3: Fletcher e estratégias de 8/16 bits (DEC-004, DEC-019), acurácia pelo descritor do estado, árvore limpa
 #    e identidade do ambiente (DEC-026)
-RUNNER_VERSION = "3"
+# 4: estratégias e malhas da varredura (DEC-028): coluna accuracy do desenho, "não coube" como resultado (não falha)
+RUNNER_VERSION = "4"
 FINAL_STATE = "final_state.bin"
 DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workload_id", "replicate")
 
@@ -44,7 +45,8 @@ RESULT_COLUMNS = [
     ("config", "nx"), ("config", "ny"), ("config", "nz"), ("config", "steps"), ("config", "cells"),
     ("config", "cell_updates"), ("config", "input"), ("config", "precision_storage"),
     ("config", "precision_compute"), ("config", "precision_accumulation"), ("config", "precision_tile"),
-    ("config", "precision_model"), ("config", "storage_scaled"), ("config", "fp64_kind"),
+    ("config", "precision_model"), ("config", "storage_scaled"), ("config", "fp64_kind"), ("config", "rounding"),
+    ("config", "update_form"),
     ("config", "host_memory"), ("config", "dt_scale"), ("config", "absorb"), ("config", "sx"), ("config", "sy"),
     ("config", "sz"), ("config", "updated_points_per_step"), ("config", "snapshot_copies"), ("config", "warmup_ms"),
     ("timing", "time_total_s"), ("timing", "alloc_s"), ("timing", "h2d_s"), ("timing", "kernel_region_s"),
@@ -155,6 +157,7 @@ class Campaign:
         self.cpus = C.resolve_cpus(self.plat.get("cpu_affinity"), self.device)
         self.uuid = None
         self.refs = {}
+        self.ref_sha = {}
         self.meta_path = os.path.join(self.dir, "campaign.json")
         self.runs_csv = os.path.join(self.dir, "runs.csv")
 
@@ -248,8 +251,8 @@ class Campaign:
     def input_name(src):
         """Nome da cópia em inputs/: catálogos de workloads levam o nome da aplicação (workloads/<app>/)."""
         base = os.path.basename(src)
-        if base == "workloads.csv":
-            return f"workloads_{os.path.basename(os.path.dirname(os.path.abspath(src)))}.csv"
+        if base.startswith("workloads") and base.endswith(".csv"):
+            return f"{base[:-4]}_{os.path.basename(os.path.dirname(os.path.abspath(src)))}.csv"
         return base
 
     def make_references(self):
@@ -258,7 +261,7 @@ class Campaign:
         Numa retomada, se o estado da referência já foi removido (finish), ela é regerada em outro diretório
         (nada é sobrescrito) e o SHA-256 é conferido com o da referência original.
         """
-        for wid in sorted({r["workload_id"] for r in self.pending()}):
+        for wid in sorted({r["workload_id"] for r in self.pending() if self.wants_accuracy(r)}):
             base = os.path.join(self.dir, "references", wid)
             if os.path.exists(os.path.join(base, FINAL_STATE)):
                 self.refs[wid] = os.path.join(base, FINAL_STATE)
@@ -302,6 +305,11 @@ class Campaign:
                              rec["end_utc"], f"{rec['runner_wall_s']:.6f}"])
                 log(f"aquecimento s{self.session} {k}: código {rec['exit_code']}")
 
+    @staticmethod
+    def wants_accuracy(r):
+        """Coluna accuracy do desenho (DEC-028): sem ela, a acurácia é medida em todas as linhas, como antes."""
+        return (r.get("accuracy") or "1") != "0"
+
     def pending(self):
         """Linhas selecionadas ainda sem tentativa registrada em runs.csv (falhas registradas não são refeitas)."""
         done = {r["run_order"] for r in C.read_csv(self.runs_csv)} if os.path.exists(self.runs_csv) else set()
@@ -320,12 +328,15 @@ class Campaign:
         start_temp, temp_wait = C.wait_for_temperature(self.uuid, self.plat.get("max_start_temp_c"),
                                                        float(self.plat.get("temp_wait_max_s", 600)),
                                                        float(self.plat.get("temp_poll_s", 5)), log)
-        rec = C.run_process(self.command(r["workload_id"], r["precision"], rdir, run_id), rdir, self.timeout, self.env,
-                            self.cpus)
+        extra = () if self.wants_accuracy(r) else ("--no-save-final",)
+        rec = C.run_process(self.command(r["workload_id"], r["precision"], rdir, run_id, extra=extra), rdir, self.timeout,
+                            self.env, self.cpus)
         after = C.compute_apps(self.uuid)
         res_path = os.path.join(rdir, "result.json")
         res = C.load_json(res_path) if os.path.exists(res_path) else {}
         status = "timeout" if rec["timed_out"] else res.get("status", "no_result")
+        if rec["exit_code"] == 5:  # o limite de memória é um resultado da varredura (DEC-028), não uma falha
+            status = "resource_unavailable"
         procs = (res.get("nvml") or {}).get("compute_procs_max_in_region")
         contaminated = bool(before) or bool(after) or (isinstance(procs, int) and procs > 1)
         ref = self.refs.get(r["workload_id"])
@@ -352,7 +363,7 @@ class Campaign:
             "temp_wait_s": f"{temp_wait:.1f}", "cpu_affinity": ",".join(map(str, self.cpus or [])),
             "run_dir": os.path.relpath(rdir, self.dir),
             "final_state_sha256": digest, "final_state_kept": kept, "sm_clock_as_expected": clock_ok,
-            "reference_sha256": C.sha256(ref) if ref else "",
+            "reference_sha256": self.ref_digest(r["workload_id"], ref) if ref else "",
         })
         row.update(flatten_result(res))
         row.update({"acc_" + k: acc.get(k, "") for k in ACCURACY_COLUMNS})
@@ -362,6 +373,11 @@ class Campaign:
             f"{status}{' CONTAMINADA' if contaminated else ''} "
             f"total={res.get('timing', {}).get('time_total_s', 'NA')} s, L2rel={acc.get('relative_l2_error', 'NA')}")
         return row
+
+    def ref_digest(self, wid, ref):
+        if wid not in self.ref_sha:
+            self.ref_sha[wid] = C.sha256(ref)
+        return self.ref_sha[wid]
 
     def append_row(self, row):
         exists = os.path.exists(self.runs_csv)
@@ -392,7 +408,7 @@ class Campaign:
                 if row["status"] != "ok" or not row["contaminated"]:
                     break
             executed += 1
-            failures += row["status"] != "ok"
+            failures += row["status"] not in ("ok", "resource_unavailable")
         return executed, failures
 
     def finish(self, executed, failures):
