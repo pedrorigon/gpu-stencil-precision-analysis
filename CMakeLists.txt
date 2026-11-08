@@ -122,6 +122,7 @@ foreach(t
     tests/correctness/test_hotspot3d_modes.py
     tests/correctness/test_hotspot3d_sanitizer.py
     tests/numerical/test_stencil_compare.py
+    tests/numerical/test_kernel_profile_parse.py
     tests/regression/test_rodinia_buffer_swap.py
     tests/regression/test_fletcher_fp32_pristine.py
     tests/correctness/test_fletcher_physics.py
