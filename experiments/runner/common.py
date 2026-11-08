@@ -164,12 +164,22 @@ def _core_of(cpu):
         return (str(cpu),)
 
 
+def performance_cpus():
+    """CPUs de desempenho de um processador híbrido (PMU cpu_core do kernel); vazio se ele não for híbrido."""
+    try:
+        with open("/sys/devices/cpu_core/cpus") as f:
+            return _cpu_list(f.read())
+    except OSError:
+        return set()
+
+
 def resolve_cpus(spec, device_index):
     """CPUs em que os processos medidos são fixados (sched_setaffinity), sem privilégios.
 
     spec: None/"none" (sem fixação), lista explícita, ou "auto": duas CPUs com afinidade à GPU, em núcleos
     físicos distintos (o processo tem a thread principal e a do amostrador NVML), evitando a CPU 0, que
-    concentra interrupções e tarefas do sistema.
+    concentra interrupções e tarefas do sistema. Em processador híbrido, só núcleos de desempenho: os de
+    eficiência são mais lentos e alteram o custo de lançamento dos kernels.
     """
     if spec in (None, "", "none"):
         return None
@@ -177,6 +187,7 @@ def resolve_cpus(spec, device_index):
         return sorted(int(c) for c in spec)
     allowed = os.sched_getaffinity(0)
     candidates = sorted(((gpu_local_cpus(device_index) or allowed) & allowed) - {0}) or sorted(allowed)
+    candidates = sorted(performance_cpus() & set(candidates)) or candidates
     chosen, cores = [], set()
     for cpu in reversed(candidates):
         if _core_of(cpu) not in cores:
