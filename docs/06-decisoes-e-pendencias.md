@@ -865,11 +865,33 @@ em magenta. Vídeo e figura usam só amostras; a vista 3D é composição volum�
 fixo na projeção dos voxels (só visual: não entra em nenhum número).
 **"Variação da precisão":** entendida como a distribuição do erro por ponto, log10 |p − p_FP64|, no instante final. A confirmar com o usuário.
 **Histogramas de desempenho.** Vazão entre replicações, sem excluir pontos. Três replicações não formam histograma, por isso
-`precision_histogram.R`: as 80 combinações em `hs3d-c248` e `fl-tti-c248-a16-t0.5`, até 20 blocos completos; o número feito depende do tempo do nó.
+`precision_histogram.R`: as 80 combinações em `hs3d-c248` e `fl-tti-c248-a16-t0.5`, em 20 blocos completos (DEC-030).
 **Não versionados:** amostras `.bin` (já no `.gitignore`) e vídeos `.mp4`, regeneráveis pelo código.
 **Pendente:** vídeos do HotSpot3D (o programa já grava checkpoints; falta o executor e o renderizador lerem esses formatos).
 **Ordem no nó.** Para caber na alocação, a C1 fica parada (SIGSTOP entre linhas) enquanto rodam a propagação, a C2 e os histogramas, e depois
-continua. As pausas ficam em `operator_pauses.log`, copiado para a sessão bruta. Ver DIFF-35.
+continua. As pausas ficam em `operator_pauses.log`, copiado para a sessão bruta. Ver DIFF-35. A fila mudou depois: ver DEC-030.
+
+### DEC-030 — Só as malhas que todas as estratégias alcançam, no que ainda não rodou
+**Status:** DECISÃO DO USUÁRIO em 08/11/2026, às 19:15 (opção B), aplicada às 19:18. Dados ainda não validados.
+**Motivo do usuário:** não faz sentido comparar, por exemplo, FP5 numa malha em que FP32 ou FP64 não rodam. A referência do erro só existe
+onde o FP64 cabe. **Substitui**, para o que ainda não tinha rodado, o pedido de ir "até não ter mais espaço na GPU" (DEC-028).
+**Limites:** N ≤ 984 no HotSpot3D e N ≤ 536 no Fletcher, mais os workloads do estudo principal. No Fletcher, o FP64 foi recusado em 568³ (medido).
+No HotSpot3D, ver DIFF-36.
+**Como foi feito:** `experiments/design/continue_campaign.py` gera, a partir do desenho original e do `runs.csv`, um desenho com as linhas que
+faltam, na mesma ordem aleatória, sem as retiradas; `source_run_order` guarda o número original. As linhas retiradas ficam em `<id>.cut.csv`.
+O `--resume` recusa um desenho alterado, então a continuação é uma campanha nova, com o mesmo commit, os mesmos binários e a mesma trava:
+- C2: `precision_cubic_fletcher_ext_tupi5_20261108T194246Z` (537 linhas) continua em `precision_cubic_fletcher_ext_cont_tupi5_20261108T221831Z`;
+- C1: `precision_cubic_24564mib_tupi5_20261108T190405Z` (204 linhas) continua em `precision_cubic_24564mib_cont_tupi5_20261108T221831Z`;
+- histogramas: `precision_histogram_c248_tupi5_20261108T221831Z`, com 20 replicações em vez de 12.
+A análise precisa juntar cada campanha com a sua continuação. As referências FP64 foram reaproveitadas por ligação física, sem recálculo.
+**Conferido na aplicação:** 0 linhas repetidas; registradas + a executar + retiradas = desenho inteiro (C2: 537 + 559 + 229 = 1325; C1: 204 + 4245 +
+3383 = 7832); `runs.csv` da C1 com o mesmo hash antes e depois; nenhum processo medido ativo na parada, feita logo após gravar uma linha; nada apagado.
+**Fila:** C2 réplica 1, histogramas, C1 réplica 1, C1 réplica 2, C2 réplica 2, C1 réplica 3, até 01:45. O executor antigo da C1 fica pausado até o fim,
+porque encerrá-lo restauraria os controles da GPU; `guard2.sh` faz isso às 01:45. Como as campanhas interrompidas não passam pelo `finish()`, elas
+não têm `MANIFEST.sha256`; há um `INTERRUPTED.txt` em cada uma.
+**Consequência:** as linhas acima do limite que ainda não tinham rodado não têm vazão medida; as que já rodaram continuam nos dados, só para a
+capacidade, fora da comparação. A maior malha de cada estratégia vem do cálculo de memória, conferido nas execuções; uma execução por estratégia na
+maior malha (cerca de 25 min) fica como opção para o fim, se sobrar tempo.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
@@ -930,6 +952,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-33 | 08/11 | `q32` com L2 relativo de 0,044 contra 1,1e-5 esperado | com `kFieldAmplitude` = 4, q chega a 3,72 na fonte e a soma da fonte satura | amplitude 8; L2 de 1,06e-5, no nível do FP32 | `test_fletcher_extended` |
 | DIFF-34 | 08/11 | a verificação "sem instrução FP64" do `oz64` e do `dw32` era pulada em silêncio | a imagem não traz o `nvdisasm`, e o teste só verificava se `cuobjdump -sass` funcionasse | os testes compilam o mesmo fonte com `nvcc -ptx` e leem a função de entrada: 0 instruções FP64 nos dois | `test_hotspot3d_extended`, `test_fletcher_extended` |
 | DIFF-35 | 08/11 | três linhas da C1 (`run_order` 56, 82 e 130) estavam em andamento quando pausei o executor para testes | o padrão do `pgrep` da pausa não via o processo `hotspot3d` | as três têm `nvml_compute_procs_max_in_region` = 1 e `contaminated` = False: sem outro processo na GPU na região medida; `runner_wall_s` delas fica inflado, e não é métrica. A pausa agora também consulta os processos de computação da GPU | `operator_pauses.log`; conferir essas linhas contra as outras replicações na análise |
+| DIFF-36 | 08/11 | desenho previa que o FP64 do HotSpot3D coubesse em 1016³ | `expected_fit` usa a memória total (24564 MiB), e antes da alocação há 23688 MiB livres; 1016³ em FP64 pede 24004 MiB | o corte da DEC-030 usa 984³, a maior malha em que o FP64 cabe de fato. Sem o corte, a linha só seria recusada com código 5, sem efeito nos dados | `mem_cuda_free_before_alloc_bytes` em `runs.csv` |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.
