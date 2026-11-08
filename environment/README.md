@@ -113,8 +113,28 @@ o próprio usuário: os arquivos gravados no repositório montado ficam com o do
 
 ### 4.2 Controles de hardware (DEC-021)
 O runner sempre fixa a afinidade de CPU, carrega os módulos CUDA na criação do contexto, aquece a GPU antes da
-região medida e registra o estado de CPU e GPU. Governor, boost, frequência fixa, estados ociosos, persistence
-mode, clocks da GPU e modo exclusivo exigem root; na máquina local, aplicar antes da campanha e restaurar depois:
+região medida e registra o estado de CPU e GPU. Os mecanismos de estabilização **diferem** entre a máquina local e
+o PCAD: localmente, com root, valem os do sistema (escrita em `/sys`, `nvidia-smi` como root, `systemctl`, cgroups,
+afinidade de interrupções); no PCAD, sem root, só os da seção 6 da página do cluster (§4.4).
+
+**Sessão isolada local (um comando, com sudo).** `environment/isolated_session.sh` aplica tudo, roda a campanha
+como o usuário e restaura ao final, também em erro: CPU na frequência base sem boost, estados ociosos > 1 e SMT
+desligados; CPUs de medição reservadas (os demais processos e as interrupções vão para as outras CPUs, com o
+irqbalance parado); GPU em persistence mode e modo exclusivo, com trava de clock escolhida pela sonda
+(`clock_probe.py`) e verificada sob carga; e, com `--stop-display`, o ambiente gráfico parado durante a sessão (a
+maior fonte de interferência medida, DEC-012). Como `--stop-display` encerra a sessão gráfica, a forma mais isolada
+é rodar de um console de texto:
+```bash
+# Ctrl+Alt+F3, login com o seu usuário, e então:
+cd <repositório> && sudo environment/isolated_session.sh --stop-display          # piloto (replicação 1)
+cd <repositório> && sudo environment/isolated_session.sh --stop-display --full   # desenho inteiro
+# volta ao ambiente gráfico sozinha no fim (Ctrl+Alt+F1 ou F2 para a tela de login)
+environment/isolated_session.sh --dry-run          # plano e verificações, sem root e sem alterar nada
+```
+Sem `--stop-display`, roda de qualquer terminal (o vídeo continua competindo pela GPU). Exige árvore limpa e a GPU
+sem outros processos de computação. Registro em `data/raw/session_<host>_<UTC>Z/`.
+
+Controles avulsos, se preferir aplicar e restaurar à mão:
 ```bash
 sudo environment/hpc_controls.sh apply --state /var/tmp/stencil-controls.state --gpu-exclusive --cstates-max 1
 #   opcional: --gpu-clock-mhz M (clock sustentável sob o limite de potência; conferir com interference_check.py)
@@ -122,6 +142,7 @@ sudo environment/hpc_controls.sh apply --state /var/tmp/stencil-controls.state -
 sudo environment/hpc_controls.sh restore --state /var/tmp/stencil-controls.state
 ```
 `--dry-run` mostra o que `apply`/`restore` fariam, sem privilégios e sem gravar o arquivo de estado.
+`isolated_session.sh` recusa rodar onde houver `gpu_control` (nó do PCAD).
 `--gpu-power-limit-w W` limita a potência; `--numa-balancing 0` desliga o balanceamento de NUMA do kernel.
 
 ### 4.3 Contadores de desempenho da GPU (Nsight Compute; DEC-027)

@@ -49,6 +49,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Resultados preliminares em ambiente padronizado | **PENDENTE**: os dados locais de 31/10 eram exploratórios e foram descartados; refazer com código versionado, ambiente Nix e controles aplicados (ou no PCAD) | DEC-022 |
 | Ambiente Nix (`flake.nix`, `flake.lock`) e imagem OCI (`nix build .#container`) | IMPLEMENTADOS E TESTADOS localmente (build e 11/11 suítes no shell e na imagem, via Apptainer); não testados no PCAD nem em aarch64 | DEC-018 |
 | Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO, com backend `pcad` (mecanismos do PCAD sem root); `status`, `clocks` e simulação testados; `apply`/`restore` reais não executados (root local; PCAD não acessado) | DEC-021 |
+| Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); sonda testada sem trava na RTX 3070; a sessão com root aguarda o usuário | DEC-021 |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
 | ID | Item apresentado | Status |
@@ -565,6 +566,26 @@ aceitos são descartados em silêncio pelo driver (exemplo da página: L40S só 
   de cada GPU pelo procedimento de `environment/README.md` §4.4 (diagnóstico de interferência e regime de clock) e
   passar a política a `require`.
 
+**Atualização 07/11/2026 — sessão isolada local IMPLEMENTADA (pedido do usuário: "o mais isolada e correta
+possível, sem interferência"; aprovação humana pendente).** Os mecanismos de estabilização locais e os do PCAD são
+diferentes, e o código os separa (observação do usuário): localmente, com root, `environment/isolated_session.sh`
+(backend `sysfs`; recusa rodar onde houver `gpu_control`); no PCAD, sem root, `campaign.sbatch` com o backend `pcad`
+(seção 6 da página do cluster, conferida de novo em 07/11: `cpufreq-set`, arquivo de boost, `sysctl` de NUMA,
+`gpu_control` e `gpu_powerlimit` dentro do job; nada sobre C-states, SMT, interrupções, cgroups ou modo exclusivo).
+A sessão local aplica: CPU na frequência base sem boost, estados ociosos > 1 e SMT desligados; reserva das CPUs de
+medição (`systemctl set-property --runtime ... AllowedCPUs` em `system.slice`, `user.slice` e `init.scope`; afinidade
+de todas as interrupções movida para as outras CPUs; irqbalance parado); GPU em persistence mode e
+`EXCLUSIVE_PROCESS`; trava de clock escolhida e verificada pela sonda; opcionalmente o ambiente gráfico parado
+(`systemctl isolate multi-user.target`, a partir de um console de texto). Os passos sem root rodam como o usuário,
+num escopo do systemd com todas as CPUs; a suíte de testes roda antes do modo exclusivo (que o compute-sanitizer
+pode não suportar). A plataforma da sessão exige os controles (`require`), a trava observada e as CPUs de medição.
+**Sonda de clock (`experiments/runner/clock_probe.py`):** cargas mais pesadas (FP64 e FP32 dos maiores workloads)
+sem trava; trava = maior clock aceito, com o maior clock de memória, abaixo do menor clock SM sustentado menos 30
+MHz; verificação com a trava aplicada (clock constante a até 15 MHz e nenhum motivo de potência ou temperatura),
+tentando clocks menores se falhar. Teste da ferramenta na RTX 3070, sem trava e sem isolamento (não é resultado):
+HotSpot3D 1024×1024×32 a 1965–1980 MHz; Fletcher 244³ FP64 (40 s de região) a 1950–1965 MHz; Fletcher FP32 caiu
+para 1875 MHz com limite de potência (220 W) → trava sugerida 1845 MHz com a memória em 7001 MHz.
+
 ### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
 **Status:** RESOLVIDO (decisão do usuário, 31/10/2026: "se não são os finais pode limpar").
 **Dados descartados:** as 9 campanhas de `data/raw/` (pilotos v1 e v2, 4 evoluções do erro, 3 diagnósticos de
@@ -581,6 +602,9 @@ exploratório das decisões (sem os dados brutos que os sustentavam). Conflito c
 **Como regenerar:** tudo a partir do código versionado: desenhos `hotspot3d_pilot.R` e `hotspot3d_pilot_v2.R`,
 `interference_check.py` (níveis de aquecimento 0 e 1000 ms reproduzem o problema e a correção da DEC-020) e
 `accuracy_evolution.py` (comandos em `environment/README.md` §4).
+**Atualização 07/11/2026:** a primeira execução local (piloto do desenho principal, iniciada às 22:43 sem os
+controles de hardware, pois exigem root) foi interrompida e seus dados (`data/raw/precision_study_*` e
+`interference_*`, ~880 MB) removidos a pedido do usuário, que vai rodar a sessão isolada com sudo.
 **Próximo passo:** resultados preliminares da Etapa 2 (critério RESULTS) a partir de campanhas com árvore limpa, no
 ambiente Nix e com os controles aplicados via `sudo environment/hpc_controls.sh apply` (política `require`), ou no
 PCAD.
@@ -723,6 +747,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-17 | 31/10 | `nvidia-smi` "não encontrado" na imagem; `hostname` ausente | PATH montado só com o Nix; binário do hospedeiro exige `/lib64/ld-linux-x86-64.so.2` | diretórios do runtime no fim do PATH; carregador da imagem no caminho padrão; `hostname` no shell | `nvidia-smi -L` na imagem |
 | DIFF-18 | 31/10 | critério de `compare_fp.py` reprova FP16 (1,06) com L2 relativo 1,7e-3 | máximo acumulado por plano: planos à frente da onda, com valores quase nulos, dominam | critério relatado ao lado da versão global; decisão do critério principal pendente (DEC-024) | `test_stencil_compare` (critério por plano) |
 | DIFF-19 | 07/11 | Nsight Compute: `ERR_NVGPUCTRPERM`, mesmo só com métricas de lançamento | driver com `RmProfilingAdminOnly: 1` (contadores só para administradores) | falha registrada pela ferramenta; execução depende de habilitar o acesso (DEC-027) | `kernel_profile.py` em fumaça |
+| DIFF-21 | 07/11 | sonda de clock sugeriu trava impossível (clock "sustentado" de 300 e 255 MHz) | a NVML repetiu a leitura da GPU ociosa por toda uma região de 0,46 s (atraso já visto na DIFF-10) | limites da região gravados em `result.json` (`nvml.region_start_s/end_s`); a sonda usa só as amostras após o primeiro segundo e regiões ≥ 2 s; execuções curtas com limitação de potência ainda limitam a trava | sonda com os workloads reais: 1845 MHz sugeridos |
 | DIFF-20 | 07/11 | modo instrumentado do Fletcher sem as cópias periódicas do original, com comentário "mesmo laço" | auditoria da movimentação de dados: o original copia a cada 0,01 s mesmo com `WRITE_DATA=0` | comentário corrigido; `--snapshot-copies` reproduz o original (DEC-019) | `test_fletcher_modes` |
 
 ## 7. Como manter este arquivo
