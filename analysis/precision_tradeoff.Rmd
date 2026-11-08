@@ -272,7 +272,7 @@ limits <- lim_raw %>% group_by(workload_id, application) %>% arrange(level_coars
          truncation_rel_l2 = d01 * richardson,
          limit_rel_l2 = 0.1 * truncation_rel_l2,
          app_tolerance = map_dbl(application, ~ schemes[[.x]]$app_tolerance),
-         app_metric = map_chr(application, ~ schemes[[.x]]$app_tolerance_metric))
+         app_metric = if_else(application == "hotspot3d", "max_abs_error", "max_abs_error_rel_reference_max"))  # DEC-024
 save_table(limits, "error_limits_by_workload")
 kbl(limits %>% select(application, workload_id, d01, d12, order_observed, order_theory, truncation_rel_l2,
                       limit_rel_l2, app_tolerance, app_metric))
@@ -287,20 +287,21 @@ limits <- tibble(workload_id = character(), limit_rel_l2 = numeric())
 ```{r verdict}
 app_tol <- c(hotspot3d = 0.001, fletcher = 0.1)  # PRECISION do Rodinia (K); compare_fp.py do Fletcher
 verdict <- acc %>% left_join(limits %>% select(workload_id, limit_rel_l2), by = "workload_id") %>%
-  mutate(app_value = if_else(application == "hotspot3d", acc_max_abs_error, acc_max_abs_error_rel_running_plane_max),
+  mutate(app_value = if_else(application == "hotspot3d", acc_max_abs_error, acc_max_abs_error_rel_reference_max),
          ok_finite = acc_nonfinite_candidate == 0,
          ok_app = ok_finite & app_value <= app_tol[application],
-         ok_app_global = ok_finite & if_else(application == "hotspot3d", acc_max_abs_error,
-                                             acc_max_abs_error_rel_reference_max) <= app_tol[application],
+         ok_app_plane = ok_finite & if_else(application == "hotspot3d", acc_max_abs_error,
+                                            acc_max_abs_error_rel_running_plane_max) <= app_tol[application],
          ok_discretization = ok_finite & acc_relative_l2_error <= limit_rel_l2)
 save_table(verdict, "error_limits_verdict_by_strategy")
 kbl(verdict %>% select(application, workload, strategy, rel_l2 = acc_relative_l2_error, limit_rel_l2,
-                       ok_discretization, app_value, ok_app, ok_app_global))
+                       ok_discretization, app_value, ok_app, ok_app_plane))
 ```
 
-`ok_app`: tolerância declarada pela aplicação (HotSpot3D: erro máximo ≤ 0,001 K; Fletcher: critério de
-`compare_fp.py` ≤ 0,1, com o máximo acumulado por plano); `ok_app_global`: no Fletcher, o mesmo limite com o
-máximo global de |referência|; `ok_discretization`: L2 relativo ≤ 10% do erro de truncamento temporal estimado.
+`ok_app`: tolerância declarada pela aplicação (HotSpot3D: erro máximo ≤ 0,001 K; Fletcher: 0,1 de `compare_fp.py`
+com o máximo global de |referência|, o critério principal da DEC-024); `ok_app_plane`: no Fletcher, o mesmo limite
+com o máximo acumulado por plano, como o `compare_fp.py` implementa; `ok_discretization`: L2 relativo ≤ 10% do erro
+de truncamento temporal estimado.
 
 # Compromisso desempenho × acurácia
 

@@ -40,7 +40,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Memória e movimentação de dados | IMPLEMENTADO (aprovação humana pendente): memória do host, tráfego mínimo e banda efetiva, redução de memória, cópias periódicas do Fletcher; profiling de DRAM implementado, sem execução (contadores restritos) | DEC-027; 13 suítes CTest em 07/11 |
 | Runner, desenho em R, coleta | IMPLEMENTADOS (runner v3: HotSpot3D e Fletcher, todas as estratégias, acurácia pelo descritor do estado, árvore limpa exigida, identidade do ambiente); testados em campanhas de fumaça em rascunho (descartadas) | `experiments/`; DEC-009, DEC-012, DEC-020, DEC-021, DEC-026 |
 | Limites de erro e análise de compromisso | IMPLEMENTADOS (aprovação humana pendente); testados com dados de fumaça (descartados) | `experiments/runner/error_limits.py`, `analysis/precision_tradeoff.Rmd`; DEC-024, DEC-025 |
-| Desenho principal (600 execuções por GPU) | PROPOSTO (aprovação humana pendente) | `experiments/design/precision_study.R`; DEC-009 |
+| Desenho principal (600 execuções por GPU) | APROVADO pelo usuário em 08/11/2026 | `experiments/design/precision_study.R`; DEC-009 |
 | Piloto HotSpot3D (12 execuções) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas, integridade 9/9 | `data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/` (descartado, DEC-022); DEC-009 |
 | Piloto v2 (protocolo DEC-020/DEC-021, workloads longos) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas; speedup na região de kernels 2,17 e 2,18 | `data/raw/hotspot3d_pilot_v2_pedrorigon_20261031T054705Z/` (descartado, DEC-022); DEC-020 |
 | Evolução temporal do erro | EXECUTADA: workloads de 100 passos (a cada 1 e 10 passos) e longos (20.000 a cada 500; 2.000 a cada 100) | `data/raw/accuracy_*` (descartado, DEC-022) |
@@ -236,7 +236,8 @@ memória por `cudaMemGetInfo` (exata) é a medida principal de memória, e a dur
 diagnóstico de regime (DEC-020). Seção "Recursos" de `analysis/hotspot3d_pilot.Rmd`.
 
 ### DEC-009 — DoE e inferência estatística
-**Status:** PENDENTE.  
+**Status:** desenho principal APROVADO pelo usuário em 08/11/2026 ("Pode fazer tudo que é necessário", em resposta à
+recomendação de rodar o desenho inteiro depois do piloto); autoriza a execução, sem declarar resultados.  
 **Critério:** selecionar fatores/níveis e blocos de aleatorização, registrar semente, diferenciação entre piloto e 20 repetições, avaliar independência/pseudorreplicação e construir IC do contraste relevante.  
 **Atualização 31/10/2026 — desenho do piloto GERADO (aprovação humana pendente):**
 `experiments/design/hotspot3d_pilot.R` → fatorial completo precisão {fp64, fp32} × workload {2 níveis} × 3
@@ -678,8 +679,8 @@ registrada em `input_prep_s` e fora de `time_total_s`; numa comparação fixada 
 somado, ou o ganho das cópias fica superestimado.
 
 ### DEC-024 — Limites de erro das estratégias de precisão
-**Status:** IMPLEMENTADO (ferramenta e análise); **escolha do critério principal do Fletcher PENDENTE DE DECISÃO
-HUMANA**. **Data:** 31/10/2026. **Origem:** pedido do usuário ("limites de erro justificados"; docs/05 §5.2 pede
+**Status:** IMPLEMENTADO (ferramenta e análise); critério principal do Fletcher **DECIDIDO em 08/11/2026** (ver o fim
+desta seção). **Data:** 31/10/2026. **Origem:** pedido do usuário ("limites de erro justificados"; docs/05 §5.2 pede
 limites derivados da discretização e do caso, não um limite universal).
 **Dois limites por workload:**
 1. **Tolerância declarada pela aplicação.** HotSpot3D: `PRECISION 0.001` ("required precision in degrees",
@@ -699,13 +700,17 @@ limites derivados da discretização e do caso, não um limite universal).
 fonte amostrada um passo antes) — por isso a ordem observada, e não a teórica, na extrapolação. No HotSpot3D a
 razão foi 2,00 (Euler explícito, ordem 1). O erro máximo do Fletcher é dominado pelo ponto da fonte (singular), que
 não converge: os limites usam a norma L2.
-**Pendente — critério principal do Fletcher:** o critério de `compare_fp.py`, como implementado (máximo acumulado
+**Critério principal do Fletcher (pendente até 08/11/2026):** o critério de `compare_fp.py`, como implementado (máximo acumulado
 por plano), reprova o armazenamento FP16 nos dados de fumaça (1,06) por causa dos planos à frente da onda, onde os
 valores são quase nulos (DEC-010); com o máximo global de |referência|, o mesmo estado fica em 0,005. A análise
-(`analysis/precision_tradeoff.Rmd`) relata os dois (`ok_app` e `ok_app_global`) e o limite de discretização. Decidir
-qual é o critério principal da aplicação. **Observação de fumaça (não é resultado):** no HotSpot3D pequeno (128×128×8,
+(`analysis/precision_tradeoff.Rmd`) relata os dois e o limite de discretização. **Observação de fumaça (não é resultado):** no HotSpot3D pequeno (128×128×8,
 200 passos), o próprio FP32 ficou acima de 0,001 K (erro máximo 0,0028 K, dominado pelo arredondamento dos
 coeficientes) e praticamente sobre o limite de discretização; os workloads finais dirão se o mesmo ocorre neles.
+**Decisão de 08/11/2026 (recomendação aceita pelo usuário: "Pode fazer tudo que é necessário"):** no Fletcher, o
+critério principal é o limite de discretização junto com a tolerância 0,1 de `compare_fp.py` relativa ao máximo
+global de |referência| (`ok_app`). A versão por plano, como o original a implementa, continua relatada
+(`ok_app_plane`), mas não decide: é dominada por planos quase nulos à frente da onda (DIFF-18). No piloto local,
+`fp16s` ficou em 1,0 por plano e em 0,024-0,027 global.
 
 ### DEC-025 — Amostra e vazão (MSamples/s)
 **Status:** IMPLEMENTADO (aprovação humana pendente). **Data:** 31/10/2026. **Origem:** docs/05 §2.4 [PENDENTE].
