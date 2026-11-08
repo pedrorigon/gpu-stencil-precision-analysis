@@ -23,6 +23,8 @@
 #   --full                o desenho inteiro (sem --select)
 #   --no-error-limits     sem error_limits.py ao final
 #   --no-clock-lock       sem trava de clock da GPU
+# STENCIL_LIMITS_WORKLOADS=a,b,c: os limites de erro rodam antes da campanha e só nesses workloads (a varredura de malhas
+# tem workloads demais, e uma campanha longa pode acabar junto com o job; DEC-028).
 set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -146,7 +148,7 @@ make_platform ""
 if (( clock_lock )); then
   lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
   log "sonda de clock sem trava: todas as estratégias dos maiores workloads (HotSpot3D com 4x os passos)"
-  probe --campaign-id clock_probe
+  probe --campaign-id clock_probe --repetitions 1
   if [[ -f "$session/clock_probe/result.json" ]]; then
     suggested="$(json_get "$session/clock_probe/result.json" lock_mhz)"
     mem="$(json_get "$session/clock_probe/result.json" memory_clock_mhz)"
@@ -181,6 +183,14 @@ fi
 make_platform "$observed"
 
 # ---------------- campanha ----------------
+if (( limits )) && [[ -n "${STENCIL_LIMITS_WORKLOADS:-}" ]]; then
+  log "limites de erro antes da campanha: $STENCIL_LIMITS_WORKLOADS"
+  IFS=, read -r -a limit_ids <<<"$STENCIL_LIMITS_WORKLOADS"
+  limit_args=()
+  for w in "${limit_ids[@]}"; do limit_args+=(--workload-id "$w"); done
+  in_container python3 experiments/runner/error_limits.py --build-dir "$build" "${limit_args[@]}" || log "  aviso: limites de erro falharam"
+  limits=0
+fi
 log "campanha: diagnóstico, ${selects[*]:-desenho inteiro}, limites de erro: $limits"
 STENCIL_ERROR_LIMITS=$limits STENCIL_SKIP_TESTS=1 bash experiments/runner/slurm/campaign.sbatch \
   "$design" "$session/platform.json" "${selects[@]}" 9>&-

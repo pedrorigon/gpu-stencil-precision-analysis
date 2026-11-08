@@ -1,0 +1,297 @@
+{
+  "generator": "experiments/design/precision_cubic.R",
+  "generator_sha256": "f138d193ece729dfd08eb3ce170f3c94f568faecfb5fb62b74d067f5fb129053",
+  "output": "precision_cubic_24564mib.csv",
+  "output_sha256": "d126a26c881507a33f545cb6f71d1b3af0b0156f68a8c4ba4ce5e532f56c0c9b",
+  "status": "pedido do usu<c3><a1>rio em 08/11/2026 (docs/06, DEC-028)",
+  "seed": 20261108,
+  "rng_kind": [
+    "Mersenne-Twister",
+    "Inversion",
+    "Rejection"
+  ],
+  "r_version": "R version 4.5.3 (2026-03-11)",
+  "memory_mib": 24564,
+  "replicates": 3,
+  "strategies": {
+    "hotspot3d": ["fp64", "oz64", "fp32", "fp32d", "fp32dsr", "q32d", "fp16s", "bf16s", "fp16", "fp16a32", "bf16", "bf16a32", "fp16d", "fp16dsr", "bf16d", "bf16dsr", "q16d", "q16dsr", "q12dsr", "fp8e4m3s", "fp8e5m2s", "fp8e4m3d", "fp8e4m3dsr", "fp8e5m2d", "fp8e5m2dsr", "fp7e3m3d", "fp7e3m3dsr", "fp6e2m3d", "fp6e2m3dsr", "fp6e3m2d", "fp6e3m2dsr", "fp5e2m2d", "fp5e2m2dsr", "fp5e3m1d", "fp5e3m1dsr", "fp4e2m1d", "fp4e2m1dsr", "q8d", "q8dsr", "q6dsr", "q5dsr", "q4dsr"],
+    "fletcher": ["fp64", "fp32", "fp16s", "bf16s", "bf16", "fp8e4m3s", "fp8e5m2s", "fp32mbf16", "fp16smbf16", "bf16smbf16", "fp16ssr", "bf16ssr"]
+  },
+  "largest_grid": [
+    {
+      "application": "fletcher",
+      "precision": "bf16",
+      "n": 888
+    },
+    {
+      "application": "fletcher",
+      "precision": "bf16s",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "bf16smbf16",
+      "n": 888
+    },
+    {
+      "application": "fletcher",
+      "precision": "bf16ssr",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp16s",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp16smbf16",
+      "n": 888
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp16ssr",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp32",
+      "n": 696
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp32mbf16",
+      "n": 792
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp64",
+      "n": 536
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp8e4m3s",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp8e5m2s",
+      "n": 760
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "bf16",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "bf16a32",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "bf16d",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "bf16dsr",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "bf16s",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp16",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp16a32",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp16d",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp16dsr",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp16s",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp32",
+      "n": 1272
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp32d",
+      "n": 1272
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp32dsr",
+      "n": 1272
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp4e2m1d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp4e2m1dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp5e2m2d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp5e2m2dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp5e3m1d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp5e3m1dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp64",
+      "n": 1016
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp6e2m3d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp6e2m3dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp6e3m2d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp6e3m2dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp7e3m3d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp7e3m3dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp8e4m3d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp8e4m3dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp8e4m3s",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp8e5m2d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp8e5m2dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "fp8e5m2s",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "oz64",
+      "n": 1016
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q12dsr",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q16d",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q16dsr",
+      "n": 1624
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q32d",
+      "n": 1272
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q4dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q5dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q6dsr",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q8d",
+      "n": 2040
+    },
+    {
+      "application": "hotspot3d",
+      "precision": "q8dsr",
+      "n": 2040
+    }
+  ],
+  "n_runs": 7832,
+  "n_accuracy_runs": 906,
+  "blocking": "replica<c3><a7><c3><a3>o: blocos completos em sequ<c3><aa>ncia; GPU: uma campanha por plataforma",
+  "randomization": "completa dentro de cada replica<c3><a7><c3><a3>o (slice_sample por bloco)",
+  "created_utc": "2026-11-08 18:39:27 UTC"
+}

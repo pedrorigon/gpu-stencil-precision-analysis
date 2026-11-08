@@ -57,7 +57,8 @@ def f32(x):
 def refined(w, k):
     """Workload com dt/2^k até o mesmo tempo físico e opções extras da linha de comando."""
     if w["application"] == "hotspot3d":
-        return dict(w, steps=str(int(w["steps"]) << k)), (["--dt-scale", repr(0.5 ** k)] if k else [])
+        base = float(w.get("dt_scale") or 1.0)  # malhas cúbicas com passo reduzido (DEC-028)
+        return dict(w, steps=str(int(w["steps"]) << k)), (["--dt-scale", repr(base * 0.5 ** k)] if k else [])
     return dict(w, dt=repr(f32(float(w["dt"])) * 0.5 ** k)), []  # divisão exata do float de dt
 
 
@@ -86,7 +87,8 @@ def main():
     os.makedirs(os.path.join(camp, "inputs"))
     for path in catalogs:
         app = os.path.basename(os.path.dirname(os.path.abspath(path)))
-        shutil.copy2(path, os.path.join(camp, "inputs", f"workloads_{app}.csv"))
+        stem = os.path.splitext(os.path.basename(path))[0]
+        shutil.copy2(path, os.path.join(camp, "inputs", f"{stem}_{app}.csv"))
     C.write_json(os.path.join(camp, "campaign.json"), {
         "campaign_id": camp_id, "kind": "error_limits", "hostname": host, "created_utc": C.utcnow(),
         "workloads": [catalog[w] for w in args.workload_id], "levels": LEVELS, "schemes": SCHEMES,
