@@ -10,6 +10,8 @@
 //   --nvml-interval-ms M     amostragem NVML; 0 desliga (padrão 20)
 //   --warmup-ms W            aquecimento por tempo antes da região medida (DEC-020; padrão 0)
 //   --no-save-final          não grava final_state.bin
+//   --snapshot-copies        copia o instantâneo para o host a cada 0,01 s simulado, como o laço original faz
+//                            mesmo com WRITE_DATA=0 (sem esta opção, só com WRITE_DATA=1; DEC-019)
 //   --medium vp,eps,delta,theta,phi   meio homogêneo (padrão: o do original; ângulos em radianos)
 //   --receivers x,y,z[;x,y,z...]      grava p nesses pontos a cada passo (validate; índices da malha completa)
 
@@ -23,6 +25,7 @@ struct RunOptions {
     int device = 0;
     double nvml_interval_ms = 20.0, warmup_ms = 0.0;
     bool save_final = true;
+    bool snapshot_copies = false;
     bool instrumented() const { return !output_dir.empty(); }
 };
 

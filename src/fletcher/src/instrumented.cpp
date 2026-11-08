@@ -1,7 +1,10 @@
-// [ADAPTAÇÃO] Modo instrumentado do projeto (ver instrumented.hpp). Mesmo laço de tempo do original
-// (insertSource + propagate por passo, com as mesmas sincronizações); acrescenta janelas de tempo por eventos
-// CUDA, amostragem NVML, aquecimento por tempo, estado final no tipo nativo e result.json no padrão do
-// HotSpot3D adaptado (experiments/schemas/README.md). Instantâneos .rsf só com WRITE_DATA=1, como saída.
+// [ADAPTAÇÃO] Modo instrumentado do projeto (ver instrumented.hpp). Laço de tempo do original (insertSource +
+// propagate por passo, com as mesmas sincronizações), com uma diferença: o original copia o instantâneo para o
+// host a cada dtOutput (0,01 s simulado) mesmo com WRITE_DATA=0, e aqui essa cópia só ocorre com WRITE_DATA=1
+// ou --snapshot-copies (que reproduz o original). Sem ela, a região medida corresponde ao t_propagate do original
+// (base do seu GSamples/s), não ao t_loop_total (DEC-019). Acrescenta janelas de tempo por eventos CUDA,
+// amostragem NVML, aquecimento por tempo, estado final no tipo nativo, memória do host (DEC-027) e result.json no
+// padrão do HotSpot3D adaptado (experiments/schemas/README.md). Instantâneos .rsf só com WRITE_DATA=1.
 #include "instrumented.hpp"
 
 #include <cuda_runtime.h>
@@ -19,6 +22,7 @@
 
 #include "device_info.hpp"
 #include "driver.hpp"
+#include "host_memory.hpp"
 #include "json_writer.hpp"
 #include "minifloat.hpp"
 #include "model_setup.hpp"
@@ -132,6 +136,7 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
     if (k == "--medium") return val(o.medium) && split_numbers(o.medium, ',').size() == 5;
     if (k == "--receivers") return val(o.receivers);
     if (k == "--no-save-final") { o.save_final = false; return true; }
+    if (k == "--snapshot-copies") { o.snapshot_copies = true; return true; }
     if (k == "--device") { if (!num(d)) return false; o.device = static_cast<int>(d); return true; }
     if (k == "--nvml-interval-ms") return num(o.nvml_interval_ms) && o.nvml_interval_ms >= 0;
     if (k == "--warmup-ms") return num(o.warmup_ms) && o.warmup_ms >= 0;
@@ -208,6 +213,8 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     int nOut = 1;
     float tOut = nOut * dtOutput;
     double t_propagate = 0.0;  // como no original: tempo de host de propagate() (lançamento + sincronização)
+    double t_snapshot = 0.0;   // tempo de host das cópias do instantâneo (extração + D2H síncrona)
+    long long snapshots = 0;
     const auto tk0 = HostClock::now();
     driver->beginRegion();
     for (int it = 1; it <= st; it++) {
@@ -218,9 +225,14 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         t_propagate += HostClock::seconds(tp0, HostClock::now());
         tSim = it * dt;
         for (long long idx : receivers) rec_values.push_back(driver->readPoint(idx));
-        if (write_data && tSim >= tOut) {  // instantâneos: saída opcional, como no original
-            driver->updateHost();
-            DumpSliceFile_Nofor(sx, sy, sz, driver->getData(), sPtr);
+        if (tSim >= tOut) {  // instantâneo a cada dtOutput, como no original (cópia: ver o cabeçalho)
+            if (write_data || o.snapshot_copies) {
+                const auto ts0 = HostClock::now();
+                driver->updateHost();
+                t_snapshot += HostClock::seconds(ts0, HostClock::now());
+                ++snapshots;
+                if (write_data) DumpSliceFile_Nofor(sx, sy, sz, driver->getData(), sPtr);
+            }
             tOut = (++nOut) * dtOutput;
         }
     }
@@ -322,6 +334,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.value(static_cast<long long>(block_y));
     w.end_array();
     w.kv("write_data", write_data != 0);
+    w.kv("snapshot_copies", o.snapshot_copies);
     w.kv("warmup_ms", o.warmup_ms);
     w.kv("nvml_interval_ms", o.nvml_interval_ms);
     w.end_object();
@@ -355,11 +368,20 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("propagate_host_sum_s", t_propagate);
     w.kv("h2d_bytes", tm.h2d_bytes);
     w.kv("d2h_bytes", static_cast<double>(n) * 2.0 * (info.field_dtype == "f64" ? 8 : info.field_dtype == "f32" ? 4 : 2));
-    w.kv("kernel_launches", 2LL * st);
+    w.kv("kernel_launches", 2LL * st + snapshots);
+    // Cópias do instantâneo para o host dentro da região (WRITE_DATA=1 ou --snapshot-copies): extração de p num
+    // buffer float na GPU + D2H síncrona para memória fixada, n × 4 bytes cada.
+    w.kv("snapshot_count", snapshots);
+    w.kv("snapshot_d2h_s", t_snapshot);
+    w.kv("snapshot_d2h_bytes", static_cast<double>(snapshots) * static_cast<double>(n) * 4.0);
     w.end_object();
 
     w.begin_object("memory");
     w.kv("app_device_bytes", info.device_bytes);
+    w.kv("min_bytes_per_update", info.min_bytes_per_update);
+    w.kv("host_model_bytes", info.host_model_bytes);
+    w.kv("host_pinned_bytes", info.host_pinned_bytes);
+    w.kv("host_rss_peak_bytes", stencil::host_rss().peak_bytes);
     w.kv("cuda_free_before_alloc_bytes", static_cast<unsigned long long>(free0));
     w.kv("cuda_free_after_alloc_bytes", static_cast<unsigned long long>(free1));
     w.kv("cuda_total_bytes", static_cast<unsigned long long>(total0));

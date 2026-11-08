@@ -21,6 +21,11 @@
 //   kernel_sum_s         soma das durações por passo (apenas com --per-step-events; acrescenta eventos).
 //   warmup_load_s        aquecimento por tempo (--warmup-ms), fora de time_total_s; warmup_load_launches.
 //   wall_process_s       do início de main() até a escrita de result.json.
+//
+// Memória (DEC-027): no dispositivo, os 3 arrays (app_device_bytes) e cudaMemGetInfo antes e depois da alocação;
+// no host, os buffers das cópias (host_buffer_bytes; fixados: host_pinned_bytes) e o pico residente do processo
+// (host_rss_peak_bytes). min_bytes_per_update: tráfego mínimo de memória global por célula e passo (T lido, P
+// lido, T escrito, cada um uma vez), base da banda efetiva calculada na análise.
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
@@ -41,6 +46,7 @@
 #include "device_info.hpp"
 #include "float_compare.hpp"
 #include "git_info.hpp"
+#include "host_memory.hpp"
 #include "hotspot3d_cpu.hpp"
 #include "hotspot3d_kernel.cuh"
 #include "hotspot3d_model.hpp"
@@ -778,6 +784,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.begin_object("memory");
     w.kv("app_device_bytes", static_cast<unsigned long long>(3 * bytes));
     w.kv("storage_bytes_per_cell", static_cast<unsigned long long>(sizeof(DS)));
+    w.kv("min_bytes_per_update", static_cast<unsigned long long>(3 * sizeof(DS)));
+    w.kv("host_buffer_bytes", static_cast<unsigned long long>(3 * n * sizeof(HB)));
+    w.kv("host_pinned_bytes", static_cast<unsigned long long>(pinned ? 3 * n * sizeof(HB) : 0));
+    w.kv("host_rss_peak_bytes", stencil::host_rss().peak_bytes);
     w.kv("cuda_free_before_alloc_bytes", static_cast<unsigned long long>(free0));
     w.kv("cuda_free_after_alloc_bytes", static_cast<unsigned long long>(free_after_alloc));
     w.kv("cuda_total_bytes", static_cast<unsigned long long>(total0));

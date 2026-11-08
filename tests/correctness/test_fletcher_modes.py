@@ -1,0 +1,81 @@
+"""Modo instrumentado do Fletcher: cópias periódicas do instantâneo (DEC-019) e memória (DEC-027).
+
+1. Sem opção, a região medida não tem as cópias periódicas do instantâneo para o host (corresponde ao t_propagate
+   do original). Com --snapshot-copies, elas seguem o laço original: a cada 0,01 s simulado, também com
+   WRITE_DATA=0, com o número de cópias dado pela mesma aritmética em float do original, n × 4 bytes cada, e o
+   estado final idêntico bit a bit ao da execução sem cópias (a extração não altera os campos).
+2. Memória por política: alocada no dispositivo (10 coeficientes, 2 campos p e q, buffer de saída), memória de host
+   fixada (n × 4 B), modelo no host (float e, se o tipo do modelo não for float, também convertido), pico residente
+   do processo e tráfego mínimo por ponto atualizado (6 × campo + 10 × modelo bytes).
+"""
+import json
+import math
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from testlib import Test, same_bytes  # noqa: E402
+
+t = Test("test_fletcher_modes")
+BYTES = {"fp64": 8, "fp32": 4, "fp16": 2, "bf16": 2}
+
+
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def original_loop(dt, tmax, dt_output=0.01):
+    """Passos e cópias do laço original (main.cpp e model.cpp), com a mesma aritmética em float."""
+    dt, tmax, out = f32(dt), f32(tmax), f32(dt_output)
+    steps = int(math.ceil(f32(tmax / dt)))
+    n_out, t_out, copies = 1, out, 0
+    for it in range(1, steps + 1):
+        if f32(it * dt) >= t_out:
+            copies += 1
+            n_out += 1
+            t_out = f32(n_out * out)
+    return steps, copies
+
+
+def run(build, tag, *extra):
+    out = os.path.join(t.out, tag)
+    t.run([os.path.join(t.build, build, "fletcher_CUDA"), "TTI", 32, 32, 32, 4, 12.5, 12.5, 12.5, 0.001, 0.05, 32, 8,
+           "--output-dir", out, "--nvml-interval-ms", 0, *extra])
+    with open(os.path.join(out, "result.json")) as f:
+        r = json.load(f)
+    r["_dir"] = out
+    return r
+
+
+# 1. Cópias periódicas do instantâneo
+steps, copies = original_loop(0.001, 0.05)
+a = run("fletcher", "plain")
+b = run("fletcher", "snapshots", "--snapshot-copies")
+n = a["config"]["cells"]
+t.check(a["timing"]["snapshot_count"] == 0 and a["config"]["snapshot_copies"] is False
+        and a["timing"]["kernel_launches"] == 2 * steps,
+        "sem --snapshot-copies: nenhuma cópia periódica na região medida")
+bt = b["timing"]
+t.check(b["config"]["steps"] == steps and bt["snapshot_count"] == copies and bt["snapshot_d2h_bytes"] == copies * n * 4
+        and bt["snapshot_d2h_s"] > 0 and bt["kernel_launches"] == 2 * steps + copies,
+        f"--snapshot-copies: {copies} cópias em {steps} passos, como o laço original ({copies * n * 4} bytes)")
+t.check(same_bytes(os.path.join(a["_dir"], "final_state.bin"), os.path.join(b["_dir"], "final_state.bin")),
+        "estado final idêntico bit a bit com e sem as cópias periódicas")
+
+# 2. Memória e tráfego mínimo por política
+for build, field, model in (("fletcher_fp64", "fp64", "fp64"), ("fletcher", "fp32", "fp32"),
+                            ("fletcher_fp16s", "fp16", "fp32"), ("fletcher_bf16s", "bf16", "fp32"),
+                            ("fletcher_bf16", "bf16", "bf16")):
+    r = run(build, f"mem-{build}")
+    m, cfg = r["memory"], r["config"]
+    n, fb, mb = cfg["cells"], BYTES[field], BYTES[model]
+    t.check(cfg["precision_storage"] == field and cfg["precision_model"] == model
+            and m["app_device_bytes"] == 10 * n * mb + 4 * n * fb + 4 * n
+            and m["host_pinned_bytes"] == 4 * n
+            and m["host_model_bytes"] == 10 * n * (4 + (0 if model == "fp32" else mb))
+            and m["min_bytes_per_update"] == 6 * fb + 10 * mb
+            and m["host_rss_peak_bytes"] > m["host_model_bytes"],
+            f"{cfg['precision']}: {m['app_device_bytes'] / n:.0f} B por ponto no dispositivo, tráfego mínimo de "
+            f"{6 * fb + 10 * mb} B por ponto atualizado, pico residente {m['host_rss_peak_bytes'] >> 20} MiB")
+t.finish()
