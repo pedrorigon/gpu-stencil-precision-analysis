@@ -202,19 +202,18 @@ void CudaDriver::finalize(){
     times_.free_s = since(tf0);
 }
 
-// [ADAPTAÇÃO, DEC-020] Aquecimento por tempo: o próprio kernel de propagação, com o modelo já carregado e campos
-// descartáveis zerados, em lotes de até ~20 ms, para a região medida começar no regime de carga sustentada.
+// [ADAPTAÇÃO, DEC-020] Aquecimento por tempo: o próprio kernel de propagação, com o modelo já carregado, sobre os
+// próprios campos (zerados em initialize; sem fonte, a propagação de campos nulos continua nula), em lotes de até
+// ~20 ms, para a região medida começar no regime de carga sustentada. Ao fim os campos são zerados de novo: a região
+// parte do mesmo estado inicial. Sem buffers extras, o pico de memória é o da execução (com dois campos à parte, o
+// FP64 de 344^3 não cabia nos 8 GB da RTX 3070; DIFF-22).
 void CudaDriver::warmup(double ms, double& seconds, long long& launches)
 {
     seconds = 0;
     launches = 0;
     if (ms <= 0) return;
     const size_t bytes = (size_t)sx * sy * sz * sizeof(Field2<Field>);
-    Field2<Field> *a = nullptr, *b = nullptr;
-    CUDA_CALL(cudaMalloc(&a, bytes));
-    CUDA_CALL(cudaMalloc(&b, bytes));
-    CUDA_CALL(cudaMemset(a, 0, bytes));
-    CUDA_CALL(cudaMemset(b, 0, bytes));
+    Field2<Field> *a = dev_wc, *b = dev_wp;
     const auto t0 = Clock::now();
     long long batch = 1;
     while (since(t0) * 1e3 < ms) {
@@ -229,8 +228,9 @@ void CudaDriver::warmup(double ms, double& seconds, long long& launches)
         if (since(tb) < 0.02) batch *= 2;
     }
     seconds = since(t0);
-    CUDA_CALL(cudaFree(a));
-    CUDA_CALL(cudaFree(b));
+    CUDA_CALL(cudaMemset(dev_wc, 0, bytes));
+    CUDA_CALL(cudaMemset(dev_wp, 0, bytes));
+    CUDA_CALL(cudaDeviceSynchronize());
 }
 
 void CudaDriver::beginRegion()
