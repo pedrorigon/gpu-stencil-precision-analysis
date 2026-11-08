@@ -390,3 +390,23 @@ def environment_identity():
     except (OSError, ValueError, KeyError):
         ident["nixpkgs"] = None
     return ident
+
+
+if __name__ == "__main__":
+    # Uso por scripts de shell (environment/isolated_session.sh): a mesma escolha de CPUs do runner.
+    #   common.py resolve-cpus PLATAFORMA.json   -> CPUs de medição (ex.: 4,5), vazio se a plataforma não fixar
+    #   common.py complement LISTA                -> CPUs online fora da LISTA (ex.: 0-3)
+    import sys
+
+    def _fmt(cpus):
+        return ",".join(str(c) for c in sorted(cpus))
+
+    if len(sys.argv) == 3 and sys.argv[1] == "resolve-cpus":
+        plat = load_json(sys.argv[2])
+        print(_fmt(resolve_cpus(plat.get("cpu_affinity"), str(plat.get("device", 0))) or []))
+    elif len(sys.argv) == 3 and sys.argv[1] == "complement":
+        with open("/sys/devices/system/cpu/online") as f:
+            online = _cpu_list(f.read())
+        print(_fmt(online - _cpu_list(sys.argv[2])))
+    else:
+        sys.exit("uso: common.py resolve-cpus PLATAFORMA.json | complement LISTA")
