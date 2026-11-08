@@ -641,7 +641,7 @@ finitos (L2 relativo de 131 em 344³ e 300 passos e de 1,7e5 em 244³ e 500 pass
 compatível com instabilidade numérica, causa **não confirmada**. HotSpot3D: só o FP64 atende aos critérios; o FP32 já
 excede 0,001 K (0,0044 e 0,083 K) e o limite de discretização; 16 e 8 bits estagnam, com erro máximo de 37-107 K.
 **A investigar:** no HotSpot3D 1024×1024×32, FP16, BF16 e FP8 E5M2 têm a mesma vazão (~67 G atualizações/s) com ocupação
-da banda de pico de 90% e 45% (ver o piloto no tupi5 abaixo; confirmação exige contadores, DEC-027).
+da banda de pico de 93% e 46% (ver o piloto no tupi5 abaixo; confirmação exige contadores, DEC-027).
 
 **Atualização 08/11/2026 — piloto no tupi5 (RTX 4090, job do usuário, commit `4aeefe9`, sem trava de clock):**
 `data/raw/session_tupi5_20261108T143530Z/`, `precision_study_tupi5_20261108T144250Z/`,
@@ -650,7 +650,7 @@ da banda de pico de 90% e 45% (ver o piloto no tupi5 abaixo; confirmação exige
 da Fase 2; clock de 2775-2805 MHz, sem razão de limitação, potência máxima de 404 W; nenhum pico de interferência. A
 trava falhou (DIFF-28). **Os erros são os mesmos da RTX 3070 em todas as estratégias**, inclusive o FP8 com conversão em
 hardware no sm_89 (L2 relativo com os três algarismos relatados). Observação de piloto sobre a dúvida acima: na RTX 4090,
-FP32 e FP16 ficam em ~90% da banda de pico (76 e 151 G/s) e o FP8, em 77% (258 G/s), o que aponta a DRAM como limite do
+FP32 e FP16 ficam em 92-93% da banda de pico (76 e 151 G/s) e o FP8, em 79% (258 G/s), o que aponta a DRAM como limite do
 FP16 e o cálculo como limite do FP8 emulado na RTX 3070, e a igualdade de vazão ali como coincidência (hipótese, sem
 contadores). No HotSpot3D 512×512×8, o estado cabe no L2 de 64 MB da RTX 4090 (ver `ws_l2_ratio`), o que não vale para
 a RTX 3070: a comparação entre GPUs deve considerar isso.
@@ -760,7 +760,7 @@ NVML do dispositivo e do processo a cada 20 ms, bytes e tempos de H2D e D2H (eve
 - Tráfego mínimo de memória global por ponto e passo, declarado por cada programa (`min_bytes_per_update`): 3 ×
   armazenamento no HotSpot3D (T e P lidos, T escrito); 6 × campo + 10 × modelo no Fletcher (wc e wp lidos, wp
   escrito, 10 coeficientes). A análise calcula a banda efetiva (tráfego mínimo × pontos ÷ região de kernels) e a
-  fração do pico teórico (2 × clock máximo de memória × largura do barramento, ambos registrados). Fração > 1
+  fração do pico teórico (2 × clock de memória observado na região medida × largura do barramento; DIFF-29). Fração > 1
   indica conjunto de trabalho servido pelo L2 entre passos (dado de fumaça: 129% com o conjunto em 0,75 × L2),
   por isso a análise mostra `ws_l2_ratio`; os workloads de medição são muito maiores que o L2.
 - Análise: banda das cópias (GB/s), fração do tempo total em cópias e em alocação/liberação, redução de memória
@@ -829,6 +829,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-26 | 08/11 | `podman load` no tupi5: "payload does not match any of the supported image formats" (docker-archive: "invalid tar header") | o Podman 4.3.1 do PCAD não lê este `.tar.gz` diretamente; o mesmo tar sem compressão carrega | `gzip -dcf <arquivo> \| podman load` em `campaign.sbatch` e `pcad_session.sh` | carga pela entrada padrão no tupi5 e `nvidia-smi` no contêiner |
 | DIFF-27 | 08/11 | afinidade automática escolheu as CPUs 30 e 31 no tupi5, e o contêiner registraria um `hostname` aleatório | i9-14900KF híbrido: as últimas CPUs são núcleos de eficiência; o Podman gera um nome para o contêiner | `resolve_cpus` prefere a PMU `cpu_core` do kernel (13 e 15 no tupi5); `--hostname` do nó no contêiner | `resolve-cpus` no nó e no contêiner; sem mudança na máquina local |
 | DIFF-28 | 08/11 | trava de clock falhou nas três tentativas no tupi5 (`gpu_control 10501 2760`, código 2); a campanha seguiu sem trava | o `gpu_control` recusa memória acima de 4000 MHz ("sanity range"), embora a própria ajuda liste 10501 MHz; só a trava gráfica funciona na RTX 4090 | `pcad_session.sh` tenta o par e cai para a trava só gráfica, como `isolated_session.sh` | `gpu_control 2760` aceito no nó; verificação sob carga da sessão |
+| DIFF-29 | 08/11 | pico teórico de banda superestimado em ~2,5-3%; memória sob computação abaixo do máximo, mesmo com a trava pedida em 7001 MHz | sob computação a GPU fica em P2: 6801 MHz na RTX 3070 e 10251 MHz na RTX 4090 (máximos de 7001 e 10501), constantes em todas as amostras dos dois pilotos | análise usa o clock observado na região medida e verifica que ele é constante (12ª verificação de integridade) | relatórios dos dois pilotos: 12/12 |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

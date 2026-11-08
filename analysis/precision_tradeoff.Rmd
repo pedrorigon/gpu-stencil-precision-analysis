@@ -117,6 +117,15 @@ final <- runs %>%  # tentativa usada por linha do desenho: a primeira válida, s
   summarise(attempts = n(), n_contaminated = sum(contaminated, na.rm = TRUE),
             chosen_attempt = if (any(valid)) min(attempt[valid]) else NA_real_, .groups = "drop")
 use <- runs %>% inner_join(final %>% filter(!is.na(chosen_attempt)), by = c("run_order", "attempt" = "chosen_attempt"))
+# Clock de memória na região medida, das amostras NVML: sob computação, a GPU pode ficar abaixo do máximo (P2).
+region_mem_clock <- function(run_dir) {
+  nv <- fromJSON(file.path(camp_dir, run_dir, "result.json"))$nvml
+  s <- read_csv(file.path(camp_dir, run_dir, "nvml_samples.csv"), col_select = c(t_s, mem_clock_mhz), show_col_types = FALSE) %>%
+    filter(t_s >= nv$region_start_s, t_s <= nv$region_end_s, !is.na(mem_clock_mhz))
+  tibble(mem_clock_min_mhz = if (nrow(s)) min(s$mem_clock_mhz) else NA_real_,
+         mem_clock_max_mhz = if (nrow(s)) max(s$mem_clock_mhz) else NA_real_)
+}
+use <- bind_cols(use, map_dfr(use$run_dir, region_mem_clock))
 hs <- use %>% filter(application == "hotspot3d")
 det <- use %>% group_by(application, workload_id, precision) %>%
   summarise(n_states = n_distinct(final_state_sha256), .groups = "drop")
@@ -139,7 +148,9 @@ checks <- tibble(
     "aninhamento: total >= região (host) >= 0,9 × região (eventos)",
     "NVML disponível com amostras na região medida",
     if (is.null(expect_clock)) "clock SM sem trava esperada (não verificado)" else
-      sprintf("clock SM = %s MHz em toda a região medida (trava; DEC-021)", expect_clock)),
+      sprintf("clock SM = %s MHz em toda a região medida (trava; DEC-021)", expect_clock),
+    sprintf("clock de memória constante em cada região medida (%s MHz)",
+            paste(sort(unique(use$mem_clock_max_mhz)), collapse = ", "))),
   ok = c(
     setequal(final$run_order, expected_rows),
     all(!is.na(final$chosen_attempt)),
@@ -153,7 +164,8 @@ checks <- tibble(
                            hs$mem_app_device_bytes == 3 * hs$cells * STATE_BYTES[hs$precision]),
     all(use$time_total_s >= use$kernel_region_host_s & use$kernel_region_host_s >= 0.9 * use$kernel_region_s),
     all(as_flag(use$nvml_available) & use$nvml_n_samples_in_region >= 1),
-    is.null(expect_clock) || all(use$nvml_sm_clock_min_mhz == expect_clock & use$nvml_sm_clock_max_mhz == expect_clock)))
+    is.null(expect_clock) || all(use$nvml_sm_clock_min_mhz == expect_clock & use$nvml_sm_clock_max_mhz == expect_clock),
+    all(use$mem_clock_min_mhz == use$mem_clock_max_mhz)))
 kable(checks)
 stopifnot(all(checks$ok[1:7]))
 kable(runs %>% count(application, status, contaminated, name = "tentativas"))
@@ -342,8 +354,9 @@ todas dentro de `time_total_s`; no Fletcher com `snapshot_copies`, também as c�
 laço original. Banda efetiva do kernel: tráfego **mínimo** de memória global por ponto e passo, declarado por cada
 programa (`min_bytes_per_update`: cada valor lido ou escrito uma vez), × pontos atualizados ÷ `kernel_region_s`.
 É um limite inferior do tráfego real (sem as releituras que o cache não evita); a passada com o Nsight Compute
-(parâmetro `profile`) mede o tráfego de fato. Pico teórico: 2 × clock máximo de memória (NVML) × largura do
-barramento (CUDA), da taxa dupla de dados das memórias GDDR e HBM, com os valores registrados de cada GPU. O modelo
+(parâmetro `profile`) mede o tráfego de fato. Pico teórico: 2 × clock de memória observado na região medida (NVML;
+sob computação, a GPU pode ficar abaixo do máximo, em P2) × largura do barramento (CUDA), da taxa dupla de dados das
+memórias GDDR e HBM, com os valores registrados de cada GPU. O modelo
 vale para conjuntos de trabalho bem maiores que o cache L2: com `ws_l2_ratio` (memória alocada ÷ L2) pequeno, parte
 das leituras vem do L2 entre passos e a fração pode passar de 1, o que indica cache, não erro de medição.
 
@@ -355,7 +368,7 @@ mov <- use %>%
          transfer_share = (h2d_s + d2h_s + snapshot_d2h_s) / time_total_s,
          alloc_free_share = (alloc_s + free_s) / time_total_s,
          eff_bw_gbps = mem_min_bytes_per_update * cell_updates / kernel_region_s / 1e9,
-         peak_bw_gbps = 2 * gpu_nvml_max_mem_clock_mhz * 1e6 * gpu_memory_bus_width_bits / 8 / 1e9,
+         peak_bw_gbps = 2 * mem_clock_max_mhz * 1e6 * gpu_memory_bus_width_bits / 8 / 1e9,
          eff_bw_frac = eff_bw_gbps / peak_bw_gbps, ws_l2_ratio = mem_app_device_bytes / gpu_l2_cache_bytes) %>%
   group_by(application, workload_id, workload, precision, strategy, storage, kind) %>%
   summarise(n = n(), h2d_mb = first(h2d_bytes) / 1e6, h2d_ms = mean(h2d_s) * 1e3, h2d_gbps = mean(h2d_gbps),
@@ -442,6 +455,7 @@ if (nrow(prof_ok) > 0) {
 res <- use %>% group_by(application, workload, strategy) %>%
   summarise(regs = first(build_kernel_num_regs), local_bytes = first(build_kernel_local_bytes),
             sm_clock_min = min(nvml_sm_clock_min_mhz), sm_clock_max = max(nvml_sm_clock_max_mhz),
+            mem_clock_min = min(mem_clock_min_mhz), mem_clock_max = max(mem_clock_max_mhz),
             temp_max_c = max(nvml_temp_max_c), power_max_w = max(nvml_power_max_mw) / 1000,
             clock_reasons = paste(sort(unique(decode_clock_reasons(nvml_clock_event_reasons_union))), collapse = " | "),
             .groups = "drop")
