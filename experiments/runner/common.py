@@ -23,7 +23,11 @@ PRECISIONS = {
                   "fp5e3m1d", "fp5e3m1dsr", "fp4e2m1d", "fp4e2m1dsr", "q32d", "q16d", "q16dsr", "q12dsr", "q8d", "q8dsr",
                   "q6dsr", "q5dsr", "q4dsr", "oz64"),
     "fletcher": ("fp64", "fp32", "fp16s", "bf16s", "bf16",
-                 "fp8e4m3s", "fp8e5m2s", "fp32mbf16", "fp16smbf16", "bf16smbf16", "fp16ssr", "bf16ssr"),
+                 "fp8e4m3s", "fp8e5m2s", "fp32mbf16", "fp16smbf16", "bf16smbf16", "fp16ssr", "bf16ssr",
+                 # Segunda leva (DEC-028): z = com escala estática, sr = estocástico, q = ponto fixo, dw32 = FP64 emulado.
+                 "fp8e4m3z", "fp8e4m3zsr", "fp8e5m2z", "fp8e5m2zsr", "fp7e3m3z", "fp7e3m3zsr", "fp6e2m3z", "fp6e2m3zsr", "fp6e3m2z",
+                 "fp6e3m2zsr", "fp5e2m2z", "fp5e2m2zsr", "fp5e3m1z", "fp5e3m1zsr", "fp4e2m1z", "fp4e2m1zsr", "q32", "q16", "q16sr",
+                 "q12sr", "q8", "q8sr", "q6sr", "q5sr", "q4sr", "dw32"),
 }
 REFERENCE = "fp64"
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.

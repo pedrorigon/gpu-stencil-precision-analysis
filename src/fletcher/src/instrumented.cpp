@@ -38,6 +38,10 @@
   #define STENCIL_GIT_DIRTY 0
 #endif
 
+#ifndef STENCIL_FMAD
+  #define STENCIL_FMAD 1
+#endif
+
 using stencil::HostClock;
 using stencil::JsonWriter;
 
@@ -140,6 +144,8 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
     if (k == "--device") { if (!num(d)) return false; o.device = static_cast<int>(d); return true; }
     if (k == "--nvml-interval-ms") return num(o.nvml_interval_ms) && o.nvml_interval_ms >= 0;
     if (k == "--warmup-ms") return num(o.warmup_ms) && o.warmup_ms >= 0;
+    if (k == "--state-every") { if (!num(d) || d < 1) return false; o.state_every = static_cast<int>(d); return true; }
+    if (k == "--state-stride") { if (!num(d) || d < 1) return false; o.state_stride = static_cast<int>(d); return true; }
     std::fprintf(stderr, "opção desconhecida ou inválida: %s\n", k.c_str());
     return false;
 }
@@ -186,6 +192,17 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         }
     }
 
+    if (o.state_every > 0 && !validate) fail(o, "usage_error", "--state-every exige --mode validate", 2);
+    if (o.state_every > 0 && !make_dir("states")) fail(o, "io_error", "falha ao criar states/", 4);
+    FieldSampleSpec sample;
+    sample.first = bord + absorb;
+    sample.nx = nx; sample.ny = ny; sample.nz = nz;
+    sample.px = iSource % sx;
+    sample.py = (iSource / sx) % sy;
+    sample.pz = iSource / (sx * sy);
+    sample.stride = o.state_stride;
+    std::vector<int> state_steps;
+
     // Contexto CUDA (fora das janelas medidas).
     const auto tc0 = HostClock::now();
     if (cudaSetDevice(o.device) != cudaSuccess || cudaFree(nullptr) != cudaSuccess)
@@ -225,6 +242,12 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         t_propagate += HostClock::seconds(tp0, HostClock::now());
         tSim = it * dt;
         for (long long idx : receivers) rec_values.push_back(driver->readPoint(idx));
+        if (o.state_every > 0 && it % o.state_every == 0) {
+            char name[64];
+            std::snprintf(name, sizeof name, "states/step_%08d.bin", it);
+            driver->saveFieldSample(name, sample);
+            state_steps.push_back(it);
+        }
         if (tSim >= tOut) {  // instantâneo a cada dtOutput, como no original (cópia: ver o cabeçalho)
             if (write_data || o.snapshot_copies) {
                 const auto ts0 = HostClock::now();
@@ -263,6 +286,35 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         d.kv("run_id", o.run_id);
         d.end_object();
         if (!d.write_file("final_state.json")) fail(o, "io_error", "falha ao gravar final_state.json", 4);
+    }
+    if (o.state_every > 0) {
+        JsonWriter d;
+        d.begin_object();
+        d.kv("schema", "fletcher_field_samples/1");
+        d.kv("dtype", info.field_dtype);
+        d.kv("field", "p");
+        d.kv("endianness", "little");
+        d.kv("layout", "xy[ny][nx], xz[nz][nx], yz[nz][ny], volume[mz][my][mx], nesta ordem, no interior da malha");
+        d.kv("nx", nx);
+        d.kv("ny", ny);
+        d.kv("nz", nz);
+        d.kv("stride", o.state_stride);
+        d.kv("mx", (nx + o.state_stride - 1) / o.state_stride);
+        d.kv("my", (ny + o.state_stride - 1) / o.state_stride);
+        d.kv("mz", (nz + o.state_stride - 1) / o.state_stride);
+        d.kv("source_x", sample.px - sample.first);
+        d.kv("source_y", sample.py - sample.first);
+        d.kv("source_z", sample.pz - sample.first);
+        d.kv("dx", static_cast<double>(dx));
+        d.kv("dy", static_cast<double>(dy));
+        d.kv("dz", static_cast<double>(dz));
+        d.kv("dt", static_cast<double>(dt));
+        d.kv("every", o.state_every);
+        d.begin_array("steps");
+        for (const int s : state_steps) d.value(static_cast<long long>(s));
+        d.end_array();
+        d.end_object();
+        if (!d.write_file("states/manifest.json")) fail(o, "io_error", "falha ao gravar states/manifest.json", 4);
     }
     const Stats stat = o.save_final ? state_stats("final_state.bin", info.field_dtype, n) : Stats{};
     if (!receivers.empty()) {
@@ -335,6 +387,8 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.end_array();
     w.kv("write_data", write_data != 0);
     w.kv("snapshot_copies", o.snapshot_copies);
+    w.kv("state_every", o.state_every);
+    w.kv("state_stride", o.state_stride);
     w.kv("warmup_ms", o.warmup_ms);
     w.kv("nvml_interval_ms", o.nvml_interval_ms);
     w.end_object();
@@ -346,7 +400,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("git_commit", STENCIL_GIT_COMMIT);
     w.kv("git_dirty", STENCIL_GIT_DIRTY != 0);
     w.kv("cuda_compiler", info.cuda_compiler);
-    w.kv("fmad", true);  // o CMake do Fletcher não altera o padrão do nvcc (--fmad=true), como no original
+    w.kv("fmad", STENCIL_FMAD != 0);  // padrão do nvcc (--fmad=true), como no original; o dw32 compila sem contração
     w.kv("kernel_num_regs", info.kernel_num_regs);
     w.kv("kernel_local_bytes", info.kernel_local_bytes);
     w.end_object();
@@ -367,9 +421,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("warmup_load_launches", warmup_launches);
     w.kv("propagate_host_sum_s", t_propagate);
     w.kv("h2d_bytes", tm.h2d_bytes);
-    w.kv("d2h_bytes", static_cast<double>(n) * 2.0 *
-                          (info.field_dtype == "f64" ? 8 : info.field_dtype == "f32" ? 4
-                           : (info.field_dtype == "e4m3" || info.field_dtype == "e5m2") ? 1 : 2));
+    w.kv("d2h_bytes", static_cast<double>(n) * 2.0 * info.field_value_bytes);
     w.kv("kernel_launches", 2LL * st + snapshots);
     // Cópias do instantâneo para o host dentro da região (WRITE_DATA=1 ou --snapshot-copies): extração de p num
     // buffer float na GPU + D2H síncrona para memória fixada, n × 4 bytes cada.

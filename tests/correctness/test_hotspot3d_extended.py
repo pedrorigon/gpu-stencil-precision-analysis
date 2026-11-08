@@ -16,7 +16,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from testlib import Test, same_bytes  # noqa: E402
+from testlib import ROOT, Test, ptx_fp64_instructions, same_bytes  # noqa: E402
 
 t = Test("test_hotspot3d_extended")
 BYTES = {"fp32d": 4, "fp32dsr": 4, "fp16d": 2, "fp16dsr": 2, "bf16d": 2, "bf16dsr": 2, "fp8e4m3d": 1, "fp8e4m3dsr": 1,
@@ -70,11 +70,10 @@ t.check(q16 < 0.1 * fp16s, f"ponto fixo de 16 bits com sorteio contra FP16 absol
 oz = t.hotspot("oz-prod", "--precision", "oz64", *grid)
 t.check(errors["oz64"]["relative_l2_error"] < 1e-13, f"oz64 no nível do FP64: L2 relativo {errors['oz64']['relative_l2_error']:.3g}")
 t.check(oz["config"]["fp64_kind"] == "emulated", "oz64 marcado como FP64 emulado")
-sass = subprocess.run(["cuobjdump", "-sass", "--function-name", "hotspot_ozaki_kernel", t.exe("hotspot3d")],
-                      capture_output=True, text=True)
-if sass.returncode == 0 and "hotspot_ozaki" in sass.stdout:
-    ops = [ln for ln in sass.stdout.splitlines() if any(f" {o}" in ln for o in ("DADD", "DMUL", "DFMA", "DSET", "F2F.F64", "I2F.F64"))]
-    t.check(not ops, f"kernel de Ozaki sem instrução FP64 ({len(ops)} encontradas)")
+ops, found = ptx_fp64_instructions(
+    t.device_ptx(os.path.join("src", "hotspot3d", "hotspot3d_main.cu"), "-DSTENCIL_FMAD=1", "-I" + os.path.join(ROOT, "src", "hotspot3d"),
+                 "-I" + os.path.join(ROOT, "src", "common"), "-I" + os.path.join(t.build, "generated")), "hotspot_ozaki_kernel")
+t.check(found >= 1 and not ops, f"kernel de Ozaki sem instrução FP64 no PTX ({len(ops)} em {found} entrada(s))")
 
 # 5. Região invariante: a solução fica dentro do intervalo do ponto fixo, definido antes da execução
 q = t.hotspot("sat-q16", "--precision", "q16dsr", *grid)

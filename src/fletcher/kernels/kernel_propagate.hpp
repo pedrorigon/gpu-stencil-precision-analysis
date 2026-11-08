@@ -6,6 +6,8 @@
 #include "lowbit_float.hpp"
 #include "physics.hpp"
 
+#include <type_traits>
+
 #define IDX_3D(x, y, z, sx, sy) (((z) * (sy) + (y)) * (sx) + (x))
 
 #define STENCIL_R 4   // 8th order stencil radius
@@ -32,14 +34,27 @@ template<> struct FieldBits<__nv_bfloat16> {
     static __device__ __forceinline__ __nv_bfloat16 from(std::uint32_t u) { return __ushort_as_bfloat16(static_cast<unsigned short>(u)); }
 };
 
+// Valor com sorteio: formatos do CUDA pelos bits; os da lowbit_field.hpp pela própria função, que já aplica a escala.
+template<class Field, class = void> struct HasStochastic : std::false_type {};
+template<class Field>
+struct HasStochastic<Field, std::void_t<decltype(Field::stochastic(0.0f, 0u))>> : std::true_type {};
+
+template<class Field>
+__device__ __forceinline__ Field stochasticValue(const float v, const std::uint32_t r)
+{
+    if constexpr (HasStochastic<Field>::value) {
+        return Field::stochastic(v, r);
+    } else {
+        return FieldBits<Field>::from(stencil::fp_encode<typename FieldBits<Field>::Layout, true>(v, r));
+    }
+}
+
 template<class Field, bool SR, class Compute>
 __device__ __forceinline__ Field2<Field> storeField(const Field2<Compute> v, const long long i, const std::uint32_t step_key)
 {
     if constexpr (SR) {
         const std::uint32_t r = stencil::rounding_bits(i, step_key);
-        using L = typename FieldBits<Field>::Layout;
-        return Field2<Field>{FieldBits<Field>::from(stencil::fp_encode<L, true>(v.x, r)),
-                             FieldBits<Field>::from(stencil::fp_encode<L, true>(v.y, stencil::mix32(r)))};
+        return Field2<Field>{stochasticValue<Field>(v.x, r), stochasticValue<Field>(v.y, stencil::mix32(r))};
     } else {
         return convert<Field>(v);
     }

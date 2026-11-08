@@ -25,6 +25,8 @@
   #include <cuda_bf16.h>
   #include <cuda_fp16.h>
   #include <cuda_fp8.h>
+  #include <type_traits>
+  #include "lowbit_field.hpp"
 #elif defined(__HIPCC__)
   #include <hip/hip_bf16.h>
   #include <hip/hip_fp16.h>
@@ -119,6 +121,52 @@ struct Fp16ssr : ExtendedPolicy<__half, float, true> {
 struct Bf16ssr : ExtendedPolicy<__nv_bfloat16, float, true> {
     static constexpr const char* id = "bf16ssr";
     static constexpr const char* names[4] = {"bf16", "fp32", "fp32", "fp32"};
+};
+
+// Formatos de 4 a 8 bits e ponto fixo com escala estática (lowbit_field.hpp); sufixo z: com escala; sr: estocástico.
+#define FLETCHER_LOWBIT(NAME, ID, STORAGE, SR, ...)                                  \
+    struct NAME : ExtendedPolicy<fletcher_field::ScaledField<__VA_ARGS__>, float, SR> { \
+        static constexpr const char* id = ID;                                        \
+        static constexpr const char* names[4] = {STORAGE, "fp32", "fp32", "fp32"};   \
+    };
+using FF_E4M3 = fletcher_field::NativeFp8<__nv_fp8_e4m3, stencil::LayoutE4M3>;
+using FF_E5M2 = fletcher_field::NativeFp8<__nv_fp8_e5m2, stencil::LayoutE5M2>;
+FLETCHER_LOWBIT(Fp8e4m3z, "fp8e4m3z", "fp8-e4m3", false, FF_E4M3)
+FLETCHER_LOWBIT(Fp8e4m3zsr, "fp8e4m3zsr", "fp8-e4m3", true, FF_E4M3)
+FLETCHER_LOWBIT(Fp8e5m2z, "fp8e5m2z", "fp8-e5m2", false, FF_E5M2)
+FLETCHER_LOWBIT(Fp8e5m2zsr, "fp8e5m2zsr", "fp8-e5m2", true, FF_E5M2)
+FLETCHER_LOWBIT(Fp7e3m3z, "fp7e3m3z", "fp7-e3m3", false, fletcher_field::SoftFp<3, 3>)
+FLETCHER_LOWBIT(Fp7e3m3zsr, "fp7e3m3zsr", "fp7-e3m3", true, fletcher_field::SoftFp<3, 3>)
+FLETCHER_LOWBIT(Fp6e2m3z, "fp6e2m3z", "fp6-e2m3", false, fletcher_field::SoftFp<2, 3>)
+FLETCHER_LOWBIT(Fp6e2m3zsr, "fp6e2m3zsr", "fp6-e2m3", true, fletcher_field::SoftFp<2, 3>)
+FLETCHER_LOWBIT(Fp6e3m2z, "fp6e3m2z", "fp6-e3m2", false, fletcher_field::SoftFp<3, 2>)
+FLETCHER_LOWBIT(Fp6e3m2zsr, "fp6e3m2zsr", "fp6-e3m2", true, fletcher_field::SoftFp<3, 2>)
+FLETCHER_LOWBIT(Fp5e2m2z, "fp5e2m2z", "fp5-e2m2", false, fletcher_field::SoftFp<2, 2>)
+FLETCHER_LOWBIT(Fp5e2m2zsr, "fp5e2m2zsr", "fp5-e2m2", true, fletcher_field::SoftFp<2, 2>)
+FLETCHER_LOWBIT(Fp5e3m1z, "fp5e3m1z", "fp5-e3m1", false, fletcher_field::SoftFp<3, 1>)
+FLETCHER_LOWBIT(Fp5e3m1zsr, "fp5e3m1zsr", "fp5-e3m1", true, fletcher_field::SoftFp<3, 1>)
+FLETCHER_LOWBIT(Fp4e2m1z, "fp4e2m1z", "fp4-e2m1", false, fletcher_field::SoftFp<2, 1>)
+FLETCHER_LOWBIT(Fp4e2m1zsr, "fp4e2m1zsr", "fp4-e2m1", true, fletcher_field::SoftFp<2, 1>)
+FLETCHER_LOWBIT(Q32, "q32", "q32", false, fletcher_field::Fixed<32>)
+FLETCHER_LOWBIT(Q16, "q16", "q16", false, fletcher_field::Fixed<16>)
+FLETCHER_LOWBIT(Q16sr, "q16sr", "q16", true, fletcher_field::Fixed<16>)
+FLETCHER_LOWBIT(Q12sr, "q12sr", "q12", true, fletcher_field::Fixed<12>)
+FLETCHER_LOWBIT(Q8, "q8", "q8", false, fletcher_field::Fixed<8>)
+FLETCHER_LOWBIT(Q8sr, "q8sr", "q8", true, fletcher_field::Fixed<8>)
+FLETCHER_LOWBIT(Q6sr, "q6sr", "q6", true, fletcher_field::Fixed<6>)
+FLETCHER_LOWBIT(Q5sr, "q5sr", "q5", true, fletcher_field::Fixed<5>)
+FLETCHER_LOWBIT(Q4sr, "q4sr", "q4", true, fletcher_field::Fixed<4>)
+#undef FLETCHER_LOWBIT
+
+// FP64 emulado por pares de FP32, sem instrução FP64 no kernel (estado em 8 bytes, como o FP64 nativo).
+struct Dw32 {
+    using Field   = fletcher_field::DW32;
+    using Tile    = fletcher_field::DW32;
+    using Compute = fletcher_field::DW32;
+    using Model   = float;
+    static constexpr const char* id = "dw32";
+    static constexpr const char* names[4] = {"dw32", "dw32", "dw32", "fp32"};
+    static constexpr bool stochastic = false;
 };
 #endif
 

@@ -23,13 +23,15 @@
 #   --full                o desenho inteiro (sem --select)
 #   --no-error-limits     sem error_limits.py ao final
 #   --no-clock-lock       sem trava de clock da GPU
+#   --clock-mhz M         trava já verificada nesta GPU (outra campanha a ser comparada com esta), sem nova sonda; o runner
+#                         confere o clock em cada execução
 # STENCIL_LIMITS_WORKLOADS=a,b,c: os limites de erro rodam antes da campanha e só nesses workloads (a varredura de malhas
 # tem workloads demais, e uma campanha longa pode acabar junto com o job; DEC-028).
 set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 design="experiments/design/precision_study.csv" platform=""
-selects=() full=0 limits=1 clock_lock=1
+selects=() full=0 limits=1 clock_lock=1 fixed_clock=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --design) design="$2"; shift 2 ;;
@@ -38,6 +40,7 @@ while [[ $# -gt 0 ]]; do
     --full) full=1; shift ;;
     --no-error-limits) limits=0; shift ;;
     --no-clock-lock) clock_lock=0; shift ;;
+    --clock-mhz) fixed_clock="$2"; shift 2 ;;
     -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $1" >&2; exit 2 ;;
   esac
@@ -145,7 +148,14 @@ probe() {  # sonda de clock (sem trava, ou verificação com --expect-clock)
 
 observed="" lock_note="sem trava (--no-clock-lock)"
 make_platform ""
-if (( clock_lock )); then
+if [[ -n "$fixed_clock" ]]; then
+  if environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$fixed_clock"; then
+    observed="$fixed_clock"
+    lock_note="trava de $fixed_clock MHz já verificada nesta GPU (--clock-mhz)"
+  else
+    die "trava de $fixed_clock MHz recusada"
+  fi
+elif (( clock_lock )); then
   lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
   log "sonda de clock sem trava: todas as estratégias dos maiores workloads (HotSpot3D com 4x os passos)"
   probe --campaign-id clock_probe --repetitions 1

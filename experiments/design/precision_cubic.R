@@ -3,7 +3,8 @@
 # todas as estratégias × N = 120, 152, ... (+32) até não caber, mais a primeira malha que não cabe (uma vez, para
 # registrar o limite). Também os quatro workloads do estudo principal, para comparar com a campanha anterior.
 #
-# Uso: Rscript experiments/design/precision_cubic.R --memory-mib 24564 [--replicates 3] [saida.csv]
+# Uso: Rscript experiments/design/precision_cubic.R --memory-mib 24564 [--replicates 3] [--set core|fletcher-extended] [saida.csv]
+# --set fletcher-extended: só as políticas da segunda leva do Fletcher, mais fp64, fp32 e fp16s para ligar as duas campanhas.
 #
 # Blocos: cada replicação é um bloco completo, em ordem aleatória dentro do bloco, e os blocos rodam em sequência; se a
 # campanha for interrompida, as replicações já feitas estão inteiras. A variabilidade medida na campanha anterior (CV
@@ -27,10 +28,11 @@ opt <- function(name, default = NULL) {
 memory_mib <- as.numeric(opt("--memory-mib"))
 if (is.na(memory_mib) || length(memory_mib) == 0) stop("--memory-mib é obrigatório")
 replicas <- as.integer(opt("--replicates", "3"))
-positional <- args[!args %in% c("--memory-mib", "--replicates") & !args %in% c(opt("--memory-mib"), opt("--replicates"))]
+set_name <- opt("--set", "core")
+positional <- args[!args %in% c("--memory-mib", "--replicates", "--set") & !args %in% c(opt("--memory-mib"), opt("--replicates"), set_name)]
 script <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)))
 out <- if (length(positional) >= 1) positional[1] else
-  file.path(dirname(script), sprintf("precision_cubic_%dmib.csv", as.integer(memory_mib)))
+  file.path(dirname(script), sprintf(if (set_name == "core") "precision_cubic_%dmib.csv" else "precision_cubic_fletcher_ext_%dmib.csv", as.integer(memory_mib)))
 root <- dirname(dirname(dirname(script)))
 
 RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
@@ -55,6 +57,18 @@ fl <- tribble(
   "fp64", 8, 8, "fp32", 4, 4, "fp16s", 2, 4, "bf16s", 2, 4, "bf16", 2, 2,
   "fp8e4m3s", 1, 4, "fp8e5m2s", 1, 4, "fp32mbf16", 4, 2, "fp16smbf16", 2, 2, "bf16smbf16", 2, 2, "fp16ssr", 2, 4, "bf16ssr", 2, 4)
 
+fl_ext <- tribble(
+  ~precision, ~field, ~model,
+  "fp8e4m3z", 1, 4, "fp8e4m3zsr", 1, 4, "fp8e5m2z", 1, 4, "fp8e5m2zsr", 1, 4, "fp7e3m3z", 1, 4, "fp7e3m3zsr", 1, 4,
+  "fp6e2m3z", 1, 4, "fp6e2m3zsr", 1, 4, "fp6e3m2z", 1, 4, "fp6e3m2zsr", 1, 4, "fp5e2m2z", 1, 4, "fp5e2m2zsr", 1, 4,
+  "fp5e3m1z", 1, 4, "fp5e3m1zsr", 1, 4, "fp4e2m1z", 1, 4, "fp4e2m1zsr", 1, 4,
+  "q32", 4, 4, "q16", 2, 4, "q16sr", 2, 4, "q12sr", 2, 4, "q8", 1, 4, "q8sr", 1, 4, "q6sr", 1, 4, "q5sr", 1, 4, "q4sr", 1, 4,
+  "dw32", 8, 4)
+if (set_name == "fletcher-extended") {
+  hs <- hs[0, ]
+  fl <- bind_rows(fl %>% filter(precision %in% c("fp64", "fp32", "fp16s")), fl_ext)
+}
+
 hs_w <- read_csv(file.path(root, "workloads/hotspot3d/workloads_cubic.csv"), show_col_types = FALSE) %>%
   transmute(workload_id, n = nx, cells = as.numeric(nx)^3)
 fl_w <- read_csv(file.path(root, "workloads/fletcher/workloads_cubic.csv"), show_col_types = FALSE) %>%
@@ -74,11 +88,11 @@ fl_cells <- crossing(fl, fl_w) %>% mutate(need = (10 * model + 4 * field + 4) * 
 
 # A referência FP64 precisa caber na mesma malha.
 fp64_max <- function(d) max(d$n[d$precision == "fp64" & d$expected_fit])
-hs_cells <- hs_cells %>% mutate(accuracy_grid = accuracy_grid & n <= fp64_max(hs_cells))
+hs_cells <- if (nrow(hs)) hs_cells %>% mutate(accuracy_grid = accuracy_grid & n <= fp64_max(hs_cells)) else hs_cells
 fl_cells <- fl_cells %>% mutate(accuracy_grid = accuracy_grid & n <= fp64_max(fl_cells))
 
 study <- bind_rows(
-  crossing(precision = hs$precision, workload_id = c("hs3d-512x512x8-s20000", "hs3d-1024x1024x32-s2000")) %>% mutate(application = "hotspot3d"),
+  if (nrow(hs)) crossing(precision = hs$precision, workload_id = c("hs3d-512x512x8-s20000", "hs3d-1024x1024x32-s2000")) %>% mutate(application = "hotspot3d"),
   crossing(precision = fl$precision, workload_id = c("fl-tti-244-a16-t0.5", "fl-tti-344-a16-t0.3")) %>% mutate(application = "fletcher")
 ) %>% mutate(n = NA_real_, expected_fit = TRUE, accuracy_grid = TRUE)
 
@@ -102,6 +116,7 @@ meta <- list(
   generator_sha256 = digest(file = script, algo = "sha256"),
   output = basename(out), output_sha256 = digest(file = out, algo = "sha256"),
   status = "pedido do usuário em 08/11/2026 (docs/06, DEC-028)",
+  strategy_set = set_name,
   seed = seed, rng_kind = as.list(RNGkind()), r_version = R.version.string,
   memory_mib = memory_mib, replicates = replicas,
   strategies = list(hotspot3d = hs$precision, fletcher = fl$precision),

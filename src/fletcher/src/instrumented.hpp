@@ -14,6 +14,8 @@
 //                            mesmo com WRITE_DATA=0 (sem esta opção, só com WRITE_DATA=1; DEC-019)
 //   --medium vp,eps,delta,theta,phi   meio homogêneo (padrão: o do original; ângulos em radianos)
 //   --receivers x,y,z[;x,y,z...]      grava p nesses pontos a cada passo (validate; índices da malha completa)
+//   --state-every K          a cada K passos, grava em states/ os planos pela fonte e o volume interior (validate; DEC-029)
+//   --state-stride S         volume de states/ a cada S pontos (padrão 1)
 
 #include <chrono>
 #include <string>
@@ -23,6 +25,7 @@
 struct RunOptions {
     std::string output_dir, run_id, mode = "benchmark", medium, receivers;
     int device = 0;
+    int state_every = 0, state_stride = 1;
     double nvml_interval_ms = 20.0, warmup_ms = 0.0;
     bool save_final = true;
     bool snapshot_copies = false;
