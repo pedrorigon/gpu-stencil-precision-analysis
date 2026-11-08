@@ -20,10 +20,10 @@ def table_from_markdown(lines):
         c = html.escape(c.strip())
         parts = c.split("`")
         return "".join(f"<code>{p}</code>" if i % 2 else p for i, p in enumerate(parts))
-    out = ["<table><thead><tr>"] + [f"<th>{cell(c)}</th>" for c in head] + ["</tr></thead><tbody>"]
+    out = ['<div class="wrap catalog"><table><thead><tr>'] + [f"<th>{cell(c)}</th>" for c in head] + ["</tr></thead><tbody>"]
     for r in body:
         out += ["<tr>"] + [f"<td>{cell(c)}</td>" for c in r] + ["</tr>"]
-    out.append("</tbody></table>")
+    out.append("</tbody></table></div>")
     return "".join(out)
 
 
@@ -64,9 +64,9 @@ h3{font-size:16px;margin:22px 0 8px}p{margin:6px 0;color:var(--muted)}p.item{mar
 button{cursor:pointer}.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:12px}.videos figure{margin:0}
 video,img{width:100%;height:auto;display:block;border-radius:6px;background:#000}img{background:#fff}figcaption{color:var(--muted);font-size:13px;margin:4px 0 0}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;white-space:nowrap}
-th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--bg)}td.n{text-align:right;font-variant-numeric:tabular-nums}code{font-size:12.5px}
+th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--bg)}th.n{text-align:right}td.n{text-align:right;font-variant-numeric:tabular-nums}code{font-size:12.5px}
 tr.pick{cursor:pointer}tr.pick:hover{background:var(--panel)}tr.on{background:var(--panel);outline:1px solid var(--accent)}
-.figs{display:grid;gap:18px}.note{border-left:3px solid var(--accent);padding:6px 12px;background:var(--panel);border-radius:0 6px 6px 0}
+.catalog td{white-space:normal}.catalog code{white-space:nowrap}.figs{display:grid;gap:18px}.note{border-left:3px solid var(--accent);padding:6px 12px;background:var(--panel);border-radius:0 6px 6px 0}
 </style></head><body><main>
 <h1>Propagação da onda por precisão</h1>
 <p>__SUBTITLE__</p>
@@ -76,7 +76,7 @@ tr.pick{cursor:pointer}tr.pick:hover{background:var(--panel)}tr.on{background:va
 <div class="videos"><figure><video id="v" controls loop muted playsinline></video><figcaption>Valores do campo p, em 3D e nos planos 2D</figcaption></figure>
 <figure><video id="d" controls loop muted playsinline></video><figcaption>Diferença para a referência FP64, em escala logarítmica</figcaption></figure></div>
 <h3>Erro no instante final, por estratégia</h3><p>Clique em uma linha para abrir os vídeos dela. Erros no volume amostrado.</p>
-<div class="wrap"><table id="t"><thead><tr><th>Estratégia</th><th>Armazena</th><th>Calcula</th><th>Modelo</th><th>Erro L2 relativo</th><th>Máx |Δ|</th><th>Máx |p|</th><th>Não finitos</th></tr></thead><tbody></tbody></table></div>
+<div class="wrap"><table id="t"><thead><tr><th>Estratégia</th><th>Armazena</th><th>Calcula</th><th>Modelo</th><th class="n">Erro L2 relativo</th><th class="n">Máx |Δ|</th><th class="n">Máx |p|</th><th class="n">Não finitos</th></tr></thead><tbody></tbody></table></div>
 <h2>Figuras</h2><div class="figs">__FIGURES__</div>
 <h2>Catálogo de estratégias e métricas</h2>__CATALOG__
 </main><script>
@@ -99,7 +99,7 @@ def main():
     ap.add_argument("output")
     ap.add_argument("--catalog", default="docs/07-catalogo-estrategias-metricas.md")
     ap.add_argument("--campaign", required=True)
-    ap.add_argument("--extra-figure-dir", action="append", default=[], help="outra pasta de figuras PNG, relativa ou absoluta")
+    ap.add_argument("--extra-figures", action="append", default=[], help="padrão de arquivos PNG de outras campanhas (glob)")
     args = ap.parse_args()
     with open(os.path.join(args.output, "videos_manifest.json")) as f:
         man = json.load(f)
@@ -119,9 +119,9 @@ def main():
                      "l2": num(last[p]["relative_l2_error"]), "max": num(last[p]["max_abs_error"]), "cmax": num(last[p]["candidate_max_abs"]),
                      "nonfinite": int(last[p]["nonfinite"])})
     figs = []
-    dirs = [os.path.join(args.output, "figures")] + args.extra_figure_dir
-    for directory in dirs:
-        for png in sorted(glob.glob(os.path.join(directory, "*.png"))):
+    patterns = [os.path.join(args.output, "figures", "*.png")] + args.extra_figures
+    for pattern in patterns:
+        for png in sorted(glob.glob(pattern)):
             rel = os.path.relpath(png, args.output)
             name = os.path.splitext(os.path.basename(png))[0].replace("_", " ")
             figs.append(f'<figure><img loading="lazy" src="{html.escape(rel)}" alt="{html.escape(name)}"><figcaption>{html.escape(name)}</figcaption></figure>')
