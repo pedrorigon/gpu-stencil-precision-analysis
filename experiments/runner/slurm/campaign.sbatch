@@ -13,6 +13,8 @@
 #   Argumentos depois da plataforma vão para o runner (ex.: --select replicate=1, --campaign-id ID, --resume).
 #   STENCIL_ERROR_LIMITS=1: depois da campanha, error_limits.py para os workloads do desenho (DEC-024).
 #   STENCIL_SKIP_DIAGNOSTIC=1: pula interference_check.py (ex.: numa retomada, com o diagnóstico já feito).
+#   STENCIL_SKIP_TESTS=1: pula a suíte de testes, já executada com o mesmo build na mesma sessão
+#   (environment/isolated_session.sh roda a suíte antes de pôr a GPU em modo exclusivo).
 #   STENCIL_IMAGE_ARCHIVE=<arquivo.tar[.gz]>: com podman, carrega a imagem se ela ainda não estiver no nó (o
 #   armazenamento do Podman é local a cada nó), conferindo antes o SHA-256 de <arquivo>.sha256, se existir.
 #
@@ -48,7 +50,7 @@ print(" ".join(c.get("apply") or []))' "$platform")
   fi
 
   inner=(bash "$self" --inner "$design" "$platform" "${STENCIL_ERROR_LIMITS:-0}" "${STENCIL_SKIP_DIAGNOSTIC:-0}"
-         "${runner_args[@]}")
+         "${STENCIL_SKIP_TESTS:-0}" "${runner_args[@]}")
   case "${STENCIL_CONTAINER:-}" in
     podman:*)
       image="${STENCIL_CONTAINER#podman:}"
@@ -73,14 +75,14 @@ fi
 
 # Etapas (1)-(4), no ambiente escolhido.
 shift
-design="$1" platform="$2" limits="$3" skip_diag="$4"
-shift 4
+design="$1" platform="$2" limits="$3" skip_diag="$4" skip_tests="$5"
+shift 5
 if [[ -n "${STENCIL_IMAGE:-}" ]]; then echo "ambiente: contêiner $STENCIL_IMAGE"
 elif [[ -n "${IN_NIX_SHELL:-}" ]]; then echo "ambiente: nix develop .#node"
 else echo "ambiente: ferramentas do sistema"; fi
 command -v cmake >/dev/null || { echo "cmake ausente: ver environment/README.md (Nix ou imagem OCI)" >&2; exit 1; }
 build_dir="$(environment/build.sh | tail -n 1)"
-(cd "$build_dir" && ctest --output-on-failure)
+[[ "$skip_tests" == 1 ]] || (cd "$build_dir" && ctest --output-on-failure)
 # --output-root e --workloads do runner valem também para o diagnóstico e os limites de erro.
 out_root=() catalogs=() args=("$@")
 for ((i = 0; i < ${#args[@]} - 1; i++)); do
