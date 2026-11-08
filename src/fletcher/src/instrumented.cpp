@@ -367,7 +367,9 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("warmup_load_launches", warmup_launches);
     w.kv("propagate_host_sum_s", t_propagate);
     w.kv("h2d_bytes", tm.h2d_bytes);
-    w.kv("d2h_bytes", static_cast<double>(n) * 2.0 * (info.field_dtype == "f64" ? 8 : info.field_dtype == "f32" ? 4 : 2));
+    w.kv("d2h_bytes", static_cast<double>(n) * 2.0 *
+                          (info.field_dtype == "f64" ? 8 : info.field_dtype == "f32" ? 4
+                           : (info.field_dtype == "e4m3" || info.field_dtype == "e5m2") ? 1 : 2));
     w.kv("kernel_launches", 2LL * st + snapshots);
     // Cópias do instantâneo para o host dentro da região (WRITE_DATA=1 ou --snapshot-copies): extração de p num
     // buffer float na GPU + D2H síncrona para memória fixada, n × 4 bytes cada.

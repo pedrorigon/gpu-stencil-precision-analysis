@@ -9,6 +9,7 @@ target_include_directories(cuda_backend
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/include
         ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/../common
 )
 
 target_compile_definitions(cuda_backend

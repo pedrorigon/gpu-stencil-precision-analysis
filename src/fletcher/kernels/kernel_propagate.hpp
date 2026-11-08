@@ -3,6 +3,7 @@
 #include "accessor.hpp"
 #include "derivatives.hpp"
 #include "field2.hpp"
+#include "lowbit_float.hpp"
 #include "physics.hpp"
 
 #define IDX_3D(x, y, z, sx, sy) (((z) * (sy) + (y)) * (sx) + (x))
@@ -19,6 +20,31 @@ __device__ __forceinline__ T* dynamicShared()
     return reinterpret_cast<T*>(fletcher_smem);
 }
 
+// [ADAPTAÇÃO, DEC-028] Escrita do campo com arredondamento estocástico: os dois valores do par com sorteios próprios,
+// determinísticos em (ponto, passo). Sem SR, a conversão de sempre.
+template<class Field> struct FieldBits;
+template<> struct FieldBits<__half> {
+    using Layout = stencil::LayoutF16;
+    static __device__ __forceinline__ __half from(std::uint32_t u) { return __ushort_as_half(static_cast<unsigned short>(u)); }
+};
+template<> struct FieldBits<__nv_bfloat16> {
+    using Layout = stencil::LayoutBF16;
+    static __device__ __forceinline__ __nv_bfloat16 from(std::uint32_t u) { return __ushort_as_bfloat16(static_cast<unsigned short>(u)); }
+};
+
+template<class Field, bool SR, class Compute>
+__device__ __forceinline__ Field2<Field> storeField(const Field2<Compute> v, const long long i, const std::uint32_t step_key)
+{
+    if constexpr (SR) {
+        const std::uint32_t r = stencil::rounding_bits(i, step_key);
+        using L = typename FieldBits<Field>::Layout;
+        return Field2<Field>{FieldBits<Field>::from(stencil::fp_encode<L, true>(v.x, r)),
+                             FieldBits<Field>::from(stencil::fp_encode<L, true>(v.y, stencil::mix32(r)))};
+    } else {
+        return convert<Field>(v);
+    }
+}
+
 // One time step of the fused TTI update with 2.5D blocking
 // (fletcher-baseline kernel_type 11).
 //
@@ -30,7 +56,7 @@ __device__ __forceinline__ T* dynamicShared()
 //
 // The tile is stored as Tile and every read is converted to Compute; the
 // register window holds Compute values.
-template<class Field, class Tile, class Compute, class Model>
+template<class Field, class Tile, class Compute, class Model, bool SR = false>
 __global__ void kernel_propagate(
     const int bord, const Compute dt,
     const int sx, const int sy, const int sz,
@@ -48,7 +74,8 @@ __global__ void kernel_propagate(
     const Model * const __restrict__ v2sz,
     const Model * const __restrict__ v2pn,
     const Field2<Field> * const __restrict__ wc,
-    Field2<Field> * const __restrict__ wp)
+    Field2<Field> * const __restrict__ wp,
+    const std::uint32_t step_key)
 {
     constexpr int R = STENCIL_R;
     const int BX = blockDim.x;
@@ -110,7 +137,7 @@ __global__ void kernel_propagate(
                 static_cast<Compute>(ch1dyz[i]), static_cast<Compute>(ch1dxz[i]),
                 static_cast<Compute>(v2px[i]),   static_cast<Compute>(v2pz[i]),
                 static_cast<Compute>(v2sz[i]),   static_cast<Compute>(v2pn[i])};
-            wp[i] = convert<Field>(computeRHS(t, c, r_wc[R], convert<Compute>(wp[i]), dt));
+            wp[i] = storeField<Field, SR>(computeRHS(t, c, r_wc[R], convert<Compute>(wp[i]), dt), i, step_key);
         }
         __syncthreads();
 
