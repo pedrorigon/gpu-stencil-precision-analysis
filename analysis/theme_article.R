@@ -96,8 +96,9 @@ workload_label <- function(id) {
   hs <- grepl("\\d+x\\d+x\\d+-s\\d+$", id)
   dims <- sub("^.*?(\\d+)x(\\d+)x(\\d+)-s\\d+$", "\\1×\\2×\\3", id, perl = TRUE)
   steps <- suppressWarnings(as.numeric(sub("^.*-s(\\d+)$", "\\1", id)))
-  fl <- grepl("^fl-tti-\\d+-a\\d+-t[0-9.]+$", id)
-  fl_txt <- sub("^fl-tti-(\\d+)-a\\d+-t([0-9.]+)$", "TTI \\1³, \\2 s", id)
+  fl <- grepl("^fl-tti-\\d+-a\\d+-t[0-9.]+(-snap)?$", id)
+  fl_txt <- sub("^fl-tti-(\\d+)-a\\d+-t([0-9.]+)(-snap)?$", "TTI \\1³, \\2 s", id)
+  fl_txt <- ifelse(grepl("-snap$", id), paste0(fl_txt, ", cópias do original"), fl_txt)
   ifelse(hs, paste0(dims, ", ", format(steps, big.mark = ".", decimal.mark = ",", trim = TRUE), " passos"),
          ifelse(fl, sub("\\.", ",", fl_txt), id))  # fora do padrão do catálogo: o próprio id
 }

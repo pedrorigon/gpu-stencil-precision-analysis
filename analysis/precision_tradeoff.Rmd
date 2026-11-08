@@ -9,6 +9,7 @@ output:
 params:
   campaign: ""     # campanha do runner (data/raw/<id>, relativo à raiz do repositório, ou caminho absoluto)
   limits: ""       # opcional: campanha de experiments/runner/error_limits.py com os mesmos workloads
+  profile: ""      # opcional: campanha de experiments/runner/kernel_profile.py (tráfego de DRAM medido; DEC-027)
   output_dir: ""   # opcional: destino das tabelas e figuras (padrão results/<id da campanha>)
 ---
 
@@ -54,7 +55,8 @@ sessions <- fromJSON(file.path(camp_dir, "campaign.json"), simplifyVector = FALS
 design <- read_csv(file.path(camp_dir, "inputs", basename(meta$design_file)), col_types = cols(.default = "c"))
 raw <- read_csv(file.path(camp_dir, "runs.csv"), col_types = cols(.default = "c"), guess_max = 1e5)
 num_cols <- c("run_order", "attempt", "replicate", "nx", "ny", "nz", "sx", "sy", "sz", "steps", "cells",
-              "cell_updates", "updated_points_per_step", "exit_code",
+              "cell_updates", "updated_points_per_step", "exit_code", "mem_min_bytes_per_update",
+              "gpu_memory_bus_width_bits",
               grep("(_s|_bytes|_pct|_c|_mhz|_mw|_ms|_launches|_count|_cell)$", names(raw), value = TRUE),
               grep("^acc_", names(raw), value = TRUE), "nvml_n_samples_in_region", "nvml_clock_event_reasons_union",
               "nvml_compute_procs_max_in_region", "output_min", "output_max", "output_mean")
@@ -62,10 +64,17 @@ runs <- raw %>%
   mutate(across(any_of(setdiff(unique(num_cols), c("acc_bitwise_equal", "acc_ulp_percentiles_exact", "acc_error"))),
                 as.numeric),
          across(c(contaminated, timed_out, acc_bitwise_equal, build_git_dirty), as_flag),
+         across(any_of("snapshot_copies"), as_flag),
          start_utc = as.POSIXct(start_utc, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC"),
          strategy = precision_label(precision), storage = storage_of(precision), kind = kind_of(precision),
          workload = workload_label(workload_id),
          valid = status == "ok" & !contaminated)
+# Colunas que não existem em execuções sem esse recurso (ex.: cópias periódicas, só no Fletcher) ficam NA.
+for (col in c("snapshot_d2h_s", "snapshot_d2h_bytes", "mem_host_pinned_bytes", "mem_host_rss_peak_bytes",
+              "mem_min_bytes_per_update", "gpu_memory_bus_width_bits", "gpu_nvml_max_mem_clock_mhz",
+              "gpu_l2_cache_bytes")) {
+  if (!col %in% names(runs)) runs[[col]] <- NA_real_
+}
 first_ok <- runs$run_dir[runs$status == "ok"][1]
 first_result <- fromJSON(file.path(camp_dir, first_ok, "result.json"))
 env <- meta$environment
@@ -317,25 +326,121 @@ show_fig(save_figure(fig, "pareto_speedup_vs_fp64_relative_l2_error_by_workload"
                      1.3 + 1.7 * ceiling(n_distinct(pareto$panel) / 3)))
 ```
 
-# Recursos e regime de clock
+# Movimentação de dados e memória (DEC-027)
+
+Cópias entre host e GPU (eventos CUDA; bytes no formato de armazenamento), alocação e liberação (relógio do host),
+todas dentro de `time_total_s`; no Fletcher com `snapshot_copies`, também as cópias periódicas do instantâneo do
+laço original. Banda efetiva do kernel: tráfego **mínimo** de memória global por ponto e passo, declarado por cada
+programa (`min_bytes_per_update`: cada valor lido ou escrito uma vez), × pontos atualizados ÷ `kernel_region_s`.
+É um limite inferior do tráfego real (sem as releituras que o cache não evita); a passada com o Nsight Compute
+(parâmetro `profile`) mede o tráfego de fato. Pico teórico: 2 × clock máximo de memória (NVML) × largura do
+barramento (CUDA), da taxa dupla de dados das memórias GDDR e HBM, com os valores registrados de cada GPU. O modelo
+vale para conjuntos de trabalho bem maiores que o cache L2: com `ws_l2_ratio` (memória alocada ÷ L2) pequeno, parte
+das leituras vem do L2 entre passos e a fração pode passar de 1, o que indica cache, não erro de medição.
+
+```{r data-movement}
+gbps <- function(bytes, s) ifelse(!is.na(s) & s > 0, bytes / s / 1e9, NA_real_)
+mov <- use %>%
+  mutate(h2d_gbps = gbps(h2d_bytes, h2d_s), d2h_gbps = gbps(d2h_bytes, d2h_s),
+         snapshot_d2h_s = coalesce(snapshot_d2h_s, 0), snapshot_d2h_bytes = coalesce(snapshot_d2h_bytes, 0),
+         transfer_share = (h2d_s + d2h_s + snapshot_d2h_s) / time_total_s,
+         alloc_free_share = (alloc_s + free_s) / time_total_s,
+         eff_bw_gbps = mem_min_bytes_per_update * cell_updates / kernel_region_s / 1e9,
+         peak_bw_gbps = 2 * gpu_nvml_max_mem_clock_mhz * 1e6 * gpu_memory_bus_width_bits / 8 / 1e9,
+         eff_bw_frac = eff_bw_gbps / peak_bw_gbps, ws_l2_ratio = mem_app_device_bytes / gpu_l2_cache_bytes) %>%
+  group_by(application, workload_id, workload, precision, strategy, storage, kind) %>%
+  summarise(n = n(), h2d_mb = first(h2d_bytes) / 1e6, h2d_ms = mean(h2d_s) * 1e3, h2d_gbps = mean(h2d_gbps),
+            d2h_mb = first(d2h_bytes) / 1e6, d2h_ms = mean(d2h_s) * 1e3, d2h_gbps = mean(d2h_gbps),
+            snapshot_mb = first(snapshot_d2h_bytes) / 1e6, snapshot_ms = mean(snapshot_d2h_s) * 1e3,
+            alloc_ms = mean(alloc_s) * 1e3, free_ms = mean(free_s) * 1e3,
+            transfer_share = mean(transfer_share), alloc_free_share = mean(alloc_free_share),
+            min_bytes_per_update = first(mem_min_bytes_per_update), eff_bw_gbps = mean(eff_bw_gbps),
+            eff_bw_ci95 = ci_half(eff_bw_gbps), peak_bw_gbps = first(peak_bw_gbps), eff_bw_frac = mean(eff_bw_frac),
+            ws_l2_ratio = first(ws_l2_ratio), .groups = "drop")
+save_table(mov, "data_movement_by_strategy")
+kbl(mov %>% select(application, workload, strategy, h2d_mb, h2d_ms, h2d_gbps, d2h_mb, d2h_ms, d2h_gbps,
+                   snapshot_ms, alloc_ms, free_ms, transfer_share, min_bytes_per_update, eff_bw_gbps, eff_bw_frac,
+                   ws_l2_ratio))
+```
+
+```{r fig-bandwidth, fig.height = 3}
+fig <- ggplot(mov, aes(x = eff_bw_frac, y = strategy, colour = strategy, shape = strategy)) +
+  geom_vline(xintercept = 1, linetype = "dashed", linewidth = 0.3) +
+  geom_errorbar(aes(xmin = (eff_bw_gbps - eff_bw_ci95) / peak_bw_gbps, xmax = (eff_bw_gbps + eff_bw_ci95) / peak_bw_gbps),
+                width = 0.3, linewidth = 0.3, na.rm = TRUE) +
+  geom_point(size = 1.6, na.rm = TRUE) +
+  facet_wrap(~ paste(application, workload, sep = ": ")) +
+  scale_colour_precision(guide = "none") + scale_shape_precision(guide = "none") +
+  scale_x_continuous(labels = scales::label_percent(decimal.mark = ","), limits = c(0, NA)) +
+  labs(x = "Banda efetiva do kernel (tráfego mínimo) / pico teórico da memória", y = NULL)
+show_fig(save_figure(fig, "effective_bandwidth_fraction_of_peak_by_strategy_and_workload", FIG_W2,
+                     0.8 + 0.18 * n_distinct(mov$strategy) * ceiling(n_distinct(mov$workload_id) / 3)))
+```
+
+Memória (docs/05 §3): a alocada pela aplicação (soma das alocações), o consumo observado pelo `cudaMemGetInfo`
+(inclui a granularidade do alocador) e o pico da NVML (o dispositivo inteiro, com o contexto CUDA, amostrado),
+apresentados separadamente; redução em relação ao FP64 do mesmo workload, R = 1 − M(p)/M(FP64), nas duas
+contagens; no host, a memória fixada pelos programas e o pico residente do processo.
+
+```{r memory}
+memtab <- use %>% group_by(application, workload_id, workload, precision, strategy) %>%
+  summarise(app_device_mb = first(mem_app_device_bytes) / 1e6,
+            cuda_consumed_mb = median(mem_cuda_free_before_alloc_bytes - mem_cuda_free_after_alloc_bytes) / 1e6,
+            nvml_peak_mb = median(nvml_mem_used_peak_bytes) / 1e6,
+            host_pinned_mb = first(mem_host_pinned_bytes) / 1e6,
+            host_rss_peak_mb = median(mem_host_rss_peak_bytes) / 1e6,
+            util_gpu_mean_pct = mean(nvml_util_gpu_mean_pct), .groups = "drop")
+memtab <- memtab %>%
+  left_join(memtab %>% filter(precision == "fp64") %>%
+              select(application, workload_id, app_fp64 = app_device_mb, nvml_fp64 = nvml_peak_mb),
+            by = c("application", "workload_id")) %>%
+  mutate(reduction_app = 1 - app_device_mb / app_fp64, reduction_nvml = 1 - nvml_peak_mb / nvml_fp64) %>%
+  select(-app_fp64, -nvml_fp64)
+save_table(memtab, "memory_by_strategy")
+kbl(memtab %>% select(application, workload, strategy, app_device_mb, cuda_consumed_mb, nvml_peak_mb, reduction_app,
+                      reduction_nvml, host_pinned_mb, host_rss_peak_mb, util_gpu_mean_pct))
+```
+
+```{r profile, eval = nzchar(params$profile)}
+prof_dir <- in_repo(params$profile)
+prof <- read_csv(file.path(prof_dir, "kernel_profile.csv"), show_col_types = FALSE)
+kable(prof %>% count(application, precision, status, name = "lançamentos ou tentativas"))
+prof_ok <- prof %>% filter(status == "ok")
+if (nrow(prof_ok) > 0) {
+  traffic <- prof_ok %>%
+    mutate(dram_bytes_per_update = (dram__bytes_read.sum + dram__bytes_write.sum) / updated_points_per_launch,
+           ratio_to_min = dram_bytes_per_update / min_bytes_per_update) %>%
+    group_by(application, workload_id, precision) %>%
+    summarise(launches = n(), dram_bytes_per_update = median(dram_bytes_per_update),
+              min_bytes_per_update = first(min_bytes_per_update), ratio_to_min = median(ratio_to_min),
+              dram_pct_peak = median(dram__throughput.avg.pct_of_peak_sustained_elapsed),
+              sm_pct_peak = median(sm__throughput.avg.pct_of_peak_sustained_elapsed),
+              l2_hit_pct = median(lts__t_sector_hit_rate.pct),
+              occupancy_pct = median(sm__warps_active.avg.pct_of_peak_sustained_active),
+              regs = first(launch__registers_per_thread), .groups = "drop") %>%
+    mutate(strategy = precision_label(precision))
+  save_table(traffic, "kernel_dram_traffic_by_strategy")
+  kbl(traffic %>% select(application, workload_id, strategy, launches, dram_bytes_per_update, min_bytes_per_update,
+                         ratio_to_min, dram_pct_peak, sm_pct_peak, l2_hit_pct, occupancy_pct, regs))
+}
+```
+
+`r if (nzchar(params$profile)) "Tráfego medido por lançamento do kernel de passo de tempo, sob o Nsight Compute (cada lançamento é repetido para ler os contadores; as durações daqui não são usadas). Razão próxima de 1: o kernel lê e escreve cada valor uma única vez (limitado pela memória no tráfego mínimo); acima de 1: releituras que o cache não evitou." else "Sem a passada do Nsight Compute (parâmetro profile), só a banda efetiva pelo tráfego mínimo."`
+
+# Regime de clock e recursos do kernel
 
 ```{r resources}
 res <- use %>% group_by(application, workload, strategy) %>%
-  summarise(app_device_gib = first(mem_app_device_bytes) / 2^30,
-            bytes_per_cell = first(mem_app_device_bytes) / first(cells),
-            nvml_peak_minus_first_gib = median(nvml_mem_used_peak_bytes - nvml_mem_used_first_sample_bytes) / 2^30,
-            regs = first(build_kernel_num_regs), local_bytes = first(build_kernel_local_bytes),
+  summarise(regs = first(build_kernel_num_regs), local_bytes = first(build_kernel_local_bytes),
             sm_clock_min = min(nvml_sm_clock_min_mhz), sm_clock_max = max(nvml_sm_clock_max_mhz),
             temp_max_c = max(nvml_temp_max_c), power_max_w = max(nvml_power_max_mw) / 1000,
             clock_reasons = paste(sort(unique(decode_clock_reasons(nvml_clock_event_reasons_union))), collapse = " | "),
             .groups = "drop")
-save_table(res, "resources_and_clock_by_strategy")
+save_table(res, "clock_and_kernel_resources_by_strategy")
 kbl(res)
 ```
 
-A memória contabilizada pela aplicação (alocações) e o pico da NVML (que inclui o contexto CUDA e é amostrado)
-são apresentados separadamente (docs/05 §3.1). Motivos de limitação de clock: união das amostras NVML na região
-medida (`nvmlClocksEventReasons`).
+Motivos de limitação de clock: união das amostras NVML na região medida (`nvmlClocksEventReasons`).
 
 # Reprodutibilidade
 
