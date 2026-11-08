@@ -14,6 +14,7 @@ params:
 ---
 
 ```{r setup, include = FALSE}
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))  # o shell do Nix roda em locale C: acentos viravam <U+00E1> nas tabelas
 suppressPackageStartupMessages({
   library(dplyr); library(tidyr); library(readr); library(purrr); library(stringr)
   library(ggplot2); library(jsonlite); library(knitr)
@@ -82,6 +83,7 @@ tibble(
   item = c("campanha", "runner", "host", "GPU", "UUID", "CC", "driver NVIDIA", "runtime CUDA", "compilador",
            "commit (árvore / build)", "árvore com alterações / build sujo", "binários (sha256, 12 primeiros)",
            "ambiente (flake.lock sha256 / nixpkgs)", "shell Nix / contêiner", "desenho (sha256)",
+           "linhas executadas / linhas do desenho",
            "aquecimento por tempo (ms)", "memória de host (HotSpot3D)", "afinidade de CPU", "controles de hardware"),
   valor = c(meta$campaign_id, meta$runner_version, meta$hostname, paste(unique(runs$gpu_name), collapse = ", "),
             paste(unique(runs$gpu_uuid), collapse = ", "), paste(unique(runs$gpu_compute_capability), collapse = ", "),
@@ -92,6 +94,7 @@ tibble(
             paste(sprintf("%s %s", names(meta$binary_sha256), substr(unlist(meta$binary_sha256), 1, 12)), collapse = "; "),
             paste(substr(env$flake_lock_sha256 %||% "NA", 1, 12), "/", env$nixpkgs$rev %||% "NA"),
             paste(env$in_nix_shell %||% "não", "/", env$container %||% "nenhum"), meta$design_sha256,
+            sprintf("%d / %d", n_distinct(runs$run_order), nrow(design)),
             paste(unique(runs$warmup_ms), collapse = ","), paste(unique(na.omit(runs$host_memory)), collapse = ","),
             if (is.null(meta$cpu_affinity)) "não fixada" else paste(meta$cpu_affinity, collapse = ","),
             paste(map_chr(sessions, function(s) {
@@ -118,9 +121,14 @@ hs <- use %>% filter(application == "hotspot3d")
 det <- use %>% group_by(application, workload_id, precision) %>%
   summarise(n_states = n_distinct(final_state_sha256), .groups = "drop")
 expect_clock <- meta$platform_config$controls$expect_sm_clock_mhz
+# Linhas esperadas: as selecionadas em alguma sessão (--select; um piloto executa só parte do desenho).
+in_selection <- function(sel) {
+  Reduce(`&`, imap(sel, ~ design[[.y]] == .x), rep(TRUE, nrow(design)))
+}
+expected_rows <- as.numeric(design$run_order[Reduce(`|`, map(sessions, ~ in_selection(.x$selection)))])
 checks <- tibble(
   verificacao = c(
-    "todas as linhas do desenho foram executadas",
+    sprintf("as %d linhas selecionadas foram executadas (o desenho inteiro tem %d)", length(expected_rows), nrow(design)),
     "cada linha tem uma tentativa válida (ok e não contaminada)",
     "ordem de execução = ordem do desenho (start_utc crescente em run_order)",
     "nenhum valor não finito nas saídas",
@@ -133,7 +141,7 @@ checks <- tibble(
     if (is.null(expect_clock)) "clock SM sem trava esperada (não verificado)" else
       sprintf("clock SM = %s MHz em toda a região medida (trava; DEC-021)", expect_clock)),
   ok = c(
-    setequal(final$run_order, as.numeric(design$run_order)),
+    setequal(final$run_order, expected_rows),
     all(!is.na(final$chosen_attempt)),
     !is.unsorted(runs %>% arrange(start_utc) %>% pull(run_order)),
     all(use$output_nonfinite_count == 0),
