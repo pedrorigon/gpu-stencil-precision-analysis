@@ -14,6 +14,9 @@ namespace stencil {
 inline void write_nvml_summary(JsonWriter& w, const NvmlSampler& nvml, bool requested, double a, double b) {
     w.begin_object("nvml");
     w.kv("requested", requested);
+    // Janela do resumo, nas mesmas unidades de t_s de nvml_samples.csv (segundos desde o início do processo).
+    w.kv("region_start_s", a);
+    w.kv("region_end_s", b);
     w.kv("available", nvml.available());
     if (requested && !nvml.available()) w.kv("reason", nvml.unavailable_reason());
     if (nvml.available()) {
