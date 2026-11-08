@@ -125,6 +125,7 @@ foreach(t
     tests/regression/test_rodinia_buffer_swap.py
     tests/regression/test_fletcher_fp32_pristine.py
     tests/correctness/test_fletcher_physics.py
+    tests/correctness/test_fletcher_modes.py
     tests/correctness/test_fletcher_sanitizer.py)
   get_filename_component(_n ${t} NAME_WE)
   add_test(NAME ${_n} COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/${t} --build-dir ${CMAKE_BINARY_DIR})

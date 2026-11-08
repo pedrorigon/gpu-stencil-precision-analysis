@@ -34,6 +34,9 @@ struct DriverInfo {
     std::string precision, field, tile, compute, model;  // política de precisão (DEC-004)
     std::string field_dtype;                             // dtype do estado final gravado
     double device_bytes = NAN;                           // memória alocada pela aplicação
+    double host_pinned_bytes = NAN;                      // memória de host fixada (buffer dos instantâneos)
+    double host_model_bytes = NAN;                       // modelo no host (float e, se Model != float, convertido)
+    double min_bytes_per_update = NAN;                   // tráfego mínimo de memória global por ponto e passo (DEC-027)
     int kernel_num_regs = -1;
     long long kernel_local_bytes = -1;                   // spill para memória local
     std::string cuda_compiler;

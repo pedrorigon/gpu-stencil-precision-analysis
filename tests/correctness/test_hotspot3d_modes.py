@@ -65,6 +65,12 @@ for precision, esize in (("fp16s", 2), ("fp8e4m3s", 1)):
     n = 130 * 66 * 6
     t.check(os.path.getsize(fa) == n * esize and a["timing"]["h2d_bytes"] == 2 * n * esize
             and a["memory"]["app_device_bytes"] == 3 * n * esize, f"{esize} byte(s) por célula ({precision})")
+    am, gm = a["memory"], g["memory"]
+    t.check(am["min_bytes_per_update"] == 3 * esize and am["host_buffer_bytes"] == 3 * n * esize
+            and am["host_pinned_bytes"] == 3 * n * esize and gm["host_pinned_bytes"] == 0
+            and am["host_rss_peak_bytes"] >= am["host_buffer_bytes"] and gm["host_rss_peak_bytes"] > 0,
+            f"memória do host (fixada {am['host_pinned_bytes']} B; pico residente {am['host_rss_peak_bytes'] >> 20} MiB) "
+            f"e tráfego mínimo de {3 * esize} B por célula ({precision}; DEC-027)")
     with open(os.path.join(a["_dir"], "final_state.json")) as f:
         desc = json.load(f)
     scaled = precision.startswith("fp8")

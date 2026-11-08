@@ -7,6 +7,7 @@
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -297,6 +298,10 @@ DriverInfo CudaDriver::info() const
     d.field_dtype = dtypeOf<Field>();
     const double n = (double)sx * sy * sz;
     d.device_bytes = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + n * sizeof(float);
+    d.host_pinned_bytes = n * sizeof(float);
+    d.host_model_bytes = 10.0 * n * (sizeof(float) + (std::is_same<Model, float>::value ? 0 : sizeof(Model)));
+    // kernel_propagate, por ponto atualizado: lê wc (p, q), os 10 coeficientes e wp (p, q); escreve wp (p, q).
+    d.min_bytes_per_update = 3.0 * sizeof(Field2<Field>) + 10.0 * sizeof(Model);
     cudaFuncAttributes attr{};
     if (cudaFuncGetAttributes(&attr, kernel_propagate<Field, Tile, Compute, Model>) == cudaSuccess) {
         d.kernel_num_regs = attr.numRegs;
