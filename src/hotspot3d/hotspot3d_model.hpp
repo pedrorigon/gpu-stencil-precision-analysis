@@ -80,6 +80,14 @@ inline double uniform01(std::uint64_t seed, std::uint64_t field, std::uint64_t i
 
 enum class Field : std::uint64_t { Temperature = 1, Power = 2 };
 
+// Mesmos valores de uniform01, com a chave do campo já calculada (malhas grandes).
+inline std::uint64_t field_key(std::uint64_t seed, Field field) {
+    return splitmix64(seed ^ splitmix64(static_cast<std::uint64_t>(field)));
+}
+inline double uniform01_keyed(std::uint64_t key, std::uint64_t index) {
+    return static_cast<double>(splitmix64(key + index) >> 11) * 0x1.0p-53;
+}
+
 inline double synthetic_temperature(std::uint64_t seed, std::uint64_t index) {
     return 320.0 + 20.0 * uniform01(seed, static_cast<std::uint64_t>(Field::Temperature), index);
 }

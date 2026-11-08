@@ -6,6 +6,12 @@
 //      coincidem bit a bit com a codificação do host em valores aleatórios, empates exatos, subnormais e
 //      estouros; a decodificação de todos os padrões pela GPU coincide com a do host.
 // Sai com código 1 se alguma verificação falhar.
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <random>
+
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -20,6 +26,10 @@
 #include <vector>
 
 #include "cuda_check.hpp"
+#include "hotspot3d_ozaki.cuh"
+#include "lowbit_float.hpp"
+
+static constexpr double AMB_TEMP_TEST = 80.0;
 #include "minifloat.hpp"
 
 using stencil::Fmt;
@@ -59,7 +69,108 @@ __global__ void decode_kernel(float* f16, float* bf16, float* e4m3, float* e5m2)
 
 static bool same_value(double a, double b) { return (std::isnan(a) && std::isnan(b)) || a == b; }
 
+
+// Formatos em software (lowbit_float.hpp) contra a tabela do host, e esquema de Ozaki contra aritmética exata (DEC-028).
+template <class L>
+static void check_lowbit(stencil::Fmt fmt, const char* name) {
+    stencil::MiniFloat mf(fmt);
+    std::mt19937 gen(12345);
+    std::uniform_real_distribution<float> uni(-1.0f, 1.0f);
+    long long bad = 0;
+    for (int i = 0; i < 2000000; ++i) {
+        const float magnitude = std::ldexp(1.0f, static_cast<int>(gen() % 40) - 20);
+        const float x = uni(gen) * magnitude;
+        if (stencil::fp_encode<L, false>(x, 0) != mf.encode(x, true)) ++bad;
+    }
+    char what[128];
+    std::snprintf(what, sizeof what, "%s: fp_encode (mais próximo) == tabela em 2e6 valores (%lld diferenças)", name, bad);
+    check(bad == 0, what);
+}
+
+template <class L>
+static void check_decode_all(stencil::Fmt fmt, const char* name) {
+    stencil::MiniFloat mf(fmt);
+    long long bad = 0;
+    for (std::uint32_t u = 0; u < (1u << L::kBits); ++u)
+        if (mf.is_finite(u) && static_cast<double>(stencil::fp_decode<L>(u)) != mf.decode(u)) ++bad;
+    char what[128];
+    std::snprintf(what, sizeof what, "%s: fp_decode == tabela em todos os códigos finitos (%lld diferenças)", name, bad);
+    check(bad == 0, what);
+}
+
+// Sorteio sem viés: a média do valor codificado é o valor original, a menos do erro amostral.
+template <class L>
+static void check_stochastic(const char* name) {
+    long double sum = 0, target = 0;
+    const int n = 4000000;
+    std::mt19937 gen(777);
+    std::uniform_real_distribution<float> uni(0.1f, 0.9f);
+    const float x = uni(gen);
+    for (int i = 0; i < n; ++i) {
+        sum += stencil::fp_decode<L>(stencil::fp_encode<L, true>(x, stencil::rounding_bits(i, 0x12345u)));
+        target += x;
+    }
+    const double bias = std::fabs(static_cast<double>((sum - target) / n));
+    char what[128];
+    std::snprintf(what, sizeof what, "%s: arredondamento estocástico sem viés (|média - x| = %.2e)", name, bias);
+    check(bias < 2e-3 * std::max(1.0, static_cast<double>(L::max_finite()) / 8.0), what);
+}
+
+static void check_ozaki() {
+    using namespace hotspot3d;
+    std::mt19937_64 gen(2026);
+    std::uniform_real_distribution<double> temp(80.0, 500.0), weight(0.0, 0.2), powerd(0.0, 1.0);
+    long long worse = 0, slices_bad = 0;
+    double max_ulp = 0;
+    for (int it = 0; it < 300000; ++it) {
+        const double t[7] = {temp(gen), temp(gen), temp(gen), temp(gen), temp(gen), temp(gen), temp(gen)};
+        const double pw = powerd(gen);
+        const double ce = weight(gen) * 0.5, cn = weight(gen) * 0.5, ct = weight(gen) * 0.1, sdc = weight(gen) * 8.0;
+        const double cc = 1.0 - (2 * ce + 2 * cn + 3 * ct);
+        const OzakiCoeffs d = ozaki_coeffs(cc, ce, ce, cn, cn, ct, ct, sdc, AMB_TEMP_TEST);
+        std::uint64_t bits[8];
+        for (int k = 0; k < 7; ++k) std::memcpy(&bits[k], &t[k], 8);
+        std::memcpy(&bits[7], &pw, 8);
+        const std::uint64_t out = ozaki_update(bits[0], bits[1], bits[2], bits[3], bits[4], bits[5], bits[6], bits[7], d);
+        double got;
+        std::memcpy(&got, &out, 8);
+        // Soma exata em inteiros de 128 bits, a partir das mesmas fatias de pesos e valores.
+        __int128 exact = 0;  // unidades de 2^-113
+        const double w[8] = {cc, ce, ce, cn, cn, ct, ct, sdc * std::ldexp(1.0, -d.power_shift)};
+        for (int k = 0; k < 8; ++k) {
+            const __int128 q = static_cast<__int128>(std::llround(std::ldexp(w[k], 59))) << 1;  // peso em 2^-60
+            const __int128 x = ozaki_fixed(bits[k], k == 7 ? d.power_shift : 0);                 // valor em 2^-53
+            exact += q * x;
+        }
+        const long double exact_t = static_cast<long double>(exact) * std::ldexp(1.0L, -113) + static_cast<long double>(ct * AMB_TEMP_TEST);
+        const double ulp = std::ldexp(1.0, std::ilogb(got) - 52);
+        const double e_ulp = static_cast<double>(std::fabs(static_cast<long double>(got) - exact_t) / ulp);
+        max_ulp = std::max(max_ulp, e_ulp);
+        if (e_ulp > 1.0) ++worse;
+        float s[kOzakiSlices];
+        ozaki_slices(ozaki_fixed(bits[0], 0), s);
+        for (float v : s) if (v != std::floor(v) || v < 0 || v > 1023) ++slices_bad;
+    }
+    char what[160];
+    std::snprintf(what, sizeof what, "Ozaki: atualização a até %.3f ULP da soma exata em 128 bits, em 3e5 casos", max_ulp);
+    check(worse == 0, what);
+    check(slices_bad == 0, "Ozaki: fatias inteiras de 10 bits");
+}
+
 int main() {
+    using stencil::Fmt;
+    check_lowbit<stencil::LayoutF16>(Fmt::F16, "FP16");
+    check_lowbit<stencil::LayoutBF16>(Fmt::BF16, "BF16");
+    check_lowbit<stencil::LayoutE4M3>(Fmt::E4M3, "E4M3");
+    check_lowbit<stencil::LayoutE5M2>(Fmt::E5M2, "E5M2");
+    check_decode_all<stencil::LayoutF16>(Fmt::F16, "FP16");
+    check_decode_all<stencil::LayoutE4M3>(Fmt::E4M3, "E4M3");
+    check_decode_all<stencil::LayoutE5M2>(Fmt::E5M2, "E5M2");
+    check_stochastic<stencil::LayoutF16>("FP16");
+    check_stochastic<stencil::LayoutE4M3>("E4M3");
+    check_stochastic<stencil::FpLayout<2, 2, stencil::FpSpecials::None>>("FP5 E2M2");
+    check_stochastic<stencil::FpLayout<2, 1, stencil::FpSpecials::None>>("FP4 E2M1");
+    check_ozaki();
     const MiniFloat f16(Fmt::F16), bf16(Fmt::BF16), e4m3(Fmt::E4M3), e5m2(Fmt::E5M2);
     const MiniFloat* all[] = {&f16, &bf16, &e4m3, &e5m2};
 

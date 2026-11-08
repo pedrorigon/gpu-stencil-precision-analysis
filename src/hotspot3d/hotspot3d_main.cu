@@ -47,6 +47,7 @@
 #include "float_compare.hpp"
 #include "git_info.hpp"
 #include "host_memory.hpp"
+#include "host_parallel.hpp"
 #include "hotspot3d_cpu.hpp"
 #include "hotspot3d_kernel.cuh"
 #include "hotspot3d_model.hpp"
@@ -93,11 +94,15 @@ struct Options {
 };
 
 // Estratégias de precisão (DEC-004): formato de armazenamento S, de cálculo C e de acumulação A. FP8 é só
-// armazenamento (com escala); as GPUs Ada e Hopper não têm FP4 (DEC-005).
+// armazenamento (com escala); as GPUs Ada e Hopper não têm FP4 (DEC-005). As estendidas (DEC-028) têm o armazenamento
+// dado por um codec, cálculo em FP32 na forma de incremento e arredondamento ao mais próximo ("d") ou estocástico ("dsr").
 struct Strategy {
     const char* id;
     Fmt s, c, a;
     const char* description;
+    const char* storage = nullptr;       // estendidas: nome do armazenamento
+    const char* rounding = "nearest";    // nearest ou stochastic
+    const char* form = "absolute";       // absolute ou delta
 };
 constexpr Strategy STRATEGIES[] = {
     {"fp64", Fmt::F64, Fmt::F64, Fmt::F64, "FP64 nativo em armazenamento, cálculo e acumulação (referência)"},
@@ -110,6 +115,26 @@ constexpr Strategy STRATEGIES[] = {
     {"bf16a32", Fmt::BF16, Fmt::BF16, Fmt::F32, "armazenamento e cálculo BF16; acumulação FP32"},
     {"fp8e4m3s", Fmt::E4M3, Fmt::F32, Fmt::F32, "armazenamento FP8 E4M3 com escala; cálculo e acumulação FP32"},
     {"fp8e5m2s", Fmt::E5M2, Fmt::F32, Fmt::F32, "armazenamento FP8 E5M2 com escala; cálculo e acumulação FP32"},
+#define HS3D_EXT(ID, NAME, ROUND) {ID, Fmt::F32, Fmt::F32, Fmt::F32, NAME " na forma de incremento (DEC-028)", NAME, ROUND, "delta"}
+    HS3D_EXT("fp32d", "fp32", "nearest"), HS3D_EXT("fp32dsr", "fp32", "stochastic"),
+    HS3D_EXT("fp16d", "fp16", "nearest"), HS3D_EXT("fp16dsr", "fp16", "stochastic"),
+    HS3D_EXT("bf16d", "bf16", "nearest"), HS3D_EXT("bf16dsr", "bf16", "stochastic"),
+    HS3D_EXT("fp8e4m3d", "fp8-e4m3", "nearest"), HS3D_EXT("fp8e4m3dsr", "fp8-e4m3", "stochastic"),
+    HS3D_EXT("fp8e5m2d", "fp8-e5m2", "nearest"), HS3D_EXT("fp8e5m2dsr", "fp8-e5m2", "stochastic"),
+    HS3D_EXT("fp7e3m3d", "fp7-e3m3", "nearest"), HS3D_EXT("fp7e3m3dsr", "fp7-e3m3", "stochastic"),
+    HS3D_EXT("fp6e2m3d", "fp6-e2m3", "nearest"), HS3D_EXT("fp6e2m3dsr", "fp6-e2m3", "stochastic"),
+    HS3D_EXT("fp6e3m2d", "fp6-e3m2", "nearest"), HS3D_EXT("fp6e3m2dsr", "fp6-e3m2", "stochastic"),
+    HS3D_EXT("fp5e2m2d", "fp5-e2m2", "nearest"), HS3D_EXT("fp5e2m2dsr", "fp5-e2m2", "stochastic"),
+    HS3D_EXT("fp5e3m1d", "fp5-e3m1", "nearest"), HS3D_EXT("fp5e3m1dsr", "fp5-e3m1", "stochastic"),
+    HS3D_EXT("fp4e2m1d", "fp4-e2m1", "nearest"), HS3D_EXT("fp4e2m1dsr", "fp4-e2m1", "stochastic"),
+    HS3D_EXT("q32d", "q32", "nearest"),
+    HS3D_EXT("q16d", "q16", "nearest"), HS3D_EXT("q16dsr", "q16", "stochastic"),
+    HS3D_EXT("q12dsr", "q12", "stochastic"),
+    HS3D_EXT("q8d", "q8", "nearest"), HS3D_EXT("q8dsr", "q8", "stochastic"),
+    HS3D_EXT("q6dsr", "q6", "stochastic"), HS3D_EXT("q5dsr", "q5", "stochastic"), HS3D_EXT("q4dsr", "q4", "stochastic"),
+#undef HS3D_EXT
+    {"oz64", Fmt::F32, Fmt::F32, Fmt::F32, "FP64 emulado: esquema de Ozaki com fatias em FP32, sem instrução FP64 (DEC-028)",
+     "fp64", "nearest", "absolute"},
 };
 
 const Strategy* find_strategy(const std::string& id) {
@@ -121,7 +146,9 @@ const Strategy* find_strategy(const std::string& id) {
 void usage() {
     std::fprintf(stderr,
         "uso: hotspot3d --precision ESTRATÉGIA --nx N --ny N --nz N --steps S --output-dir DIR [opções]\n"
-        "  ESTRATÉGIA: fp64 fp32 fp16s bf16s fp16 fp16a32 bf16 bf16a32 fp8e4m3s fp8e5m2s (ver result.json)\n"
+        "  ESTRATÉGIA: fp64 fp32 fp16s bf16s fp16 fp16a32 bf16 bf16a32 fp8e4m3s fp8e5m2s; estendidas (DEC-028): fp32d[sr]\n"
+        "              fp16d[sr] bf16d[sr] fp8e4m3d[sr] fp8e5m2d[sr] fp7e3m3d[sr] fp6e2m3d[sr] fp6e3m2d[sr] fp5e2m2d[sr]\n"
+        "              fp5e3m1d[sr] fp4e2m1d[sr] q32d q16d[sr] q12dsr q8d[sr] q6dsr q5dsr q4dsr oz64\n"
         "  --input synthetic|rodinia|uniform   (padrão synthetic)\n"
         "  --seed S                            semente do gerador sintético (padrão 1)\n"
         "  --temp-file F --power-file F        arquivos texto do Rodinia (--input rodinia)\n"
@@ -220,7 +247,9 @@ bool parse_options(int argc, char** argv, Options& o) {
     else if (o.input == "rodinia" && (o.temp_file.empty() || o.power_file.empty())) err = "--input rodinia exige --temp-file e --power-file";
     else if (o.input == "uniform" && (std::isnan(o.t0_value) || std::isnan(o.power_value))) err = "--input uniform exige --t0 e --power-value";
     else if (o.block_x < 1 || o.block_y < 1 || o.block_x * o.block_y > 1024) err = "bloco inválido (1..1024 threads)";
-    else if (static_cast<long long>(o.nx) * o.ny * o.nz >= (1ll << 31)) err = "nx*ny*nz deve ser < 2^31 (índices int do kernel original)";
+    else if ((o.precision == "fp32" || o.precision == "fp64") && static_cast<long long>(o.nx) * o.ny * o.nz >= (1ll << 31))
+        err = "nx*ny*nz deve ser < 2^31 em fp32 e fp64 (índices int do kernel original)";
+    else if (static_cast<long long>(o.nx) * o.ny * o.nz >= (1ll << 40)) err = "nx*ny*nz deve ser < 2^40";
     else if (o.warmup_launches < 0 || o.warmup_ms < 0 || o.nvml_interval_ms < 0) err = "valores negativos inválidos";
     if (!err.empty()) { std::fprintf(stderr, "%s\n", err.c_str()); return false; }
     return true;
@@ -309,6 +338,24 @@ bool write_state(const std::string& base, const hotspot3d::HostBits<S>* v, std::
     return w.write_file(base + ".json");
 }
 
+// Estratégias estendidas: o estado decodificado em FP64 (temperatura), comparável com a referência sem tipos novos.
+bool write_state_f64(const std::string& base, const std::vector<double>& v, const Options& o, int step) {
+    if (!write_bytes(base + ".bin", v.data(), v.size() * sizeof(double))) return false;
+    JsonWriter w;
+    w.begin_object();
+    w.kv("schema", "stencil_state/1");
+    w.kv("dtype", "f64");
+    w.kv("endianness", "little");
+    w.kv("layout", "C-order [z][y][x], x mais rápido: index = x + y*nx + z*nx*ny");
+    w.kv("nx", o.nx);
+    w.kv("ny", o.ny);
+    w.kv("nz", o.nz);
+    w.kv("step", step);
+    w.kv("run_id", o.run_id);
+    w.end_object();
+    return w.write_file(base + ".json");
+}
+
 // Formato de writeoutput (3D.cu:61-80): "%d\t%g\n" na ordem do arquivo de entrada (valores decodificados).
 template <Fmt S>
 bool write_rodinia_text(const std::string& path, const hotspot3d::HostBits<S>* v, const stencil::ScaleCodec& cod,
@@ -326,17 +373,32 @@ bool write_rodinia_text(const std::string& path, const hotspot3d::HostBits<S>* v
 
 struct StateStats { double min = INFINITY, max = -INFINITY, sum = 0, mean = 0; long long nonfinite = 0, saturated = 0; };
 
-template <Fmt S>
-StateStats state_stats(const hotspot3d::HostBits<S>* v, std::size_t n, const stencil::ScaleCodec& cod) {
+// Resumo do estado, com blocos fixos (o resultado não depende do número de CPUs).
+template <class Decode, class Saturated>
+StateStats state_stats(std::size_t n, Decode decode_at, Saturated saturated_at) {
+    StateStats blocks[64];
+    stencil::parallel_blocks(n, [&](std::size_t b0, std::size_t b1, std::size_t idx) {
+        StateStats s;
+        stencil::NeumaierSum acc;
+        for (std::size_t i = b0; i < b1; ++i) {
+            if (saturated_at(i)) ++s.saturated;
+            const double d = decode_at(i);
+            if (!std::isfinite(d)) { ++s.nonfinite; continue; }
+            s.min = std::min(s.min, d);
+            s.max = std::max(s.max, d);
+            acc.add(d);
+        }
+        s.sum = acc.value();
+        blocks[idx] = s;
+    });
     StateStats s;
     stencil::NeumaierSum acc;
-    for (std::size_t i = 0; i < n; ++i) {
-        if (hotspot3d::saturated<S>(v[i])) ++s.saturated;
-        const double d = hotspot3d::decode<S>(v[i], cod);
-        if (!std::isfinite(d)) { ++s.nonfinite; continue; }
-        s.min = std::min(s.min, d);
-        s.max = std::max(s.max, d);
-        acc.add(d);
+    for (const auto& b : blocks) {
+        s.min = std::min(s.min, b.min);
+        s.max = std::max(s.max, b.max);
+        s.nonfinite += b.nonfinite;
+        s.saturated += b.saturated;
+        acc.add(b.sum);
     }
     s.sum = acc.value();
     const long long finite = static_cast<long long>(n) - s.nonfinite;
@@ -366,16 +428,22 @@ private:
     std::vector<T> v_;
 };
 
-template <Fmt S, Fmt C, Fmt A>
+template <class Cod> struct CodecUnit { using U = typename Cod::U; static constexpr bool kOzaki = Cod::kOzaki; };
+template <> struct CodecUnit<void> { using U = unsigned char; static constexpr bool kOzaki = false; };
+
+template <Fmt S, Fmt C, Fmt A, class Cod = void>
 int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_proc0) {
     using namespace hotspot3d;
+    constexpr bool CODEC = !std::is_void<Cod>::value;  // estratégias estendidas (DEC-028)
+    constexpr bool OZAKI = CodecUnit<Cod>::kOzaki;
     // Estratégias uniformes nativas usam o kernel e a referência CPU validados (idênticos ao original em FP32).
-    constexpr bool UNIFORM = (S == C && C == A && is_native(S));
-    constexpr bool SCALED = is_scaled(S);
-    using DS = DevT<S>;
-    using HB = HostBits<S>;
-    using Src = std::conditional_t<S == Fmt::F64, double, float>;  // precisão da entrada antes do armazenamento
-    using PT = std::conditional_t<C == Fmt::F64, double, float>;   // precisão do cálculo dos coeficientes
+    constexpr bool UNIFORM = !CODEC && (S == C && C == A && is_native(S));
+    constexpr bool SCALED = !CODEC && is_scaled(S);
+    using DS = std::conditional_t<CODEC, typename CodecUnit<Cod>::U, DevT<S>>;
+    using HB = std::conditional_t<CODEC, typename CodecUnit<Cod>::U, HostBits<S>>;
+    // Precisão da entrada antes do armazenamento e do cálculo dos coeficientes (nas estendidas, no host: FP64).
+    using Src = std::conditional_t<CODEC || S == Fmt::F64, double, float>;
+    using PT = std::conditional_t<CODEC || C == Fmt::F64, double, float>;
     static_assert(sizeof(DS) == sizeof(HB), "armazenamento do host e do dispositivo com tamanhos diferentes");
     const int nx = o.nx, ny = o.ny, nz = o.nz, steps = o.steps;
     const std::size_t n = static_cast<std::size_t>(nx) * ny * nz;
@@ -396,7 +464,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
              EXIT_PRECONDITION);
     struct { DevT<C> sdc, ce, cw, cn, cs, ct, cb, cc; } kc{};
     MixedCoeffs K{};
-    if constexpr (!UNIFORM) {
+    DeltaCoeffs dc{};
+    OzakiCoeffs oz{};
+    CodecRange trange, prange;  // estendidas: T = offset + armazenado * lsb, definidos a partir da entrada
+    if constexpr (!UNIFORM && !CODEC) {
         kc = {from_f32<C>(P.stepDivCap), from_f32<C>(P.ce), from_f32<C>(P.cw), from_f32<C>(P.cn),
               from_f32<C>(P.cs), from_f32<C>(P.ct), from_f32<C>(P.cb), from_f32<C>(P.cc)};
         K = {rnd(C, P.stepDivCap), rnd(C, P.ce), rnd(C, P.cw), rnd(C, P.cn), rnd(C, P.cs),
@@ -414,8 +485,13 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     const bool nvml_requested = o.nvml_interval_ms > 0;
     if (nvml_requested) nvml.init(o.device);
 
-    auto launch = [&](dim3 g, dim3 b, DS* pp, DS* in, DS* out, int lnx, int lny, int lnz) {
-        if constexpr (UNIFORM)
+    auto launch = [&](dim3 g, dim3 b, DS* pp, DS* in, DS* out, int lnx, int lny, int lnz, int step) {
+        if constexpr (OZAKI)
+            hotspot_ozaki_kernel<<<g, b>>>(pp, in, out, lnx, lny, lnz, oz);
+        else if constexpr (CODEC)
+            hotspot_delta_kernel<Cod><<<g, b>>>(pp, in, out, lnx, lny, lnz, dc,
+                                                Cod::kStochastic ? stencil::mix32(static_cast<std::uint32_t>(step) + 1u) : 0u);
+        else if constexpr (UNIFORM)
             hotspot_opt1_kernel<DS><<<g, b>>>(pp, in, out, P.stepDivCap, lnx, lny, lnz, P.ce, P.cw, P.cn, P.cs, P.ct,
                                               P.cb, P.cc);
         else
@@ -427,7 +503,9 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     // sem tocar nos dados do problema medido.
     const auto tw0 = HostClock::now();
     cudaFuncAttributes attr{};
-    if constexpr (UNIFORM) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_opt1_kernel<DS>));
+    if constexpr (OZAKI) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_ozaki_kernel));
+    else if constexpr (CODEC) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_delta_kernel<Cod>));
+    else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_opt1_kernel<DS>));
     else CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_mixed_kernel<S, C, A>));
     if (o.warmup_launches > 0) {
         const int wn = o.block_x * o.block_y * 2;
@@ -438,7 +516,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         CUDA_CHECK(cudaMemset(wp, 0, sizeof(DS) * wn));
         CUDA_CHECK(cudaMemset(wa, 0, sizeof(DS) * wn));
         for (int i = 0; i < o.warmup_launches; ++i) {
-            launch(1, dim3(o.block_x, o.block_y, 1), wp, wa, wb, o.block_x, o.block_y, 2);
+            launch(1, dim3(o.block_x, o.block_y, 1), wp, wa, wb, o.block_x, o.block_y, 2, 0);
             std::swap(wa, wb);
         }
         CUDA_CHECK(cudaGetLastError());
@@ -449,43 +527,97 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     }
     const auto tw1 = HostClock::now();
 
-    // Entrada: gerada ou lida em Src (double para FP64, float nos demais, como o "%f" do original) e codificada
-    // no formato de armazenamento. Em FP8, escala e deslocamento vêm do intervalo da entrada de cada campo.
-    const auto ti0 = HostClock::now();
-    std::vector<Src> tsrc(n), psrc(n);
-    std::string err;
-    if (o.input == "synthetic") {
-        for (std::size_t i = 0; i < n; ++i) {
-            tsrc[i] = static_cast<Src>(synthetic_temperature(o.seed, i));
-            psrc[i] = static_cast<Src>(synthetic_power(o.seed, i));
-        }
-    } else if (o.input == "uniform") {
-        std::fill(tsrc.begin(), tsrc.end(), static_cast<Src>(o.t0_value));
-        std::fill(psrc.begin(), psrc.end(), static_cast<Src>(o.power_value));
-    } else if (!read_rodinia(o.power_file, psrc, nx, ny, nz, err) || !read_rodinia(o.temp_file, tsrc, nx, ny, nz, err)) {
-        fail(o, "io_error", err, EXIT_IO);
-    }
-    if constexpr (SCALED) {
-        const auto [tlo, thi] = std::minmax_element(tsrc.begin(), tsrc.end());
-        const auto [plo, phi] = std::minmax_element(psrc.begin(), psrc.end());
-        const double fmax = minifloat(S).max_finite();
-        tcod = stencil::make_scale_codec(*tlo, *thi, fmax, o.storage_headroom);
-        pcod = stencil::make_scale_codec(*plo, *phi, fmax, o.storage_headroom);
-    }
-    HostBuffer<HB> temp(n, pinned), power(n, pinned), result(n, pinned);
-    for (std::size_t i = 0; i < n; ++i) {
-        temp[i] = encode<S>(tsrc[i], tcod);
-        power[i] = encode<S>(psrc[i], pcod);
-    }
-    std::vector<Src>().swap(tsrc);
-    std::vector<Src>().swap(psrc);
-    const auto ti1 = HostClock::now();
-
+    // Recusa antes de preparar a entrada: nas malhas maiores, a preparação levaria segundos à toa (DEC-028).
     std::size_t free0 = 0, total0 = 0;
     CUDA_CHECK(cudaMemGetInfo(&free0, &total0));
     if (3 * bytes > free0)
         fail(o, "resource_unavailable", "memória livre insuficiente na GPU: necessários " + std::to_string(3 * bytes) +
                  " bytes, livres " + std::to_string(free0), EXIT_RESOURCE);
+
+    // Entrada: gerada ou lida em Src (double para FP64, float nos demais, como o "%f" do original) e codificada
+    // no formato de armazenamento. Em FP8, escala e deslocamento vêm do intervalo da entrada de cada campo.
+    // A entrada sintética é gerada célula a célula, sem arrays intermediários: cabe em malhas de bilhões de células.
+    const auto ti0 = HostClock::now();
+    std::vector<Src> tsrc, psrc;
+    std::string err;
+    const bool synthetic = o.input == "synthetic";
+    if (o.input == "rodinia") {
+        tsrc.resize(n);
+        psrc.resize(n);
+        if (!read_rodinia(o.power_file, psrc, nx, ny, nz, err) || !read_rodinia(o.temp_file, tsrc, nx, ny, nz, err))
+            fail(o, "io_error", err, EXIT_IO);
+    }
+    const std::uint64_t tkey = field_key(o.seed, Field::Temperature), pkey = field_key(o.seed, Field::Power);
+    auto t_at = [&](std::size_t i) -> Src {
+        if (synthetic) return static_cast<Src>(320.0 + 20.0 * uniform01_keyed(tkey, i));
+        return o.input == "uniform" ? static_cast<Src>(o.t0_value) : tsrc[i];
+    };
+    auto p_at = [&](std::size_t i) -> Src {
+        if (synthetic) return static_cast<Src>(uniform01_keyed(pkey, i));
+        return o.input == "uniform" ? static_cast<Src>(o.power_value) : psrc[i];
+    };
+    if constexpr (SCALED || CODEC) {
+        struct Bounds { double tlo = INFINITY, thi = -INFINITY, plo = INFINITY, phi = -INFINITY; } blocks[64], b;
+        if constexpr (CODEC) {
+            // Entrada sintética: limites conhecidos do gerador (T em [320, 340), P em [0, 1)), sem varrer bilhões de células.
+            if (synthetic) b = {320.0, 340.0, 0.0, 1.0};
+        }
+        if (!(CODEC && synthetic)) {
+            stencil::parallel_blocks(n, [&](std::size_t i0, std::size_t i1, std::size_t idx) {
+                Bounds& r = blocks[idx];
+                for (std::size_t i = i0; i < i1; ++i) {
+                    const double t = t_at(i), q = p_at(i);
+                    r.tlo = std::min(r.tlo, t);
+                    r.thi = std::max(r.thi, t);
+                    r.plo = std::min(r.plo, q);
+                    r.phi = std::max(r.phi, q);
+                }
+            });
+            for (const auto& r : blocks) {
+                b.tlo = std::min(b.tlo, r.tlo);
+                b.thi = std::max(b.thi, r.thi);
+                b.plo = std::min(b.plo, r.plo);
+                b.phi = std::max(b.phi, r.phi);
+            }
+        }
+        if constexpr (SCALED) {
+            const double fmax = minifloat(S).max_finite();
+            tcod = stencil::make_scale_codec(b.tlo, b.thi, fmax, o.storage_headroom);
+            pcod = stencil::make_scale_codec(b.plo, b.phi, fmax, o.storage_headroom);
+        } else if constexpr (OZAKI) {
+            oz = ozaki_coeffs(P.cc, P.cw, P.ce, P.cs, P.cn, P.cb, P.ct, P.stepDivCap, AMB_TEMP);
+        } else {
+            // Região invariante da atualização com cc >= 0: combinação convexa dos vizinhos e do ponto de equilíbrio local.
+            const double t_lo = std::min(b.tlo, AMB_TEMP + P.stepDivCap * b.plo / P.ct);
+            const double t_hi = std::max(b.thi, AMB_TEMP + P.stepDivCap * b.phi / P.ct);
+            const double slack = 1e-9 * (t_hi - t_lo);
+            trange = Cod::make_range(t_lo - slack, t_hi + slack);
+            prange = Cod::make_range(b.plo, b.phi);
+            dc = {static_cast<float>(P.ce), static_cast<float>(P.cw), static_cast<float>(P.cn), static_cast<float>(P.cs),
+                  static_cast<float>(P.ct), static_cast<float>(P.cb),
+                  static_cast<float>(P.stepDivCap * prange.lsb / trange.lsb),
+                  static_cast<float>(P.stepDivCap * prange.offset / trange.lsb),
+                  static_cast<float>((AMB_TEMP - trange.offset) / trange.lsb)};
+        }
+    }
+    HostBuffer<HB> temp(n, pinned), power(n, pinned), result(n, pinned);
+    stencil::parallel_blocks(n, [&](std::size_t i0, std::size_t i1, std::size_t) {
+        for (std::size_t i = i0; i < i1; ++i) {
+            if constexpr (CODEC) {
+                // Com arredondamento estocástico, também a entrada: mesmo sorteio em qualquer divisão em blocos.
+                const std::uint32_t rt = Cod::kStochastic ? stencil::rounding_bits(static_cast<long long>(i), 0x5bd1e995u) : 0u;
+                const std::uint32_t rp = Cod::kStochastic ? stencil::rounding_bits(static_cast<long long>(i), 0x1b873593u) : 0u;
+                temp[i] = Cod::to_units((static_cast<double>(t_at(i)) - trange.offset) / trange.lsb, rt);
+                power[i] = Cod::to_units((static_cast<double>(p_at(i)) - prange.offset) / prange.lsb, rp);
+            } else {
+                temp[i] = fast_encode<S>(t_at(i), tcod);
+                power[i] = fast_encode<S>(p_at(i), pcod);
+            }
+        }
+    });
+    std::vector<Src>().swap(tsrc);
+    std::vector<Src>().swap(psrc);
+    const auto ti1 = HostClock::now();
 
     const dim3 block(o.block_x, o.block_y, 1);
     const dim3 grid((nx + o.block_x - 1) / o.block_x, (ny + o.block_y - 1) / o.block_y, 1);  // [ADAPTAÇÃO 2]
@@ -510,9 +642,9 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     long long warmup_load_launches = 0;
     if (o.warmup_ms > 0) {
         DS *sp = nullptr, *sa = nullptr, *sb = nullptr;
-        CUDA_CHECK(cudaMalloc(&sp, bytes));
-        CUDA_CHECK(cudaMalloc(&sa, bytes));
-        CUDA_CHECK(cudaMalloc(&sb, bytes));
+        for (DS** d : {&sp, &sa, &sb})
+            if (cudaMalloc(d, bytes) != cudaSuccess)
+                fail(o, "resource_unavailable", "cudaMalloc falhou com " + std::to_string(bytes) + " bytes por array", EXIT_RESOURCE);
         CUDA_CHECK(cudaMemset(sp, 0, bytes));
         CUDA_CHECK(cudaMemset(sa, 0, bytes));
         const auto tl0 = HostClock::now();
@@ -520,7 +652,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         while (HostClock::seconds(tl0, HostClock::now()) * 1e3 < o.warmup_ms) {
             const auto tb0 = HostClock::now();
             for (int i = 0; i < batch; ++i) {
-                launch(grid, block, sp, sa, sb, nx, ny, nz);
+                launch(grid, block, sp, sa, sb, nx, ny, nz, i);
                 std::swap(sa, sb);
             }
             CUDA_CHECK(cudaGetLastError());
@@ -539,23 +671,40 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
 
     // ---------------- região medida (time_total_s) ----------------
     const auto t0 = HostClock::now();
-    CUDA_CHECK(cudaMalloc(&p_d, bytes));
-    CUDA_CHECK(cudaMalloc(&tIn_d, bytes));
-    CUDA_CHECK(cudaMalloc(&tOut_d, bytes));
+    for (DS** d : {&p_d, &tIn_d, &tOut_d})
+        if (cudaMalloc(d, bytes) != cudaSuccess)
+            fail(o, "resource_unavailable", "cudaMalloc falhou com " + std::to_string(bytes) + " bytes por array", EXIT_RESOURCE);
     const auto t_alloc = HostClock::now();
     ev_h2d.record_start();
     CUDA_CHECK(cudaMemcpy(tIn_d, temp.data(), bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(p_d, power.data(), bytes, cudaMemcpyHostToDevice));
     ev_h2d.record_stop();
-    if constexpr (UNIFORM) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_opt1_kernel<DS>, cudaFuncCachePreferL1));  // opt1.cu:79
+    if constexpr (OZAKI) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_ozaki_kernel, cudaFuncCachePreferL1));
+    else if constexpr (CODEC) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_delta_kernel<Cod>, cudaFuncCachePreferL1));
+    else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_opt1_kernel<DS>, cudaFuncCachePreferL1));  // opt1.cu:79
     else CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_mixed_kernel<S, C, A>, cudaFuncCachePreferL1));
 
+    // Estendidas: estado em FP64 (temperatura), para comparar com a referência sem tipos novos.
+    auto decoded_f64 = [&](const HB* v) {
+        std::vector<double> d;
+        if constexpr (CODEC) {
+            d.resize(n);
+            stencil::parallel_blocks(n, [&](std::size_t i0, std::size_t i1, std::size_t) {
+                for (std::size_t i = i0; i < i1; ++i) d[i] = trange.offset + Cod::from_units(v[i]) * trange.lsb;
+            });
+        }
+        return d;
+    };
+    auto save_state = [&](const std::string& base, const HB* v, int step) {
+        if constexpr (CODEC) return write_state_f64(base, decoded_f64(v), o, step);
+        else return write_state<S>(base, v, n, tcod, o, step);
+    };
     auto checkpoint = [&](int step) {  // apenas no modo validate (perturba os tempos)
         ckbuf.resize(n);
         CUDA_CHECK(cudaMemcpy(ckbuf.data(), tIn_d, bytes, cudaMemcpyDeviceToHost));
         char name[64];
         std::snprintf(name, sizeof name, "/step_%08d", step);
-        if (!write_state<S>(ckdir + name, ckbuf.data(), n, tcod, o, step)) fail(o, "io_error", "falha ao gravar checkpoint", EXIT_IO);
+        if (!save_state(ckdir + name, ckbuf.data(), step)) fail(o, "io_error", "falha ao gravar checkpoint", EXIT_IO);
         checkpoint_steps.push_back(step);
     };
     if (validate && o.checkpoint_every > 0) checkpoint(0);
@@ -564,7 +713,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     ev_kernels.record_start();
     if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[0]));
     for (int s = 0; s < steps; ++s) {
-        launch(grid, block, p_d, tIn_d, tOut_d, nx, ny, nz);
+        launch(grid, block, p_d, tIn_d, tOut_d, nx, ny, nz, s);
         if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[s + 1]));
         std::swap(tIn_d, tOut_d);
         if (validate) {
@@ -612,15 +761,26 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     }
 
     // ---------------- pós-processamento (fora das janelas medidas) ----------------
-    const StateStats st = state_stats<S>(result.data(), n, tcod);
-    if (o.save_final && !write_state<S>(o.output_dir + "/final_state", result.data(), n, tcod, o, steps))
+    const StateStats st = [&] {
+        if constexpr (CODEC)
+            return state_stats(n, [&](std::size_t i) { return trange.offset + Cod::from_units(result[i]) * trange.lsb; },
+                               [&](std::size_t i) { return Cod::saturated(result[i]); });
+        else
+            return state_stats(n, [&](std::size_t i) { return decode<S>(result[i], tcod); },
+                               [&](std::size_t i) { return saturated<S>(result[i]); });
+    }();
+    if (o.save_final && !save_state(o.output_dir + "/final_state", result.data(), steps))
         fail(o, "io_error", "falha ao gravar final_state", EXIT_IO);
-    // Entradas exatamente como armazenadas (verificações independentes, ex. balanço global).
-    if (o.save_inputs && (!write_state<S>(o.output_dir + "/initial_state", temp.data(), n, tcod, o, 0) ||
-                          !write_state<S>(o.output_dir + "/input_power", power.data(), n, pcod, o, 0)))
-        fail(o, "io_error", "falha ao gravar entradas", EXIT_IO);
-    if (!o.rodinia_text_out.empty() && !write_rodinia_text<S>(o.rodinia_text_out, result.data(), tcod, nx, ny, nz))
-        fail(o, "io_error", "falha ao gravar " + o.rodinia_text_out, EXIT_IO);
+    if constexpr (!CODEC) {
+        // Entradas exatamente como armazenadas (verificações independentes, ex. balanço global).
+        if (o.save_inputs && (!write_state<S>(o.output_dir + "/initial_state", temp.data(), n, tcod, o, 0) ||
+                              !write_state<S>(o.output_dir + "/input_power", power.data(), n, pcod, o, 0)))
+            fail(o, "io_error", "falha ao gravar entradas", EXIT_IO);
+        if (!o.rodinia_text_out.empty() && !write_rodinia_text<S>(o.rodinia_text_out, result.data(), tcod, nx, ny, nz))
+            fail(o, "io_error", "falha ao gravar " + o.rodinia_text_out, EXIT_IO);
+    } else if (o.save_inputs || !o.rodinia_text_out.empty()) {
+        fail(o, "usage_error", "--save-inputs e --write-rodinia-text não existem nas estratégias estendidas", EXIT_USAGE);
+    }
 
     // Referência CPU opcional: mesma entrada armazenada, mesma ordem de operações.
     long long cpu_mismatch = -1;
@@ -630,15 +790,21 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     if (o.cpu_check) {
         const auto tcpu0 = HostClock::now();
         std::vector<HB> cpu_state(temp.data(), temp.data() + n), scratch(n);
-        if constexpr (UNIFORM) cpu_reference<DS>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, P);
+        if constexpr (OZAKI) cpu_reference_ozaki(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, oz);
+        else if constexpr (CODEC) cpu_reference_delta<Cod>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, dc);
+        else if constexpr (UNIFORM) cpu_reference<DS>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, P);
         else cpu_reference_mixed<S, C, A>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, K, tcod, pcod);
         cpu_s = HostClock::seconds(tcpu0, HostClock::now());
         cpu_mismatch = 0;
         cpu_max_abs = 0;
         for (std::size_t i = 0; i < n; ++i) {
             if (std::memcmp(&cpu_state[i], &result[i], sizeof(HB)) != 0) ++cpu_mismatch;
-            cpu_max_abs = std::max(cpu_max_abs, std::fabs(decode<S>(cpu_state[i], tcod) - decode<S>(result[i], tcod)));
-            cpu_max_ulp = std::max<unsigned long long>(cpu_max_ulp, ulp_bits<S>(cpu_state[i], result[i]));
+            if constexpr (CODEC) {
+                cpu_max_abs = std::max(cpu_max_abs, std::fabs(Cod::from_units(cpu_state[i]) - Cod::from_units(result[i])) * trange.lsb);
+            } else {
+                cpu_max_abs = std::max(cpu_max_abs, std::fabs(decode<S>(cpu_state[i], tcod) - decode<S>(result[i], tcod)));
+                cpu_max_ulp = std::max<unsigned long long>(cpu_max_ulp, ulp_bits<S>(cpu_state[i], result[i]));
+            }
         }
     }
 
@@ -663,13 +829,23 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("timing_comparable", !validate);  // validate copia checkpoints dentro do laço
     w.kv("precision", strat.id);
     w.kv("precision_description", strat.description);
-    w.kv("precision_storage", stencil::fmt_info(S).name);
-    w.kv("precision_compute", stencil::fmt_info(C).name);
-    w.kv("precision_accumulation", stencil::fmt_info(A).name);
-    w.kv("fp64_kind", (S == Fmt::F64 || C == Fmt::F64 || A == Fmt::F64) ? "native" : "n/a");
+    w.kv("precision_storage", strat.storage ? strat.storage : stencil::fmt_info(S).name);
+    w.kv("precision_compute", OZAKI ? "fp32-ozaki" : stencil::fmt_info(C).name);
+    w.kv("precision_accumulation", OZAKI ? "int64" : stencil::fmt_info(A).name);
+    w.kv("rounding", strat.rounding);
+    w.kv("update_form", strat.form);
+    w.kv("fp64_kind", OZAKI ? "emulated" : (!CODEC && (S == Fmt::F64 || C == Fmt::F64 || A == Fmt::F64)) ? "native" : "n/a");
     w.kv("coefficients_computed_in", std::is_same<PT, double>::value ? "fp64" : "fp32");
-    w.kv("kernel", UNIFORM ? "hotspot_opt1_kernel" : "hotspot_mixed_kernel");
-    w.kv("storage_scaled", SCALED);
+    w.kv("kernel", OZAKI ? "hotspot_ozaki_kernel" : CODEC ? "hotspot_delta_kernel" : UNIFORM ? "hotspot_opt1_kernel" : "hotspot_mixed_kernel");
+    w.kv("storage_scaled", SCALED || (CODEC && !OZAKI && (trange.offset != 0.0 || trange.lsb != 1.0)));
+    if (CODEC && !OZAKI) {
+        w.begin_object("storage_codec");
+        w.kv("temperature_lsb", trange.lsb);
+        w.kv("temperature_offset", trange.offset);
+        w.kv("power_lsb", prange.lsb);
+        w.kv("power_offset", prange.offset);
+        w.end_object();
+    }
     if (SCALED) {
         w.kv("storage_headroom", o.storage_headroom);
         w.begin_object("storage_codec");
@@ -724,7 +900,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("cc", static_cast<double>(P.cc));
     w.kv("amb_temp", AMB_TEMP);
     w.kv("cc_nonnegative", stable);
-    if (!UNIFORM) {  // valores efetivamente usados pelo kernel, no formato de cálculo
+    if (!UNIFORM && !CODEC) {  // valores efetivamente usados pelo kernel, no formato de cálculo
         w.begin_object("in_compute_format");
         w.kv("stepDivCap", K.sdc);
         w.kv("ce", K.ce);
@@ -798,7 +974,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
 
     w.begin_object("output");
     w.kv("final_state_file", o.save_final ? "final_state.bin" : "");
-    w.kv("dtype", stencil::fmt_info(S).id);
+    w.kv("dtype", CODEC ? "f64" : stencil::fmt_info(S).id);
     w.kv("min", st.min);
     w.kv("max", st.max);
     w.kv("mean", st.mean);
@@ -847,5 +1023,45 @@ int main(int argc, char** argv) {
     HOTSPOT3D_RUN("fp8e4m3s", E4M3, F32, F32)
     HOTSPOT3D_RUN("fp8e5m2s", E5M2, F32, F32)
 #undef HOTSPOT3D_RUN
+    using namespace hotspot3d;
+    using stencil::LayoutBF16;
+    using stencil::LayoutE4M3;
+    using stencil::LayoutE5M2;
+    using stencil::LayoutF16;
+#define HOTSPOT3D_EXT(ID, ...) \
+    if (o.precision == ID) return run<Fmt::F32, Fmt::F32, Fmt::F32, __VA_ARGS__>(o, st, t_proc0);
+    HOTSPOT3D_EXT("fp32d", F32DeltaCodec<false>)
+    HOTSPOT3D_EXT("fp32dsr", F32DeltaCodec<true>)
+    HOTSPOT3D_EXT("fp16d", HwFpCodec<LayoutF16, false>)
+    HOTSPOT3D_EXT("fp16dsr", HwFpCodec<LayoutF16, true>)
+    HOTSPOT3D_EXT("bf16d", HwFpCodec<LayoutBF16, false>)
+    HOTSPOT3D_EXT("bf16dsr", HwFpCodec<LayoutBF16, true>)
+    HOTSPOT3D_EXT("fp8e4m3d", HwFpCodec<LayoutE4M3, false>)
+    HOTSPOT3D_EXT("fp8e4m3dsr", HwFpCodec<LayoutE4M3, true>)
+    HOTSPOT3D_EXT("fp8e5m2d", HwFpCodec<LayoutE5M2, false>)
+    HOTSPOT3D_EXT("fp8e5m2dsr", HwFpCodec<LayoutE5M2, true>)
+    HOTSPOT3D_EXT("fp7e3m3d", SoftFpCodec<3, 3, false>)
+    HOTSPOT3D_EXT("fp7e3m3dsr", SoftFpCodec<3, 3, true>)
+    HOTSPOT3D_EXT("fp6e2m3d", SoftFpCodec<2, 3, false>)
+    HOTSPOT3D_EXT("fp6e2m3dsr", SoftFpCodec<2, 3, true>)
+    HOTSPOT3D_EXT("fp6e3m2d", SoftFpCodec<3, 2, false>)
+    HOTSPOT3D_EXT("fp6e3m2dsr", SoftFpCodec<3, 2, true>)
+    HOTSPOT3D_EXT("fp5e2m2d", SoftFpCodec<2, 2, false>)
+    HOTSPOT3D_EXT("fp5e2m2dsr", SoftFpCodec<2, 2, true>)
+    HOTSPOT3D_EXT("fp5e3m1d", SoftFpCodec<3, 1, false>)
+    HOTSPOT3D_EXT("fp5e3m1dsr", SoftFpCodec<3, 1, true>)
+    HOTSPOT3D_EXT("fp4e2m1d", SoftFpCodec<2, 1, false>)
+    HOTSPOT3D_EXT("fp4e2m1dsr", SoftFpCodec<2, 1, true>)
+    HOTSPOT3D_EXT("q32d", FixedCodec<32, false>)
+    HOTSPOT3D_EXT("q16d", FixedCodec<16, false>)
+    HOTSPOT3D_EXT("q16dsr", FixedCodec<16, true>)
+    HOTSPOT3D_EXT("q12dsr", FixedCodec<12, true>)
+    HOTSPOT3D_EXT("q8d", FixedCodec<8, false>)
+    HOTSPOT3D_EXT("q8dsr", FixedCodec<8, true>)
+    HOTSPOT3D_EXT("q6dsr", FixedCodec<6, true>)
+    HOTSPOT3D_EXT("q5dsr", FixedCodec<5, true>)
+    HOTSPOT3D_EXT("q4dsr", FixedCodec<4, true>)
+    HOTSPOT3D_EXT("oz64", OzakiCodec)
+#undef HOTSPOT3D_EXT
     return EXIT_USAGE;
 }
