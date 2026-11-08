@@ -10,6 +10,7 @@ params:
   campaign: ""     # campanha do runner (data/raw/<id>, relativo à raiz do repositório, ou caminho absoluto)
   limits: ""       # opcional: campanha de experiments/runner/error_limits.py com os mesmos workloads
   profile: ""      # opcional: campanha de experiments/runner/kernel_profile.py (tráfego de DRAM medido; DEC-027)
+  compare: ""      # opcional: campanha com o mesmo desenho em outra GPU, para comparar os estados finais
   output_dir: ""   # opcional: destino das tabelas e figuras (padrão results/<id da campanha>)
 ---
 
@@ -243,6 +244,47 @@ show_fig(save_figure(fig, "throughput_msamples_total_by_strategy_and_workload", 
                      0.8 + 0.18 * n_distinct(perf$strategy) * ceiling(n_distinct(perf$workload_id) / 3)))
 ```
 
+# Ordem de execução e dispersão
+
+A aleatorização protege as comparações de uma deriva ao longo da campanha, mas não a elimina: a tabela mede, em cada
+célula, a inclinação do tempo de kernels contra a ordem de execução (em % da mediana, ao longo de toda a campanha) e a
+correlação com a ordem e com a temperatura inicial. O maior salto entre valores vizinhos ordenados (`gap_pct`) separa
+dispersão contínua de dois modos. Quando há modos, `r_warmup` indica se a duração do aquecimento por lançamento, medida
+no mesmo processo antes da região, acompanha o tempo da região: se sim, o modo é uma propriedade do processo inteiro, e
+não um evento transitório durante a medição. As correlações só descrevem os dados; com 20 pontos, não provam causa.
+
+```{r order-dispersion}
+slope_pct <- function(y, x) {
+  if (length(y) < 3 || sd(y) == 0) return(NA_real_)
+  100 * coef(lm(y ~ x))[[2]] * diff(range(use$run_order)) / median(y)
+}
+safe_cor <- function(a, b) if (length(a) < 3 || sd(a) == 0 || sd(b) == 0) NA_real_ else cor(a, b)
+disp <- use %>%
+  mutate(warmup_per_launch_s = warmup_load_s / warmup_load_launches) %>%
+  group_by(application, workload_id, workload, precision, strategy) %>%
+  summarise(n = n(), median_ms = 1e3 * median(kernel_region_s),
+            cv_pct = 100 * sd(kernel_region_s) / mean(kernel_region_s),
+            gap_pct = if (n() > 1) 100 * max(diff(sort(kernel_region_s))) / median(kernel_region_s) else NA_real_,
+            drift_pct = slope_pct(kernel_region_s, run_order), r_order = safe_cor(kernel_region_s, run_order),
+            r_start_temp = safe_cor(kernel_region_s, start_temp_c), r_warmup = safe_cor(kernel_region_s, warmup_per_launch_s),
+            total_over_median_max = max(time_total_s) / median(time_total_s), .groups = "drop")
+save_table(disp, "order_and_dispersion_by_strategy")
+kbl(disp %>% select(application, workload, strategy, n, median_ms, cv_pct, gap_pct, drift_pct, r_order, r_start_temp, r_warmup))
+```
+
+```{r fig-order, fig.height = 3, eval = max(use$replicate) > 1}
+ord <- use %>% group_by(workload_id, precision) %>%
+  mutate(rel = kernel_region_s / median(kernel_region_s)) %>% ungroup()
+fig <- ggplot(ord, aes(x = run_order, y = rel, colour = storage)) +
+  geom_hline(yintercept = 1, linewidth = 0.3) +
+  geom_point(size = 0.7, alpha = 0.7) +
+  facet_wrap(~ paste(application, workload, sep = ": ")) +
+  scale_colour_manual(values = STORAGE_COLOURS, drop = TRUE, name = NULL) +
+  scale_x_continuous(labels = num_br()) + scale_y_continuous(labels = num_br()) +
+  labs(x = "Ordem de execução na campanha", y = "Tempo de kernels / mediana da célula")
+show_fig(save_figure(fig, "kernel_time_relative_to_cell_median_by_run_order", FIG_W2, 3.4))
+```
+
 # Acurácia em relação à referência FP64
 
 Métricas de `stencil_compare` sobre o estado final (docs/05 §4): L2 relativo e erro máximo absoluto em valores
@@ -264,6 +306,23 @@ kbl(acc %>% select(application, workload, strategy, rel_l2 = acc_relative_l2_err
                    max_rel_global = acc_max_abs_error_rel_reference_max,
                    max_rel_por_plano = acc_max_abs_error_rel_running_plane_max, ulp_p50 = acc_ulp_p50,
                    ulp_p99 = acc_ulp_p99, nao_finitos = acc_nonfinite_candidate, saturados = output_saturated_count))
+```
+
+`r if (nzchar(params$compare)) paste0("Estados finais comparados com a campanha ", params$compare, " (SHA-256 do estado): igualdade bit a bit significa que a acurácia daquela estratégia não depende da GPU, só o tempo.")`
+
+```{r compare-states, eval = nzchar(params$compare)}
+other <- read_csv(file.path(in_repo(params$compare), "runs.csv"), col_types = cols(.default = "c")) %>%
+  filter(status == "ok") %>%
+  distinct(workload_id, precision, other_gpu = gpu_name, other_cc = gpu_compute_capability,
+           other_sha = final_state_sha256, other_l2 = as.numeric(acc_relative_l2_error))
+states <- use %>%
+  distinct(application, workload_id, workload, precision, strategy, gpu_name, gpu_compute_capability,
+           final_state_sha256, acc_relative_l2_error) %>%
+  inner_join(other, by = c("workload_id", "precision")) %>%
+  mutate(same_state = final_state_sha256 == other_sha, l2_difference = acc_relative_l2_error - other_l2)
+save_table(states %>% select(-final_state_sha256, -other_sha), "final_state_versus_other_gpu")
+kbl(states %>% count(gpu_name, other_gpu, same_state, name = "celulas"))
+kbl(states %>% filter(!same_state) %>% select(application, workload, strategy, acc_relative_l2_error, other_l2, l2_difference))
 ```
 
 # Limites de erro (DEC-024)

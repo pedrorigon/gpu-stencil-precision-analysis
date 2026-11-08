@@ -30,7 +30,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Item | Estado | Evidência |
 |---|---|---|
 | Ambiente local caracterizado | VERIFICADO | `environment/README.md` §1; inventário automático `environment/collect_env.sh` |
-| PCAD | PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar) | `environment/README.md` §2 e §4.5 |
+| PCAD | **USADO em 08/11: desenho inteiro no tupi5, job alocado pelo usuário (DEC-021).** PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar) | `environment/README.md` §2 e §4.5 |
 | HotSpot3D original (Rodinia 3.1 @ `366b283`) | INCORPORADO INTOCADO, COMPILADO E EXECUTADO NA RTX 3070 | `third_party/rodinia_3.1/`; CTest `third_party_pristine`, `test_rodinia_buffer_swap` |
 | DEC-003 (buffers) | **CONFIRMADO E CORRIGIDO**, com teste de regressão | ver DEC-003 |
 | HotSpot3D FP32/FP64 adaptado | IMPLEMENTADO E TESTADO (aprovação humana pendente) | `src/hotspot3d/`; suíte CTest (9 testes) aprovada nos dois toolchains, sistema (CUDA 12.6, GCC 11) e Nix (CUDA 12.9, GCC 14), com estados finais idênticos bit a bit entre eles |
@@ -38,7 +38,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Fletcher (`fletcher-default` @ `93dd120`) | INCORPORADO INTOCADO + CÓPIA EDITÁVEL; políticas fp64, fp32, fp16s, bf16s e bf16 e modo instrumentado IMPLEMENTADOS E TESTADOS (aprovação humana pendente) | DEC-001, DEC-004, DEC-019; CTest `test_fletcher_fp32_pristine` (26/26), `test_fletcher_physics` (8/8), `test_fletcher_sanitizer` (24/24) |
 | Suíte CTest (11 suítes) | APROVADA em 31/10 nos três ambientes: sistema (CUDA 12.6), Nix (CUDA 12.9) e imagem OCI do flake executada com Apptainer | `tests/`; DEC-018 |
 | Memória e movimentação de dados | IMPLEMENTADO (aprovação humana pendente): memória do host, tráfego mínimo e banda efetiva, redução de memória, cópias periódicas do Fletcher; profiling de DRAM implementado, sem execução (contadores restritos) | DEC-027; 13 suítes CTest em 07/11 |
-| Runner, desenho em R, coleta | IMPLEMENTADOS (runner v3: HotSpot3D e Fletcher, todas as estratégias, acurácia pelo descritor do estado, árvore limpa exigida, identidade do ambiente); testados em campanhas de fumaça em rascunho (descartadas) | `experiments/`; DEC-009, DEC-012, DEC-020, DEC-021, DEC-026 |
+| Runner, desenho em R, coleta | IMPLEMENTADOS E EXECUTADOS em 08/11 (runner v3: HotSpot3D e Fletcher, todas as estratégias, acurácia pelo descritor do estado, árvore limpa exigida, identidade do ambiente); testados em campanhas de fumaça em rascunho (descartadas) | `experiments/`; DEC-009, DEC-012, DEC-020, DEC-021, DEC-026 |
 | Limites de erro e análise de compromisso | IMPLEMENTADOS (aprovação humana pendente); testados com dados de fumaça (descartados) | `experiments/runner/error_limits.py`, `analysis/precision_tradeoff.Rmd`; DEC-024, DEC-025 |
 | Desenho principal (600 execuções por GPU) | APROVADO pelo usuário em 08/11/2026 | `experiments/design/precision_study.R`; DEC-009 |
 | Piloto HotSpot3D (12 execuções) | **EXECUTADO** em 31/10: 12/12 ok, 0 contaminadas, integridade 9/9 | `data/raw/hotspot3d_pilot_pedrorigon_20261031T045459Z/` (descartado, DEC-022); DEC-009 |
@@ -46,7 +46,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Evolução temporal do erro | EXECUTADA: workloads de 100 passos (a cada 1 e 10 passos) e longos (20.000 a cada 500; 2.000 a cada 100) | `data/raw/accuracy_*` (descartado, DEC-022) |
 | Análise R Markdown | **EXECUTADA** para os dois pilotos; figuras no padrão de artigo (PDF com fontes embutidas e PNG, sem título, nomes descritivos) | `analysis/theme_article.R`; saídas descartadas com os dados (DEC-022) |
 | Diagnóstico de interferência e regime de clock | EXECUTADO (3 campanhas); protocolo da DEC-020 validado (razão início/regime 0,993–1,000 com aquecimento) | DEC-012, DEC-020; `data/raw/interference_*` (descartado, DEC-022) |
-| Resultados preliminares em ambiente padronizado | **PENDENTE**: os dados locais de 31/10 eram exploratórios e foram descartados; refazer com código versionado, ambiente Nix e controles aplicados (ou no PCAD) | DEC-022 |
+| Resultados preliminares em ambiente padronizado | **COLETADOS em 08/11 na RTX 4090 (600/600; aguardando validação do usuário; ver DEC-021)**. Antes: os dados locais de 31/10 eram exploratórios e foram descartados; refazer com código versionado, ambiente Nix e controles aplicados (ou no PCAD) | DEC-022 |
 | Ambiente Nix (`flake.nix`, `flake.lock`) e imagem OCI (`nix build .#container`) | IMPLEMENTADOS E TESTADOS localmente (build e 11/11 suítes no shell e na imagem, via Apptainer); não testados no PCAD nem em aarch64 | DEC-018 |
 | Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO, com backend `pcad` (mecanismos do PCAD sem root); `status`, `clocks` e simulação testados; `apply`/`restore` reais não executados (root local; PCAD não acessado) | DEC-021 |
 | Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos); 2ª tentativa em 08/11 sem dados (duas sessões simultâneas; trava de sessão e parada só do gerenciador de vídeo); 3ª sessão em 08/11 completa (piloto, replicação 1: 30/30 linhas) | DEC-021; DIFF-22 a DIFF-25 |
@@ -652,8 +652,37 @@ trava falhou (DIFF-28). **Os erros são os mesmos da RTX 3070 em todas as estrat
 hardware no sm_89 (L2 relativo com os três algarismos relatados). Observação de piloto sobre a dúvida acima: na RTX 4090,
 FP32 e FP16 ficam em 92-93% da banda de pico (76 e 151 G/s) e o FP8, em 79% (258 G/s), o que aponta a DRAM como limite do
 FP16 e o cálculo como limite do FP8 emulado na RTX 3070, e a igualdade de vazão ali como coincidência (hipótese, sem
-contadores). No HotSpot3D 512×512×8, o estado cabe no L2 de 64 MB da RTX 4090 (ver `ws_l2_ratio`), o que não vale para
+contadores). No HotSpot3D 512×512×8, o estado cabe no L2 de 72 MiB da RTX 4090 (`ws_l2_ratio` de 0,08 a 0,67), o que não vale para
 a RTX 3070: a comparação entre GPUs deve considerar isso.
+
+**Atualização 08/11/2026 — desenho inteiro no tupi5 (RTX 4090, job do usuário, commit `4d9d26d`):**
+`data/raw/session_tupi5_20261108T150323Z/`, `precision_study_tupi5_20261108T151205Z/`,
+`interference_tupi5_20261108T151124Z/` e `error_limits_tupi5_20261108T174523Z/`; relatório por
+`analysis/precision_tradeoff.Rmd`, com tabelas e figuras em `results/precision_study_tupi5_20261108T151205Z/`. Dados
+**aguardando validação do usuário** (por isso ainda fora do Git). Verificado: 13/13 testes no contêiner; 600/600 linhas `ok` na
+1ª tentativa, sem contaminação; manifestos conferidos no nó e depois da cópia; árvore e build limpos no mesmo commit; 12/12
+verificações de integridade; estado final único por célula nas 20 replicações; SM constante em 2760 MHz nas 600 execuções,
+sem razão de limitação, e memória constante em 10251 MHz (só a trava gráfica, DIFF-28); CPU em 3,2 GHz sem boost, com
+governor performance e CPUs de medição 13 e 15; nenhum pico no diagnóstico de interferência, razão início/regime de
+0,996-1,004; controles restaurados. Nó mantido alocado a pedido do usuário.
+**Dispersão:** CV mediano de 0,04% no tempo de kernels. Deriva ao longo da campanha de no máximo 0,34% (fora das três células
+abaixo). Três células do HotSpot3D 512×512×8 têm CV maior: `fp8e4m3s` (3,2%), `fp8e5m2s` (3,5%) e `fp16a32` (1,6%). As
+duas de FP8 têm dois modos, em torno de 114 e 122 ms. O tempo da região acompanha o do aquecimento por lançamento do mesmo processo
+(r de 0,92, 0,81 e 0,66), o que indica uma propriedade do processo inteiro, e não um evento durante a medição; a causa **não foi
+determinada** (hipótese: alocação física). Também há picos isolados de `alloc` e `free` (até 54 ms), fora da região de kernels,
+que alargam o IC do tempo total nos workloads curtos: valores sinalizados, não removidos.
+**Estados entre GPUs:** idênticos bit a bit à RTX 3070 (piloto local) em 29 das 30 células, inclusive todo o Fletcher e o
+FP8 E4M3 com conversão em hardware no sm_89 e emulada no sm_86. Exceção: `fp8e5m2s` em 1024×1024×32, com L2 relativo de
+0,166257111506 nas duas GPUs (diferença de 6e-14), sem causa determinada.
+**Resultados na RTX 4090 (n = 20, IC 95% de ±0,01 na maioria e de até ±0,10 nas células com modos; região de kernels):**
+speedup sobre o FP64 de 9,0-10,1× (FP32), 10,4-11,4× (`fp16s`), 10,3-11,3× (`bf16s`) e 11,8-12,0× (`bf16`) no Fletcher;
+2,05× (FP32), 4,04-4,06× (16 bits) e 6,92× (FP8) no HotSpot3D 1024×1024×32; 4,76×, 5,60-6,10× e 6,03-6,06× no 512×512×8.
+Sobre o FP32, `fp16s` acelera 1,13-1,16× e reduz a memória alocada em 13% no Fletcher 344³ (3397 para 2944 MB). Com o critério da
+DEC-024, FP32 e `fp16s` são os únicos que atendem no Fletcher; `bf16` diverge. No HotSpot3D, só o FP64 atende (FP32: erro
+máximo de 0,0044 e 0,083 K, contra 0,001 K; 16 e 8 bits: 37-107 K). Na região de kernels do HotSpot3D 1024×1024×32, FP64, FP32 e
+16 bits ficam em 91-93% da banda de pico e FP8 em 78%, o que aponta a DRAM como limite (hipótese sem contadores; DEC-027).
+**Pendente:** interpretação escrita no Rmd; validação pelo usuário; tráfego de DRAM (contadores liberados no tupi5:
+`RmProfilingAdminOnly: 0`); causa da divergência do `bf16` e dos dois modos; L40S (Etapa 1, imagem aarch64 por construir).
 
 ### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
 **Status:** RESOLVIDO (decisão do usuário, 31/10/2026: "se não são os finais pode limpar").
