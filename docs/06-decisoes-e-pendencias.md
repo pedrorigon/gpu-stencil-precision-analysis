@@ -49,7 +49,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Resultados preliminares em ambiente padronizado | **PENDENTE**: os dados locais de 31/10 eram exploratórios e foram descartados; refazer com código versionado, ambiente Nix e controles aplicados (ou no PCAD) | DEC-022 |
 | Ambiente Nix (`flake.nix`, `flake.lock`) e imagem OCI (`nix build .#container`) | IMPLEMENTADOS E TESTADOS localmente (build e 11/11 suítes no shell e na imagem, via Apptainer); não testados no PCAD nem em aarch64 | DEC-018 |
 | Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO, com backend `pcad` (mecanismos do PCAD sem root); `status`, `clocks` e simulação testados; `apply`/`restore` reais não executados (root local; PCAD não acessado) | DEC-021 |
-| Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos, piloto a refazer) | DEC-021; DIFF-22, DIFF-23 |
+| Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos); 2ª tentativa em 08/11 sem dados (duas sessões simultâneas; trava de sessão e parada só do gerenciador de vídeo); piloto a refazer | DEC-021; DIFF-22 a DIFF-24 |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
 | ID | Item apresentado | Status |
@@ -603,6 +603,21 @@ interferência (12 execuções, vídeo parado, trava de 1800 MHz): nenhum passo 
 150-295 por segundo com o vídeo ligado, DEC-012), excesso de 0,26-0,53% do tempo de kernels (contra 9-20%), clock
 SM constante em 1800 MHz e razão início/regime 1,000-1,007 mesmo sem aquecimento (contra 1,13, DEC-020).
 
+**Atualização 08/11/2026 — 2ª tentativa, sem dados (duas sessões simultâneas; DIFF-24):** pelo journal do sistema,
+o comando foi iniciado no tty3 às 02:53:24 UTC e, 26 s depois, de novo no tty1: ao parar o gdm, a 1ª sessão deixou o
+tty1 com uma tela de login. As duas compilaram e rodaram a suíte ao mesmo tempo, no mesmo build; na 1ª,
+`test_hotspot3d_cpu_bitwise` falhou (concorrência) e ela restaurou o estado; ao religar o gdm
+(`Conflicts=getty@tty1.service`), encerrou o login do tty1, e a 2ª sessão, com SIGHUP, restaurou as cópias que tinha
+salvado — os valores já alterados pela 1ª. Resíduo: `/proc/irq/default_smp_affinity` em 033 e 11 interrupções
+legadas (1, 3-6, 10-15) nas CPUs 0-1,4-5 (originais fff e 0-11, pela cópia da 1ª sessão); o restante conferido como
+restaurado. Nenhuma campanha rodou; registros (só logs e cópias de estado) em
+`data/raw/session_pedrorigon_20261108T025324Z/` e `..._025350Z/`. O journal mostrou também que
+`systemctl isolate multi-user.target` inicia os serviços inativos desse alvo: um runner de CI (GitHub Actions)
+habilitado na máquina (falhou só porque o registro tinha expirado), o anacron e o thermald. Corrigido: uma sessão
+por vez (trava em `/run/lock`); recusa começar com estado não restaurado de sessão anterior ou no console que o
+gerenciador de vídeo ocupa ao voltar; só o gerenciador de vídeo é parado (`systemctl stop display-manager.service`)
+e religado por último, depois do registro; volta ao console da sessão (`chvt`); registro imune à queda do console.
+
 ### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
 **Status:** RESOLVIDO (decisão do usuário, 31/10/2026: "se não são os finais pode limpar").
 **Dados descartados:** as 9 campanhas de `data/raw/` (pilotos v1 e v2, 4 evoluções do erro, 3 diagnósticos de
@@ -768,6 +783,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-21 | 07/11 | sonda de clock sugeriu trava impossível (clock "sustentado" de 300 e 255 MHz) | a NVML repetiu a leitura da GPU ociosa por toda uma região de 0,46 s (atraso já visto na DIFF-10) | limites da região gravados em `result.json` (`nvml.region_start_s/end_s`); a sonda usa só as amostras após o primeiro segundo e regiões ≥ 2 s; execuções curtas com limitação de potência ainda limitam a trava | sonda com os workloads reais: 1845 MHz sugeridos |
 | DIFF-22 | 08/11 | Fletcher FP64 em 344³: "out of memory" no aquecimento (a referência, sem aquecimento, rodou) | o aquecimento alocava mais dois campos de onda (+1,8 GB em FP64) além dos 6,6 GB da execução, acima dos 8 GB da RTX 3070 | aquecimento sobre os próprios campos, zerados de novo ao fim (sem alocação extra; estado final idêntico bit a bit) | `test_fletcher_modes`; 344³ FP64 com aquecimento: pico NVML 7,46 GB |
 | DIFF-23 | 08/11 | HotSpot3D E5M2 em 1024×1024×32 a 1755-1770 MHz com trava de 1800 MHz | limite de potência (220 W): o FP8 emulado com operações inteiras no sm_86 consome mais que FP64 e FP32, as únicas cargas da sonda | sonda com todas as estratégias dos maiores workloads e regiões longas (HotSpot3D com 4x os passos) | runner sinalizou a execução (`sm_clock_as_expected = False`) |
+| DIFF-24 | 08/11 | 2ª sessão isolada sem dados: suíte falhou (`test_hotspot3d_cpu_bitwise`) e o fim deixou a afinidade padrão das interrupções em 033 | duas sessões simultâneas (tty3 e tty1) no mesmo build; a 2ª salvou como original o estado alterado pela 1ª; o gdm, ao voltar, encerrou o login do tty1 (`Conflicts=getty@tty1`) | trava de sessão; recusa estado não restaurado e o console do gerenciador de vídeo; `systemctl stop display-manager.service` em vez de `isolate` (que iniciava runner de CI e anacron); `chvt` de volta; vídeo religado por último; registro imune a SIGHUP | trava, console e sinais do registro testados à parte; `--dry-run` |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

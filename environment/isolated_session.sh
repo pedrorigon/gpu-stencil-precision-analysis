@@ -23,9 +23,14 @@
 #          estratégias dos maiores workloads) e verificada com a trava aplicada; se não se sustentar, tenta os
 #          clocks seguintes
 #          (--no-clock-lock: sem trava)
-#   Vídeo  --stop-display: para o ambiente gráfico (systemctl isolate multi-user.target) e o restaura no fim, e a
-#          GPU deixa de atender os monitores (interferência medida: 9-20% do tempo de kernels, DEC-012). Encerra a
-#          sessão gráfica: rodar de um console de texto (Ctrl+Alt+F3), nunca de um terminal gráfico.
+#   Vídeo  --stop-display: para só o gerenciador de vídeo (systemctl stop display-manager.service) e o reinicia
+#          por último, e a GPU deixa de atender os monitores (interferência medida: 9-20% do tempo de kernels,
+#          DEC-012). Não usa `systemctl isolate multi-user.target`, que também inicia os serviços inativos do
+#          multi-user.target (runner de CI, anacron; DIFF-24). Encerra a sessão gráfica: rodar de um console de
+#          texto (Ctrl+Alt+F3), nunca de um terminal gráfico nem do console que o gerenciador de vídeo ocupa ao
+#          voltar (o tty1, no gdm: o systemd encerraria esse login, e a sessão junto)
+#
+# Uma sessão por vez (trava em /run/lock). Recusa começar se uma sessão anterior deixou estado sem restaurar.
 #
 # Ordem: isolamento da CPU; build e suíte de testes (antes do modo exclusivo, que o compute-sanitizer pode não
 # suportar); modo exclusivo; sonda e trava de clock; e, por experiments/runner/slurm/campaign.sbatch (o mesmo
@@ -63,7 +68,7 @@ while [[ $# -gt 0 ]]; do
     --no-cpu-shield) shield=0; shift ;;
     --no-clock-lock) clock_lock=0; shift ;;
     --dry-run) dry=1; shift ;;
-    -h|--help) sed -n '2,47p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $1" >&2; exit 2 ;;
   esac
 done
@@ -73,6 +78,7 @@ done
 die() { echo "ERRO: $*" >&2; exit 1; }
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 yes_no() { if (( $1 )); then echo "$2"; else echo "$3"; fi; }
+console_hint() { if [[ "$1" == tty[0-9]* ]]; then echo "$1 (Ctrl+Alt+F${1#tty})"; else echo "${1:-?}"; fi; }
 user="${SUDO_USER:-$(id -un)}"
 is_root=0; [[ "$(id -u)" == 0 ]] && is_root=1
 if (( ! dry )); then
@@ -83,12 +89,12 @@ cd "$repo" || die "repositório inacessível: $repo"
 [[ -f "$design" && -f "$platform" ]] || die "desenho ou plataforma inexistente: $design, $platform"
 
 user_run() {  # comando (argumentos) como o usuário, no diretório do repositório
-  if (( is_root )); then runuser -u "$user" -- "$@"; else "$@"; fi
+  if (( is_root )); then runuser -u "$user" -- "$@" 9>&-; else "$@"; fi  # (9: trava da sessão, só do root)
 }
 in_scope() {  # comando longo como o usuário, em shell de login (PATH do Nix), num escopo com todas as CPUs
   if (( dry )); then echo "  [dry-run] (escopo do systemd, todas as CPUs, como $user) $1"; return 0; fi
   systemd-run --quiet --scope --slice=stencil.slice -p AllowedCPUs="$(cat /sys/devices/system/cpu/online)" \
-    runuser -u "$user" -- bash -lc "cd $(printf %q "$repo") && $1"
+    runuser -u "$user" -- bash -lc "cd $(printf %q "$repo") && $1" 9>&-
 }
 act() {  # ação com root, registrada; com --dry-run, só mostrada
   if (( dry )); then echo "  [dry-run] $*"; return 0; fi
@@ -101,6 +107,27 @@ put() {
 hpc() { act environment/hpc_controls.sh "$@" --backend sysfs; }
 
 # ---------------- verificações (nada é alterado antes delas) ----------------
+# Sessão de login (logind) de onde o comando veio, pelo cgroup do processo (session-N.scope): o sudo do Ubuntu não
+# cria sessão nova, mas roda o comando num pseudoterminal próprio (use_pty), por isso `tty` não serve.
+sid="$(sed -n 's#.*/session-\([0-9][0-9]*\)\.scope$#\1#p' /proc/self/cgroup | head -n 1)"
+stype="" login_tty=""
+if [[ -n "$sid" ]]; then
+  stype="$(loginctl show-session "$sid" -p Type --value 2>/dev/null)"
+  login_tty="$(loginctl show-session "$sid" -p TTY --value 2>/dev/null)"
+fi
+if (( is_root )); then
+  # Uma sessão por vez: duas sessões simultâneas salvam como "estado original" o que a outra já alterou e
+  # disputam o mesmo build (aconteceu em 08/11/2026, DIFF-24). A trava acaba com o processo.
+  lockfile=/run/lock/stencil-isolated-session.lock
+  exec 9<>"$lockfile" || die "não foi possível abrir a trava $lockfile"
+  flock -n 9 || die "outra sessão isolada já está em andamento: $(cat "$lockfile" 2>/dev/null).
+Não rode de novo: volte ao console dela e acompanhe por lá; ela restaura tudo ao terminar."
+  echo "pid $$, início $(date -u +%H:%M:%S) UTC, console $(console_hint "$login_tty")" >"$lockfile"
+  # Estado de uma sessão anterior que não foi restaurado (*.state sem .restored): restaurar antes, à mão.
+  leftover="$(compgen -G '/var/tmp/stencil-session-*/*.state' || true)"
+  [[ -z "$leftover" ]] || die "sessão anterior não restaurada: $leftover
+restaure com sudo environment/hpc_controls.sh restore --state <arquivo> (ou reinicie a máquina) e remova a pasta"
+fi
 ! command -v gpu_control >/dev/null 2>&1 || die "gpu_control encontrado: isto é um nó do PCAD, onde os controles são
 os da seção 6 da página do cluster (sem root). Use experiments/runner/slurm/campaign.sbatch com
 experiments/platforms/pcad-*.json (environment/README.md §4.4 e §4.5)."
@@ -112,13 +139,16 @@ apps="$(nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2
 if (( is_root )); then runuser -u "$user" -- bash -lc 'command -v nix' >/dev/null; else bash -lc 'command -v nix' >/dev/null; fi \
   || die "nix não encontrado no shell de login de $user"
 if (( stop_display && ! dry )); then
-  # A sessão de login (logind) de onde o comando veio, pelo cgroup do processo (session-N.scope): o sudo do
-  # Ubuntu não cria sessão nova, mas roda o comando num pseudoterminal próprio (use_pty), por isso `tty` não serve.
-  sid="$(sed -n 's#.*/session-\([0-9][0-9]*\)\.scope$#\1#p' /proc/self/cgroup | head -n 1)"
-  stype="$( [[ -n "$sid" ]] && loginctl show-session "$sid" -p Type --value 2>/dev/null)"
   [[ "$stype" == tty ]] || die "--stop-display encerra a sessão gráfica: rode de um console de texto
 (Ctrl+Alt+F3, login, cd no repositório, sudo $0 ...); sessão atual: ${sid:-nenhuma}, tipo ${stype:-gráfica ou desconhecido}"
-  log "sessão de login $sid, tipo $stype ($(loginctl show-session "$sid" -p TTY --value)): o ambiente gráfico pode ser parado"
+  # Ao voltar, o gerenciador de vídeo toma o console que declara em Conflicts= (getty@tty1, no gdm) e o systemd
+  # encerra o login que estiver nele: foi o que derrubou a 2ª sessão de 08/11/2026 (DIFF-24).
+  if systemctl show -p Conflicts --value display-manager.service 2>/dev/null | tr ' ' '\n' \
+       | grep -qxE "(getty|autovt)@${login_tty}\.service"; then
+    die "o console $login_tty é o que o gerenciador de vídeo ocupa ao voltar: no fim, o systemd encerraria este login e
+a sessão junto. Rode de outro console (Ctrl+Alt+F3)"
+  fi
+  log "sessão de login $sid, tipo $stype, console $(console_hint "$login_tty"): o ambiente gráfico pode ser parado"
 fi
 gpu="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("device", 0))' "$platform")"
 
@@ -131,7 +161,8 @@ before_dirs="$(ls -1 data/raw 2>/dev/null)"
 if (( ! dry )); then
   user_run mkdir -p "$session" && user_run touch "$session/session.log" || die "não foi possível criar $session"
   mkdir -p "$state" && chmod 700 "$state"
-  exec > >(tee -a "$repo/$session/session.log") 2>&1
+  # O tee ignora HUP, INT e TERM: o registro segue até o fim da restauração mesmo se o console cair (DIFF-24).
+  exec > >(trap '' HUP INT TERM; exec tee -a "$repo/$session/session.log") 2>&1
   environment/hpc_controls.sh status --gpu "$gpu" >"$state/controls_before.txt"
 fi
 
@@ -153,7 +184,6 @@ restore() {
   fi
   for s in "${shielded[@]}"; do systemctl set-property --runtime "$s" AllowedCPUs= && log "  $s: todas as CPUs"; done
   (( irqbalance_was )) && systemctl start irqbalance && log "  irqbalance reiniciado"
-  (( display_stopped )) && systemctl isolate graphical.target && log "  ambiente gráfico restaurado"
   environment/hpc_controls.sh status --gpu "$gpu" >"$state/controls_after.txt"
   cp "$state"/controls_*.txt "$state"/*.state* "$state"/irq_affinity.txt "$repo/$session/" 2>/dev/null
   chown -R "$user": "$repo/$session"
@@ -164,9 +194,14 @@ restore() {
   else
     rm -rf "$state"
   fi
+  # Por último, com o registro completo: ao voltar, o gerenciador de vídeo encerra o login do console que ocupa.
+  if (( display_stopped )); then
+    systemctl start display-manager.service && log "ambiente gráfico restaurado"
+  fi
 }
 trap restore EXIT
 trap 'log "interrompido"; exit 130' INT TERM
+trap 'log "interrompido: o console desta sessão foi encerrado (SIGHUP)"; exit 129' HUP
 
 # ---------------- isolamento da CPU e do sistema ----------------
 if (( shield && ! dry )); then  # afinidades originais, antes de qualquer mudança (o SMT desligado as altera)
@@ -174,13 +209,22 @@ if (( shield && ! dry )); then  # afinidades originais, antes de qualquer mudan�
   echo "/proc/irq/default_smp_affinity $(cat /proc/irq/default_smp_affinity)" >>"$irq_backup"
 fi
 if (( stop_display )); then
-  log "ambiente gráfico: parando"
-  act systemctl isolate multi-user.target && display_stopped=1
-  for _ in $(seq 30); do
-    (( dry )) && break
-    [[ "$(nvidia-smi -q 2>/dev/null | grep -c -E 'Type +: +G')" == 0 ]] && break
-    sleep 1
-  done
+  if systemctl is-active --quiet display-manager.service; then
+    log "ambiente gráfico: parando $(systemctl show -p Id --value display-manager.service) (só ele; nenhum outro serviço)"
+    log "  se a tela trocar de console, volte ao $(console_hint "$login_tty") e NÃO rode o comando de novo"
+    display_stopped=1  # religado no fim mesmo se a parada falhar no meio (start não muda um serviço ativo)
+    act systemctl stop display-manager.service
+    for _ in $(seq 30); do
+      (( dry )) && break
+      [[ "$(nvidia-smi -q 2>/dev/null | grep -c -E 'Type +: +G')" == 0 ]] && break
+      sleep 1
+    done
+    # Ao parar, o gerenciador de vídeo pode ativar outro console (em 08/11/2026, o usuário viu uma tela de login no
+    # tty1 e rodou ali uma 2ª sessão, DIFF-24): volta ao console desta sessão.
+    if [[ "$login_tty" == tty[0-9]* ]]; then act chvt "${login_tty#tty}"; fi
+  else
+    log "ambiente gráfico: o gerenciador de vídeo já está parado (nada a restaurar)"
+  fi
 fi
 if systemctl is-active --quiet irqbalance; then
   log "irqbalance: parando (as interrupções ficam onde forem colocadas)"

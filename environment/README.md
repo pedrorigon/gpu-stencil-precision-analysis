@@ -122,7 +122,8 @@ como o usuário e restaura ao final, também em erro: CPU na frequência base se
 desligados; CPUs de medição reservadas (os demais processos e as interrupções vão para as outras CPUs, com o
 irqbalance parado); GPU em persistence mode e modo exclusivo, com trava de clock escolhida pela sonda
 (`clock_probe.py`) e verificada sob carga; e, com `--stop-display`, o ambiente gráfico parado durante a sessão (a
-maior fonte de interferência medida, DEC-012). Como `--stop-display` encerra a sessão gráfica, a forma mais isolada
+maior fonte de interferência medida, DEC-012; só o gerenciador de vídeo, `systemctl stop display-manager.service`,
+religado no fim). Como `--stop-display` encerra a sessão gráfica, a forma mais isolada
 é rodar de um console de texto:
 ```bash
 # Ctrl+Alt+F3, login com o seu usuário, e então:
@@ -132,7 +133,10 @@ cd <repositório> && sudo environment/isolated_session.sh --stop-display --full 
 environment/isolated_session.sh --dry-run          # plano e verificações, sem root e sem alterar nada
 ```
 Sem `--stop-display`, roda de qualquer terminal (o vídeo continua competindo pela GPU). Exige árvore limpa e a GPU
-sem outros processos de computação. Registro em `data/raw/session_<host>_<UTC>Z/`.
+sem outros processos de computação. Registro em `data/raw/session_<host>_<UTC>Z/`. Uma sessão por vez: uma segunda
+é recusada (trava em `/run/lock`), assim como o começo com estado não restaurado de uma sessão anterior. Ao parar o
+vídeo, a tela pode trocar de console: a sessão volta sozinha ao seu (`chvt`); **não rode o comando de novo**. Não
+use o tty1: o gdm o ocupa ao voltar e o systemd encerraria esse login (DIFF-24).
 
 Controles avulsos, se preferir aplicar e restaurar à mão:
 ```bash
