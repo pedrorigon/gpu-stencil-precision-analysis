@@ -8,18 +8,22 @@
 2. Memória por política: alocada no dispositivo (10 coeficientes, 2 campos p e q, buffer de saída), memória de host
    fixada (n × 4 B), modelo no host (float e, se o tipo do modelo não for float, também convertido), pico residente
    do processo e tráfego mínimo por ponto atualizado (6 × campo + 10 × modelo bytes).
+3. Amostras do campo (--state-every; DEC-029): só em validate, sem alterar o estado final, nos passos pedidos, com o
+   tamanho do descritor, e com os planos e o volume da última amostra iguais aos pontos do estado final.
 """
 import json
 import math
 import os
 import struct
 import sys
+from array import array
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from testlib import Test, same_bytes  # noqa: E402
 
 t = Test("test_fletcher_modes")
-BYTES = {"fp64": 8, "fp32": 4, "fp16": 2, "bf16": 2, "fp8-e4m3": 1, "fp8-e5m2": 1}
+BYTES = {"fp64": 8, "fp32": 4, "fp16": 2, "bf16": 2, "fp8-e4m3": 1, "fp8-e5m2": 1, "fp7-e3m3": 1, "fp6-e2m3": 1, "fp6-e3m2": 1, "fp5-e2m2": 1,
+         "fp5-e3m1": 1, "fp4-e2m1": 1, "q32": 4, "q16": 2, "q12": 2, "q8": 1, "q6": 1, "q5": 1, "q4": 1, "dw32": 8}
 
 
 def f32(x):
@@ -77,7 +81,10 @@ for build, field, model in (("fletcher_fp64", "fp64", "fp64"), ("fletcher", "fp3
                             ("fletcher_bf16", "bf16", "bf16"), ("fletcher_fp8e4m3s", "fp8-e4m3", "fp32"),
                             ("fletcher_fp8e5m2s", "fp8-e5m2", "fp32"), ("fletcher_fp32mbf16", "fp32", "bf16"),
                             ("fletcher_fp16smbf16", "fp16", "bf16"), ("fletcher_bf16smbf16", "bf16", "bf16"),
-                            ("fletcher_fp16ssr", "fp16", "fp32"), ("fletcher_bf16ssr", "bf16", "fp32")):
+                            ("fletcher_fp16ssr", "fp16", "fp32"), ("fletcher_bf16ssr", "bf16", "fp32"),
+                            ("fletcher_fp8e4m3z", "fp8-e4m3", "fp32"), ("fletcher_fp5e2m2zsr", "fp5-e2m2", "fp32"),
+                            ("fletcher_q32", "q32", "fp32"), ("fletcher_q16sr", "q16", "fp32"), ("fletcher_q4sr", "q4", "fp32"),
+                            ("fletcher_dw32", "dw32", "fp32")):
     r = run(build, f"mem-{build}")
     m, cfg = r["memory"], r["config"]
     n, fb, mb = cfg["cells"], BYTES[field], BYTES[model]
@@ -89,4 +96,41 @@ for build, field, model in (("fletcher_fp64", "fp64", "fp64"), ("fletcher", "fp3
             and m["host_rss_peak_bytes"] > m["host_model_bytes"],
             f"{cfg['precision']}: {m['app_device_bytes'] / n:.0f} B por ponto no dispositivo, tráfego mínimo de "
             f"{6 * fb + 10 * mb} B por ponto atualizado, pico residente {m['host_rss_peak_bytes'] >> 20} MiB")
+
+# 3. Amostras do campo
+t.run([os.path.join(t.build, "fletcher", "fletcher_CUDA"), "TTI", 32, 32, 32, 4, 12.5, 12.5, 12.5, 0.001, 0.05, 32, 8,
+       "--output-dir", os.path.join(t.out, "state-benchmark"), "--nvml-interval-ms", 0, "--state-every", 10], expect=2)
+t.check(True, "--state-every recusado fora de --mode validate")
+for build, dtype, code in (("fletcher", "f32", "f"), ("fletcher_fp64", "f64", "d"), ("fletcher_dw32", "f64", "d"),
+                           ("fletcher_q16", "f32", "f")):
+    plain = run(build, f"state-plain-{build}", "--mode", "validate")
+    sampled = run(build, f"state-{build}", "--mode", "validate", "--state-every", 10, "--state-stride", 3)
+    final = os.path.join(sampled["_dir"], "final_state.bin")
+    t.check(same_bytes(os.path.join(plain["_dir"], "final_state.bin"), final), f"{build}: amostras não alteram o estado final")
+    with open(os.path.join(sampled["_dir"], "states", "manifest.json")) as f:
+        m = json.load(f)
+    nx, ny, nz, st = m["nx"], m["ny"], m["nz"], m["stride"]
+    t.check(m["dtype"] == dtype and m["steps"] == list(range(10, 51, 10)) and sampled["config"]["timing_comparable"] is False,
+            f"{build}: descritor com dtype {m['dtype']} e amostras nos passos {m['steps']}, tempos não comparáveis")
+    full = array(code)
+    with open(final, "rb") as f:
+        full.frombytes(f.read())
+    sample = array(code)
+    with open(os.path.join(sampled["_dir"], "states", "step_00000050.bin"), "rb") as f:
+        sample.frombytes(f.read())
+    mx, my, mz = m["mx"], m["my"], m["mz"]
+    t.check(len(sample) == nx * ny + nx * nz + ny * nz + mx * my * mz, f"{build}: tamanho da amostra confere com o descritor")
+    cfg = sampled["config"]
+    first = (cfg["sx"] - nx) // 2
+    px, py, pz = first + m["source_x"], first + m["source_y"], first + m["source_z"]
+    idx = lambda x, y, z: (z * cfg["sy"] + y) * cfg["sx"] + x  # noqa: E731
+    ok = all(sample[y * nx + x] == full[idx(first + x, first + y, pz)] for y in range(ny) for x in range(nx))
+    off = nx * ny
+    ok = ok and all(sample[off + z * nx + x] == full[idx(first + x, py, first + z)] for z in range(nz) for x in range(nx))
+    off += nx * nz
+    ok = ok and all(sample[off + z * ny + y] == full[idx(px, first + y, first + z)] for z in range(nz) for y in range(ny))
+    off += ny * nz
+    ok = ok and all(sample[off + (k * my + j) * mx + i] == full[idx(first + i * st, first + j * st, first + k * st)]
+                    for k in range(mz) for j in range(my) for i in range(mx))
+    t.check(ok, f"{build}: planos e volume da última amostra iguais aos pontos do estado final")
 t.finish()

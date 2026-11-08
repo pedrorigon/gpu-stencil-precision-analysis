@@ -29,6 +29,7 @@ class CudaDriver : public Driver {
         double endRegion() override;
         double saveFinalState(const std::string& path) override;
         double readPoint(long long index) override;
+        void saveFieldSample(const std::string& path, const FieldSampleSpec& spec) override;
         DriverTimes times() const override { return times_; }
         DriverInfo info() const override;
 

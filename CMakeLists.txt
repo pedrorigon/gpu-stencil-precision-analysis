@@ -85,10 +85,16 @@ target_include_directories(rodinia_hotspot3d_harness PRIVATE ${RODINIA_HS3D})
 # Todas recebem as arquiteturas do projeto e o host sem contração FMA (o modelo de model_setup.hpp e Source()
 # são calculados no host em float). Uma política de precisão por binário (FLETCHER_PRECISION, precision.hpp).
 include(ExternalProject)
-function(add_fletcher name source_dir)  # ARGN: definições extras de compilação
+function(add_fletcher name source_dir)  # ARGN: definições extras de compilação; NO_FMAD: -fmad=false no dispositivo
   set(defs "")
+  set(cuda_extra "")
   foreach(d ${ARGN})
-    string(APPEND defs " -D${d}")
+    if(d STREQUAL "NO_FMAD")
+      string(APPEND cuda_extra " -fmad=false")
+      string(APPEND defs " -DSTENCIL_FMAD=0")
+    else()
+      string(APPEND defs " -D${d}")
+    endif()
   endforeach()
   ExternalProject_Add(${name}
     SOURCE_DIR ${source_dir}
@@ -100,7 +106,7 @@ function(add_fletcher name source_dir)  # ARGN: definições extras de compilaç
       -DCMAKE_CUDA_COMPILER:FILEPATH=${CMAKE_CUDA_COMPILER}
       -DCMAKE_CUDA_ARCHITECTURES:STRING=${CMAKE_CUDA_ARCHITECTURES}
       -DCMAKE_CXX_FLAGS:STRING=-ffp-contract=off${defs}
-      -DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=-ffp-contract=off${defs}
+      -DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=-ffp-contract=off${defs}${cuda_extra}
       -DSTENCIL_GENERATED_DIR:PATH=${GENERATED_DIR}
     DEPENDS git_info
     INSTALL_COMMAND ""
@@ -112,10 +118,15 @@ add_fletcher(fletcher_fp16s ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=
 add_fletcher(fletcher_bf16s ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Bf16s)
 add_fletcher(fletcher_bf16 ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Bf16)
 # Estendidas (DEC-028).
-foreach(policy Fp8e4m3s Fp8e5m2s Fp32mbf16 Fp16smbf16 Bf16smbf16 Fp16ssr Bf16ssr)
+foreach(policy Fp8e4m3s Fp8e5m2s Fp32mbf16 Fp16smbf16 Bf16smbf16 Fp16ssr Bf16ssr
+        Fp8e4m3z Fp8e4m3zsr Fp8e5m2z Fp8e5m2zsr Fp7e3m3z Fp7e3m3zsr Fp6e2m3z Fp6e2m3zsr Fp6e3m2z Fp6e3m2zsr
+        Fp5e2m2z Fp5e2m2zsr Fp5e3m1z Fp5e3m1zsr Fp4e2m1z Fp4e2m1zsr
+        Q32 Q16 Q16sr Q12sr Q8 Q8sr Q6sr Q5sr Q4sr)
   string(TOLOWER ${policy} policy_id)
   add_fletcher(fletcher_${policy_id} ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=${policy})
 endforeach()
+# Aritmética de pares só é válida sem contração de FMA (lowbit_field.hpp; DEC-028).
+add_fletcher(fletcher_dw32 ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Dw32 NO_FMAD)
 add_fletcher(fletcher_pristine ${CMAKE_SOURCE_DIR}/third_party/fletcher-mixed-precision/fletcher-default)
 
 # ---- Testes ----
@@ -126,6 +137,7 @@ foreach(t
     tests/correctness/test_hotspot3d_analytic.py
     tests/correctness/test_hotspot3d_modes.py
     tests/correctness/test_hotspot3d_extended.py
+    tests/correctness/test_fletcher_extended.py
     tests/correctness/test_hotspot3d_sanitizer.py
     tests/numerical/test_stencil_compare.py
     tests/numerical/test_kernel_profile_parse.py

@@ -1,0 +1,173 @@
+{
+  "generator": "experiments/design/precision_cubic.R",
+  "generator_sha256": "4331b76d1cf1893619b11b946a276bb11b6db9032a93d0a13456bb0c4b952461",
+  "output": "precision_cubic_fletcher_ext_24564mib.csv",
+  "output_sha256": "520fca893e8e111986fd098cbadbd85e2449f8b1c8234a510f32e5fea18e0eed",
+  "status": "pedido do usu<c3><a1>rio em 08/11/2026 (docs/06, DEC-028)",
+  "strategy_set": "fletcher-extended",
+  "seed": 20261108,
+  "rng_kind": [
+    "Mersenne-Twister",
+    "Inversion",
+    "Rejection"
+  ],
+  "r_version": "R version 4.5.3 (2026-03-11)",
+  "memory_mib": 24564,
+  "replicates": 2,
+  "strategies": {
+    "hotspot3d": [],
+    "fletcher": ["fp64", "fp32", "fp16s", "fp8e4m3z", "fp8e4m3zsr", "fp8e5m2z", "fp8e5m2zsr", "fp7e3m3z", "fp7e3m3zsr", "fp6e2m3z", "fp6e2m3zsr", "fp6e3m2z", "fp6e3m2zsr", "fp5e2m2z", "fp5e2m2zsr", "fp5e3m1z", "fp5e3m1zsr", "fp4e2m1z", "fp4e2m1zsr", "q32", "q16", "q16sr", "q12sr", "q8", "q8sr", "q6sr", "q5sr", "q4sr", "dw32"]
+  },
+  "largest_grid": [
+    {
+      "application": "fletcher",
+      "precision": "dw32",
+      "n": 632
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp16s",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp32",
+      "n": 696
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp4e2m1z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp4e2m1zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp5e2m2z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp5e2m2zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp5e3m1z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp5e3m1zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp64",
+      "n": 536
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp6e2m3z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp6e2m3zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp6e3m2z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp6e3m2zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp7e3m3z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp7e3m3zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp8e4m3z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp8e4m3zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp8e5m2z",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "fp8e5m2zsr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "q12sr",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "q16",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "q16sr",
+      "n": 728
+    },
+    {
+      "application": "fletcher",
+      "precision": "q32",
+      "n": 696
+    },
+    {
+      "application": "fletcher",
+      "precision": "q4sr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "q5sr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "q6sr",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "q8",
+      "n": 760
+    },
+    {
+      "application": "fletcher",
+      "precision": "q8sr",
+      "n": 760
+    }
+  ],
+  "n_runs": 1325,
+  "n_accuracy_runs": 464,
+  "blocking": "replica<c3><a7><c3><a3>o: blocos completos em sequ<c3><aa>ncia; GPU: uma campanha por plataforma",
+  "randomization": "completa dentro de cada replica<c3><a7><c3><a3>o (slice_sample por bloco)",
+  "created_utc": "2026-11-08 18:56:56 UTC"
+}

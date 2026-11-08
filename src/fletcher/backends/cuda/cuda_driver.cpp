@@ -62,6 +62,18 @@ const M* asModel(const std::vector<float>& host, std::vector<M>& converted)
     return converted.data();
 }
 
+// Tipo do valor gravado no estado final.
+template<class T> struct StateFileT { using type = T; };
+template<class C> struct StateFileT<fletcher_field::ScaledField<C>> { using type = float; };
+template<> struct StateFileT<fletcher_field::DW32> { using type = double; };
+template<class T> using StateFile = typename StateFileT<T>::type;
+template<class To, class From>
+To stateValue(const From& v)
+{
+    if constexpr (std::is_same<To, From>::value) return v;
+    else return static_cast<To>(v);
+}
+
 using Clock = std::chrono::steady_clock;
 double since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
@@ -295,15 +307,46 @@ double CudaDriver::saveFinalState(const std::string& path)
     CUDA_CALL(cudaEventDestroy(e0));
     CUDA_CALL(cudaEventDestroy(e1));
     if (!path.empty()) {
-        std::vector<Field> p(n);
-        for (size_t i = 0; i < n; ++i) p[i] = host[i].x;
+        // Tipos da lowbit_field.hpp: gravados decodificados (FP32; FP64 no par de FP32), comparáveis com a referência.
+        std::vector<StateFile<Field>> p(n);
+        for (size_t i = 0; i < n; ++i) p[i] = stateValue<StateFile<Field>>(host[i].x);
         FILE* f = std::fopen(path.c_str(), "wb");
-        if (!f || std::fwrite(p.data(), sizeof(Field), n, f) != n || std::fclose(f) != 0) {
+        if (!f || std::fwrite(p.data(), sizeof(StateFile<Field>), n, f) != n || std::fclose(f) != 0) {
             std::fprintf(stderr, "falha ao gravar %s\n", path.c_str());
             std::exit(4);
         }
     }
     return s;
+}
+
+// [ADAPTAÇÃO, DEC-029] Planos xy, xz e yz pelo ponto pedido e volume interior a cada `stride` pontos, nesta ordem e no
+// tipo do estado final. Só copia e lê: o estado da simulação não muda (conferido em test_fletcher_modes).
+void CudaDriver::saveFieldSample(const std::string& path, const FieldSampleSpec& s)
+{
+    const size_t n = (size_t)sx * sy * sz;
+    std::vector<Field2<Field>> host(n);
+    CUDA_CALL(cudaMemcpy(host.data(), dev_wc, n * sizeof(Field2<Field>), cudaMemcpyDeviceToHost));
+    using V = StateFile<Field>;
+    const auto at = [&](const int x, const int y, const int z) {
+        return stateValue<V>(host[((size_t)z * sy + y) * sx + x].x);
+    };
+    const size_t mx = (s.nx + s.stride - 1) / s.stride, my = (s.ny + s.stride - 1) / s.stride, mz = (s.nz + s.stride - 1) / s.stride;
+    std::vector<V> out;
+    out.reserve((size_t)s.nx * s.ny + (size_t)s.nx * s.nz + (size_t)s.ny * s.nz + mx * my * mz);
+    for (int y = 0; y < s.ny; ++y)
+        for (int x = 0; x < s.nx; ++x) out.push_back(at(s.first + x, s.first + y, s.pz));
+    for (int z = 0; z < s.nz; ++z)
+        for (int x = 0; x < s.nx; ++x) out.push_back(at(s.first + x, s.py, s.first + z));
+    for (int z = 0; z < s.nz; ++z)
+        for (int y = 0; y < s.ny; ++y) out.push_back(at(s.px, s.first + y, s.first + z));
+    for (int z = 0; z < s.nz; z += s.stride)
+        for (int y = 0; y < s.ny; y += s.stride)
+            for (int x = 0; x < s.nx; x += s.stride) out.push_back(at(s.first + x, s.first + y, s.first + z));
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f || std::fwrite(out.data(), sizeof(V), out.size(), f) != out.size() || std::fclose(f) != 0) {
+        std::fprintf(stderr, "falha ao gravar %s\n", path.c_str());
+        std::exit(4);
+    }
 }
 
 double CudaDriver::readPoint(long long index)
@@ -329,7 +372,8 @@ DriverInfo CudaDriver::info() const
     d.tile = Precision::names[1];
     d.compute = Precision::names[2];
     d.model = Precision::names[3];
-    d.field_dtype = dtypeOf<Field>();
+    d.field_dtype = dtypeOf<StateFile<Field>>();
+    d.field_value_bytes = sizeof(Field);
     const double n = (double)sx * sy * sz;
     d.device_bytes = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + n * sizeof(float);
     d.host_pinned_bytes = n * sizeof(float);

@@ -53,6 +53,20 @@ class Test:
                       "--candidate", cand, "--candidate-dtype", cand_dtype])
         return json.loads(p.stdout)
 
+    def device_ptx(self, source, *flags):
+        """PTX do arquivo-fonte, com as flags dadas e a arquitetura do build. A imagem não traz o nvdisasm: o código de
+        máquina do binário não pode ser desmontado, e `nvcc -ptx` mostra as instruções do mesmo código-fonte."""
+        arch = []
+        with open(os.path.join(self.build, "CMakeCache.txt")) as f:
+            for line in f:
+                if line.startswith("CMAKE_CUDA_ARCHITECTURES:"):
+                    arch = [f"--gpu-architecture=sm_{a}" for a in line.strip().split("=", 1)[1].split(";") if a][:1]
+        out = os.path.join(self.out, os.path.basename(source) + ".ptx")
+        nvcc = os.path.join(os.environ.get("CUDA_BIN_DIR", ""), "nvcc") if os.environ.get("CUDA_BIN_DIR") else "nvcc"
+        self.run([nvcc, "-x", "cu", "-std=c++17", "-O3", "-ptx", *arch, *flags, os.path.join(ROOT, source), "-o", out])
+        with open(out) as f:
+            return f.read()
+
     def check(self, cond, msg):
         self.checks += 1
         if not cond:
@@ -63,6 +77,21 @@ class Test:
     def finish(self):
         print(f"{self.checks - self.failures}/{self.checks} verificações aprovadas")
         sys.exit(1 if self.failures else 0)
+
+
+def ptx_fp64_instructions(ptx, entry):
+    """Instruções FP64 das funções de entrada do PTX cujo nome contém `entry`, e quantas funções foram lidas."""
+    ops, found, inside = [], 0, False
+    for line in ptx.splitlines():
+        stripped = line.strip()
+        if ".entry " in stripped and entry in stripped:
+            inside = True
+            found += 1
+        elif inside and stripped == "}":
+            inside = False
+        elif inside and ".f64" in stripped and not stripped.startswith(".reg"):
+            ops.append(stripped)
+    return ops, found
 
 
 def read_array(path, dtype):

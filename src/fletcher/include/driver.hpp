@@ -32,6 +32,7 @@ struct DriverTimes {
 
 struct DriverInfo {
     std::string precision, field, tile, compute, model;  // política de precisão (DEC-004)
+    double field_value_bytes = 0;  // bytes de um valor do campo no dispositivo
     std::string field_dtype;                             // dtype do estado final gravado
     double device_bytes = NAN;                           // memória alocada pela aplicação
     double host_pinned_bytes = NAN;                      // memória de host fixada (buffer dos instantâneos)
@@ -40,6 +41,14 @@ struct DriverInfo {
     int kernel_num_regs = -1;
     long long kernel_local_bytes = -1;                   // spill para memória local
     std::string cuda_compiler;
+};
+
+// [ADAPTAÇÃO, DEC-029] Amostra do campo p para figuras e vídeos, só em --mode validate: planos completos pelo ponto
+// (px, py, pz) e volume interior a cada `stride` pontos. `first` é o primeiro índice do interior nos três eixos.
+struct FieldSampleSpec {
+    int first = 0, nx = 0, ny = 0, nz = 0;
+    int px = 0, py = 0, pz = 0;
+    int stride = 1;
 };
 
 class Driver {
@@ -66,6 +75,7 @@ public:
     virtual double endRegion() { return NAN; }                                   // segundos entre eventos
     virtual double saveFinalState(const std::string& /*path*/) { return NAN; }  // d2h_s; grava p no tipo nativo
     virtual double readPoint(long long /*index*/) { return NAN; }               // p num ponto (receptores)
+    virtual void saveFieldSample(const std::string& /*path*/, const FieldSampleSpec& /*spec*/) {}
     virtual DriverTimes times() const { return {}; }
     virtual DriverInfo info() const { return {}; }
 
