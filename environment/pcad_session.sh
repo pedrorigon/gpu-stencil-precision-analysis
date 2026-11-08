@@ -158,9 +158,14 @@ if (( clock_lock )); then
       log "trava de clock, tentativa $n: gráfico $candidate MHz, memória $mem MHz"
       if ! environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$candidate" \
            --gpu-mem-clock-mhz "$mem"; then
+        # O gpu_control recusa memória acima de 4000 MHz, embora a própria ajuda liste clocks maiores (DIFF-28).
+        log "  trava de memória recusada: só a gráfica (a memória fica no governor; sob carga, o clock máximo)"
         [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state" \
-          && mv "$session/clock.state.restored" "$session/clock.state.fail$n"
-        continue
+          && mv "$session/clock.state.restored" "$session/clock.state.memfail$n"
+        environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$candidate" || {
+          [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state" \
+            && mv "$session/clock.state.restored" "$session/clock.state.fail$n"
+          continue; }
       fi
       if probe --campaign-id "clock_verify_$n" --expect-clock "$candidate" --repetitions 1; then
         observed="$(json_get "$session/clock_verify_$n/result.json" observed_mhz)"
