@@ -12,6 +12,8 @@
 // validado; hotspot_mixed_kernel atende às demais (armazenamento, cálculo e acumulação independentes).
 #pragma once
 
+#include "hotspot3d_codec.cuh"
+#include "hotspot3d_ozaki.cuh"
 #include "hotspot3d_precision.cuh"
 
 namespace hotspot3d {
@@ -86,13 +88,14 @@ __global__ void hotspot_mixed_kernel(const DevT<S>* p, const DevT<S>* tIn, DevT<
         else return cvt<S, A>(acc);
     };
 
-    int c = i + j * nx;
-    int xy = nx * ny;
+    // Índices de 64 bits: em 8 e 16 bits, as malhas que cabem na memória passam de 2^31 células (DEC-028).
+    long long c = i + static_cast<long long>(j) * nx;
+    const long long xy = static_cast<long long>(nx) * ny;
 
-    int W = (i == 0) ? c : c - 1;
-    int E = (i == nx - 1) ? c : c + 1;
-    int N = (j == 0) ? c : c - nx;
-    int So = (j == ny - 1) ? c : c + nx;
+    long long W = (i == 0) ? c : c - 1;
+    long long E = (i == nx - 1) ? c : c + 1;
+    long long N = (j == 0) ? c : c - nx;
+    long long So = (j == ny - 1) ? c : c + nx;
 
     auto update = [&](DevT<C> below, DevT<C> center, DevT<C> above) {
         DevT<A> acc = term(cc, center);
@@ -121,6 +124,93 @@ __global__ void hotspot_mixed_kernel(const DevT<S>* p, const DevT<S>* tIn, DevT<
         temp1 = temp2;
         temp2 = temp3;
         temp3 = load(tIn[c + xy], tcod);
+        update(temp1, temp2, temp3);
+        c += xy;
+        W += xy;
+        E += xy;
+        N += xy;
+        So += xy;
+    }
+    temp1 = temp2;
+    temp2 = temp3;
+    update(temp1, temp2, temp3);
+}
+
+// Estratégias estendidas (DEC-028): mesmo percurso, com a atualização de delta_update (hotspot3d_codec.cuh).
+template <class K>
+__global__ void hotspot_delta_kernel(const typename K::U* p, const typename K::U* tIn, typename K::U* tOut, int nx, int ny,
+                                     int nz, DeltaCoeffs d, std::uint32_t step_key) {
+    using U = typename K::U;
+    const int i = blockDim.x * blockIdx.x + threadIdx.x;
+    const int j = blockDim.y * blockIdx.y + threadIdx.y;
+    if (i >= nx || j >= ny) return;
+
+    long long c = i + static_cast<long long>(j) * nx;
+    const long long xy = static_cast<long long>(nx) * ny;
+    long long W = (i == 0) ? c : c - 1;
+    long long E = (i == nx - 1) ? c : c + 1;
+    long long N = (j == 0) ? c : c - nx;
+    long long So = (j == ny - 1) ? c : c + nx;
+
+    auto update = [&](U below, U center, U above) {
+        const std::uint32_t r = K::kStochastic ? stencil::rounding_bits(c, step_key) : 0u;
+        tOut[c] = delta_update<K>(center, tIn[W], tIn[E], tIn[So], tIn[N], below, above, p[c], d, r);
+    };
+    U temp1, temp2, temp3;
+    temp1 = temp2 = tIn[c];
+    temp3 = tIn[c + xy];
+    update(temp1, temp2, temp3);
+    c += xy;
+    W += xy;
+    E += xy;
+    N += xy;
+    So += xy;
+    for (int k = 1; k < nz - 1; ++k) {
+        temp1 = temp2;
+        temp2 = temp3;
+        temp3 = tIn[c + xy];
+        update(temp1, temp2, temp3);
+        c += xy;
+        W += xy;
+        E += xy;
+        N += xy;
+        So += xy;
+    }
+    temp1 = temp2;
+    temp2 = temp3;
+    update(temp1, temp2, temp3);
+}
+
+// Esquema de Ozaki (hotspot3d_ozaki.cuh): o estado são bits de FP64, sem instrução FP64 no kernel.
+__global__ void hotspot_ozaki_kernel(const std::uint64_t* p, const std::uint64_t* tIn, std::uint64_t* tOut, int nx, int ny,
+                                     int nz, OzakiCoeffs d) {
+    const int i = blockDim.x * blockIdx.x + threadIdx.x;
+    const int j = blockDim.y * blockIdx.y + threadIdx.y;
+    if (i >= nx || j >= ny) return;
+
+    long long c = i + static_cast<long long>(j) * nx;
+    const long long xy = static_cast<long long>(nx) * ny;
+    long long W = (i == 0) ? c : c - 1;
+    long long E = (i == nx - 1) ? c : c + 1;
+    long long N = (j == 0) ? c : c - nx;
+    long long So = (j == ny - 1) ? c : c + nx;
+
+    auto update = [&](std::uint64_t below, std::uint64_t center, std::uint64_t above) {
+        tOut[c] = ozaki_update(center, tIn[W], tIn[E], tIn[So], tIn[N], below, above, p[c], d);
+    };
+    std::uint64_t temp1, temp2, temp3;
+    temp1 = temp2 = tIn[c];
+    temp3 = tIn[c + xy];
+    update(temp1, temp2, temp3);
+    c += xy;
+    W += xy;
+    E += xy;
+    N += xy;
+    So += xy;
+    for (int k = 1; k < nz - 1; ++k) {
+        temp1 = temp2;
+        temp2 = temp3;
+        temp3 = tIn[c + xy];
         update(temp1, temp2, temp3);
         c += xy;
         W += xy;

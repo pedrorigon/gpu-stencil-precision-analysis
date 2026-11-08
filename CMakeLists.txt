@@ -45,7 +45,7 @@ target_include_directories(stencil_compare PRIVATE src/common)
 
 # Formatos de 8 e 16 bits: biblioteca do host x conversões do CUDA na GPU (teste autoverificável).
 add_executable(minifloat_check tests/numerical/minifloat_check.cu)
-target_include_directories(minifloat_check PRIVATE src/common)
+target_include_directories(minifloat_check PRIVATE src/common src/hotspot3d)
 
 # ---- HotSpot3D adaptado ----
 # hotspot3d: build de produção (contração FMA padrão do nvcc).
@@ -120,6 +120,7 @@ foreach(t
     tests/correctness/test_hotspot3d_cpu_bitwise.py
     tests/correctness/test_hotspot3d_analytic.py
     tests/correctness/test_hotspot3d_modes.py
+    tests/correctness/test_hotspot3d_extended.py
     tests/correctness/test_hotspot3d_sanitizer.py
     tests/numerical/test_stencil_compare.py
     tests/numerical/test_kernel_profile_parse.py

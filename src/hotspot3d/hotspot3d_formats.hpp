@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "float_compare.hpp"
+#include "lowbit_float.hpp"
 #include "minifloat.hpp"
 
 namespace hotspot3d {
@@ -57,6 +58,26 @@ HostBits<S> encode(double x, const stencil::ScaleCodec& c) {
         return static_cast<HostBits<S>>(minifloat(S).encode(u, true));
     } else {
         return static_cast<HostBits<S>>(minifloat(S).encode(x, false));
+    }
+}
+
+// Mesmo resultado de encode<S> (conferido em minifloat_check), por operações de bits: a busca na tabela dominaria a
+// preparação das malhas grandes.
+template <Fmt F> struct LayoutOfT;
+template <> struct LayoutOfT<Fmt::F16> { using type = stencil::LayoutF16; };
+template <> struct LayoutOfT<Fmt::BF16> { using type = stencil::LayoutBF16; };
+template <> struct LayoutOfT<Fmt::E4M3> { using type = stencil::LayoutE4M3; };
+template <> struct LayoutOfT<Fmt::E5M2> { using type = stencil::LayoutE5M2; };
+
+template <Fmt S>
+HostBits<S> fast_encode(double x, const stencil::ScaleCodec& c) {
+    if constexpr (is_native(S)) {
+        return static_cast<HostBits<S>>(x);
+    } else if constexpr (is_scaled(S)) {
+        const float u = (static_cast<float>(x) - c.offset) * c.scale;
+        return static_cast<HostBits<S>>(stencil::fp_encode<typename LayoutOfT<S>::type, false>(u, 0));
+    } else {
+        return static_cast<HostBits<S>>(stencil::fp_encode<typename LayoutOfT<S>::type, false>(static_cast<float>(x), 0));
     }
 }
 
