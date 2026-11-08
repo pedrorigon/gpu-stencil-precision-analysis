@@ -379,13 +379,13 @@ def main():
 
     table_path = os.path.join(table_dir, "propagation_error_by_step.csv")
     rows = []
-    for p in runs:
+    for p in chosen:
         rows += error_table(args.campaign, p, ref, ref.m)
     with open(table_path, "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=list(rows[0]))
         wr.writeheader()
         wr.writerows(rows)
-    curves = {p: [r["relative_l2_error"] for r in rows if r["precision"] == p] for p in runs}
+    curves = {p: [r["relative_l2_error"] for r in rows if r["precision"] == p] for p in chosen}
 
     jobs = []
     for p in chosen:
