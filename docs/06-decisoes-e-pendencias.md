@@ -37,6 +37,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | HotSpot3D: estratégias de 8 e 16 bits (armazenamento, cálculo e acumulação separados; FP8 só armazenamento, com escala) | IMPLEMENTADAS E TESTADAS (aprovação humana pendente) | DEC-004; 10 estratégias idênticas bit a bit à emulação em CPU (build sem FMA) |
 | Fletcher (`fletcher-default` @ `93dd120`) | INCORPORADO INTOCADO + CÓPIA EDITÁVEL; políticas fp64, fp32, fp16s, bf16s e bf16 e modo instrumentado IMPLEMENTADOS E TESTADOS (aprovação humana pendente) | DEC-001, DEC-004, DEC-019; CTest `test_fletcher_fp32_pristine` (26/26), `test_fletcher_physics` (8/8), `test_fletcher_sanitizer` (24/24) |
 | Suíte CTest (11 suítes) | APROVADA em 31/10 nos três ambientes: sistema (CUDA 12.6), Nix (CUDA 12.9) e imagem OCI do flake executada com Apptainer | `tests/`; DEC-018 |
+| Memória e movimentação de dados | IMPLEMENTADO (aprovação humana pendente): memória do host, tráfego mínimo e banda efetiva, redução de memória, cópias periódicas do Fletcher; profiling de DRAM implementado, sem execução (contadores restritos) | DEC-027; 13 suítes CTest em 07/11 |
 | Runner, desenho em R, coleta | IMPLEMENTADOS (runner v3: HotSpot3D e Fletcher, todas as estratégias, acurácia pelo descritor do estado, árvore limpa exigida, identidade do ambiente); testados em campanhas de fumaça em rascunho (descartadas) | `experiments/`; DEC-009, DEC-012, DEC-020, DEC-021, DEC-026 |
 | Limites de erro e análise de compromisso | IMPLEMENTADOS (aprovação humana pendente); testados com dados de fumaça (descartados) | `experiments/runner/error_limits.py`, `analysis/precision_tradeoff.Rmd`; DEC-024, DEC-025 |
 | Desenho principal (600 execuções por GPU) | PROPOSTO (aprovação humana pendente) | `experiments/design/precision_study.R`; DEC-009 |
@@ -118,7 +119,7 @@ balanço global com resíduo ~1e-16; compute-sanitizer sem erros (`tests/correct
 - Teste de regressão: CTest `test_rodinia_buffer_swap` (50 verificações).
 
 ### DEC-004 — Tipos numéricos e políticas de conversão
-**Status:** PENDENTE.  
+**Status:** IMPLEMENTADO E TESTADO, aprovação humana pendente (atualizações abaixo; estado inicial: PENDENTE).  
 **Critério:** especificar separadamente armazenamento, cálculo e acumulação, tipos de coeficientes, FMA, arredondamento e tratamento de subnormais. FP8/FP4 podem requerer quantização explícita; Tensor Core throughput não garante vantagem para stencil.  
 **Atualização 31/10/2026 — política do HotSpot3D para fp32/fp64 (IMPLEMENTADA; aprovação humana pendente):**
 - `precision_storage = precision_compute = precision_accumulation` = tipo T; registrados separadamente em cada execução.
@@ -261,7 +262,7 @@ referência FP64 de cada workload é gerada pelo runner no mesmo nó. Pendente: 
 `fl-tti-344-a16-t0.3` em FP64 (6,6 GB) cabe com folga só nas GPUs de 12 GB ou mais.
 
 ### DEC-010 — Comparação de acurácia
-**Status:** PENDENTE.  
+**Status:** IMPLEMENTADO E TESTADO, aprovação humana pendente (atualizações abaixo; estado inicial: PENDENTE).  
 **Critério:** referenciar mesma malha, timestep e grandeza; definir ULP por formato, política de `NaN`, `Inf`, zeros, conversões, checkpoints, tratamento de denominador nulo de L2 e propriedades físicas.  
 **Atualização 31/10/2026 — IMPLEMENTADO E TESTADO para fp32/fp64 (aprovação humana pendente):**
 `src/common/stencil_compare.cpp` + `float_compare.hpp`. ULP pela ordem monotônica dos padrões de bits (+0 e −0
@@ -354,7 +355,8 @@ espaço e recusa execuções que não caibam. Liberar espaço é decisão do usu
 - `readinput` não aborta em erro de leitura (`fatal` só imprime); tempo impresso com resolução de 1 ms.
 
 ### DEC-018 — Nix
-**Status:** PENDENTE. Nix 2.35.2 está instalado localmente; não foi encontrado no nó de login do PCAD.
+**Status:** IMPLEMENTADO E TESTADO localmente (shell e imagem OCI); PCAD e aarch64 pendentes (atualizações abaixo).
+Estado inicial: PENDENTE. Nix 2.35.2 está instalado localmente; não foi encontrado no nó de login do PCAD.
 A reprodutibilidade atual se apoia em versões registradas automaticamente (toolchain, driver, commit, hashes
 dos binários) e em scripts de build. Driver e toolkit CUDA continuam dependentes do hospedeiro mesmo com Nix.
 **Atualização 31/10/2026 — IMPLEMENTADO E TESTADO LOCALMENTE (pedido do usuário):** `flake.nix` + `flake.lock`
@@ -391,8 +393,8 @@ pelo flake e usada com Singularity/Apptainer, já empregado pelo usuário no PCA
 - Identidade do ambiente registrada em cada campanha: DEC-026.
 
 ### DEC-019 — Fletcher (`fletcher-default`): incorporação, testes e auditoria
-**Status:** INCORPORADO E TESTADO NA POLÍTICA Fp32 (aprovação humana pendente). Integração à infraestrutura de
-medição: PENDENTE, a coordenar com a generalização de precisão que o usuário fará em `src/fletcher/`.
+**Status:** INCORPORADO, GENERALIZADO, INSTRUMENTADO E TESTADO (aprovação humana pendente; atualizações abaixo).
+Estado inicial: incorporado e testado na política Fp32; integração à infraestrutura de medição pendente.
 **Data:** 31/10/2026. **Fonte:** DEC-001.
 **Build:** o `CMakeLists.txt` do próprio Fletcher é chamado como `ExternalProject` pelo CMake do projeto (`fletcher`
 a partir de `src/fletcher/`, `fletcher_pristine` a partir da cópia intocada), com as arquiteturas detectadas por
@@ -457,6 +459,17 @@ TESTADAS (pedido do usuário; aprovação humana pendente):**
   opções nomeadas); amostra harmonizada (DEC-025, achado 6).
 - Achado 3 permanece: modelo, fonte e `dt` calculados em float para todas as políticas (declarado em
   `config.precision_model` = política do modelo no dispositivo).
+
+**Atualização 07/11/2026 — cópias periódicas do instantâneo (diferença ENCONTRADA E DOCUMENTADA; opção IMPLEMENTADA):**
+o laço original (`model.cpp`) chama `updateHost()` a cada 0,01 s simulado (a cada 10 passos com dt = 1 ms) também
+com `WRITE_DATA=0`: um kernel extrai p para um buffer float e uma cópia síncrona leva n × 4 bytes para memória de
+host fixada, sem uso quando nada é gravado. O modo instrumentado só fazia isso com `WRITE_DATA=1`, e o comentário do
+código afirmava "mesmo laço do original". Situação atual: o padrão continua sem essas cópias — a região medida
+corresponde ao `t_propagate` do original, base do seu GSamples/s, e não ao `t_loop_total` —, o comentário foi
+corrigido e `--snapshot-copies` reproduz o original (`snapshot_count`, `snapshot_d2h_s`, `snapshot_d2h_bytes` em
+`result.json`; coluna `snapshot_copies` do catálogo; workload `fl-tti-244-a16-t0.5-snap`). Teste
+`test_fletcher_modes` (8/8): número de cópias igual ao do laço original com a mesma aritmética em float (5 em 50
+passos), bytes, e estado final idêntico bit a bit com e sem as cópias.
 
 ### DEC-020 — Regime de clock da GPU e duração da região medida
 **Status:** IMPLEMENTADO E VALIDADO (recomendação aprovada pelo usuário em 31/10/2026; ver atualização abaixo).
@@ -545,7 +558,7 @@ aceitos são descartados em silêncio pelo driver (exemplo da página: L40S só 
 - `campaign.sbatch` aplica `controls.apply` da plataforma no nó, fora do contêiner, e restaura ao sair (trap).
 - Plataformas `experiments/platforms/pcad-{tupi,poti,grace}.json`: CPU na frequência base sem boost (grace também
   sem balanceamento de NUMA), política `record` até validar o `apply` no nó. **Pendente:** escolher a trava de clock
-  de cada GPU pelo procedimento de `environment/README.md` §4.3 (diagnóstico de interferência e regime de clock) e
+  de cada GPU pelo procedimento de `environment/README.md` §4.4 (diagnóstico de interferência e regime de clock) e
   passar a política a `require`.
 
 ### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
@@ -576,7 +589,9 @@ para reproduzir o original; registrada em `config.host_memory` e na plataforma (
 cópias de memória fixada não passam pelo buffer intermediário do driver e variam menos com o estado da memória do
 host. O Fletcher mantém a memória do original (o modelo é construído em vetores do host). Estados finais idênticos
 bit a bit entre as duas opções (`test_hotspot3d_modes`). Comparações de tempo total entre aplicações não são
-feitas (DEC-025).
+feitas (DEC-025). **Atenção:** a alocação da memória fixada (`cudaMallocHost`) acontece na preparação da entrada,
+registrada em `input_prep_s` e fora de `time_total_s`; numa comparação fixada × paginável, esse custo deve ser
+somado, ou o ganho das cópias fica superestimado.
 
 ### DEC-024 — Limites de erro das estratégias de precisão
 **Status:** IMPLEMENTADO (ferramenta e análise); **escolha do critério principal do Fletcher PENDENTE DE DECISÃO
@@ -630,6 +645,37 @@ aplicações, como pede docs/05.
   SHA-256 de cada binário usado e, por sessão, o estado da árvore; uma retomada exige o mesmo runner e os mesmos
   binários. Runner v3.
 
+### DEC-027 — Memória e movimentação de dados
+**Status:** IMPLEMENTADO (pedido do usuário em 07/11/2026; aprovação humana pendente); profiling da DRAM
+implementado e **não executado** (contadores restritos a administradores).
+**Já registrado antes (DEC-007, DEC-008):** memória alocada pela aplicação (`app_device_bytes`, soma das
+alocações), `cudaMemGetInfo` antes e depois da alocação (consumo real, com a granularidade do alocador), memória
+NVML do dispositivo e do processo a cada 20 ms, bytes e tempos de H2D e D2H (eventos CUDA), alocação e liberação
+(relógio do host), tudo por execução.
+**Acrescentado:**
+- Memória do host: `host_pinned_bytes` (memória fixada pelo programa), `host_buffer_bytes` (HotSpot3D: buffers
+  das cópias), `host_model_bytes` (Fletcher: modelo no host, liberado após o envio) e `host_rss_peak_bytes`
+  (pico residente do processo, `/proc/self/status`), em `result.json` e `runs.csv`.
+- Tráfego mínimo de memória global por ponto e passo, declarado por cada programa (`min_bytes_per_update`): 3 ×
+  armazenamento no HotSpot3D (T e P lidos, T escrito); 6 × campo + 10 × modelo no Fletcher (wc e wp lidos, wp
+  escrito, 10 coeficientes). A análise calcula a banda efetiva (tráfego mínimo × pontos ÷ região de kernels) e a
+  fração do pico teórico (2 × clock máximo de memória × largura do barramento, ambos registrados). Fração > 1
+  indica conjunto de trabalho servido pelo L2 entre passos (dado de fumaça: 129% com o conjunto em 0,75 × L2),
+  por isso a análise mostra `ws_l2_ratio`; os workloads de medição são muito maiores que o L2.
+- Análise: banda das cópias (GB/s), fração do tempo total em cópias e em alocação/liberação, redução de memória
+  em relação ao FP64 nas duas contagens (aplicação e pico NVML, que inclui o contexto e fica perto de zero),
+  utilização NVML e memória do host (`analysis/precision_tradeoff.Rmd`, seção "Movimentação de dados e memória").
+- Cópias periódicas do Fletcher: DEC-019.
+- `experiments/runner/kernel_profile.py`: passada separada com o Nsight Compute (cada lançamento é repetido para
+  ler os contadores; as durações não substituem as das campanhas): bytes lidos e escritos na DRAM, tráfego e acerto
+  do L2, % do pico de DRAM e de SM, ocupação, registradores; a análise divide pelo tráfego mínimo (parâmetro
+  `profile`). **Limitação verificada:** nesta máquina o driver restringe os contadores a administradores
+  (`RmProfilingAdminOnly: 1`; `ERR_NVGPUCTRPERM`, inclusive para métricas só de lançamento). A ferramenta registra a
+  falha (`counter_permission_denied`) sem estimar nada; a leitura do CSV foi testada só com o formato documentado
+  (`test_kernel_profile_parse`). Para executar: administrador habilita o acesso (opção
+  `NVreg_RestrictProfilingToAdminUsers=0` do módulo nvidia) ou execução como root numa máquina própria; no PCAD,
+  pedir à administração.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
@@ -672,6 +718,8 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-16 | 31/10 | Apptainer: "eval: `foo(` must be followed by `)`" e saída silenciosa com código 1 | o interpretador do Apptainer avalia o ambiente do hospedeiro; o setup do stdenv tenta gravar `env-vars` na raiz só leitura do SIF | `--cleanenv`; variáveis da derivação num arquivo com aspas de shell; `noDumpEnvVars=1` | 11/11 suítes na imagem |
 | DIFF-17 | 31/10 | `nvidia-smi` "não encontrado" na imagem; `hostname` ausente | PATH montado só com o Nix; binário do hospedeiro exige `/lib64/ld-linux-x86-64.so.2` | diretórios do runtime no fim do PATH; carregador da imagem no caminho padrão; `hostname` no shell | `nvidia-smi -L` na imagem |
 | DIFF-18 | 31/10 | critério de `compare_fp.py` reprova FP16 (1,06) com L2 relativo 1,7e-3 | máximo acumulado por plano: planos à frente da onda, com valores quase nulos, dominam | critério relatado ao lado da versão global; decisão do critério principal pendente (DEC-024) | `test_stencil_compare` (critério por plano) |
+| DIFF-19 | 07/11 | Nsight Compute: `ERR_NVGPUCTRPERM`, mesmo só com métricas de lançamento | driver com `RmProfilingAdminOnly: 1` (contadores só para administradores) | falha registrada pela ferramenta; execução depende de habilitar o acesso (DEC-027) | `kernel_profile.py` em fumaça |
+| DIFF-20 | 07/11 | modo instrumentado do Fletcher sem as cópias periódicas do original, com comentário "mesmo laço" | auditoria da movimentação de dados: o original copia a cada 0,01 s mesmo com `WRITE_DATA=0` | comentário corrigido; `--snapshot-copies` reproduz o original (DEC-019) | `test_fletcher_modes` |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

@@ -35,7 +35,7 @@
     ],
     "expect_sm_clock_mhz": null,
     "_doc_policy": "Passar a \"require\" depois de validar o apply neste nó (primeira sessão: conferir controls_start_*.json).",
-    "_doc_apply_gpu": "Trava de clock da GPU: pendente. Escolher com o diagnóstico (environment/README.md §4.3): o maior clock gráfico aceito (hpc_controls.sh clocks) que a GPU sustenta no workload mais longo sem limitação de potência ou térmica; acrescentar --gpu-clock-mhz M aqui e expect_sm_clock_mhz = M."
+    "_doc_apply_gpu": "Trava de clock da GPU: pendente. Escolher com o diagnóstico (environment/README.md §4.4): o maior clock gráfico aceito (hpc_controls.sh clocks) que a GPU sustenta no workload mais longo sem limitação de potência ou térmica; acrescentar --gpu-clock-mhz M aqui e expect_sm_clock_mhz = M."
   },
   "extra_env": {}
 }

@@ -178,7 +178,9 @@ Estado em 31/10/2026 (implementado, aprovação humana pendente; detalhes em `do
 - Formato de armazenamento e política de ULP por tipo — DEC-004, DEC-010;
 - Verificação física e limites de erro de cada problema — `test_fletcher_physics`, testes analíticos do HotSpot3D,
   DEC-024 (critério principal do Fletcher **pendente de decisão**);
-- Alocação/memória de aplicação versus memória NVML — DEC-008 (`app_device_bytes` e pico NVML separados);
+- Alocação/memória de aplicação versus memória NVML — DEC-008, DEC-027 (`app_device_bytes`, `cudaMemGetInfo` e
+  pico NVML separados; redução em relação ao FP64 nas duas contagens; memória do host; banda das cópias; tráfego
+  mínimo e banda efetiva dos kernels; tráfego medido com o Nsight Compute **pendente** de acesso aos contadores);
 - Estratégia de IC/estimativa de speedup e quais dados são pareados/blocados — `analysis/precision_tradeoff.Rmd`
   (execuções independentes; IC da razão de médias pelo método delta na escala log, Welch); desenho principal
   **pendente** (DEC-009);

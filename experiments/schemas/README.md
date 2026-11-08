@@ -15,7 +15,7 @@ Gerado pelo próprio programa (`src/hotspot3d/hotspot3d_main.cu`). Seções:
 | `nvml_device` | estado NVML: driver, persistência, display ativo, modo de computação, limite de potência, clocks máximos |
 | `build` | commit Git e estado sujo no build, compilador, flags, arquiteturas, FMA, registradores/thread do kernel |
 | `timing` | janelas definidas abaixo |
-| `memory` | `app_device_bytes` (3 arrays), `storage_bytes_per_cell` e `cudaMemGetInfo` antes/depois da alocação |
+| `memory` | `app_device_bytes` (3 arrays), `storage_bytes_per_cell`, `cudaMemGetInfo` antes/depois da alocação; `min_bytes_per_update` (tráfego mínimo de memória global por célula e passo: 3 × armazenamento); no host, `host_buffer_bytes` (buffers das cópias), `host_pinned_bytes` (fixados; 0 com memória paginável) e `host_rss_peak_bytes` (pico residente do processo) — DEC-027 |
 | `nvml` | resumo das amostras (detalhe em `nvml_samples.csv`) |
 | `output` | `dtype` do estado gravado, min, max, média, soma, não finitos e, em FP8, `saturated_count` do estado final (decodificado); passos dos checkpoints |
 | `cpu_check` | (opcional) comparação com a referência CPU |
@@ -53,6 +53,12 @@ Mesmas seções e nomes do HotSpot3D quando o significado é o mesmo. Diferença
   `time_total_s` = alocação + H2D + região (host) + D2H + liberação (o aquecimento precisa do modelo alocado, por
   isso as janelas são somadas), `warmup_load_s`, `kernel_launches`.
 - `build`: registradores e memória local (spill) do kernel de propagação; `fmad` = padrão do nvcc.
+- `memory`: `app_device_bytes` (10 coeficientes, campos p e q, buffer de saída), `min_bytes_per_update` (6 × campo
+  + 10 × modelo), `host_pinned_bytes` (buffer fixado dos instantâneos, n × 4 B), `host_model_bytes` (modelo no
+  host, liberado após o envio) e `host_rss_peak_bytes` (DEC-027).
+- Cópias periódicas do instantâneo (só com `WRITE_DATA=1` ou `--snapshot-copies`, que reproduz o laço original;
+  `config.snapshot_copies`): `timing.snapshot_count`, `snapshot_d2h_s` (relógio do host: extração + cópia
+  síncrona) e `snapshot_d2h_bytes` (n × 4 por cópia), dentro da região medida; `kernel_launches` as inclui.
 - `output`: estatísticas de p (decodificado) e `receivers_file`.
 - `receivers.csv` (só `--mode validate` com `--receivers`): `step`, `t_s` e p em cada ponto pedido, a cada passo.
 
@@ -83,7 +89,9 @@ excluídos das normas.
 - Resultado achatado de `result.json`: colunas sem prefixo (config e timing), `mem_*`, `nvml_*`, `gpu_*`,
   `build_*`, `output_*`; acurácia `acc_*` (`acc_error` quando não pôde ser calculada); hashes
   `final_state_sha256`, `reference_sha256`; `sm_clock_as_expected` (clock SM da região igual a
-  `controls.expect_sm_clock_mhz`; vazio sem trava; DEC-021).
+  `controls.expect_sm_clock_mhz`; vazio sem trava; DEC-021). Do dispositivo, para o pico teórico de banda:
+  `gpu_memory_bus_width_bits`, `gpu_l2_cache_bytes`, `gpu_multiprocessor_count` e, da NVML,
+  `gpu_nvml_max_mem_clock_mhz`/`gpu_nvml_max_sm_clock_mhz`.
 
 **`campaign.json`:** desenho, plataforma, `binary_sha256` (por aplicação:estratégia), `workloads_sha256` (por
 catálogo), `git` (commit, alterações não registradas) e `build_git` (commit e estado do build), `environment`
@@ -127,6 +135,14 @@ amplitude por divisão de dt, tolerância da aplicação e a métrica a que se a
 par de níveis consecutivos (`level_coarse`, `dt_coarse`, `steps_coarse`, `dt_fine`, `steps_fine`,
 `reference_scale`) com as métricas de `stencil_compare` (candidato: nível mais grosso; referência: o mais fino,
 dividido pela escala). Ordem observada e extrapolação de Richardson: Fase 2 (`analysis/precision_tradeoff.Rmd`).
+
+## Tráfego dos kernels (`experiments/runner/kernel_profile.py`, DEC-027)
+`data/raw/kernel_profile_<host>_<UTC>Z/`: `campaign.json` (métricas, kernels, lançamentos ignorados e medidos,
+versão do ncu, binários, identidade do ambiente), inventário, `<workload>/<estratégia>/` (saída do ncu, `app/`
+com o `result.json` da execução perfilada, `ncu_raw.csv`, SHA-256 do relatório binário `.ncu-rep`, que não é
+versionado) e `kernel_profile.csv`: uma linha por lançamento medido (`status = ok`) ou por tentativa sem medição
+(`counter_permission_denied`, `timeout`, `ncu_error_<código>`), com `updated_points_per_launch`,
+`min_bytes_per_update` e as métricas do ncu em unidades base (`kernel_profile_units.json`).
 
 ## Diagnóstico de interferência (`experiments/runner/interference_check.py`)
 `data/raw/interference_<host>_<UTC>Z/`: `campaign.json`, inventário e `controls_{start,end}.json` (inclui
