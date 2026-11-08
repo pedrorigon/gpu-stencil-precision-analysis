@@ -115,3 +115,19 @@ save_figure <- function(plot, name, width, height, dir = getOption("stencil.fig_
          symbolfamily = symbols)
   png
 }
+
+# Grupos das estratégias da varredura (DEC-028), pelos bits do armazenamento: para as figuras com todas as estratégias, em
+# que STRATEGIES (só as dez primeiras) não basta. FP64 emulado fica com o FP64 nativo.
+STRATEGY_GROUPS <- c("FP64 e emulações", "32 bits", "12 a 16 bits", "8 bits ou menos")
+STRATEGY_GROUP_COLOURS <- setNames(c("#0072B2", "#D55E00", "#009E73", "#E69F00"), STRATEGY_GROUPS)
+strategy_group <- function(id) {
+  factor(ifelse(id %in% c("fp64", "oz64", "dw32"), STRATEGY_GROUPS[1],
+                ifelse(grepl("^(fp32|q32)", id), STRATEGY_GROUPS[2],
+                       ifelse(grepl("^(fp16|bf16|q16|q12)", id), STRATEGY_GROUPS[3], STRATEGY_GROUPS[4]))),
+         levels = STRATEGY_GROUPS)
+}
+# Ordem das estratégias nas figuras: por grupo e, dentro do grupo, FP com sorteio logo depois da versão sem sorteio.
+strategy_order <- function(ids) {
+  ids <- unique(as.character(ids))
+  ids[order(as.integer(strategy_group(ids)), ids)]
+}

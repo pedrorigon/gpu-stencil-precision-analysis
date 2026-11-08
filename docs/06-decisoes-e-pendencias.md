@@ -50,6 +50,8 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Ambiente Nix (`flake.nix`, `flake.lock`) e imagem OCI (`nix build .#container`) | IMPLEMENTADOS E TESTADOS localmente (build e 11/11 suítes no shell e na imagem, via Apptainer); não testados no PCAD nem em aarch64 | DEC-018 |
 | Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO, com backend `pcad` (mecanismos do PCAD sem root); `status`, `clocks` e simulação testados; `apply`/`restore` reais não executados (root local; PCAD não acessado) | DEC-021 |
 | Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos); 2ª tentativa em 08/11 sem dados (duas sessões simultâneas; trava de sessão e parada só do gerenciador de vídeo); 3ª sessão em 08/11 completa (piloto, replicação 1: 30/30 linhas) | DEC-021; DIFF-22 a DIFF-25 |
+| Estratégias estendidas e malhas cúbicas (DEC-028) | IMPLEMENTADAS E TESTADAS em 08/11 (aprovação humana pendente); campanhas em andamento | `docs/07-catalogo-estrategias-metricas.md`; suítes no tupi5 |
+| Propagação, vídeos e histogramas (DEC-029) | IMPLEMENTADOS em 08/11 (aprovação humana pendente) | `run_propagation.py`, `render_propagation.py`, `propagation_figures.R`, `performance_histograms.R` |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
 | ID | Item apresentado | Status |
@@ -806,6 +808,69 @@ NVML do dispositivo e do processo a cada 20 ms, bytes e tempos de H2D e D2H (eve
   `NVreg_RestrictProfilingToAdminUsers=0` do módulo nvidia) ou execução como root numa máquina própria; no PCAD,
   pedir à administração.
 
+### DEC-028 — Estratégias estendidas e varredura de malhas cúbicas
+**Status:** IMPLEMENTADO E TESTADO (pedidos do usuário em 08/11/2026; aprovação humana pendente). Campanhas no tupi5 em
+andamento em 08/11; os dados ainda não foram validados pelo usuário.
+**Pedidos:** "uma gama bem maior de estratégias" (fp8, fp5 e outras, "ozark scheme", entendido como esquema de Ozaki), malhas
+cúbicas 120³, 152³, ... (+32) "até não ter mais espaço na GPU" e, depois, o mesmo número de estratégias no Fletcher.
+**Catálogo completo:** `docs/07-catalogo-estrategias-metricas.md` (42 no HotSpot3D, 38 no Fletcher), gerado do que os programas
+registram. **Sempre:** armazenar em poucos bits não é calcular em poucos bits; o cálculo dessas estratégias é em FP32.
+
+**HotSpot3D.**
+- *Forma de incremento* (sufixo `d`): T' = T + Σ c_k (T_k − T) + c_t (T_amb − T) + sdc·P. É a mesma discretização, reescrita para
+  o incremento não se perder na soma com T. Não muda a física.
+- *Escala estática*: faixa invariante calculada antes da execução, L = min(T0min, amb + sdc·Pmin/ct) e H = max(T0max, amb +
+  sdc·Pmax/ct). Fator limitado a 2^14 porque o BF16 estourava (DIFF-31).
+- *Formatos*: FP32, FP16, BF16, E4M3, E5M2, E3M3, E2M3, E3M2, E2M2, E3M1, E2M1, ponto fixo de 32 a 4 bits. Os de menos de 8 bits são
+  em software (`src/common/lowbit_float.hpp`), guardados em um byte: a redução de memória real é a de um byte, não a do nome.
+- *Arredondamento estocástico* (sufixo `sr`; Croci e Giles, 2022): sorteio por hash de (célula, passo), reprodutível bit a bit.
+- *Esquema de Ozaki* (`oz64`; Ozaki et al., 2012): 6 fatias de 10 bits, produtos parciais exatos em FP32, soma inteira de 64 bits,
+  um arredondamento para FP64, sem instrução FP64 no kernel (conferido no PTX; DIFF-34). Tensor Cores não são usados: a API WMMA
+  de `mma.h` não tem FP8, e uma atualização de estêncil não é um produto de matrizes densas.
+
+**Fletcher.**
+- Campo FP8 com conversão nativa (`fp8e4m3s`, `fp8e5m2s`), modelo BF16 (`fp32mbf16`, `fp16smbf16`, `bf16smbf16`) e sorteio (`fp16ssr`, `bf16ssr`).
+- Campo com escala estática (sufixo `z`) em E4M3 a E2M1, com e sem sorteio, e ponto fixo de 32 a 4 bits. O limite é a amplitude
+  medida na referência (`kFieldAmplitude` = 8, conferida no teste): diferente do HotSpot3D, a onda não tem região invariante.
+- `dw32`: FP64 emulado por pares de FP32 (Joldes, Muller e Popescu, 2017). **É aritmética de pares, não o esquema de Ozaki.** Exige
+  `-fmad=false` (DIFF-32).
+- **Ficaram de fora, com motivo:** FP16 no cálculo ou no modelo (v2px ≈ 1,3e7 acima do maior FP16; ver DEC-004) e a forma de
+  incremento (a equação de onda de segunda ordem não tem a mesma estrutura). **Esquema de Ozaki no Fletcher: não implementado;
+  pendente de decisão do usuário.**
+
+**Varredura.** `workloads/generate_cubic.py` gera os catálogos. HotSpot3D: N = 120 ... 3000, 4e10 atualizações por execução (10 passos
+no mínimo); a partir de N = 1208, c_c < 0 e `dt_scale` = 0,9/perda mantém a estabilidade. Fletcher: N ≤ 1400, 500 passos. Desenhos:
+`precision_cubic.R` (`--set core` e `--set fletcher-extended`), com blocos completos em sequência e, por decisão minha, **3
+replicações em vez das 20 da Etapa 1** (CV mediano de 0,04% na campanha anterior). **Decisão pendente do usuário**, com os histogramas
+da DEC-029 como complemento. Quem não cabe: recusa antes de construir o modelo, código 5, `resource_unavailable` (não é falha).
+**Trava:** 2535 MHz em todas as campanhas da varredura, medida pela sonda com todas as estratégias: os kernels em software com sorteio
+atingem o limite de 500 W (pico de 514 W), e a trava da campanha anterior, de 2760 MHz, não se sustentaria.
+**Escolhas registradas:** `Precision::stochastic` por política, `kernel_local_bytes` = 0 em todas as estratégias, e referência FP64 onde cabe.
+**Testes:** `test_hotspot3d_extended` (144), `test_fletcher_extended` (71), `test_fletcher_modes` (39), `test_fletcher_physics` (14),
+`test_fletcher_fp32_pristine` (26), sanitizadores (72 e 72), `minifloat_check`. Execuções em 08/11 no tupi5.
+
+### DEC-029 — Propagação por estratégia: amostras do campo, vídeos e histogramas
+**Status:** IMPLEMENTADO (pedido do usuário em 08/11/2026; aprovação humana pendente). Só com dados medidos.
+**Pedido:** figura da propagação com os valores, outra com a diferença entre valores, "como se fosse um vídeo [...] mostrando a onda se
+propagando em 3D e 2D, um para cada precisão", histograma "de performance e variação da precisão para cada uma das precisões".
+**Fase 1.** `--state-every K --state-stride S` (só em `--mode validate`, recusado em benchmark, com `timing_comparable` = false) grava
+os planos xy, xz e yz pela fonte e o volume interior no tipo do estado final (FP64 para `fp64` e `dw32`, FP32 nas demais, decodificado).
+`test_fletcher_modes` confere que o estado final não muda e que os pontos da última amostra são os do estado final.
+`experiments/runner/run_propagation.py` executa todas as estratégias, com hashes em `states.sha256`.
+**Malha.** `fl-tti-c248-a16-t0.5`: a frente percorre cerca de 120 pontos em 0,5 s (3000 m/s, Δx = 12,5 m), e o interior tem 124 de cada lado
+da fonte: a onda inteira cabe no vídeo. K = 5 dá 100 quadros; S = 2 dá um volume de 124³.
+**Fase 2.** `analysis/render_propagation.py` (vídeos), `analysis/propagation_figures.R` (figuras do artigo e erro por ponto) e
+`analysis/performance_histograms.R`. Escalas de cor fixas na campanha: a mesma cor é o mesmo valor em qualquer estratégia. Não finitos
+em magenta. Vídeo e figura usam só amostras; a vista 3D é composição volumétrica em software, com um octante removido e um deslocamento
+fixo na projeção dos voxels (só visual: não entra em nenhum número).
+**"Variação da precisão":** entendida como a distribuição do erro por ponto, log10 |p − p_FP64|, no instante final. A confirmar com o usuário.
+**Histogramas de desempenho.** Vazão entre replicações, sem excluir pontos. Três replicações não formam histograma, por isso
+`precision_histogram.R`: as 80 combinações em `hs3d-c248` e `fl-tti-c248-a16-t0.5`, até 20 blocos completos; o número feito depende do tempo do nó.
+**Não versionados:** amostras `.bin` (já no `.gitignore`) e vídeos `.mp4`, regeneráveis pelo código.
+**Pendente:** vídeos do HotSpot3D (o programa já grava checkpoints; falta o executor e o renderizador lerem esses formatos).
+**Ordem no nó.** Para caber na alocação, a C1 fica parada (SIGSTOP entre linhas) enquanto rodam a propagação, a C2 e os histogramas, e depois
+continua. As pausas ficam em `operator_pauses.log`, copiado para a sessão bruta. Ver DIFF-35.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
@@ -859,6 +924,12 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-27 | 08/11 | afinidade automática escolheu as CPUs 30 e 31 no tupi5, e o contêiner registraria um `hostname` aleatório | i9-14900KF híbrido: as últimas CPUs são núcleos de eficiência; o Podman gera um nome para o contêiner | `resolve_cpus` prefere a PMU `cpu_core` do kernel (13 e 15 no tupi5); `--hostname` do nó no contêiner | `resolve-cpus` no nó e no contêiner; sem mudança na máquina local |
 | DIFF-28 | 08/11 | trava de clock falhou nas três tentativas no tupi5 (`gpu_control 10501 2760`, código 2); a campanha seguiu sem trava | o `gpu_control` recusa memória acima de 4000 MHz ("sanity range"), embora a própria ajuda liste 10501 MHz; só a trava gráfica funciona na RTX 4090 | `pcad_session.sh` tenta o par e cai para a trava só gráfica, como `isolated_session.sh` | `gpu_control 2760` aceito no nó; verificação sob carga da sessão |
 | DIFF-29 | 08/11 | pico teórico de banda superestimado em ~2,5-3%; memória sob computação abaixo do máximo, mesmo com a trava pedida em 7001 MHz | sob computação a GPU fica em P2: 6801 MHz na RTX 3070 e 10251 MHz na RTX 4090 (máximos de 7001 e 10501), constantes em todas as amostras dos dois pilotos | análise usa o clock observado na região medida e verifica que ele é constante (12ª verificação de integridade) | relatórios dos dois pilotos: 12/12 |
+| DIFF-30 | 08/11 | `rsync --exclude data` apagou os dados do Rodinia da cópia de desenvolvimento no nó | o padrão sem âncora casa com `third_party/rodinia_3.1/data` | `--exclude /data`, ancorado; dados recopiados. Nenhum dado de campanha afetado | `verify_sources.sh` no nó |
+| DIFF-31 | 08/11 | `bf16d` com NaN no teste | o fator da escala levava o incremento para fora da faixa útil do BF16 | fator limitado a 2^14 (`fp_range`) | `test_hotspot3d_extended` |
+| DIFF-32 | 08/11 | `dw32` com erro relativo de 1e-6, cerca de 0,1× o do FP32, em vez de ~1e-13 | a contração de FMA do compilador perde o termo exato do TwoProd quando um fator é literal: no dispositivo, erro máximo do produto de 5,7e-8 com a contração e 7e-15 com `-fmad=false`, com a constante em parâmetro ou em tabela. Constantes e operações do host estavam corretas | `fletcher_dw32` compila com `-fmad=false`, registrado em `build.fmad`; L2 relativo de 3,8e-14 (FP32: 1,0e-5) | `test_fletcher_extended`; sondas de diagnóstico |
+| DIFF-33 | 08/11 | `q32` com L2 relativo de 0,044 contra 1,1e-5 esperado | com `kFieldAmplitude` = 4, q chega a 3,72 na fonte e a soma da fonte satura | amplitude 8; L2 de 1,06e-5, no nível do FP32 | `test_fletcher_extended` |
+| DIFF-34 | 08/11 | a verificação "sem instrução FP64" do `oz64` e do `dw32` era pulada em silêncio | a imagem não traz o `nvdisasm`, e o teste só verificava se `cuobjdump -sass` funcionasse | os testes compilam o mesmo fonte com `nvcc -ptx` e leem a função de entrada: 0 instruções FP64 nos dois | `test_hotspot3d_extended`, `test_fletcher_extended` |
+| DIFF-35 | 08/11 | três linhas da C1 (`run_order` 56, 82 e 130) estavam em andamento quando pausei o executor para testes | o padrão do `pgrep` da pausa não via o processo `hotspot3d` | as três têm `nvml_compute_procs_max_in_region` = 1 e `contaminated` = False: sem outro processo na GPU na região medida; `runner_wall_s` delas fica inflado, e não é métrica. A pausa agora também consulta os processos de computação da GPU | `operator_pauses.log`; conferir essas linhas contra as outras replicações na análise |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

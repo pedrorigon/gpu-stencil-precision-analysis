@@ -21,6 +21,8 @@ data/raw/**/*.bin
 # Fase 2 (DEC-015): tabelas e figuras de results/ são versionadas; o HTML renderizado (regenerável a partir do
 # Rmd, com as figuras embutidas de novo e data de geração) não.
 results/**/*.html
+# Vídeos de propagação (DEC-029): regeneráveis por analysis/render_propagation.py.
+results/**/*.mp4
 # Dados derivados e temporários; não apagar ou perder originais.
 data/processed/
 data/tmp/

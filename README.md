@@ -17,12 +17,17 @@ Em resumo (31/10/2026): HotSpot3D original incorporado e testado; problema de bu
 corrigido na versão adaptada. Estratégias de precisão implementadas e verificadas (DEC-004): no HotSpot3D, FP64,
 FP32, FP16 e BF16 com armazenamento, cálculo e acumulação separados e FP8 E4M3/E5M2 como armazenamento com escala
 (todas idênticas bit a bit a uma emulação em CPU); no Fletcher, FP64, FP32, FP16/BF16 nos campos de onda e BF16 em
-tudo, com instrumentação no padrão do projeto e validação física (velocidades e simetria). FP4: inviável nas GPUs
-do estudo (DEC-005). Runner para as duas aplicações, limites de erro derivados do modelo e da discretização
+tudo, com instrumentação no padrão do projeto e validação física (velocidades e simetria). FP4 nativo: inviável nas GPUs
+do estudo (DEC-005); em 08/11 entrou como armazenamento em software (DEC-028). Runner para as duas aplicações, limites de erro derivados do modelo e da discretização
 (DEC-024) e análise speedup × erro (`analysis/precision_tradeoff.Rmd`). Ambiente fixado com Nix e imagem OCI para
 o PCAD (DEC-018), com resultados idênticos bit a bit entre sistema, Nix e contêiner; controles de hardware com os
 mecanismos do PCAD (DEC-021). Dados exploratórios descartados (DEC-022): as medições formais ainda serão feitas,
 com árvore limpa (DEC-026), preferencialmente nos nós do PCAD.
+
+Em 08/11/2026: campanha do estudo principal na RTX 4090 (dados aguardando validação), 42 estratégias no HotSpot3D e 38 no Fletcher, com
+formatos de 4 a 8 bits em software, ponto fixo, arredondamento estocástico e FP64 emulado (Ozaki e pares de FP32; DEC-028), varredura de
+malhas cúbicas até encher a GPU, e vídeos e histogramas por estratégia (DEC-029). Lista completa em
+[`docs/07-catalogo-estrategias-metricas.md`](docs/07-catalogo-estrategias-metricas.md).
 
 ## Estrutura do código e da coleta
 | Caminho | Conteúdo |

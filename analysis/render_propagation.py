@@ -25,16 +25,21 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib import colormaps  # noqa: E402
-from matplotlib.colors import Normalize  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap, Normalize  # noqa: E402
 from matplotlib.cm import ScalarMappable  # noqa: E402
 
 WIDTH, HEIGHT = 1280, 720
 BG = "#0b0e14"
+BACKGROUND = np.array([0x0b, 0x0e, 0x14], dtype=np.float64) / 255.0
 FG = "#e6e6e6"
 MUTED = "#8a93a3"
 NONFINITE_RGB = np.array([1.0, 0.0, 1.0], dtype=np.float32)
+# Divergente com o centro no fundo: p = 0 some, e a luminosidade cresce com |p| nos dois sinais.
+VALUE_CMAP = LinearSegmentedColormap.from_list(
+    "wave", [(0.0, "#a8e6ff"), (0.22, "#2f8fe0"), (0.42, "#123a6b"), (0.5, BG), (0.58, "#6b1d12"), (0.78, "#e8532b"), (1.0, "#ffdf9e")], N=512)
+DIFF_CMAP = colormaps["inferno"]
 DIFF_LOG_MIN, DIFF_LOG_MAX = -14.0, 1.0  # log10 |diferença|, igual em todos os vídeos
-RENDER_SIZE = 240    # lado da imagem do volume antes de ampliar
+RENDER_SIZE = 200    # lado da imagem do volume antes de ampliar
 SLABS = 48           # fatias de profundidade na composição
 CAMERA_ELEV = np.deg2rad(22.0)
 CAMERA_START = np.deg2rad(35.0)
@@ -101,8 +106,13 @@ class VolumeRenderer:
         scale = 2.0 / (max(shape) * np.sqrt(3.0))
         z, y, x = np.meshgrid(np.arange(mz, dtype=np.float32), np.arange(my, dtype=np.float32),
                               np.arange(mx, dtype=np.float32), indexing="ij")
-        self.p = np.stack([(x - (mx - 1) / 2) * scale, (y - (my - 1) / 2) * scale, (z - (mz - 1) / 2) * scale], axis=1).reshape(3, -1)
+        self.p = np.stack([(x - (mx - 1) / 2) * scale, (y - (my - 1) / 2) * scale, (z - (mz - 1) / 2) * scale], axis=0).reshape(3, -1)
+        # Deslocamento fixo de cada voxel, menor que o espaçamento, só na projeção: evita o padrão de moiré da grade regular.
+        jitter = np.random.default_rng(1).uniform(-0.4 * scale, 0.4 * scale, self.p.shape).astype(np.float32)
+        self.q0 = self.p + jitter
         self.half = np.array([(mx - 1) / 2, (my - 1) / 2, (mz - 1) / 2], dtype=np.float32) * scale
+        # Um octante removido, do lado da câmera: as faces do corte mostram o interior da casca.
+        self.keep = ~((self.p[0] < 0) & (self.p[1] < 0) & (self.p[2] > 0))
 
     @staticmethod
     def rotation(azimuth):
@@ -114,7 +124,7 @@ class VolumeRenderer:
     def render(self, rgb, alpha, mask, azimuth):
         """rgb (n, 3) e alpha (n) dos voxels em `mask`; devolve uma imagem RGB em [0, 1]."""
         r = self.rotation(azimuth)
-        q = r @ self.p[:, mask]
+        q = r @ self.q0[:, mask]
         size, slabs = self.size, self.slabs
         px = np.clip(((q[0] + 1.0) * 0.5 * size).astype(np.int32), 0, size - 1)
         py = np.clip(((1.0 - q[1]) * 0.5 * size).astype(np.int32), 0, size - 1)
@@ -123,7 +133,8 @@ class VolumeRenderer:
         n = slabs * size * size
         sum_a = np.bincount(index, weights=alpha, minlength=n).reshape(slabs, size, size)
         channels = [np.bincount(index, weights=alpha * rgb[:, k], minlength=n).reshape(slabs, size, size) for k in range(3)]
-        image = np.zeros((size, size, 3), dtype=np.float64)
+        image = np.empty((size, size, 3), dtype=np.float64)
+        image[:, :] = BACKGROUND
         for s in range(slabs):
             a = 1.0 - np.exp(-sum_a[s])  # voxels somados na mesma célula: atenuação acumulada
             with np.errstate(invalid="ignore", divide="ignore"):
@@ -176,7 +187,7 @@ class Frame:
         self.ax3d.set_xlim(0, s)
         self.ax3d.set_ylim(s, 0)
         self.edges = [self.ax3d.plot(x, y, color="#566074", linewidth=0.7)[0] for x, y in renderer.box_edges(CAMERA_START)]
-        self.ax3d.text(0.02, 0.97, "volume 3D", transform=self.ax3d.transAxes, color=MUTED, fontsize=10, va="top")
+        self.ax3d.text(0.02, 0.97, "volume 3D, com um octante removido", transform=self.ax3d.transAxes, color=MUTED, fontsize=10, va="top")
 
         placements = {"xy": [0.545, 0.47, 0.205, 0.365], "xz": [0.775, 0.47, 0.205, 0.365], "yz": [0.545, 0.05, 0.205, 0.365]}
         labels = {"xy": ("x", "y"), "xz": ("x", "z"), "yz": ("y", "z")}
@@ -217,14 +228,14 @@ class Frame:
 
         cax = self.fig.add_axes([0.03, 0.055, 0.26, 0.018])
         if kind == "values":
-            sm = ScalarMappable(norm=Normalize(0, 1), cmap=colormaps["RdBu_r"])
+            sm = ScalarMappable(norm=Normalize(0, 1), cmap=VALUE_CMAP)
             cb = self.fig.colorbar(sm, cax=cax, orientation="horizontal")
             ticks = [0.0, 0.25, 0.5, 0.75, 1.0]
             cb.set_ticks(ticks)
             cb.set_ticklabels([f"{scales.value_inverse(u):.1e}" if u != 0.5 else "0" for u in ticks])
             cb.set_label("p (escala arcsinh)", color=MUTED, fontsize=8, labelpad=1)
         else:
-            sm = ScalarMappable(norm=Normalize(DIFF_LOG_MIN, DIFF_LOG_MAX), cmap=colormaps["inferno"])
+            sm = ScalarMappable(norm=Normalize(DIFF_LOG_MIN, DIFF_LOG_MAX), cmap=DIFF_CMAP)
             cb = self.fig.colorbar(sm, cax=cax, orientation="horizontal")
             cb.set_ticks([-14, -11, -8, -5, -2, 1])
             cb.set_ticklabels(["1e-14", "1e-11", "1e-8", "1e-5", "1e-2", "10"])
@@ -254,7 +265,7 @@ def encoder(path, fps):
         stdin=subprocess.PIPE)
 
 
-def voxel_style(kind, volume, scales):
+def voxel_style(kind, volume, scales, keep):
     """Cor e opacidade de cada voxel, e a máscara dos que aparecem."""
     v = volume.ravel().astype(np.float64)
     bad = ~np.isfinite(v)
@@ -262,14 +273,14 @@ def voxel_style(kind, volume, scales):
         u = scales.value(np.nan_to_num(v))
         strength = np.abs(u - 0.5) * 2.0
         alpha = 0.55 * strength ** 2.2
-        rgb = rgb_of(u, colormaps["RdBu_r"])
+        rgb = rgb_of(u, VALUE_CMAP)
     else:
         u = Scales.difference(np.nan_to_num(v))
         alpha = 0.32 * u ** 3.0
-        rgb = rgb_of(u, colormaps["inferno"])
+        rgb = rgb_of(u, DIFF_CMAP)
     alpha = np.where(bad, 0.8, alpha)
     rgb[bad] = NONFINITE_RGB
-    mask = alpha > 0.004
+    mask = (alpha > 0.004) & keep
     return rgb[mask], alpha[mask], mask
 
 
@@ -281,7 +292,8 @@ def render_video(job):
     scales = Scales(*scales_args)
     renderer = VolumeRenderer((samples.m["mz"], samples.m["my"], samples.m["mx"]))
     what = "campo p" if kind == "values" else "diferença para a referência FP64"
-    frame = Frame(f"Fletcher TTI · {label}", f"{what} · {description}", kind, scales, samples.m, renderer, error_curve, samples.steps)
+    grid = f"malha {samples.m['nx']}³ · {samples.steps[-1]} passos"
+    frame = Frame(f"Fletcher TTI · {label}", f"{what} · {grid} · {description}", kind, scales, samples.m, renderer, error_curve, samples.steps)
     ff = encoder(out_path, fps)
     n = len(samples.steps)
     for i, step in enumerate(samples.steps):
@@ -298,16 +310,16 @@ def render_video(job):
             note = f"máx |Δ| = {np.abs(finite).max() if finite.size else float('nan'):.2e}"
         if nonfinite:
             note += f"   não finitos: {nonfinite}"
-        rgb, alpha, mask = voxel_style(kind, fields["vol"], scales)
-        image = renderer.render(rgb, alpha, mask, azimuth) if mask.any() else np.zeros((renderer.size, renderer.size, 3))
+        rgb, alpha, mask = voxel_style(kind, fields["vol"], scales, renderer.keep)
+        image = renderer.render(rgb, alpha, mask, azimuth) if mask.any() else np.broadcast_to(BACKGROUND, (renderer.size, renderer.size, 3))
         planes = {}
         for name in ("xy", "xz", "yz"):
             a = fields[name]
             bad = ~np.isfinite(a)
             if kind == "values":
-                planes[name] = colorize_plane(scales.value(np.nan_to_num(a.astype(np.float64))), colormaps["RdBu_r"], bad)
+                planes[name] = colorize_plane(scales.value(np.nan_to_num(a.astype(np.float64))), VALUE_CMAP, bad)
             else:
-                planes[name] = colorize_plane(Scales.difference(np.nan_to_num(a)), colormaps["inferno"], bad)
+                planes[name] = colorize_plane(Scales.difference(np.nan_to_num(a)), DIFF_CMAP, bad)
         ff.stdin.write(frame.update(i, image, planes, azimuth, note).tobytes())
     ff.stdin.close()
     if ff.wait() != 0:
@@ -388,7 +400,10 @@ def main():
     manifest = {"schema": "propagation_videos/1", "campaign": campaign["campaign_id"], "workload": campaign["workload"]["workload_id"],
                 "reference": reference, "value_scale": {"vmax": scales.vmax, "linear": scales.linear},
                 "difference_log10_range": [DIFF_LOG_MIN, DIFF_LOG_MAX], "fps": args.fps,
-                "generator": "analysis/render_propagation.py", "numpy": np.__version__, "matplotlib": matplotlib.__version__,
+                "generator": "analysis/render_propagation.py",
+                "generator_git_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
+                "generator_git_dirty": bool(subprocess.run(["git", "status", "--porcelain", "--", "analysis"], capture_output=True, text=True).stdout.strip()),
+                "numpy": np.__version__, "matplotlib": matplotlib.__version__,
                 "precisions": chosen}
     with open(os.path.join(args.output, "videos_manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
