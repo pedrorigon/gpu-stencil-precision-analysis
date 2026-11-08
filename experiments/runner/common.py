@@ -262,11 +262,14 @@ def workload_args(w):
 
 def fletcher_args(w):
     """Argumentos posicionais do Fletcher original (TYPE NX NY NZ BORDER DX DY DZ DT TMAX BLOCK_X BLOCK_Y) e,
-    se o workload definir um meio (vp,eps,delta,theta,phi), --medium; sem ele, o meio do original."""
+    se o workload definir um meio (vp,eps,delta,theta,phi), --medium; sem ele, o meio do original. Com
+    snapshot_copies = 1, as cópias periódicas do instantâneo para o host do laço original (DEC-019)."""
     args = ["TTI", w["nx"], w["ny"], w["nz"], w["absorb"], w["dx"], w["dy"], w["dz"], w["dt"], w["tmax"],
             w["block_x"], w["block_y"]]
     if w.get("medium"):
         args += ["--medium", w["medium"]]
+    if (w.get("snapshot_copies") or "").strip().lower() in ("1", "true", "yes"):
+        args += ["--snapshot-copies"]
     return [str(a) for a in args]
 
 
