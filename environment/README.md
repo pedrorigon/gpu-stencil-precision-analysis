@@ -206,3 +206,13 @@ desenho inteiro: a plataforma mudou, e o runner não mistura execuções com e s
 entradas; serve para continuar uma sessão interrompida, com o mesmo `--campaign-id`). Em lote, o mesmo
 comando vai por `sbatch -p tupi -w <nó> --time=... --export=ALL,STENCIL_CONTAINER=...,STENCIL_IMAGE_ARCHIVE=...`.
 Os dados brutos ficam em `data/raw/` da cópia no PCAD; trazê-los de volta com `rsync` antes da análise.
+
+`environment/pcad_session.sh` faz essa sequência inteira no nó, com a trava de clock escolhida e verificada pela
+sonda (como `isolated_session.sh` na máquina local) e os controles restaurados no fim. Rodar num `tmux` do nó, para
+sobreviver à queda da conexão:
+```bash
+export SLURM_JOB_ID=<job> STENCIL_CONTAINER=podman:gpu-stencil-env:<tag>
+export STENCIL_IMAGE_ARCHIVE=~/gpu-stencil-images/gpu-stencil-env-<tag>.tar.gz
+environment/pcad_session.sh --platform experiments/platforms/pcad-tupi.json          # piloto (replicação 1)
+environment/pcad_session.sh --platform experiments/platforms/pcad-tupi.json --full   # desenho inteiro
+```

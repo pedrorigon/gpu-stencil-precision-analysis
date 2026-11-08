@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# Sessão de medição num nó alocado do PCAD (DEC-021): aplica os controles permitidos (seção 6 da página do cluster,
+# backend pcad de hpc_controls.sh), escolhe e verifica a trava de clock da GPU com a carga real, executa a campanha
+# no contêiner e desfaz os controles ao terminar, também em erro ou interrupção. É o equivalente, sem root, de
+# environment/isolated_session.sh: não há estados ociosos, SMT, interrupções, cgroups nem modo exclusivo, e o nó já é
+# exclusivo do job.
+#
+# No nó, por acesso direto (ssh -J <frontend> <nó>; nada roda no frontend), dentro de um job Slurm do usuário:
+#   export SLURM_JOB_ID=<job> STENCIL_CONTAINER=podman:<imagem> STENCIL_IMAGE_ARCHIVE=<arquivo.tar.gz>
+#   environment/pcad_session.sh --platform experiments/platforms/pcad-<partição>.json [opções]
+#
+# Ordem: CPU na frequência base sem boost; imagem; build e suíte de testes no contêiner; sonda de clock
+# (experiments/runner/clock_probe.py) e trava verificada sob carga, tentando os clocks seguintes se não se sustentar;
+# e, por experiments/runner/slurm/campaign.sbatch, diagnóstico de interferência, campanha (padrão: piloto,
+# --select replicate=1; --full: o desenho inteiro) e limites de erro. A plataforma da sessão exige os controles
+# (política require), a trava (expect_sm_clock_mhz, o valor observado) e fixa as CPUs de medição. Registro em
+# data/raw/session_<nó>_<UTC>Z/: session.json, session.log, estado antes e depois, sonda, verificação e plataforma.
+#
+# Opções:
+#   --design CSV          desenho (padrão experiments/design/precision_study.csv)
+#   --platform JSON       plataforma base (obrigatória)
+#   --select COL=VAL      repassado ao runner (repetível; padrão replicate=1)
+#   --full                o desenho inteiro (sem --select)
+#   --no-error-limits     sem error_limits.py ao final
+#   --no-clock-lock       sem trava de clock da GPU
+set -uo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+design="experiments/design/precision_study.csv" platform=""
+selects=() full=0 limits=1 clock_lock=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --design) design="$2"; shift 2 ;;
+    --platform) platform="$2"; shift 2 ;;
+    --select) selects+=(--select "$2"); shift 2 ;;
+    --full) full=1; shift ;;
+    --no-error-limits) limits=0; shift ;;
+    --no-clock-lock) clock_lock=0; shift ;;
+    -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
+    *) echo "opção desconhecida: $1" >&2; exit 2 ;;
+  esac
+done
+(( full )) && selects=()
+(( full )) || (( ${#selects[@]} )) || selects=(--select replicate=1)
+
+die() { echo "ERRO: $*" >&2; exit 1; }
+log() { echo "[$(date -u +%H:%M:%S)] $*"; }
+cd "$repo" || die "repositório inacessível: $repo"
+
+# ---------------- verificações (nada é alterado antes delas) ----------------
+[[ -f "$design" && -f "$platform" ]] || die "desenho ou plataforma inexistente: $design, ${platform:-(--platform)}"
+command -v gpu_control >/dev/null 2>&1 || die "gpu_control não encontrado: isto não é um nó do PCAD
+(máquina própria: environment/isolated_session.sh)"
+[[ -n "${SLURM_JOB_ID:-}" ]] || die "defina SLURM_JOB_ID, o job que mantém este nó: gpu_control só funciona dentro de um job"
+node="$(hostname -s)"
+[[ "$(squeue -h -j "$SLURM_JOB_ID" -t R -o %N 2>/dev/null)" == *"$node"* ]] || die "o job $SLURM_JOB_ID não está rodando em $node"
+[[ "${STENCIL_CONTAINER:-}" == podman:* ]] || die "defina STENCIL_CONTAINER=podman:<imagem> (environment/README.md §4.5)"
+image="${STENCIL_CONTAINER#podman:}"
+# Uma sessão por vez. O descritor 9 é fechado para o podman, cujo processo de pausa continua vivo depois da sessão
+# e manteria a trava.
+exec 9>"${TMPDIR:-/tmp}/stencil-pcad-session-$(id -u).lock" || die "não foi possível abrir a trava da sessão"
+flock -n 9 || die "outra sessão já está em andamento neste nó"
+changes="$(git status --porcelain --untracked-files=all -- . ':(exclude)data' ':(exclude)results')"
+[[ -z "$changes" ]] || die "árvore com alterações não registradas (a campanha exige árvore limpa):
+$changes"
+apps="$(nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2>/dev/null)"
+[[ -z "$apps" ]] || die "outros processos de computação na GPU: $apps"
+export SLURM_JOB_PARTITION="${SLURM_JOB_PARTITION:-$(squeue -h -j "$SLURM_JOB_ID" -o %P 2>/dev/null)}"
+
+stamp="$(date -u +%Y%m%dT%H%M%S)"
+session="data/raw/session_${node}_${stamp}Z"
+mkdir -p "$session" || die "não foi possível criar $session"
+# O tee ignora HUP, INT e TERM: o registro segue até o fim da restauração mesmo se a conexão cair.
+exec > >(trap '' HUP INT TERM; exec tee -a "$session/session.log") 2>&1
+log "sessão em $node, job $SLURM_JOB_ID, imagem $image; registro em $session"
+log "desenho $design, plataforma base $platform, seleção: ${selects[*]:-desenho inteiro}"
+before_dirs="$(ls -1 data/raw)"
+environment/hpc_controls.sh status >"$session/controls_before.txt"
+
+# ---------------- restauração (sempre, em ordem inversa) ----------------
+restored=0
+restore() {
+  (( restored )) && return
+  restored=1
+  log "restaurando os controles"
+  [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state"
+  [[ -f "$session/base.state" ]] && environment/hpc_controls.sh restore --state "$session/base.state"
+  environment/hpc_controls.sh status >"$session/controls_after.txt"
+  log "controles restaurados (antes e depois: $session/controls_before.txt e controls_after.txt)"
+}
+trap restore EXIT
+trap 'log "interrompido"; exit 130' INT TERM
+trap 'log "interrompido: a conexão desta sessão caiu (SIGHUP)"; exit 129' HUP
+
+in_container() {
+  podman run --rm --device nvidia.com/gpu=all --hostname "$node" -v "$PWD:/work" -w /work \
+    -e SLURM_JOB_ID -e SLURM_JOB_PARTITION "$image" "$@" 9>&-
+}
+json_get() { python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get(sys.argv[2]); print("" if v is None else (",".join(map(str, v)) if isinstance(v, list) else v))' "$1" "$2"; }
+
+# ---------------- CPU ----------------
+log "CPU: governor performance, boost desligado, frequência base fixa"
+environment/hpc_controls.sh apply --state "$session/base.state" --cpu-freq base || log "  aviso: algum controle de CPU falhou (a plataforma da sessão os exige)"
+cpus="$(python3 experiments/runner/common.py resolve-cpus "$platform")"
+log "CPUs de medição: ${cpus:-sem fixação}"
+
+# ---------------- imagem, build e testes ----------------
+if ! podman image exists "$image"; then
+  archive="${STENCIL_IMAGE_ARCHIVE:?imagem $image ausente neste nó: defina STENCIL_IMAGE_ARCHIVE}"
+  if [[ -f "$archive.sha256" ]]; then
+    (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256") || die "imagem corrompida: $archive"
+  fi
+  log "carregando a imagem de $archive"
+  podman load -i "$archive" 9>&- || die "podman load falhou"
+fi
+log "build e suíte de testes no contêiner"
+build="$(in_container bash -c 'environment/build.sh | tail -n 1' | tail -n 1)"
+build="${build#/work/}"
+[[ -d "$build" ]] || die "build falhou"
+in_container bash -c "cd $build && ctest --output-on-failure" || die "suíte de testes falhou"
+
+# ---------------- plataforma da sessão, sonda e trava de clock ----------------
+make_platform() {  # controles exigidos, CPUs de medição e trava observada (ou null)
+  python3 - "$platform" "$session/platform.json" "$cpus" "$1" <<'PY'
+import json, sys
+base, out, cpus, lock = sys.argv[1:]
+p = json.load(open(base))
+p["_doc_session"] = "Gerada por environment/pcad_session.sh: controles aplicados pela sessão e exigidos aqui."
+c = p.setdefault("controls", {})
+c.update(policy="require", apply=[], expect={"cpu.governor": "performance", "cpu.boost": "0", "gpu.graphics_procs": "0"})
+c["expect_sm_clock_mhz"] = int(lock) if lock else None
+if cpus:
+    p["cpu_affinity"] = [int(x) for x in cpus.split(",")]
+p["require_clean_git"] = True
+json.dump(p, open(out, "w"), indent=2, ensure_ascii=False)
+PY
+}
+probe() {  # sonda de clock (sem trava, ou verificação com --expect-clock)
+  in_container python3 experiments/runner/clock_probe.py --build-dir "$build" \
+    --platform "$session/platform.json" --output-root "$session" "$@"
+}
+
+observed="" lock_note="sem trava (--no-clock-lock)"
+make_platform ""
+if (( clock_lock )); then
+  lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
+  log "sonda de clock sem trava: todas as estratégias dos maiores workloads (HotSpot3D com 4x os passos)"
+  probe --campaign-id clock_probe
+  if [[ -f "$session/clock_probe/result.json" ]]; then
+    suggested="$(json_get "$session/clock_probe/result.json" lock_mhz)"
+    mem="$(json_get "$session/clock_probe/result.json" memory_clock_mhz)"
+    next="$(json_get "$session/clock_probe/result.json" next_lower_mhz)"
+    lock_note="a sonda não sugeriu clock (ver $session/clock_probe)"
+    n=0
+    for candidate in $suggested $(echo "$next" | tr ',' ' ' | cut -d' ' -f1-2); do
+      n=$((n + 1))
+      log "trava de clock, tentativa $n: gráfico $candidate MHz, memória $mem MHz"
+      if ! environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$candidate" \
+           --gpu-mem-clock-mhz "$mem"; then
+        [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state" \
+          && mv "$session/clock.state.restored" "$session/clock.state.fail$n"
+        continue
+      fi
+      if probe --campaign-id "clock_verify_$n" --expect-clock "$candidate" --repetitions 1; then
+        observed="$(json_get "$session/clock_verify_$n/result.json" observed_mhz)"
+        lock_note="trava de $candidate MHz verificada na tentativa $n ($observed MHz constantes sob carga)"
+        break
+      fi
+      environment/hpc_controls.sh restore --state "$session/clock.state" \
+        && mv "$session/clock.state.restored" "$session/clock.state.attempt$n"
+    done
+  fi
+  log "clock da GPU: $lock_note"
+fi
+make_platform "$observed"
+
+# ---------------- campanha ----------------
+log "campanha: diagnóstico, ${selects[*]:-desenho inteiro}, limites de erro: $limits"
+STENCIL_ERROR_LIMITS=$limits STENCIL_SKIP_TESTS=1 bash experiments/runner/slurm/campaign.sbatch \
+  "$design" "$session/platform.json" "${selects[@]}" 9>&-
+campaign_rc=$?
+log "campanha: código $campaign_rc"
+
+created="$(comm -13 <(echo "$before_dirs" | sort) <(ls -1 data/raw | sort) | grep -v "^session_" | paste -sd, -)"
+python3 - "$session/session.json" <<PY
+import json, sys
+json.dump({"host": "$node", "slurm_job_id": "$SLURM_JOB_ID", "partition": "$SLURM_JOB_PARTITION", "image": "$image",
+           "started_utc": "$stamp", "ended_utc": "$(date -u +%Y%m%dT%H%M%S)", "design": "$design",
+           "base_platform": "$platform", "selection": "${selects[*]}", "measured_cpus": "$cpus",
+           "gpu_clock_lock_mhz": int("$observed") if "$observed" else None, "gpu_clock_note": "$lock_note",
+           "campaign_exit_code": $campaign_rc, "created_dirs": [d for d in "$created".split(",") if d]},
+          open(sys.argv[1], "w"), indent=2, ensure_ascii=False)
+PY
+exit "$campaign_rc"

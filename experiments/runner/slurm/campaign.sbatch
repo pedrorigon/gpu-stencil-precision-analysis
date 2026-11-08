@@ -61,7 +61,7 @@ print(" ".join(c.get("apply") or []))' "$platform")
         fi
         podman load -i "$archive"
       fi
-      podman run --rm --device nvidia.com/gpu=all -v "$PWD:/work" -w /work \
+      podman run --rm --device nvidia.com/gpu=all --hostname "$(hostname -s)" -v "$PWD:/work" -w /work \
         -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST "$image" "${inner[@]}" ;;
     apptainer:*)
       apptainer exec --cleanenv --nv --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-}" \
