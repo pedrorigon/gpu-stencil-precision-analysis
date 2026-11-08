@@ -30,7 +30,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Item | Estado | Evidência |
 |---|---|---|
 | Ambiente local caracterizado | VERIFICADO | `environment/README.md` §1; inventário automático `environment/collect_env.sh` |
-| PCAD | DESCOBERTA NÃO INVASIVA FEITA; nós de computação não acessados | `environment/README.md` §2 |
+| PCAD | PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar) | `environment/README.md` §2 e §4.5 |
 | HotSpot3D original (Rodinia 3.1 @ `366b283`) | INCORPORADO INTOCADO, COMPILADO E EXECUTADO NA RTX 3070 | `third_party/rodinia_3.1/`; CTest `third_party_pristine`, `test_rodinia_buffer_swap` |
 | DEC-003 (buffers) | **CONFIRMADO E CORRIGIDO**, com teste de regressão | ver DEC-003 |
 | HotSpot3D FP32/FP64 adaptado | IMPLEMENTADO E TESTADO (aprovação humana pendente) | `src/hotspot3d/`; suíte CTest (9 testes) aprovada nos dois toolchains, sistema (CUDA 12.6, GCC 11) e Nix (CUDA 12.9, GCC 14), com estados finais idênticos bit a bit entre eles |
@@ -387,6 +387,10 @@ pelo flake e usada com Singularity/Apptainer, já empregado pelo usuário no PCA
   11/11 suítes CTest. Docker local sem runtime NVIDIA: só o formato da imagem foi exercitado com ele.
 - Estados finais **idênticos bit a bit** entre os três ambientes (sistema: CUDA 12.6 e GCC 11; Nix: CUDA 12.9 e GCC
   14; imagem OCI) em HotSpot3D fp32, fp16s e fp8e4m3s (128×128×8, 100 passos) e Fletcher bf16s (48³, 50 passos).
+- **Atualização 07/11/2026:** imagem `gpu-stencil-env:nixpkgs-6f06d20` (518 MB compactada) no home do PCAD, com
+  SHA-256 conferido lá; `campaign.sbatch` testado de ponta a ponta na máquina local pelo contêiner (Apptainer):
+  controles tentados e divergências registradas, build e 13/13 suítes na imagem, diagnóstico, piloto com
+  `--select`, limites de erro, e árvore e build limpos no mesmo commit (exigência `require_clean_git` atendida).
 - **Pendente:** Podman no PCAD (`--device nvidia.com/gpu=all`, armazenamento em `/scratch/<usuário>`); build e
   imagem aarch64 (nós grace): as derivações do shell e da imagem para `aarch64-linux` são avaliadas sem erro
   (`nix eval`), mas não foram construídas (sem máquina aarch64 aqui) nem testadas.
