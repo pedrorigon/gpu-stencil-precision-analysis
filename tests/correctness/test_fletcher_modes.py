@@ -3,7 +3,8 @@
 1. Sem opção, a região medida não tem as cópias periódicas do instantâneo para o host (corresponde ao t_propagate
    do original). Com --snapshot-copies, elas seguem o laço original: a cada 0,01 s simulado, também com
    WRITE_DATA=0, com o número de cópias dado pela mesma aritmética em float do original, n × 4 bytes cada, e o
-   estado final idêntico bit a bit ao da execução sem cópias (a extração não altera os campos).
+   estado final idêntico bit a bit ao da execução sem cópias (a extração não altera os campos). O aquecimento por
+   tempo roda sobre os próprios campos, sem memória extra, e também não altera o estado final.
 2. Memória por política: alocada no dispositivo (10 coeficientes, 2 campos p e q, buffer de saída), memória de host
    fixada (n × 4 B), modelo no host (float e, se o tipo do modelo não for float, também convertido), pico residente
    do processo e tráfego mínimo por ponto atualizado (6 × campo + 10 × modelo bytes).
@@ -62,6 +63,13 @@ t.check(b["config"]["steps"] == steps and bt["snapshot_count"] == copies and bt[
         f"--snapshot-copies: {copies} cópias em {steps} passos, como o laço original ({copies * n * 4} bytes)")
 t.check(same_bytes(os.path.join(a["_dir"], "final_state.bin"), os.path.join(b["_dir"], "final_state.bin")),
         "estado final idêntico bit a bit com e sem as cópias periódicas")
+
+# Aquecimento por tempo (DEC-020) sobre os próprios campos, zerados de novo ao fim: mesmo estado final
+w = run("fletcher", "warmup", "--warmup-ms", 50)
+t.check(w["timing"]["warmup_load_launches"] > 0 and w["memory"]["app_device_bytes"] == a["memory"]["app_device_bytes"]
+        and same_bytes(os.path.join(a["_dir"], "final_state.bin"), os.path.join(w["_dir"], "final_state.bin")),
+        f"aquecimento de 50 ms ({w['timing']['warmup_load_launches']} lançamentos) sem memória extra e com estado final "
+        "idêntico bit a bit")
 
 # 2. Memória e tráfego mínimo por política
 for build, field, model in (("fletcher_fp64", "fp64", "fp64"), ("fletcher", "fp32", "fp32"),
