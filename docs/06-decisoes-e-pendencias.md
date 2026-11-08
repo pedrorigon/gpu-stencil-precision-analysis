@@ -49,7 +49,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Resultados preliminares em ambiente padronizado | **PENDENTE**: os dados locais de 31/10 eram exploratórios e foram descartados; refazer com código versionado, ambiente Nix e controles aplicados (ou no PCAD) | DEC-022 |
 | Ambiente Nix (`flake.nix`, `flake.lock`) e imagem OCI (`nix build .#container`) | IMPLEMENTADOS E TESTADOS localmente (build e 11/11 suítes no shell e na imagem, via Apptainer); não testados no PCAD nem em aarch64 | DEC-018 |
 | Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO, com backend `pcad` (mecanismos do PCAD sem root); `status`, `clocks` e simulação testados; `apply`/`restore` reais não executados (root local; PCAD não acessado) | DEC-021 |
-| Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos); 2ª tentativa em 08/11 sem dados (duas sessões simultâneas; trava de sessão e parada só do gerenciador de vídeo); piloto a refazer | DEC-021; DIFF-22 a DIFF-24 |
+| Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos); 2ª tentativa em 08/11 sem dados (duas sessões simultâneas; trava de sessão e parada só do gerenciador de vídeo); 3ª sessão em 08/11 completa (piloto, replicação 1: 30/30 linhas) | DEC-021; DIFF-22 a DIFF-25 |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
 | ID | Item apresentado | Status |
@@ -619,6 +619,29 @@ por vez (trava em `/run/lock`); recusa começar com estado não restaurado de se
 gerenciador de vídeo ocupa ao voltar; só o gerenciador de vídeo é parado (`systemctl stop display-manager.service`)
 e religado por último, depois do registro; volta ao console da sessão (`chvt`); registro imune à queda do console.
 
+**Atualização 08/11/2026 — 3ª sessão isolada, completa (piloto, replicação 1, commit `a822868`):**
+`data/raw/session_pedrorigon_20261108T031616Z/`, `precision_study_pedrorigon_20261108T032842Z/`,
+`interference_pedrorigon_20261108T032756Z/` e `error_limits_pedrorigon_20261108T033732Z/`. Verificado: 13/13 testes;
+30/30 linhas `ok` na 1ª tentativa, sem processos concorrentes; manifestos conferidos; árvore e build limpos no mesmo
+commit; controles exigidos conforme o esperado; as 11 verificações de integridade da Fase 2 passam (a de determinismo
+entre replicações é trivial com uma replicação; o FP64 repetiu a referência bit a bit); restauração completa. A sonda,
+agora com todas as estratégias, escolheu 1665 MHz (antes 1800): o FP8 E5M2 no HotSpot3D caiu a 1695-1725 MHz com o
+limite de potência; com a trava, clock constante nas 15 execuções da verificação e nas 30 da campanha, sem razão de
+limitação registrada e potência máxima de 195 W. Diagnóstico de interferência (12 execuções, vídeo parado): nenhum
+passo acima do dobro da mediana, excesso total de 0,07-0,79% e razão início/regime de 1,000-1,006. No journal, durante
+a sessão: tarefas do cron e um serviço de usuário alheio ao projeto em laço de reinício a cada ~2,5 s (já ocorria com
+o vídeo ligado), todos fora das CPUs de medição e sem processo de computação na GPU.
+**Observações de piloto (n = 1 por célula, sem intervalo de confiança; não são resultados finais):** em relação ao
+FP64, FP32 acelera 9,9-11,1× no Fletcher e 2,3-2,5× no HotSpot3D; as estratégias de 16 bits, 13,8-15,0× e 4,8×.
+Fletcher: FP32 atende aos dois critérios; `fp16s` fica abaixo do limite de discretização (L2 relativo de 0,0078 e
+0,0056, limites de 0,011 e 0,010) e atende à versão global do critério do `compare_fp.py` (0,027 e 0,024), mas não à
+por plano (1,0; DIFF-18, DEC-024 pendente); `bf16s` excede o limite (0,067 e 0,047); `bf16` diverge sem valores não
+finitos (L2 relativo de 131 em 344³ e 300 passos e de 1,7e5 em 244³ e 500 passos, contra 0,33 em 48³ e 100 passos):
+compatível com instabilidade numérica, causa **não confirmada**. HotSpot3D: só o FP64 atende aos critérios; o FP32 já
+excede 0,001 K (0,0044 e 0,083 K) e o limite de discretização; 16 e 8 bits estagnam, com erro máximo de 37-107 K.
+**A investigar:** no HotSpot3D 1024×1024×32, FP16, BF16 e FP8 E5M2 têm a mesma vazão (~67 G atualizações/s) com ocupação
+da banda de pico de 90% e 45%, o que sugere um teto além da DRAM (hipótese; exige contadores, DEC-027).
+
 ### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
 **Status:** RESOLVIDO (decisão do usuário, 31/10/2026: "se não são os finais pode limpar").
 **Dados descartados:** as 9 campanhas de `data/raw/` (pilotos v1 e v2, 4 evoluções do erro, 3 diagnósticos de
@@ -785,6 +808,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-22 | 08/11 | Fletcher FP64 em 344³: "out of memory" no aquecimento (a referência, sem aquecimento, rodou) | o aquecimento alocava mais dois campos de onda (+1,8 GB em FP64) além dos 6,6 GB da execução, acima dos 8 GB da RTX 3070 | aquecimento sobre os próprios campos, zerados de novo ao fim (sem alocação extra; estado final idêntico bit a bit) | `test_fletcher_modes`; 344³ FP64 com aquecimento: pico NVML 7,46 GB |
 | DIFF-23 | 08/11 | HotSpot3D E5M2 em 1024×1024×32 a 1755-1770 MHz com trava de 1800 MHz | limite de potência (220 W): o FP8 emulado com operações inteiras no sm_86 consome mais que FP64 e FP32, as únicas cargas da sonda | sonda com todas as estratégias dos maiores workloads e regiões longas (HotSpot3D com 4x os passos) | runner sinalizou a execução (`sm_clock_as_expected = False`) |
 | DIFF-24 | 08/11 | 2ª sessão isolada sem dados: suíte falhou (`test_hotspot3d_cpu_bitwise`) e o fim deixou a afinidade padrão das interrupções em 033 | duas sessões simultâneas (tty3 e tty1) no mesmo build; a 2ª salvou como original o estado alterado pela 1ª; o gdm, ao voltar, encerrou o login do tty1 (`Conflicts=getty@tty1`) | trava de sessão; recusa estado não restaurado e o console do gerenciador de vídeo; `systemctl stop display-manager.service` em vez de `isolate` (que iniciava runner de CI e anacron); `chvt` de volta; vídeo religado por último; registro imune a SIGHUP | trava, console e sinais do registro testados à parte; `--dry-run` |
+| DIFF-25 | 08/11 | `precision_tradeoff.Rmd` parou na integridade com o piloto, e acentos viraram `<U+00E1>` nas tabelas | a verificação comparava com as 600 linhas do desenho, ignorando `--select`; o R roda em locale C no shell do Nix | linhas esperadas pela seleção de cada sessão, com "executadas / desenho" na proveniência; `LC_CTYPE` em C.UTF-8 no início da análise | relatório do piloto: 11/11 verificações, sem `<U+` no HTML |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.
