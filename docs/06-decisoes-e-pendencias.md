@@ -610,8 +610,9 @@ tty1 com uma tela de login. As duas compilaram e rodaram a suíte ao mesmo tempo
 (`Conflicts=getty@tty1.service`), encerrou o login do tty1, e a 2ª sessão, com SIGHUP, restaurou as cópias que tinha
 salvado — os valores já alterados pela 1ª. Resíduo: `/proc/irq/default_smp_affinity` em 033 e 11 interrupções
 legadas (1, 3-6, 10-15) nas CPUs 0-1,4-5 (originais fff e 0-11, pela cópia da 1ª sessão); o restante conferido como
-restaurado. Nenhuma campanha rodou; registros (só logs e cópias de estado) em
-`data/raw/session_pedrorigon_20261108T025324Z/` e `..._025350Z/`. O journal mostrou também que
+restaurado. Nenhuma campanha rodou; os registros (só logs e cópias de estado,
+`data/raw/session_pedrorigon_20261108T025324Z/` e `..._025350Z/`) foram descartados a pedido do usuário depois
+desta análise. O journal mostrou também que
 `systemctl isolate multi-user.target` inicia os serviços inativos desse alvo: um runner de CI (GitHub Actions)
 habilitado na máquina (falhou só porque o registro tinha expirado), o anacron e o thermald. Corrigido: uma sessão
 por vez (trava em `/run/lock`); recusa começar com estado não restaurado de sessão anterior ou no console que o
