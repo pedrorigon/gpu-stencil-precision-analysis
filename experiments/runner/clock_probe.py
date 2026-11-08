@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Sonda de clock da GPU (DEC-021) — Fase 1: escolhe e verifica a trava de clock com a carga real.
 
-Executa as combinações mais pesadas (padrão: FP64 e FP32 dos workloads dados) no modo benchmark, com o
+Executa os maiores workloads em todas as estratégias de cada aplicação (o consumo de potência muda com a
+estratégia: na RTX 3070 o FP8 emulado bateu no limite de potência onde FP64 e FP32 não batiam; DIFF-23) no modo
+benchmark, com o
 aquecimento, a amostragem NVML, a memória de host e a afinidade de CPU da plataforma, e registra por execução o
 clock SM mínimo e máximo na região medida, os motivos de limitação de clock, a temperatura e a potência máximas.
 As estatísticas vêm das amostras de nvml_samples.csv dentro da região, descartado o primeiro segundo (ou a primeira
@@ -70,7 +72,9 @@ def main():
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", action="append", help="repetível; padrão: o maior workload de cada aplicação")
     ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de workloads/")
-    ap.add_argument("--precisions", default="fp64,fp32")
+    ap.add_argument("--precisions", default="all", help="lista separada por vírgula, ou all (todas da aplicação)")
+    ap.add_argument("--hotspot3d-steps-scale", type=int, default=4,
+                    help="multiplica os passos do HotSpot3D, para regiões de vários segundos em todas as estratégias")
     ap.add_argument("--repetitions", type=int, default=2)
     ap.add_argument("--platform", default=os.path.join(C.ROOT, "experiments", "platforms", "default.json"))
     ap.add_argument("--margin-mhz", type=float, default=30.0, help="folga abaixo do menor clock sustentado")
@@ -87,7 +91,10 @@ def main():
     missing = [w for w in wids if w not in catalog]
     if missing:
         raise SystemExit(f"workloads desconhecidos: {missing}")
-    precisions = [p for p in args.precisions.split(",") if p]
+    precisions = None if args.precisions == "all" else [p for p in args.precisions.split(",") if p]
+    for w in wids:
+        if catalog[w]["application"] == "hotspot3d" and args.hotspot3d_steps_scale != 1:
+            catalog[w] = dict(catalog[w], steps=str(int(catalog[w]["steps"]) * args.hotspot3d_steps_scale))
     plat = C.load_json(args.platform)
     device = str(plat.get("device", 0))
     build = os.path.abspath(args.build_dir)
@@ -106,7 +113,8 @@ def main():
         wr.writerows(pairs)
     C.write_json(os.path.join(camp, "campaign.json"), {
         "campaign_id": camp_id, "kind": f"clock_{kind}", "hostname": host, "created_utc": C.utcnow(),
-        "workloads": [catalog[w] for w in wids], "precisions": precisions, "repetitions": args.repetitions,
+        "workloads": [catalog[w] for w in wids], "precisions": precisions or "all",
+        "hotspot3d_steps_scale": args.hotspot3d_steps_scale, "repetitions": args.repetitions,
         "platform_config": plat, "margin_mhz": args.margin_mhz, "expect_clock_mhz": args.expect_clock,
         "cpu_affinity": cpus, "git": C.git_state(), "build_git": C.build_git_info(build),
         "environment": C.environment_identity(), "device_index": device, "device_uuid": C.device_uuid(device),
@@ -116,7 +124,7 @@ def main():
     rows = []
     for rep in range(1, args.repetitions + 1):
         for wid in wids:
-            for prec in precisions:
+            for prec in precisions or C.PRECISIONS[catalog[wid]["application"]]:
                 if prec not in C.PRECISIONS[catalog[wid]["application"]]:
                     continue
                 d = os.path.join(camp, "runs", f"{wid}_{prec}_r{rep}")

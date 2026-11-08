@@ -92,11 +92,18 @@ for ((i = 0; i < ${#args[@]} - 1; i++)); do
   esac
 done
 [[ "$skip_diag" == 1 ]] || python3 experiments/runner/interference_check.py --build-dir "$build_dir" "${out_root[@]}"
-python3 experiments/runner/run_campaign.py --design "$design" --platform "$platform" --build-dir "$build_dir" "$@"
+# Falhas de linhas do desenho ficam registradas em runs.csv e não impedem os limites de erro; o código de saída
+# final é o da campanha (ou o dos limites, se só eles falharem).
+rc=0
+python3 experiments/runner/run_campaign.py --design "$design" --platform "$platform" --build-dir "$build_dir" "$@" || rc=$?
 if [[ "$limits" == 1 ]]; then
   mapfile -t workloads < <(python3 -c 'import csv, sys
 print("\n".join(sorted({r["workload_id"] for r in csv.DictReader(open(sys.argv[1]))})))' "$design")
   ids=()
   for w in "${workloads[@]}"; do ids+=(--workload-id "$w"); done
-  python3 experiments/runner/error_limits.py --build-dir "$build_dir" "${ids[@]}" "${catalogs[@]}" "${out_root[@]}"
+  lrc=0
+  python3 experiments/runner/error_limits.py --build-dir "$build_dir" "${ids[@]}" "${catalogs[@]}" "${out_root[@]}" \
+    || lrc=$?
+  (( rc )) || rc=$lrc
 fi
+exit "$rc"
