@@ -587,7 +587,8 @@ HotSpot3D 1024×1024×32 a 1965–1980 MHz; Fletcher 244³ FP64 (40 s de região
 para 1875 MHz com limite de potência (220 W) → trava sugerida 1845 MHz com a memória em 7001 MHz.
 
 **Atualização 08/11/2026 — 1ª sessão isolada executada pelo usuário (sudo, console de texto, `--stop-display`):**
-`data/raw/session_pedrorigon_20261108T021642Z/` (não versionado). Funcionou e foi verificado: ambiente gráfico
+`data/raw/session_pedrorigon_20261108T021642Z/`, com a campanha e o diagnóstico da sessão, descartados a pedido do
+usuário depois da análise abaixo (os valores citados ficam como observação). Funcionou e foi verificado: ambiente gráfico
 parado, irqbalance parado, CPU na frequência base sem boost, estados ociosos > 1 e SMT desligados, CPUs de medição
 4 e 5 reservadas (30 interrupções movidas para 0-3; 14 fixas por CPU), build e 13/13 testes, GPU em modo
 exclusivo, trava de 1800 MHz escolhida pela sonda e verificada constante sob carga; controles exigidos pela
@@ -597,7 +598,10 @@ Fletcher em 344³ faltou memória no aquecimento (DIFF-22); (2) o HotSpot3D E5M2
 potência (220 W) e rodou a 1755-1770 MHz, abaixo da trava, porque a sonda só testava FP64 e FP32 (DIFF-23); (3) por
 causa da falha, `campaign.sbatch` parou antes dos limites de erro. Corrigidos: aquecimento do Fletcher sobre os
 próprios campos; sonda com todas as estratégias e o HotSpot3D com 4x os passos; limites de erro executados mesmo com
-linhas falhas. O piloto deve ser refeito com o código corrigido.
+linhas falhas. O piloto deve ser refeito com o código corrigido. Efeito do isolamento no diagnóstico de
+interferência (12 execuções, vídeo parado, trava de 1800 MHz): nenhum passo acima do dobro da mediana (contra
+150-295 por segundo com o vídeo ligado, DEC-012), excesso de 0,26-0,53% do tempo de kernels (contra 9-20%), clock
+SM constante em 1800 MHz e razão início/regime 1,000-1,007 mesmo sem aquecimento (contra 1,13, DEC-020).
 
 ### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
 **Status:** RESOLVIDO (decisão do usuário, 31/10/2026: "se não são os finais pode limpar").

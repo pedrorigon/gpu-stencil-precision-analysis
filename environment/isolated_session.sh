@@ -158,6 +158,12 @@ restore() {
   cp "$state"/controls_*.txt "$state"/*.state* "$state"/irq_affinity.txt "$repo/$session/" 2>/dev/null
   chown -R "$user": "$repo/$session"
   log "estado restaurado (antes e depois: $session/controls_before.txt e controls_after.txt)"
+  # Um *.state sem .restored indica restauração que falhou: a pasta fica, para restaurar à mão.
+  if compgen -G "$state/*.state" >/dev/null; then
+    log "ATENÇÃO: restauração incompleta; estados em $state (sudo environment/hpc_controls.sh restore --state ...)"
+  else
+    rm -rf "$state"
+  fi
 }
 trap restore EXIT
 trap 'log "interrompido"; exit 130' INT TERM
