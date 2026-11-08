@@ -62,9 +62,12 @@ python3 experiments/runner/error_limits.py --build-dir "$BUILD" --workload-id hs
         --workload-id fl-tti-244-a16-t0.5                              # FP64 com dt, dt/2 e dt/4 (DEC-024)
 python3 experiments/runner/accuracy_evolution.py --build-dir "$BUILD" --workload-id hs3d-512x512x8-s20000 \
         --precisions fp32,fp16s,bf16a32,fp8e4m3s --checkpoint-every 500
+python3 experiments/runner/kernel_profile.py --build-dir "$BUILD" --workload-id hs3d-1024x1024x32-s2000 \
+        --workload-id fl-tti-244-a16-t0.5      # tráfego de DRAM (Nsight Compute); exige acesso aos contadores (DEC-027)
 # Fase 2 (tabelas e figuras em results/<campanha>/, HTML fora do Git):
 Rscript -e 'rmarkdown::render("analysis/precision_tradeoff.Rmd", output_dir = "results/<campanha>",
-  params = list(campaign = "data/raw/<campanha>", limits = "data/raw/<limites>"))'     # speedup × erro, vazão, limites
+  params = list(campaign = "data/raw/<campanha>", limits = "data/raw/<limites>",
+                profile = "data/raw/<perfil>"))'                       # speedup × erro, vazão, limites, memória e tráfego
 Rscript -e 'rmarkdown::render("analysis/hotspot3d_pilot.Rmd", output_dir = "results/<campanha>",
   params = list(campaign = "data/raw/<campanha>", accuracy = "data/raw/<acurácia-1>,data/raw/<acurácia-2>",
                 interference = "data/raw/<diagnóstico>"))'                              # piloto FP64 × FP32
@@ -121,7 +124,15 @@ sudo environment/hpc_controls.sh restore --state /var/tmp/stencil-controls.state
 `--dry-run` mostra o que `apply`/`restore` fariam, sem privilégios e sem gravar o arquivo de estado.
 `--gpu-power-limit-w W` limita a potência; `--numa-balancing 0` desliga o balanceamento de NUMA do kernel.
 
-### 4.3 Controles no PCAD e escolha da trava de clock da GPU (DEC-021)
+### 4.3 Contadores de desempenho da GPU (Nsight Compute; DEC-027)
+`kernel_profile.py` mede o tráfego de DRAM dos kernels e precisa dos contadores de desempenho da GPU. Com
+`RmProfilingAdminOnly: 1` em `/proc/driver/nvidia/params` (padrão do driver, e o caso da máquina local), só
+administradores os leem: o ncu falha com `ERR_NVGPUCTRPERM` e a ferramenta registra a tentativa como
+`counter_permission_denied`. Para habilitar numa máquina própria (decisão do administrador; exige recarregar o
+módulo ou reiniciar): `options nvidia NVreg_RestrictProfilingToAdminUsers=0` num arquivo de `/etc/modprobe.d/`. No
+PCAD, depende da administração. Sem os contadores, a análise usa só a banda efetiva pelo tráfego mínimo.
+
+### 4.4 Controles no PCAD e escolha da trava de clock da GPU (DEC-021)
 No PCAD, `hpc_controls.sh` usa o backend `pcad` (automático quando `gpu_control` existe): `cpufreq-set` para
 governor e frequência, o arquivo de boost, `sudo /sbin/sysctl` para NUMA e, dentro do job, `gpu_control` e
 `gpu_powerlimit`. `campaign.sbatch` aplica `controls.apply` da plataforma (`experiments/platforms/pcad-*.json`) no
@@ -137,5 +148,36 @@ Trava de clock, por GPU (o driver descarta em silêncio pares não aceitos, e a 
    `controls.apply` e `"expect_sm_clock_mhz": M` à plataforma.
 4. Repetir o diagnóstico com a trava: o clock SM deve ser M em toda a região (mínimo = máximo = M), sem motivos de
    potência ou temperatura, e a razão início/regime ≈ 1 (DEC-020). Só então usar a política `require`.
-O runner confere o clock em cada execução (`sm_clock_as_expected` em `runs.csv`) e a análise rejeita a campanha
-as execuções que saírem da trava (verificação de integridade).
+O runner confere o clock em cada execução (`sm_clock_as_expected` em `runs.csv`) e a análise sinaliza as
+execuções que saírem da trava (verificação de integridade).
+
+### 4.5 Roteiro de uma sessão no PCAD (tupi)
+Preparação, feita de uma máquina com o repositório e o Nix (só transferência de arquivos pelo frontend):
+```bash
+ssh gppd-hpc 'git init --bare ~/repos/gpu-stencil-precision-analysis.git'          # uma vez
+git remote add pcad gppd-hpc:repos/gpu-stencil-precision-analysis.git               # uma vez
+git push pcad <branch>
+ssh gppd-hpc 'git clone -b <branch> ~/repos/gpu-stencil-precision-analysis.git ~/gpu-stencil-precision-analysis'
+rsync -a third_party/rodinia_3.1/data/hotspot3D/*_512x* \
+      gppd-hpc:gpu-stencil-precision-analysis/third_party/rodinia_3.1/data/hotspot3D/   # dados fora do Git
+$(nix build .#container --print-out-paths --no-link) | gzip > gpu-stencil-env-<tag>.tar.gz
+sha256sum gpu-stencil-env-<tag>.tar.gz > gpu-stencil-env-<tag>.tar.gz.sha256
+rsync -a gpu-stencil-env-<tag>.tar.gz* gppd-hpc:gpu-stencil-images/
+```
+Execução, com o nó alocado pelo usuário e acesso direto a ele (nada roda no frontend):
+```bash
+salloc -p tupi -w tupi3 --time=08:00:00          # no frontend, pelo usuário; manter o terminal aberto
+ssh -J gppd-hpc tupi3                            # direto ao nó
+cd ~/gpu-stencil-precision-analysis && git status --short && git log -1 --oneline   # árvore limpa
+environment/hpc_controls.sh status && environment/hpc_controls.sh clocks
+STENCIL_CONTAINER=podman:gpu-stencil-env:<tag> STENCIL_IMAGE_ARCHIVE=~/gpu-stencil-images/gpu-stencil-env-<tag>.tar.gz \
+STENCIL_ERROR_LIMITS=1 bash experiments/runner/slurm/campaign.sbatch \
+  experiments/design/precision_study.csv experiments/platforms/pcad-tupi.json --select replicate=1
+```
+A primeira sessão é de validação: imagem com Podman, controles reais, suíte de testes, diagnóstico (aquecimento e
+interferência; base para escolher a trava de clock, §4.4), piloto com a replicação 1 (30 execuções) e limites de
+erro. Depois, com a trava escolhida e a política `require`, a campanha principal é uma campanha nova, com o
+desenho inteiro: a plataforma mudou, e o runner não mistura execuções com e sem trava (`--resume` exige as mesmas
+entradas; serve para continuar uma sessão interrompida, com o mesmo `--campaign-id`). Em lote, o mesmo
+comando vai por `sbatch -p tupi -w <nó> --time=... --export=ALL,STENCIL_CONTAINER=...,STENCIL_IMAGE_ARCHIVE=...`.
+Os dados brutos ficam em `data/raw/` da cópia no PCAD; trazê-los de volta com `rsync` antes da análise.
