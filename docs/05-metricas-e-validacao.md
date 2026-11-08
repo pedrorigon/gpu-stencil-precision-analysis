@@ -177,7 +177,7 @@ Estado em 31/10/2026 (implementado, aprovação humana pendente; detalhes em `do
 - Política operacional de contagem de `sample` em Fletcher/HotSpot3D — DEC-025;
 - Formato de armazenamento e política de ULP por tipo — DEC-004, DEC-010;
 - Verificação física e limites de erro de cada problema — `test_fletcher_physics`, testes analíticos do HotSpot3D,
-  DEC-024 (critério principal do Fletcher **pendente de decisão**);
+  DEC-024 (critério principal do Fletcher: tolerância de `compare_fp.py` com o máximo global, junto com o limite de discretização);
 - Alocação/memória de aplicação versus memória NVML — DEC-008, DEC-027 (`app_device_bytes`, `cudaMemGetInfo` e
   pico NVML separados; redução em relação ao FP64 nas duas contagens; memória do host; banda das cópias; tráfego
   mínimo e banda efetiva dos kernels; tráfego medido com o Nsight Compute **pendente** de acesso aos contadores);

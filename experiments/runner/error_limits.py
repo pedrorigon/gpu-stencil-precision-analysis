@@ -40,8 +40,9 @@ SCHEMES = {
                   "app_tolerance_metric": "max_abs_error",
                   "app_tolerance_source": "Rodinia 3.1 hotspot3D/3D.cu: #define PRECISION 0.001 (K)"},
     "fletcher": {"time_order_theory": 2, "amplitude_scale_per_halving": 4, "app_tolerance": 0.1,
-                 "app_tolerance_metric": "max_abs_error_rel_running_plane_max",
-                 "app_tolerance_source": "fletcher-default scripts/compare_fp.py: DEFAULT_MAX_ERROR = 1.0e-1"},
+                 "app_tolerance_metric": "max_abs_error_rel_reference_max",
+                 "app_tolerance_source": "fletcher-default scripts/compare_fp.py: DEFAULT_MAX_ERROR = 1.0e-1, "
+                                         "relativo ao maior |referência| global (DEC-024)"},
 }
 METRICS = ["relative_l2_error", "diff_l2_norm", "reference_l2_norm", "max_abs_error", "rmse", "reference_max_abs",
            "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max", "nonfinite_candidate",
