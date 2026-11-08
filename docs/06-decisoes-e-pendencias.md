@@ -49,7 +49,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Resultados preliminares em ambiente padronizado | **PENDENTE**: os dados locais de 31/10 eram exploratórios e foram descartados; refazer com código versionado, ambiente Nix e controles aplicados (ou no PCAD) | DEC-022 |
 | Ambiente Nix (`flake.nix`, `flake.lock`) e imagem OCI (`nix build .#container`) | IMPLEMENTADOS E TESTADOS localmente (build e 11/11 suítes no shell e na imagem, via Apptainer); não testados no PCAD nem em aarch64 | DEC-018 |
 | Controles de hardware (`environment/hpc_controls.sh`) | IMPLEMENTADO, com backend `pcad` (mecanismos do PCAD sem root); `status`, `clocks` e simulação testados; `apply`/`restore` reais não executados (root local; PCAD não acessado) | DEC-021 |
-| Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); sonda testada sem trava na RTX 3070; a sessão com root aguarda o usuário | DEC-021 |
+| Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos, piloto a refazer) | DEC-021; DIFF-22, DIFF-23 |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
 | ID | Item apresentado | Status |
@@ -586,6 +586,19 @@ tentando clocks menores se falhar. Teste da ferramenta na RTX 3070, sem trava e 
 HotSpot3D 1024×1024×32 a 1965–1980 MHz; Fletcher 244³ FP64 (40 s de região) a 1950–1965 MHz; Fletcher FP32 caiu
 para 1875 MHz com limite de potência (220 W) → trava sugerida 1845 MHz com a memória em 7001 MHz.
 
+**Atualização 08/11/2026 — 1ª sessão isolada executada pelo usuário (sudo, console de texto, `--stop-display`):**
+`data/raw/session_pedrorigon_20261108T021642Z/` (não versionado). Funcionou e foi verificado: ambiente gráfico
+parado, irqbalance parado, CPU na frequência base sem boost, estados ociosos > 1 e SMT desligados, CPUs de medição
+4 e 5 reservadas (30 interrupções movidas para 0-3; 14 fixas por CPU), build e 13/13 testes, GPU em modo
+exclusivo, trava de 1800 MHz escolhida pela sonda e verificada constante sob carga; controles exigidos pela
+campanha conferidos sem divergência no início e no fim; árvore e build limpos no mesmo commit; restauração
+completa (estado antes = depois, inclusive interrupções, cgroups e ambiente gráfico). Problemas: (1) o FP64 do
+Fletcher em 344³ faltou memória no aquecimento (DIFF-22); (2) o HotSpot3D E5M2 em 1024×1024×32 bateu no limite de
+potência (220 W) e rodou a 1755-1770 MHz, abaixo da trava, porque a sonda só testava FP64 e FP32 (DIFF-23); (3) por
+causa da falha, `campaign.sbatch` parou antes dos limites de erro. Corrigidos: aquecimento do Fletcher sobre os
+próprios campos; sonda com todas as estratégias e o HotSpot3D com 4x os passos; limites de erro executados mesmo com
+linhas falhas. O piloto deve ser refeito com o código corrigido.
+
 ### DEC-022 — Descarte dos dados exploratórios locais de 31/10/2026
 **Status:** RESOLVIDO (decisão do usuário, 31/10/2026: "se não são os finais pode limpar").
 **Dados descartados:** as 9 campanhas de `data/raw/` (pilotos v1 e v2, 4 evoluções do erro, 3 diagnósticos de
@@ -747,8 +760,10 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-17 | 31/10 | `nvidia-smi` "não encontrado" na imagem; `hostname` ausente | PATH montado só com o Nix; binário do hospedeiro exige `/lib64/ld-linux-x86-64.so.2` | diretórios do runtime no fim do PATH; carregador da imagem no caminho padrão; `hostname` no shell | `nvidia-smi -L` na imagem |
 | DIFF-18 | 31/10 | critério de `compare_fp.py` reprova FP16 (1,06) com L2 relativo 1,7e-3 | máximo acumulado por plano: planos à frente da onda, com valores quase nulos, dominam | critério relatado ao lado da versão global; decisão do critério principal pendente (DEC-024) | `test_stencil_compare` (critério por plano) |
 | DIFF-19 | 07/11 | Nsight Compute: `ERR_NVGPUCTRPERM`, mesmo só com métricas de lançamento | driver com `RmProfilingAdminOnly: 1` (contadores só para administradores) | falha registrada pela ferramenta; execução depende de habilitar o acesso (DEC-027) | `kernel_profile.py` em fumaça |
-| DIFF-21 | 07/11 | sonda de clock sugeriu trava impossível (clock "sustentado" de 300 e 255 MHz) | a NVML repetiu a leitura da GPU ociosa por toda uma região de 0,46 s (atraso já visto na DIFF-10) | limites da região gravados em `result.json` (`nvml.region_start_s/end_s`); a sonda usa só as amostras após o primeiro segundo e regiões ≥ 2 s; execuções curtas com limitação de potência ainda limitam a trava | sonda com os workloads reais: 1845 MHz sugeridos |
 | DIFF-20 | 07/11 | modo instrumentado do Fletcher sem as cópias periódicas do original, com comentário "mesmo laço" | auditoria da movimentação de dados: o original copia a cada 0,01 s mesmo com `WRITE_DATA=0` | comentário corrigido; `--snapshot-copies` reproduz o original (DEC-019) | `test_fletcher_modes` |
+| DIFF-21 | 07/11 | sonda de clock sugeriu trava impossível (clock "sustentado" de 300 e 255 MHz) | a NVML repetiu a leitura da GPU ociosa por toda uma região de 0,46 s (atraso já visto na DIFF-10) | limites da região gravados em `result.json` (`nvml.region_start_s/end_s`); a sonda usa só as amostras após o primeiro segundo e regiões ≥ 2 s; execuções curtas com limitação de potência ainda limitam a trava | sonda com os workloads reais: 1845 MHz sugeridos |
+| DIFF-22 | 08/11 | Fletcher FP64 em 344³: "out of memory" no aquecimento (a referência, sem aquecimento, rodou) | o aquecimento alocava mais dois campos de onda (+1,8 GB em FP64) além dos 6,6 GB da execução, acima dos 8 GB da RTX 3070 | aquecimento sobre os próprios campos, zerados de novo ao fim (sem alocação extra; estado final idêntico bit a bit) | `test_fletcher_modes`; 344³ FP64 com aquecimento: pico NVML 7,46 GB |
+| DIFF-23 | 08/11 | HotSpot3D E5M2 em 1024×1024×32 a 1755-1770 MHz com trava de 1800 MHz | limite de potência (220 W): o FP8 emulado com operações inteiras no sm_86 consome mais que FP64 e FP32, as únicas cargas da sonda | sonda com todas as estratégias dos maiores workloads e regiões longas (HotSpot3D com 4x os passos) | runner sinalizou a execução (`sm_clock_as_expected = False`) |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.
