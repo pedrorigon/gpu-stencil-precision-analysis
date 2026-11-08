@@ -354,7 +354,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("precision_compute", info.compute);
     w.kv("precision_accumulation", info.compute);
     w.kv("precision_model", info.model);
-    w.kv("fp64_kind", info.compute == "fp64" ? "native" : "n/a");
+    w.kv("fp64_kind", info.compute == "fp64" ? "native" : (info.compute == "dw32" ? "emulated" : "n/a"));
     w.kv("nx", nx);
     w.kv("ny", ny);
     w.kv("nz", nz);
