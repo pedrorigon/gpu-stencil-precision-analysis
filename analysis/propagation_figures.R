@@ -34,13 +34,31 @@ workload <- meta$workload$workload_id
 stem <- gsub("[^A-Za-z0-9]+", "_", workload)
 
 manifest <- function(id) fromJSON(file.path(campaign, id, "states", "manifest.json"))
+# Valor de cada código de um formato (E, M), como em src/common/lowbit_float.hpp.
+minifloat_table <- function(e_bits, m_bits, specials) {
+  code <- 0:(2^(1 + e_bits + m_bits) - 1)
+  sign <- ifelse(code %/% 2^(e_bits + m_bits) == 1, -1, 1)
+  exponent <- (code %/% 2^m_bits) %% 2^e_bits
+  mantissa <- code %% 2^m_bits
+  bias <- 2^(e_bits - 1) - 1
+  value <- ifelse(exponent == 0, mantissa * 2^(1 - bias - m_bits), (1 + mantissa / 2^m_bits) * 2^(exponent - bias))
+  full <- exponent == 2^e_bits - 1
+  value <- if (specials == "ieee") ifelse(full, ifelse(mantissa == 0, Inf, NaN), value) else ifelse(full & mantissa == 2^m_bits - 1, NaN, value)
+  sign * value
+}
+NATIVE_FORMATS <- list(f16 = list(size = 2L, table = minifloat_table(5, 10, "ieee")), bf16 = list(size = 2L, table = minifloat_table(8, 7, "ieee")),
+                       e4m3 = list(size = 1L, table = minifloat_table(4, 3, "fn")), e5m2 = list(size = 1L, table = minifloat_table(5, 2, "ieee")))
+read_values <- function(path, dtype, n) {
+  if (dtype %in% c("f32", "f64")) return(readBin(path, what = numeric(), n = n, size = if (dtype == "f64") 8L else 4L, endian = "little"))
+  fmt <- NATIVE_FORMATS[[dtype]]
+  fmt$table[readBin(path, what = integer(), n = n, size = fmt$size, signed = FALSE, endian = "little") + 1L]
+}
 read_sample <- function(id, step) {
   m <- manifest(id)
-  size <- if (m$dtype == "f64") 8L else 4L
   planes <- m$nx * m$ny + m$nx * m$nz + m$ny * m$nz
   total <- planes + m$mx * m$my * m$mz
   path <- file.path(campaign, id, "states", sprintf("step_%08d.bin", step))
-  a <- readBin(path, what = numeric(), n = total, size = size, endian = "little")
+  a <- read_values(path, m$dtype, total)
   if (length(a) != total) stop("tamanho inesperado: ", path)
   xy_end <- m$nx * m$ny
   xz_end <- xy_end + m$nx * m$nz
@@ -115,10 +133,11 @@ fig_values <- ggplot(values, aes(x, z, fill = pmax(pmin(to_u(p), 1), -1))) +
   geom_raster() +
   scale_fill_gradientn(colours = c("#053061", "#2166ac", "#92c5de", "#f7f7f7", "#f4a582", "#b2182b", "#67001f"),
                        limits = c(-1, 1), breaks = ticks, labels = function(u) gsub("\\.", ",", sprintf("%.1e", from_u(u))),
-                       na.value = "#ff00ff", name = "p") +
+                       na.value = "#ff00ff", name = "p",
+                       guide = guide_colourbar(title.position = "top", title.hjust = 0.5)) +
   base_plane
 print(save_figure(fig_values, sprintf("propagation_field_xz_plane_by_strategy_%s_t%s", stem, sub(",", "_", t_label)),
-                  FIG_W2, 0.55 + panel_height * rows))
+                  FIG_W2, 0.7 + panel_height * rows))
 
 deltas <- bind_rows(diff_rows) %>% mutate(precision = strategy_factor(precision),
                                           log_delta = ifelse(is.finite(delta), log10(pmax(abs(delta), 1e-300)), NA_real_))
@@ -127,10 +146,11 @@ fig_delta <- ggplot(deltas, aes(x, z, fill = pmax(pmin(log_delta, 1), -14))) +
   scale_fill_gradientn(colours = c("#000004", "#3b0f70", "#8c2981", "#de4968", "#fe9f6d", "#fcfdbf"),
                        limits = c(-14, 1), breaks = c(-14, -11, -8, -5, -2, 1),
                        labels = function(x) parse(text = paste0("10^", x)), na.value = "#ff00ff",
-                       name = expression("|" * p - p[FP64] * "|")) +
+                       name = expression("|" * p - p[FP64] * "|"),
+                       guide = guide_colourbar(title.position = "top", title.hjust = 0.5)) +
   base_plane
 print(save_figure(fig_delta, sprintf("propagation_difference_xz_plane_by_strategy_%s_t%s", stem, sub(",", "_", t_label)),
-                  FIG_W2, 0.55 + panel_height * rows))
+                  FIG_W2, 0.7 + panel_height * rows))
 
 hist_plot <- hist_table %>% filter(precision != reference) %>%
   mutate(precision = factor(precision, levels = setdiff(levels_order, reference)), group = strategy_group(as.character(precision)))

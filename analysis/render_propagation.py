@@ -46,6 +46,39 @@ CAMERA_START = np.deg2rad(35.0)
 CAMERA_TURN = np.deg2rad(70.0)  # giro total ao longo do vídeo
 
 
+def minifloat_table(e_bits, m_bits, specials):
+    """Valor de cada código de um formato (E, M), como em src/common/lowbit_float.hpp. specials: "ieee" (expoente todo em 1
+    é infinito ou NaN) ou "fn" (só S.1...1.1...1 é NaN, como no E4M3)."""
+    size = 1 << (1 + e_bits + m_bits)
+    code = np.arange(size, dtype=np.int64)
+    sign = np.where(code >> (e_bits + m_bits) & 1, -1.0, 1.0)
+    exponent = (code >> m_bits) & ((1 << e_bits) - 1)
+    mantissa = code & ((1 << m_bits) - 1)
+    bias = (1 << (e_bits - 1)) - 1
+    value = np.where(exponent == 0, mantissa * 2.0 ** (1 - bias - m_bits),
+                     (1.0 + mantissa / float(1 << m_bits)) * np.power(2.0, exponent.astype(np.float64) - bias))
+    full = exponent == (1 << e_bits) - 1
+    if specials == "ieee":
+        value = np.where(full, np.where(mantissa == 0, np.inf, np.nan), value)
+    else:
+        value = np.where(full & (mantissa == (1 << m_bits) - 1), np.nan, value)
+    return sign * value
+
+
+NATIVE_FORMATS = {"f16": (np.uint16, minifloat_table(5, 10, "ieee")), "bf16": (np.uint16, minifloat_table(8, 7, "ieee")),
+                  "e4m3": (np.uint8, minifloat_table(4, 3, "fn")), "e5m2": (np.uint8, minifloat_table(5, 2, "ieee"))}
+
+
+def read_values(path, dtype):
+    """Valores de um arquivo de amostra, decodificados: FP32 e FP64 diretos, e os formatos nativos do campo pela tabela."""
+    if dtype == "f32":
+        return np.fromfile(path, dtype=np.float32)
+    if dtype == "f64":
+        return np.fromfile(path, dtype=np.float64)
+    raw, table = NATIVE_FORMATS[dtype]
+    return table[np.fromfile(path, dtype=raw)]
+
+
 class Samples:
     """Amostras de uma estratégia, lidas conforme states/manifest.json."""
 
@@ -53,12 +86,12 @@ class Samples:
         self.dir = directory
         with open(os.path.join(directory, "states", "manifest.json")) as f:
             self.m = json.load(f)
-        self.dtype = {"f32": np.float32, "f64": np.float64}[self.m["dtype"]]
+        self.dtype = self.m["dtype"]
         self.steps = self.m["steps"]
 
     def read(self, step):
         m = self.m
-        a = np.fromfile(os.path.join(self.dir, "states", f"step_{step:08d}.bin"), dtype=self.dtype)
+        a = read_values(os.path.join(self.dir, "states", f"step_{step:08d}.bin"), self.dtype)
         nx, ny, nz, mx, my, mz = m["nx"], m["ny"], m["nz"], m["mx"], m["my"], m["mz"]
         i0, i1, i2 = nx * ny, nx * ny + nx * nz, nx * ny + nx * nz + ny * nz
         if a.size != i2 + mx * my * mz:
