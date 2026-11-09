@@ -21,7 +21,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", required=True)
-    ap.add_argument("--precisions", default="all", help="lista separada por vírgula, ou all")
+    ap.add_argument("--precisions", default="all", help="lista, all (catálogo histórico), ou all-v2 (inclui DEC-034)")
+    ap.add_argument("--include-q",action="store_true",help="Fletcher: amostra também o campo q")
+    ap.add_argument("--rounding-seed",type=int,default=0)
     ap.add_argument("--every", type=int, required=True, help="passos entre amostras")
     ap.add_argument("--stride", type=int, default=2, help="espaçamento do volume, em pontos")
     ap.add_argument("--device", default="0")
@@ -31,10 +33,10 @@ def main():
 
     catalog = C.load_workloads(C.workload_catalogs())
     w = catalog[args.workload_id]
-    if w["application"] != "fletcher":
-        raise SystemExit("run_propagation: só o Fletcher grava amostras do campo")
-    known = C.PRECISIONS["fletcher"]
-    precisions = list(known) if args.precisions == "all" else [p for p in args.precisions.split(",") if p]
+    if args.include_q and w["application"]!="fletcher":raise SystemExit("--include-q só existe no Fletcher")
+    if not 0<=args.rounding_seed<2**64:raise SystemExit("rounding-seed deve ser uint64")
+    known = C.ALL_PRECISIONS[w["application"]]
+    precisions = list(C.PRECISIONS[w["application"]]) if args.precisions=="all" else list(known) if args.precisions=="all-v2" else [p for p in args.precisions.split(",") if p]
     if any(p not in known for p in precisions):
         raise SystemExit(f"estratégias conhecidas: {known}")
     precisions = [C.REFERENCE] + [p for p in precisions if p != C.REFERENCE]
@@ -48,29 +50,31 @@ def main():
     C.write_json(os.path.join(camp, "campaign.json"), {
         "campaign_id": camp_id, "kind": "propagation", "hostname": host, "created_utc": C.utcnow(),
         "workload": w, "precisions": precisions, "reference": C.REFERENCE, "every": args.every, "stride": args.stride,
+        "include_q":args.include_q,"rounding_seed":args.rounding_seed,
         "git": C.git_state(), "build_git": C.build_git_info(build), "environment": C.environment_identity(),
         "device_index": args.device, "device_uuid": C.device_uuid(args.device), "fixed_env": C.BASE_ENV, "argv": sys.argv})
     C.collect_environment(os.path.join(camp, "environment"), build)
     env = C.run_env()
 
     fields = ["precision", "status", "exit_code", "runner_wall_s", "samples", "sample_bytes", "binary_sha256",
-              "final_state_sha256", "precision_storage", "precision_compute", "precision_model", "dtype"]
+              "final_state_sha256", "precision_storage", "precision_compute", "precision_model", "dtype", "q_samples"]
     with open(os.path.join(camp, "runs.csv"), "w", newline="") as f, open(os.path.join(camp, "states.sha256"), "w") as hashes:
         wr = csv.DictWriter(f, fieldnames=fields)
         wr.writeheader()
         for p in precisions:
             d = os.path.join(camp, p)
             cmd = C.command(build, w, p, d, f"{camp_id}-{p}", args.device, mode="validate", nvml_ms=0,
-                            extra=["--state-every", args.every, "--state-stride", args.stride])
+                            extra=["--state-every", args.every, "--state-stride", args.stride,"--rounding-seed",args.rounding_seed]+(["--save-q"] if args.include_q else []))
             rec = C.run_process(cmd, d, None, env)
             C.write_json(os.path.join(d, "run.json"), rec)
             row = {"precision": p, "exit_code": rec["exit_code"], "runner_wall_s": f"{rec['runner_wall_s']:.3f}",
-                   "binary_sha256": C.sha256(C.executable(build, "fletcher", p))}
+                   "binary_sha256": C.sha256(C.executable(build, w["application"], p))}
             row["status"] = "ok" if rec["exit_code"] == 0 else ("resource_unavailable" if rec["exit_code"] == 5 else "failed")
             samples = sorted(glob.glob(os.path.join(d, "states", "step_*.bin")))
             row["samples"] = len(samples)
             row["sample_bytes"] = sum(os.path.getsize(s) for s in samples)
-            for s in samples:
+            q_samples=sorted(glob.glob(os.path.join(d,"states_q","step_*.bin")));row["q_samples"]=len(q_samples)
+            for s in samples+q_samples:
                 hashes.write(f"{C.sha256(s)}  {os.path.relpath(s, camp)}\n")
             if rec["exit_code"] == 0:
                 r = C.load_json(os.path.join(d, "result.json"))
