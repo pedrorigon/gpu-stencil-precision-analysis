@@ -28,7 +28,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", required=True)
-    ap.add_argument("--workloads", default=os.path.join(C.ROOT, "workloads", "hotspot3d", "workloads.csv"))
+    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de workloads/")
     ap.add_argument("--precisions", default="fp32", help="lista separada por vírgula, ou all (a referência é sempre fp64)")
     ap.add_argument("--keep-final", action="store_true",
                     help="guarda o último checkpoint de cada estratégia em fields/, para as imagens do campo (Fase 2)")
@@ -39,7 +39,8 @@ def main():
     ap.add_argument("--campaign-id")
     args = ap.parse_args()
 
-    w = dict({x["workload_id"]: x for x in C.read_csv(args.workloads)}[args.workload_id])
+    catalogs = args.workloads or C.workload_catalogs()
+    w = dict(C.load_workloads(catalogs)[args.workload_id])
     if args.steps is not None:
         w["steps"] = str(args.steps)
     precisions = [p for p in C.PRECISIONS["hotspot3d"] if p != C.REFERENCE] if args.precisions == "all" else [p for p in args.precisions.split(",") if p]
@@ -64,7 +65,8 @@ def main():
         raise SystemExit(f"espaço insuficiente: ~{need / 2**30:.2f} GiB necessários, {free / 2**30:.2f} GiB livres "
                          f"(aumente --checkpoint-every ou use outro --output-root)")
 
-    shutil.copy2(args.workloads, os.path.join(camp, os.path.basename(args.workloads)))
+    for catalog in catalogs:
+        shutil.copy2(catalog, os.path.join(camp, f"{os.path.basename(os.path.dirname(os.path.abspath(catalog)))}_{os.path.basename(catalog)}"))
     C.write_json(os.path.join(camp, "campaign.json"), {
         "campaign_id": camp_id, "kind": "accuracy_evolution", "hostname": host, "created_utc": C.utcnow(),
         "workload": w, "precisions": precisions, "reference": "fp64", "checkpoint_every": args.checkpoint_every,

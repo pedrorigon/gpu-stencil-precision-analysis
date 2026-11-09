@@ -207,6 +207,15 @@ entradas; serve para continuar uma sessão interrompida, com o mesmo `--campaign
 comando vai por `sbatch -p tupi -w <nó> --time=... --export=ALL,STENCIL_CONTAINER=...,STENCIL_IMAGE_ARCHIVE=...`.
 Os dados brutos ficam em `data/raw/` da cópia no PCAD; trazê-los de volta com `rsync` antes da análise.
 
+**Experimento completo com um comando (DEC-031).** Da raiz do repositório no PCAD, com a imagem em `~/gpu-stencil-images/` e os
+dados do Rodinia na cópia do repositório:
+```bash
+sbatch -p tupi -w tupi5 experiments/runner/slurm/factorial.sbatch            # o experimento inteiro
+STENCIL_SET=smoke sbatch -p tupi -w tupi5 --time=01:00:00 experiments/runner/slurm/factorial.sbatch   # teste curto da automação
+```
+A situação fica em `~/stencil-factorial-<conjunto>/STATUS.txt`, e os dados em texto, em `~/stencil-factorial-<conjunto>/raw/`, atualizados a
+cada 20 min. Se o job parar antes do fim, o mesmo comando continua de onde parou. O script fica detalhado no próprio cabeçalho.
+
 `environment/pcad_session.sh` faz essa sequência inteira no nó, com a trava de clock escolhida e verificada pela
 sonda (como `isolated_session.sh` na máquina local) e os controles restaurados no fim. Rodar num `tmux` do nó, para
 sobreviver à queda da conexão:

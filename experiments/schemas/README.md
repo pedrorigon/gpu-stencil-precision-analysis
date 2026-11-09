@@ -16,7 +16,8 @@ Gerado pelo próprio programa (`src/hotspot3d/hotspot3d_main.cu`). Seções:
 | `build` | commit Git e estado sujo no build, compilador, flags, arquiteturas, FMA, registradores/thread do kernel |
 | `timing` | janelas definidas abaixo |
 | `memory` | `app_device_bytes` (3 arrays), `storage_bytes_per_cell`, `cudaMemGetInfo` antes/depois da alocação; `min_bytes_per_update` (tráfego mínimo de memória global por célula e passo: 3 × armazenamento); no host, `host_buffer_bytes` (buffers das cópias), `host_pinned_bytes` (fixados; 0 com memória paginável) e `host_rss_peak_bytes` (pico residente do processo) — DEC-027 |
-| `nvml` | resumo das amostras (detalhe em `nvml_samples.csv`) |
+| `nvml` | resumo das amostras (detalhe em `nvml_samples.csv`), inclusive energia na região (`energy_counter_region_mj`, `energy_integrated_region_mj`), potência média, utilização da memória, clock de memória e temperatura média |
+| `host_usage` | uso de CPU e eventos do sistema pelo processo inteiro (`getrusage`, lido ao final): CPU de usuário e de sistema, faltas de página, trocas de contexto |
 | `output` | `dtype` do estado gravado, min, max, média, soma, não finitos e, em FP8, `saturated_count` do estado final (decodificado); passos dos checkpoints |
 | `cpu_check` | (opcional) comparação com a referência CPU |
 
