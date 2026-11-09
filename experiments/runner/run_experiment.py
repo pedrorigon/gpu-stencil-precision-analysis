@@ -57,6 +57,7 @@ class UnifiedCampaign(R.Campaign):
             self.plat = dict(self.plat, warmup_ms=self.warmup_ms, measurement_use="automation_validation_only")
         self.current_row = None
         self.evidence = None
+        self.block_evidence = {}  # run_order -> (validation, profile) of the current replicate block
 
     def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True, extra=()):
         row_options = []
@@ -134,13 +135,23 @@ class UnifiedCampaign(R.Campaign):
             return True
         return False
 
-    def attempt(self, row, attempt):
+    def collect_evidence(self, row):
+        """Validation and profile of one design row. Receipts are cached per deterministic treatment and per SR seed, so
+        only the first row of each needs the GPU; the receipt kept for the row is the one its timed run reports."""
         validation = self.evidence.validate(row)
         if self.should_stop(self.timeout):
             raise InterruptedError("Job budget exhausted after validation; phase retained for resume")
         profile = self.evidence.profile(row, validation)
+        self.block_evidence[row["run_order"]] = (validation, profile)
         if self.should_stop(self.timeout):
             raise InterruptedError("Job budget exhausted after profiling; phase retained for resume")
+
+    def attempt(self, row, attempt):
+        # The block's evidence pass (run_design) already validated and profiled this row: the timed run never
+        # directly follows the validation of its own treatment (DEC-039).
+        if row["run_order"] not in self.block_evidence:
+            self.collect_evidence(row)
+        validation, profile = self.block_evidence[row["run_order"]]
         self.current_row = row
         try:
             result = super().attempt(row, attempt)
@@ -170,38 +181,68 @@ class UnifiedCampaign(R.Campaign):
         return result
 
     def run_design(self):
+        """Each replicate block first runs its evidence pass (validation and profile of its rows), then its timed runs in
+        the randomized design order (DEC-039, user decision): no timed run directly follows the validation of its own
+        treatment, in replicate 1 or in the SR seeds of any replicate."""
         executed = failures = consecutive = 0
         self.stop_reason = getattr(self, "stop_reason", "")
-        recorded = C.read_csv(self.runs_csv) if Path(self.runs_csv).exists() else []
         if self.should_stop(self.timeout):
             self.stop_reason = self.stop_reason or "Stop requested before performance"
             return 0, 0
-        for row in self.pending():
-            if self.should_stop(self.timeout):
-                self.stop_reason = self.stop_reason or "Stop file before next treatment"
-                break
-            first = 1
-            while Path(self.run_dir(row, first)).exists():
-                first += 1
-            for attempt in range(first, first + int(self.plat.get("max_attempts", 1))):
-                try:
-                    result = self.attempt(row, attempt)
-                except InterruptedError as error:
-                    self.stop_reason = str(error)
+        blocks = {}
+        for row in self.pending():  # design order: blocks in sequence, randomized inside each one
+            blocks.setdefault(row["replicate"], []).append(row)
+        limit = int(self.plat.get("max_consecutive_failures", 5) or 0)
+        for rows in blocks.values():
+            if not self.evidence_pass(rows):
+                return executed, failures
+            for row in rows:
+                if self.should_stop(self.timeout):
+                    self.stop_reason = self.stop_reason or "Stop file before next treatment"
                     return executed, failures
-                self.append_row(result)
-                time.sleep(float(self.plat.get("sleep_between_runs_s", 0)))
-                valid_conditions = not result["contaminated"] and result.get("sm_clock_as_expected") is not False
-                if result["status"] != "ok" or valid_conditions:
-                    break
-            executed += 1
-            failed = result["status"] not in ("ok", "resource_unavailable", "domain_unsupported") or not valid_conditions
-            failures += failed
-            consecutive = consecutive + 1 if failed else 0
-            if self.plat.get("max_consecutive_failures", 5) and consecutive >= int(self.plat.get("max_consecutive_failures", 5)):
-                self.stop_reason = "Consecutive execution/measurement failures"
-                break
+                failed = self.timed_row(row)
+                if failed is None:
+                    return executed, failures
+                executed += 1
+                failures += failed
+                consecutive = consecutive + 1 if failed else 0
+                if limit and consecutive >= limit:
+                    self.stop_reason = "Consecutive execution/measurement failures"
+                    return executed, failures
         return executed, failures
+
+    def evidence_pass(self, rows):
+        """Validation and profile of every row of one block, before its timed runs; False if the run must stop."""
+        self.block_evidence = {}
+        for row in rows:
+            if self.should_stop(self.timeout):
+                self.stop_reason = self.stop_reason or "Stop file before next evidence phase"
+                return False
+            try:
+                self.collect_evidence(row)
+            except InterruptedError as error:
+                self.stop_reason = str(error)
+                return False
+        return True
+
+    def timed_row(self, row):
+        """Timed attempts of one row; a new attempt only after a contaminated run or an unexpected clock. Returns whether
+        the row failed, or None when the job budget ran out."""
+        first = 1
+        while Path(self.run_dir(row, first)).exists():
+            first += 1
+        for attempt in range(first, first + int(self.plat.get("max_attempts", 1))):
+            try:
+                result = self.attempt(row, attempt)
+            except InterruptedError as error:
+                self.stop_reason = str(error)
+                return None
+            self.append_row(result)
+            time.sleep(float(self.plat.get("sleep_between_runs_s", 0)))
+            valid_conditions = not result["contaminated"] and result.get("sm_clock_as_expected") is not False
+            if result["status"] != "ok" or valid_conditions:
+                break
+        return result["status"] not in ("ok", "resource_unavailable", "domain_unsupported") or not valid_conditions
 
     def finish(self, executed, failures):
         self.evidence.release_references()
