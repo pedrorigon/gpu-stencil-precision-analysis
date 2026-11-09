@@ -41,6 +41,15 @@ OUTPUT_PATHS = ("data", "results")
 BASE_ENV = {"LC_ALL": "C", "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_MODULE_LOADING": "EAGER"}
 
 
+def load_average_1m():
+    """Carga média do host em 1 min, antes de uma execução (ruído do sistema); vazio se indisponível."""
+    try:
+        with open("/proc/loadavg") as f:
+            return f.read().split()[0]
+    except OSError:
+        return ""
+
+
 def utcnow():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds")
 

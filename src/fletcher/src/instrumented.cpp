@@ -444,6 +444,8 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     stencil::write_nvml_summary(w, nvml, nvml_requested, std::chrono::duration<double>(tk0 - t_proc0).count(),
                                 std::chrono::duration<double>(tk1 - t_proc0).count());
 
+    stencil::write_host_usage(w);
+
     w.begin_object("output");
     w.kv("final_state_file", o.save_final ? "final_state.bin" : "");
     w.kv("dtype", info.field_dtype);

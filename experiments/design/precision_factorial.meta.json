@@ -1,0 +1,32 @@
+{
+  "generator": "experiments/design/precision_factorial.R",
+  "generator_sha256": "00861f9b827486b9993d74273e2b33df16509fa7701a9bdcefbbb6c423801d4e",
+  "output": "precision_factorial.csv",
+  "output_sha256": "869a3ffadd506bfffe71cc229458617e5d0b728a9a51a067061baa05cff36938",
+  "status": "pedido do usuário em 09/11/2026 (docs/06, DEC-031)",
+  "set": "full",
+  "seed": 20261110,
+  "rng_kind": [
+    "Mersenne-Twister",
+    "Inversion",
+    "Rejection"
+  ],
+  "r_version": "R version 4.1.2 (2021-11-01)",
+  "replicates": 20,
+  "factors": {
+    "application": ["hotspot3d", "fletcher"],
+    "strategy": {
+      "hotspot3d": ["fp64", "oz64", "fp32", "fp32d", "fp32dsr", "q32d", "fp16", "fp16a32", "fp16s", "fp16d", "fp16dsr", "bf16", "bf16a32", "bf16s", "bf16d", "bf16dsr", "q16d", "q16dsr", "q12dsr", "fp8e4m3s", "fp8e4m3d", "fp8e4m3dsr", "fp8e5m2s", "fp8e5m2d", "fp8e5m2dsr", "q8d", "q8dsr", "fp7e3m3d", "fp7e3m3dsr", "fp6e3m2d", "fp6e3m2dsr", "fp6e2m3d", "fp6e2m3dsr", "fp5e3m1d", "fp5e3m1dsr", "fp5e2m2d", "fp5e2m2dsr", "fp4e2m1d", "fp4e2m1dsr", "q6dsr", "q5dsr", "q4dsr"],
+      "fletcher": ["fp64", "dw32", "fp32", "fp32mbf16", "q32", "bf16", "bf16s", "bf16smbf16", "bf16ssr", "fp16s", "fp16smbf16", "fp16ssr", "q16", "q16sr", "q12sr", "fp8e4m3s", "fp8e4m3z", "fp8e4m3zsr", "fp8e5m2s", "fp8e5m2z", "fp8e5m2zsr", "q8", "q8sr", "fp7e3m3z", "fp7e3m3zsr", "fp6e3m2z", "fp6e3m2zsr", "fp6e2m3z", "fp6e2m3zsr", "fp5e3m1z", "fp5e3m1zsr", "fp5e2m2z", "fp5e2m2zsr", "fp4e2m1z", "fp4e2m1zsr", "q6sr", "q5sr", "q4sr"]
+    },
+    "workload": {
+      "hotspot3d": ["hs3d-c120", "hs3d-c184", "hs3d-c248", "hs3d-c312", "hs3d-c376", "hs3d-c440", "hs3d-c504", "hs3d-c536", "hs3d-c632", "hs3d-c760", "hs3d-c888", "hs3d-c984", "hs3d-512x512x8-s20000", "hs3d-1024x1024x32-s2000"],
+      "fletcher": ["fl-tti-c120-a16-t0.5", "fl-tti-c184-a16-t0.5", "fl-tti-c248-a16-t0.5", "fl-tti-c312-a16-t0.5", "fl-tti-c376-a16-t0.5", "fl-tti-c440-a16-t0.5", "fl-tti-c504-a16-t0.5", "fl-tti-c536-a16-t0.5"]
+    }
+  },
+  "n_runs": 17840,
+  "n_accuracy_runs": 892,
+  "blocking": "réplica: blocos completos em sequência",
+  "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
+  "created_utc": "2026-11-09 04:08:24 UTC"
+}

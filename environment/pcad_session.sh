@@ -25,13 +25,16 @@
 #   --no-clock-lock       sem trava de clock da GPU
 #   --clock-mhz M         trava já verificada nesta GPU (outra campanha a ser comparada com esta), sem nova sonda; o runner
 #                         confere o clock em cada execução
+#   --runner-arg ARG      repassado ao runner (repetível: um argumento por vez)
+#   --before-campaign CMD comando executado no contêiner com a trava já aplicada, antes da campanha, com --build-dir no fim;
+#                         se falhar, a sessão registra e continua
 # STENCIL_LIMITS_WORKLOADS=a,b,c: os limites de erro rodam antes da campanha e só nesses workloads (a varredura de malhas
 # tem workloads demais, e uma campanha longa pode acabar junto com o job; DEC-028).
 set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 design="experiments/design/precision_study.csv" platform=""
-selects=() full=0 limits=1 clock_lock=1 fixed_clock=""
+selects=() full=0 limits=1 clock_lock=1 fixed_clock="" runner_args=() before_campaign=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --design) design="$2"; shift 2 ;;
@@ -41,6 +44,8 @@ while [[ $# -gt 0 ]]; do
     --no-error-limits) limits=0; shift ;;
     --no-clock-lock) clock_lock=0; shift ;;
     --clock-mhz) fixed_clock="$2"; shift 2 ;;
+    --runner-arg) runner_args+=("$2"); shift 2 ;;
+    --before-campaign) before_campaign="$2"; shift 2 ;;
     -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $1" >&2; exit 2 ;;
   esac
@@ -201,9 +206,13 @@ if (( limits )) && [[ -n "${STENCIL_LIMITS_WORKLOADS:-}" ]]; then
   in_container python3 experiments/runner/error_limits.py --build-dir "$build" "${limit_args[@]}" || log "  aviso: limites de erro falharam"
   limits=0
 fi
+if [[ -n "$before_campaign" ]]; then
+  log "antes da campanha: $before_campaign"
+  in_container bash -c "$before_campaign --build-dir $build" || log "  aviso: a etapa antes da campanha terminou com falha; ver o relatório dela"
+fi
 log "campanha: diagnóstico, ${selects[*]:-desenho inteiro}, limites de erro: $limits"
 STENCIL_ERROR_LIMITS=$limits STENCIL_SKIP_TESTS=1 bash experiments/runner/slurm/campaign.sbatch \
-  "$design" "$session/platform.json" "${selects[@]}" 9>&-
+  "$design" "$session/platform.json" "${selects[@]}" "${runner_args[@]}" 9>&-
 campaign_rc=$?
 log "campanha: código $campaign_rc"
 
