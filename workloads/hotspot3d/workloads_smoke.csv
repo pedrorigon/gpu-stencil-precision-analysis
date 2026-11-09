@@ -1,0 +1,2 @@
+workload_id,application,nx,ny,nz,steps,input,seed,temp_file,power_file,description
+hs3d-unified-smoke,hotspot3d,24,24,24,16,synthetic,1,,,"Unified automation smoke only; all active strategies, not a scientific workload"

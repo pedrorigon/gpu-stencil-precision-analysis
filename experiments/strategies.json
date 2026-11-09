@@ -1,0 +1,1045 @@
+{
+  "schema": "stencil_strategy_registry/1",
+  "decision": "DEC-038",
+  "selection_policy": "Retain all implemented active strategies and controls; accuracy failures remain observations. Exclude only the historical bug reproduction. Hardware availability is recorded per node, not removed from the design.",
+  "applications": {
+    "hotspot3d": [
+      {
+        "id": "fp64",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16a32",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16a32",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e4m3s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e5m2s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e4m3d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e4m3dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e5m2d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e5m2dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp7e3m3d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp7e3m3dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e2m3d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e2m3dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e3m2d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e3m2dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e2m2d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e2m2dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e3m1d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e3m1dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp4e2m1d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp4e2m1dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q32d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q16d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q16dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q12dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q8d",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q8dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q6dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q5dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q4dsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "oz64",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional_high_precision_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32t2",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "temporal_fusion",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32t4",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "temporal_fusion",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32dt2",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "temporal_fusion",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32dt4",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "temporal_fusion",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16c",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16c",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "i16q12",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "integer_fixed_point",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "i32q24",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "integer_fixed_point",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "i16q12sr",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "integer_fixed_point",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16res",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emue4m3",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emue5m2",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emufp6",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emufp4",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "tc16",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tcbf16",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tce4m3",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 89
+      },
+      {
+        "id": "tce5m2",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 89
+      },
+      {
+        "id": "tcbf16x9",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tci8fp64",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tci8crt",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "dp4afp64",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "dp4a",
+        "stochastic": false,
+        "minimum_compute_capability": 61
+      }
+    ],
+    "fletcher": [
+      {
+        "id": "fp64",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e4m3s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e5m2s",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp32mbf16",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16smbf16",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16smbf16",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16ssr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16ssr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e4m3z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e4m3zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e5m2z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp8e5m2zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp7e3m3z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp7e3m3zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e2m3z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e2m3zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e3m2z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp6e3m2zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e2m2z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e2m2zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e3m1z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp5e3m1zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp4e2m1z",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp4e2m1zsr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q32",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q16",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q16sr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q12sr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q8",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q8sr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q6sr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q5sr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "q4sr",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "dw32",
+        "active": true,
+        "origin": "historical",
+        "family": "conventional_high_precision_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16legacy",
+        "active": false,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0,
+        "exclusion_reason": "Historical reproduction of the inconsistent BF16 operator; retained in source/build, not an active numerical strategy."
+      },
+      {
+        "id": "fp32diff",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp64diff",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16diff",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0,
+        "notes": "Explicit difference-form BF16 control built without FMA contraction; retain separately from bf16."
+      },
+      {
+        "id": "fp32nd",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16nd",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "bf16nd",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "fp16ndsr",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "conventional",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "i16q12",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "integer_fixed_point",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "i32q24",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "integer_fixed_point",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "i16q12sr",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "integer_fixed_point",
+        "stochastic": true,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emue4m3",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emue5m2",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emufp6",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "emufp4",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "logical_arithmetic_emulation",
+        "stochastic": false,
+        "minimum_compute_capability": 0
+      },
+      {
+        "id": "tc32control",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "scalar_tensor_layout_control",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tc16",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tcbf16",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tce4m3",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 89
+      },
+      {
+        "id": "tce5m2",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 89
+      },
+      {
+        "id": "tcbf16x9",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tci8fp64",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "tci8crt",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "dp4afp64",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "dp4a",
+        "stochastic": false,
+        "minimum_compute_capability": 61
+      },
+      {
+        "id": "bfp16tc16",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "bfp8tc16",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 80
+      },
+      {
+        "id": "bfp8tce4m3",
+        "active": true,
+        "origin": "precision_v2",
+        "family": "tensor",
+        "stochastic": false,
+        "minimum_compute_capability": 89
+      }
+    ]
+  }
+}

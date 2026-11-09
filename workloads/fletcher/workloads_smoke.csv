@@ -1,0 +1,2 @@
+workload_id,application,nx,ny,nz,absorb,dx,dy,dz,dt,tmax,block_x,block_y,medium,snapshot_copies,description
+fl-tti-unified-smoke,fletcher,24,24,24,4,12.5,12.5,12.5,0.001,0.016,32,8,,0,Unified automation smoke only; all active strategies

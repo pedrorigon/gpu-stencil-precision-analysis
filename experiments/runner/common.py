@@ -43,6 +43,25 @@ PRECISIONS_V2 = {
                   "tc16", "tcbf16", "tce4m3", "tce5m2", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64"),
 }
 ALL_PRECISIONS = {app: PRECISIONS[app] + PRECISIONS_V2[app] for app in PRECISIONS}
+STRATEGY_REGISTRY = os.path.join(ROOT, "experiments", "strategies.json")
+
+
+def strategy_registry():
+    """Active experiment catalog; the historical lists remain available for old campaigns."""
+    with open(STRATEGY_REGISTRY) as stream:
+        data = json.load(stream)["applications"]
+    for app, rows in data.items():
+        if {r["id"] for r in rows} != set(ALL_PRECISIONS[app]):
+            raise ValueError("strategy registry differs from implemented IDs: " + app)
+    return data
+
+
+def active_precisions(application):
+    return tuple(r["id"] for r in strategy_registry()[application] if r["active"])
+
+
+def strategy_info(application, precision):
+    return next(r for r in strategy_registry()[application] if r["id"] == precision)
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.
 STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}
 # Saídas das campanhas e da análise: não contam para o estado "limpo" da árvore (DEC-026).
@@ -365,7 +384,8 @@ def check_controls(status, expect):
 
 def workload_catalogs():
     """Catálogos de workloads padrão: workloads/<aplicação>/workloads.csv e as malhas cúbicas (DEC-028)."""
-    paths = [os.path.join(ROOT, "workloads", app, name) for app in PRECISIONS for name in ("workloads.csv", "workloads_cubic.csv")]
+    paths = [os.path.join(ROOT, "workloads", app, name) for app in PRECISIONS
+             for name in ("workloads.csv", "workloads_cubic.csv", "workloads_smoke.csv")]
     return [p for p in paths if os.path.exists(p)]
 
 
