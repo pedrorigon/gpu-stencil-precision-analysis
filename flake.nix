@@ -22,12 +22,12 @@
           cuda = pkgs.cudaPackages;
           rEnv = pkgs.rWrapper.override {
             packages = with pkgs.rPackages; [
-              dplyr tidyr readr purrr stringr ggplot2 scales jsonlite knitr rmarkdown digest
+              dplyr tidyr readr purrr stringr ggplot2 scales jsonlite knitr rmarkdown digest patchwork ggrepel
             ];
           };
           # Fontes dos gráficos (analysis/theme_article.R): as mesmas em qualquer máquina.
           fonts = pkgs.makeFontsConf {
-            fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts ];
+            fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts pkgs.liberation_ttf ];
           };
         in
         # O GCC do shell é o compatível com o nvcc desta versão do CUDA (backendStdenv).
