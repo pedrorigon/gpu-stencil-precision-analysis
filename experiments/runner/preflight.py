@@ -32,8 +32,9 @@ ARCH_OCI = {"x86_64": "amd64", "aarch64": "arm64"}
 PLATFORMS = {"grace": "experiments/platforms/pcad-grace-factorial.json"}
 DEFAULT_PLATFORM = "experiments/platforms/pcad-tupi-factorial.json"
 DESIGNS = {"full": "experiments/design/precision_factorial.csv", "smoke": "experiments/design/precision_factorial_smoke.csv"}
-# Duração do conjunto full medida no tupi5 (DEC-031): 45 a 50 min por réplica, cerca de 16 h, mais a acurácia.
-FULL_HOURS = 16
+# Estimativa baseada no piloto tupi5 (DEC-031): 45 a 50 min por réplica.
+# DEC-037: 15 réplicas, até cerca de 12,5 h de desempenho, mais a acurácia; não é medição desta campanha.
+FULL_HOURS = 12.5
 TOOLS = ("git", "rsync", "taskset", "flock", "nice", "df", "gzip", "sha256sum", "squeue", "nvidia-smi", "podman",
          "gpu_control", "cpufreq-set")
 CPU = "/sys/devices/system/cpu"
@@ -465,8 +466,8 @@ def check_time(r, job, set_name):
     if left is None:
         r.add("INFO", "tempo", "tempo restante do job desconhecido")
     elif set_name == "full" and left < FULL_HOURS * 3600:
-        r.add("AVISO", "tempo", f"restam {left / 3600:.1f} h; o conjunto full levou cerca de {FULL_HOURS} h de desempenho "
-                                "no tupi5, mais a acurácia (DEC-031): a campanha para antes do fim (arquivo de parada) e "
+        r.add("AVISO", "tempo", f"restam {left / 3600:.1f} h; o conjunto full é estimado em cerca de {FULL_HOURS} h de desempenho "
+                                "a partir do piloto tupi5, mais a acurácia (DEC-031/037): a campanha para antes do fim (arquivo de parada) e "
                                 "continua noutro job neste mesmo nó")
     else:
         r.add("OK", "tempo", f"restam {left / 3600:.1f} h")

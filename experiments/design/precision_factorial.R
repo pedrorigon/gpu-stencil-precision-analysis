@@ -1,6 +1,7 @@
 #!/usr/bin/env Rscript
 # Experimento fatorial único (docs/06, DEC-031): aplicação × estratégia × carga, com o mesmo número de réplicas em toda
 # combinação e as mesmas condições de medição (a mesma trava de clock e o mesmo aquecimento, na plataforma).
+# DEC-037: 15 réplicas no conjunto full, por solicitação do usuário; smoke continua com duas.
 #
 # Uso: Rscript experiments/design/precision_factorial.R [--set full|smoke] [--replicates R] [saida.csv]
 #   full: todas as estratégias. HotSpot3D nos domínios cúbicos de COMMON_N e HOTSPOT_EXTRA_N e nas duas cargas do Rodinia;
@@ -26,7 +27,7 @@ opt <- function(name, default = NULL) {
 }
 set_name <- opt("--set", "full")
 stopifnot(set_name %in% c("full", "smoke"))
-replicas <- as.integer(opt("--replicates", if (set_name == "smoke") "2" else "20"))
+replicas <- as.integer(opt("--replicates", if (set_name == "smoke") "2" else "15"))
 positional <- args[!args %in% c("--set", "--replicates") & !args %in% c(opt("--set"), opt("--replicates"))]
 script <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)))
 out <- if (length(positional) >= 1) positional[1] else
@@ -80,7 +81,7 @@ meta <- list(
   generator = "experiments/design/precision_factorial.R",
   generator_sha256 = digest(file = script, algo = "sha256"),
   output = basename(out), output_sha256 = digest(file = out, algo = "sha256"),
-  status = "pedido do usuário em 09/11/2026 (docs/06, DEC-031)",
+  status = "pedido do usuário em 09/11/2026 (docs/06, DEC-031; réplicas atualizadas na DEC-037)",
   set = set_name, seed = seed, rng_kind = as.list(RNGkind()), r_version = R.version.string, replicates = replicas,
   factors = list(application = c("hotspot3d", "fletcher"),
                  strategy = list(hotspot3d = HOTSPOT, fletcher = FLETCHER),

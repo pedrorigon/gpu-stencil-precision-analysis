@@ -9,6 +9,7 @@
 # Experimento fatorial completo, de ponta a ponta, com um único comando (docs/06, DEC-031). Da raiz do repositório no PCAD:
 #
 #   sbatch -p <partição> -w <nó> experiments/runner/slurm/factorial.sbatch
+# Conjunto full: 15 réplicas de 892 combinações = 13.380 execuções de desempenho por nó (DEC-037).
 #
 # Para repetir o teste curto da automação: STENCIL_SET=smoke sbatch -p <partição> -w <nó> --time=01:00:00 <este arquivo>.
 # Num nó já alocado por salloc (a partição é exclusiva: um sbatch para o mesmo nó esperaria o fim do salloc), no nó, num tmux,
@@ -18,7 +19,7 @@
 # (experiments/runner/preflight.py; DEC-033); (2) cria uma cópia de trabalho no disco local do nó, no commit desta execução;
 # (3) por environment/pcad_session.sh: controles de CPU e GPU, build, suíte de testes e trava de clock verificada em cada
 # execução; (4) medições de acurácia (accuracy_stage.py); (5) campanha de desempenho em blocos por réplica; (6) restaura os
-# controles, e os dados em texto vão para a área do usuário a cada 20 min.
+# controles, e os dados em texto vão para a área do usuário somente na cópia final.
 #
 # Versão do código (decisão do usuário, DEC-033): cada execução usa a mais recente, o commit atual da cópia do repositório no
 # PCAD (git pull antes de rodar; só o que tem commit entra). Cada commit tem cópia de trabalho, pasta de cópias e campanha

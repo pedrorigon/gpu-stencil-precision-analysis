@@ -1,9 +1,9 @@
 {
   "generator": "experiments/design/precision_factorial.R",
-  "generator_sha256": "c98e8c5088d029c186e416dd3ca0f731944d2d294690eb2ca2bdd3fecb2ab51f",
+  "generator_sha256": "aa88fdfa3397bfb4a8f3228e766001342813833e74835642ea434b6c38516145",
   "output": "precision_factorial_smoke.csv",
   "output_sha256": "e0d4d50b9dee94cbdf77cf4759d86f34c47afdae23bae29282c507264f2f6108",
-  "status": "pedido do usuário em 09/11/2026 (docs/06, DEC-031)",
+  "status": "pedido do usuário em 09/11/2026 (docs/06, DEC-031; réplicas atualizadas na DEC-037)",
   "set": "smoke",
   "seed": 20261110,
   "rng_kind": [
@@ -28,5 +28,5 @@
   "n_accuracy_runs": 32,
   "blocking": "réplica: blocos completos em sequência",
   "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
-  "created_utc": "2026-11-09 04:14:44 UTC"
+  "created_utc": "2026-11-09 22:40:31 UTC"
 }
