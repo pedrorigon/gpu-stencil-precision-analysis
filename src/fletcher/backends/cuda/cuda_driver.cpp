@@ -492,8 +492,8 @@ DriverInfo CudaDriverT<Policy>::info() const
         d.contract.backend=Precision::tensor_scalar?"cuda_scalar_tensor_layout":"cuda_tensor_mma";
         d.contract.tensor=!Precision::tensor_scalar;d.contract.minimum_cc=Precision::minimum_cc;
         d.contract.operands=Precision::tensor_parts==3?"bf16_3_components_9_mma":Precision::tensor_scalar?"fp32":Precision::tensor_kind==stencil::tensor::Kind::F16?"fp16":Precision::tensor_kind==stencil::tensor::Kind::BF16?"bf16":Precision::tensor_kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
-        d.contract.product="exact_low_precision_product";d.contract.accumulation="fp32";d.contract.storage_only=false;
-        d.contract.kernel="kernel_propagate_tensor";d.contract.quantization="MMA_operands_and_state_store; fp32_epilogue";
+        d.contract.product=Precision::tensor_scalar?"fp32":"exact_low_precision_product";d.contract.accumulation="fp32";d.contract.storage_only=false;
+        d.contract.kernel="kernel_propagate_tensor";d.contract.quantization=Precision::tensor_scalar?"fp32_operations_and_state_store":"MMA_operands_and_state_store; fp32_epilogue";
         d.contract.model_transform="centered_derivatives; power_of_two_line_scaling; DC_and_leading_moment_correction";
         if constexpr(Precision::tensor_integer) {
             d.contract.backend=Precision::integer_dp4a?"cuda_dp4a":"cuda_tensor_mma_int8";
