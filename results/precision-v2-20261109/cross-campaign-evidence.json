@@ -1,0 +1,163 @@
+{
+  "source_fingerprints": {
+    "fletcher-benchmark": {
+      "unchanged": true,
+      "files": 128,
+      "successful_runs": 480,
+      "raw_manifest_sha256": "0cefb8c7a5c37a23137eacae187941249a796e4ce3a6ef33d4cc562ec0c9f4fe",
+      "contaminated_runs": 0,
+      "unknown_contamination_runs": 0
+    },
+    "fletcher-advanced-benchmark": {
+      "unchanged": true,
+      "files": 128,
+      "successful_runs": 120,
+      "raw_manifest_sha256": "f11fda8caf1acb496e9108341129a463f2af864262f486a27e9f414539388513",
+      "contaminated_runs": 0,
+      "unknown_contamination_runs": 20
+    },
+    "hotspot-benchmark": {
+      "unchanged": true,
+      "files": 128,
+      "successful_runs": 720,
+      "raw_manifest_sha256": "5707e2e07c674e549d877dfe5ea8c3fe589662f5aac0bb998928657147bba09b",
+      "contaminated_runs": 0,
+      "unknown_contamination_runs": 0
+    },
+    "hotspot-advanced-benchmark": {
+      "unchanged": true,
+      "files": 128,
+      "successful_runs": 120,
+      "raw_manifest_sha256": "88b934eba3ea7395d349030a24f7352b3c2d59a1198e3d262aa6af2a9f0492f4",
+      "contaminated_runs": 0,
+      "unknown_contamination_runs": 0
+    },
+    "fletcher-128-check": {
+      "unchanged": true,
+      "files": 128,
+      "successful_runs": 5,
+      "raw_manifest_sha256": "5378a38713d11b2958c7a0a5c396eaa623c0966d98256054def28440ff0595b1",
+      "contaminated_runs": 0,
+      "unknown_contamination_runs": 0
+    },
+    "fletcher-advanced-q-check": {
+      "unchanged": true,
+      "files": 128,
+      "successful_runs": 5,
+      "raw_manifest_sha256": "0801626c81a9a9673b08e6a60dda03077e66ae0bd4409479413a13db98fc7850",
+      "contaminated_runs": 0,
+      "unknown_contamination_runs": 0
+    }
+  },
+  "graph_pairs": {
+    "fletcher-benchmark": {
+      "pairs": 240,
+      "identical_stored_states": true,
+      "fields": [
+        "p"
+      ],
+      "note": "Fletcher q is checked in functional graph tests, not stored by performance runs."
+    },
+    "hotspot-benchmark": {
+      "pairs": 360,
+      "identical_stored_states": true,
+      "fields": [
+        "temperature"
+      ],
+      "note": "Complete temperature state is compared."
+    }
+  },
+  "fletcher_p_cross_checks": [
+    {
+      "precision": "tc16",
+      "size": 128,
+      "steps": 500,
+      "benchmark_replicates": 40,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-128-check",
+      "benchmark_campaign": "fletcher-benchmark"
+    },
+    {
+      "precision": "i32q24",
+      "size": 128,
+      "steps": 500,
+      "benchmark_replicates": 40,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-128-check",
+      "benchmark_campaign": "fletcher-benchmark"
+    },
+    {
+      "precision": "bfp16tc16",
+      "size": 128,
+      "steps": 500,
+      "benchmark_replicates": 40,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-128-check",
+      "benchmark_campaign": "fletcher-benchmark"
+    },
+    {
+      "precision": "fp32",
+      "size": 128,
+      "steps": 500,
+      "benchmark_replicates": 40,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-128-check",
+      "benchmark_campaign": "fletcher-benchmark"
+    },
+    {
+      "precision": "fp16nd",
+      "size": 128,
+      "steps": 500,
+      "benchmark_replicates": 40,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-128-check",
+      "benchmark_campaign": "fletcher-benchmark"
+    },
+    {
+      "precision": "tci8crt",
+      "size": 32,
+      "steps": 100,
+      "benchmark_replicates": 20,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-advanced-q-check",
+      "benchmark_campaign": "fletcher-advanced-benchmark"
+    },
+    {
+      "precision": "tci8fp64",
+      "size": 32,
+      "steps": 100,
+      "benchmark_replicates": 20,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-advanced-q-check",
+      "benchmark_campaign": "fletcher-advanced-benchmark"
+    },
+    {
+      "precision": "dp4afp64",
+      "size": 32,
+      "steps": 100,
+      "benchmark_replicates": 20,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-advanced-q-check",
+      "benchmark_campaign": "fletcher-advanced-benchmark"
+    },
+    {
+      "precision": "fp32",
+      "size": 32,
+      "steps": 100,
+      "benchmark_replicates": 20,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-advanced-q-check",
+      "benchmark_campaign": "fletcher-advanced-benchmark"
+    },
+    {
+      "precision": "tcbf16x9",
+      "size": 32,
+      "steps": 100,
+      "benchmark_replicates": 20,
+      "same_binary_and_p_state": true,
+      "validation_campaign": "fletcher-advanced-q-check",
+      "benchmark_campaign": "fletcher-advanced-benchmark"
+    }
+  ],
+  "generator_sha256": "abd15fff9920896deae8a90329f56c262e363900d542209cbb5c30a983163c58"
+}

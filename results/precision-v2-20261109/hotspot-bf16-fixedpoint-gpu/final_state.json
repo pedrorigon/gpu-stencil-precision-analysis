@@ -1,0 +1,11 @@
+{
+  "schema": "stencil_state/1",
+  "dtype": "bf16",
+  "endianness": "little",
+  "layout": "C-order [z][y][x], x mais rápido: index = x + y*nx + z*nx*ny",
+  "nx": 64,
+  "ny": 64,
+  "nz": 64,
+  "step": 1,
+  "run_id": ""
+}

@@ -1,0 +1,23 @@
+{
+  "generator": "/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/analysis/precision_v2.py",
+  "generator_sha256": "c0237af98aa5b1e57ef576774ec605f0998d9f1dd8776664eb3964f3bd3b1895",
+  "decoder_sha256": "048927c97c6e98de2c43876e70fd73b93ebb9fd2755b9325f6ad13ee940c0948",
+  "raw_manifest_sha256": "b2fc277cb57150f2ece68d61eb19fb987558812dbaf65e1b6dbb2a5f4f1bb97a",
+  "numpy": "1.25.0",
+  "matplotlib": "3.7.2",
+  "Pillow": "9.0.1",
+  "raw_manifest_verified": true,
+  "bootstrap_seed": 20261109,
+  "bootstrap_resamples": 5000,
+  "argv": [
+    "analysis/precision_v2.py",
+    "data/raw/precision-v2-hotspot-validation-20261109",
+    "--output",
+    "results/precision-v2-20261109/hotspot-validation",
+    "--gifs",
+    "--precisions",
+    "fp32d,fp8e4m3s,fp16c,fp16res,tc16,tcbf16x9,tci8fp64",
+    "--max-frames",
+    "24"
+  ]
+}
