@@ -346,7 +346,18 @@ def check_backup(r, backup, node, set_name):
     if not os.access(base, os.W_OK):
         r.add("BLOQUEIO", "cópias", f"{backup}: sem permissão de escrita em {base}")
         return
-    raw = os.path.join(backup, "raw")
+    # A cópia final é um arquivo único (raw.tar; DEC-039): a de outro nó na mesma pasta seria substituída.
+    mark, owner = os.path.join(backup, "COPIA_FINAL.txt"), ""
+    if os.path.isfile(mark):
+        with open(mark, errors="replace") as f:
+            text = f.read()
+        if ", nó " in text:
+            owner = text.split(", nó ", 1)[1].split(",", 1)[0].strip()
+    if owner and owner != node:
+        r.add("BLOQUEIO", "cópias", f"{backup} já tem a cópia final do nó {owner} (COPIA_FINAL.txt), que a deste nó "
+                                    "substituiria: use a pasta por nó (padrão)")
+        return
+    raw = os.path.join(backup, "raw")  # cópias arquivo por arquivo, anteriores ao DEC-039
     others = sorted(d for d in (os.listdir(raw) if os.path.isdir(raw) else [])
                     if d.startswith(f"factorial_{set_name}_") and d != f"factorial_{set_name}_{node}")
     if others:

@@ -39,15 +39,16 @@
 # stop_at_deadline.sh, que relê o fim do job a cada 2 min (qualquer forma de execução). Nada é interrompido no meio.
 #
 # Cópia para o /home (DEC-033; copy_raw.sh): só no fim, nunca durante a execução, para nenhuma E/S a mais disputar a máquina
-# com as medições (decisão do usuário). Ela só começa com pelo menos STENCIL_FINAL_COPY_MIN_S (300) s de job pela frente,
-# espera a gravação de verdade (sync) no /home (NFS) e no scratch, confere arquivo por arquivo e deixa o resultado em
-# <área de cópia>/COPIA_FINAL.txt. Se o Slurm estiver encerrando o job (TERM), nenhuma cópia começa: o job não pode terminar
+# com as medições (decisão do usuário). Vai num arquivo tar único, <área de cópia>/raw.tar (DEC-039): no /home, cada arquivo
+# criado custa uma gravação síncrona no disco do frontend. Ela só começa com pelo menos STENCIL_FINAL_COPY_MIN_S (900) s de
+# job pela frente, espera a gravação de verdade (sync) no /home (NFS) e no scratch, confere o SHA-256 relido do destino e
+# deixa o resultado em <área de cópia>/COPIA_FINAL.txt. Se o Slurm estiver encerrando o job (TERM), nenhuma cópia começa: o job não pode terminar
 # com E/S em andamento, que deixa processos presos e tira o nó de serviço ("Kill task failed"). Nesse caso, os dados ficam
 # só no scratch do nó, e STENCIL_COPY_ONLY=1 (com STENCIL_COMMIT do commit da execução) só copia, numa próxima alocação dele.
 #
 # Variáveis opcionais: STENCIL_SET (full ou smoke), STENCIL_COMMIT (padrão: o atual), STENCIL_PLATFORM, STENCIL_WORK (padrão
 # <scratch>/stencil-factorial-<conjunto>-<commit>), STENCIL_BACKUP (padrão ~/stencil-factorial-<conjunto>/<commit>/<nó>),
-# STENCIL_CLOCK_MHZ (0 roda a sonda), STENCIL_STOP_MARGIN_S (1500), STENCIL_FINAL_COPY_MIN_S (300: tempo mínimo de job para a
+# STENCIL_CLOCK_MHZ (0 roda a sonda), STENCIL_STOP_MARGIN_S (1500), STENCIL_FINAL_COPY_MIN_S (900: tempo mínimo de job para a
 # cópia final), STENCIL_COPY_ONLY=1 (só a cópia final dos dados que ficaram neste nó), STENCIL_DRY_RUN=1 (só mostra os valores
 # resolvidos e a verificação prévia; nada é alterado), STENCIL_SKIP_PREFLIGHT=1. <commit> = os 7 primeiros caracteres.
 # Situação da campanha: <área de cópia>/STATUS.txt, no início e no fim; durante, no nó (tmux, runs.csv no scratch).
@@ -180,7 +181,11 @@ RUNNER="${RUNNER##*/}"
 mkdir -p data/raw
 if [[ -z "${STENCIL_COPY_ONLY:-}" ]]; then
   rm -f "$STOP"
-  if [[ ! -d "data/raw/$CAMPAIGN" && -f "$BACKUP/raw/$CAMPAIGN/runs.csv" ]]; then
+  if [[ ! -d "data/raw/$CAMPAIGN" && -f "$BACKUP/raw.tar" ]] && tar -tf "$BACKUP/raw.tar" "./$CAMPAIGN/runs.csv" >/dev/null 2>&1; then
+    log "disco local sem a campanha: restaurando os dados em texto de $BACKUP/raw.tar"
+    (cd "$BACKUP" && sha256sum --quiet -c raw.tar.sha256) || die "$BACKUP/raw.tar não confere com raw.tar.sha256"
+    tar -xf "$BACKUP/raw.tar" -C data/raw || die "restauração falhou"
+  elif [[ ! -d "data/raw/$CAMPAIGN" && -f "$BACKUP/raw/$CAMPAIGN/runs.csv" ]]; then  # cópia arquivo por arquivo (antes do DEC-039)
     log "disco local sem a campanha: restaurando os dados em texto de $BACKUP/raw"
     rsync -a "$BACKUP/raw/" data/raw/ || die "restauração falhou"
   fi
@@ -235,7 +240,7 @@ final_copy() {  # a única cópia para o /home (copy_raw.sh): com tempo de sobra
   local skip latest rc t0=$SECONDS
   # Só começa com tempo de sobra: o job não pode terminar com E/S em andamento no /home, que deixa processos presos e
   # tira o nó de serviço ("Kill task failed"; DEC-033).
-  skip="$(copy_raw can-copy "$SLURM_JOB_ID" "${STENCIL_FINAL_COPY_MIN_S:-300}")"
+  skip="$(copy_raw can-copy "$SLURM_JOB_ID" "${STENCIL_FINAL_COPY_MIN_S:-900}")"
   if [[ -n "$skip" ]]; then
     log "$skip: sem a cópia final; os dados estão só em $WORK, no disco deste nó" \
         "(para copiar depois, neste nó: STENCIL_COPY_ONLY=1 STENCIL_COMMIT=$work_commit)"
@@ -244,8 +249,8 @@ final_copy() {  # a única cópia para o /home (copy_raw.sh): com tempo de sobra
   latest="$(ls -1dt data/raw/session_* 2>/dev/null | head -1)"
   [[ -f "$latest/session.log" ]] && cp -f "$latest/session.log" "$BACKUP/" 2>/dev/null
   status
-  # rsync, sync no /home e no scratch, conferência arquivo por arquivo e o resultado em COPIA_FINAL.txt.
-  copy_raw final data/raw "$BACKUP/raw" "$BACKUP/COPIA_FINAL.txt" "job $SLURM_JOB_ID, nó $NODE, commit $work_commit" "$WORK" \
+  # tar único no scratch, cópia, sync no /home e no scratch, conferência pelo SHA-256 e o resultado em COPIA_FINAL.txt.
+  copy_raw final data/raw "$BACKUP/raw.tar" "$BACKUP/COPIA_FINAL.txt" "job $SLURM_JOB_ID, nó $NODE, commit $work_commit" "$WORK" \
     | while IFS= read -r line; do log "$line"; done
   rc=${PIPESTATUS[0]}
   log "$(( SECONDS - t0 )) s na cópia final; ainda na memória do nó: $(pending_kb) kB"
@@ -253,7 +258,7 @@ final_copy() {  # a única cópia para o /home (copy_raw.sh): com tempo de sobra
   return "$rc"
 }
 if [[ -n "${STENCIL_COPY_ONLY:-}" ]]; then
-  log "só a cópia final (STENCIL_COPY_ONLY): $WORK/data/raw -> $BACKUP/raw"
+  log "só a cópia final (STENCIL_COPY_ONLY): $WORK/data/raw -> $BACKUP/raw.tar"
   final_copy
   exit $?
 fi

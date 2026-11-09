@@ -442,7 +442,7 @@ def fake_squeue(d, end_text):
 
 class EndOfRunCopy(unittest.TestCase):
     """A cópia para o /home (copy_raw.sh), só no fim da execução: o job nunca termina com E/S em andamento, e a cópia é
-    gravada de verdade (sync) e conferida arquivo por arquivo (DEC-033)."""
+    gravada de verdade (sync) num arquivo tar único, conferido pelo SHA-256 relido do destino (DEC-033, DEC-039)."""
 
     @staticmethod
     def sh(*args, env=None):
@@ -454,6 +454,9 @@ class EndOfRunCopy(unittest.TestCase):
         write(os.path.join(root, "camp", "runs", "r1", "final_state.bin"), "estado binário")
         write(os.path.join(root, "camp", "video.mp4"), "vídeo")
         write(os.path.join(root, "accuracy_evolution_a1", "fields", "s100.bin"), "amostra de campo")
+        # Validação do executor unificado: as amostras ficam em fields/, e states é um link para elas (relocate_samples).
+        write(os.path.join(root, "camp", "validation", "a1", "fields", "states", "s1.bin"), "amostra")
+        os.symlink(os.path.join("fields", "states"), os.path.join(root, "camp", "validation", "a1", "states"))
         return root
 
     def test_job_time_left(self):
@@ -474,43 +477,55 @@ class EndOfRunCopy(unittest.TestCase):
                 p = self.sh(COPY, "can-copy", "4242", "300", env=fake_squeue(d, end))
                 self.assertEqual((p.returncode, p.stdout), (0, ""), end)
 
-    def test_final_copy_takes_text_and_field_samples_is_synced_checked_and_marked(self):
+    def test_final_copy_packs_text_and_field_samples_in_one_synced_checked_archive(self):
+        import tarfile
         with tempfile.TemporaryDirectory() as d:
-            src, dst = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw")
+            src, archive = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw.tar")
             mark = os.path.join(d, "copia", "COPIA_FINAL.txt")
-            p = self.sh(COPY, "final", src, dst, mark, "job 4242, nó tupi5, commit abc", d)
+            p = self.sh(COPY, "final", src, archive, mark, "job 4242, nó tupi5, commit abc", d)
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-            self.assertIn("cópia final completa", p.stdout)
+            self.assertIn("cópia final completa (raw.tar: 4 arquivos", p.stdout)
             with open(mark) as f:
                 self.assertIn("job 4242, nó tupi5, commit abc: cópia final completa", f.read())
-            self.assertTrue(os.path.isfile(os.path.join(dst, "camp", "runs.csv")))
-            self.assertTrue(os.path.isfile(os.path.join(dst, "accuracy_evolution_a1", "fields", "s100.bin")))
-            self.assertFalse(os.path.exists(os.path.join(dst, "camp", "runs", "r1", "final_state.bin")))
-            self.assertFalse(os.path.exists(os.path.join(dst, "camp", "video.mp4")))
+            with tarfile.open(archive) as t:
+                members = {m.name: m for m in t.getmembers()}
+            # Sem estados binários nem vídeos; as amostras de campo inteiras; o link states continua link.
+            self.assertEqual(sorted(members), ["./accuracy_evolution_a1/fields/s100.bin", "./camp/runs.csv",
+                                               "./camp/validation/a1/fields/states/s1.bin", "./camp/validation/a1/states"])
+            self.assertTrue(members["./camp/validation/a1/states"].issym())
+            check = subprocess.run(["sha256sum", "-c", "raw.tar.sha256"], cwd=os.path.dirname(archive),
+                                   capture_output=True, text=True)
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+            self.assertEqual(sorted(os.listdir(os.path.dirname(archive))), ["COPIA_FINAL.txt", "raw.tar", "raw.tar.sha256"])
+            self.assertFalse(os.path.exists(os.path.join(d, ".raw.tar.local")), "o tar local tem de ser apagado")
 
     def test_no_periodic_copy_mode_is_left(self):
         p = self.sh(COPY, "periodic", "/a", "/b")  # a cópia durante a execução não existe mais (decisão do usuário)
         self.assertEqual(p.returncode, 2)
 
-    def test_final_copy_detects_corruption_with_same_size_and_timestamp(self):
+    def test_a_copy_that_differs_from_the_source_keeps_the_previous_archive(self):
         with tempfile.TemporaryDirectory() as d:
-            src, dst = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw")
+            src, archive = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw.tar")
             mark = os.path.join(d, "copia", "COPIA_FINAL.txt")
-            self.assertEqual(self.sh(COPY, "final", src, dst, mark, "primeira").returncode, 0)
-            source = os.path.join(src, "camp", "runs.csv")
-            target = os.path.join(dst, "camp", "runs.csv")
-            with open(target, "w") as f:
-                f.write("x,y\n")  # same size, so rsync's timestamp/size quick check would skip it
-            stamp = os.stat(source)
-            os.utime(target, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
-            p = self.sh(COPY, "final", src, dst, mark, "corrompida")
+            self.assertEqual(self.sh(COPY, "final", src, archive, mark, "primeira").returncode, 0)
+            with open(archive, "rb") as f:
+                before = f.read()
+            write(os.path.join(src, "camp", "runs.csv"), "a,b\n1,2")  # a campanha avançou desde a primeira cópia
+            fake = os.path.join(d, "bin", "cp")  # uma cópia que chega corrompida ao destino
+            write(fake, '#!/bin/sh\necho corrompido > "$2"')
+            os.chmod(fake, 0o755)
+            env = {**os.environ, "PATH": os.path.dirname(fake) + os.pathsep + os.environ["PATH"]}
+            p = self.sh(COPY, "final", src, archive, mark, "corrompida", env=env)
             self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
-            self.assertIn("INCOMPLETA", p.stdout)
+            self.assertIn("INCOMPLETA (o arquivo no destino difere da origem", p.stdout)
+            with open(archive, "rb") as f:
+                self.assertEqual(f.read(), before, "a cópia anterior tem de continuar intacta")
+            self.assertFalse(os.path.exists(archive + ".new"))
 
     def test_final_copy_rejects_failed_data_or_marker_sync(self):
         import shutil
         with tempfile.TemporaryDirectory() as d:
-            src, dst = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw")
+            src, dst = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw.tar")
             mark = os.path.join(d, "copia", "COPIA_FINAL.txt")
             real_sync = shutil.which("sync")
             fake = os.path.join(d, "sync")
@@ -531,7 +546,7 @@ class EndOfRunCopy(unittest.TestCase):
         if os.geteuid() == 0:
             self.skipTest("como root, a permissão não impede a leitura")
         with tempfile.TemporaryDirectory() as d:
-            src, dst = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw")
+            src, dst = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw.tar")
             mark = os.path.join(d, "copia", "COPIA_FINAL.txt")
             unreadable = os.path.join(src, "camp", "runs.csv")
             os.chmod(unreadable, 0)
@@ -607,6 +622,15 @@ class PreflightUnits(unittest.TestCase):
         self.assertEqual(blocked["boost"], "BLOQUEIO")
         no_perf = levels({"governors": "schedutil powersave"})
         self.assertEqual(no_perf["CPU"], "AVISO")
+
+    def test_backup_folder_with_another_nodes_archive_blocks(self):
+        with tempfile.TemporaryDirectory() as backup:
+            write(os.path.join(backup, "COPIA_FINAL.txt"),
+                  "2026-11-09T23:47:52Z job 835860, nó tupi1, commit abc: cópia final completa (raw.tar: 2 arquivos)")
+            for node, level in (("tupi5", "BLOQUEIO"), ("tupi1", "OK")):  # o mesmo nó retomando não bloqueia
+                r = P.Report()
+                P.check_backup(r, backup, node, "full")
+                self.assertTrue(r.lines[0].startswith(level), r.lines[0])
 
     def test_full_set_time_note_does_not_reuse_the_old_estimate(self):
         def line(left_h, set_name="full"):
