@@ -69,6 +69,37 @@ __global__ void decode_kernel(float* f16, float* bf16, float* e4m3, float* e5m2)
 
 static bool same_value(double a, double b) { return (std::isnan(a) && std::isnan(b)) || a == b; }
 
+template<class L>
+__global__ void small_probability_sr(unsigned* out, float x) {
+    const int i=threadIdx.x;
+    if (i<4) {
+        const unsigned r=i==0?0u:i==1?(1u<<22)-1u:(1u<<22);
+        out[i]=stencil::fp_encode<L,true>(i==3?-x:x,r);
+    }
+}
+template<class L> static void check_small_probability_gpu(const char* name) {
+    unsigned *d, h[4];
+    CUDA_CHECK(cudaMalloc(&d,sizeof(h)));
+    const float x=std::ldexp(1.0f,L::kEmin-L::kM-10);
+    small_probability_sr<L><<<1,32>>>(d,x);
+    CUDA_CHECK(cudaGetLastError());
+    CUDA_CHECK(cudaMemcpy(h,d,sizeof(h),cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaFree(d));
+    char what[128];
+    std::snprintf(what,sizeof(what),"%s: GPU SR subnormal p=1/1024, ambos os lados do limiar",name);
+    check(h[0]==1 && h[1]==1 && h[2]==0 && h[3]==(1u<<(L::kE+L::kM)),what);
+}
+__global__ void fixed_difference_extremes(float* out) {
+    out[0]=hotspot3d::FixedCodec<32,false>::diff(0xffffffffu,0u,0);
+    out[1]=hotspot3d::FixedCodec<32,false>::diff(0u,0xffffffffu,0);
+}
+static void check_fixed_difference_gpu() {
+    float *d,h[2]; CUDA_CHECK(cudaMalloc(&d,sizeof(h)));
+    fixed_difference_extremes<<<1,1>>>(d);
+    CUDA_CHECK(cudaMemcpy(h,d,sizeof(h),cudaMemcpyDeviceToHost)); CUDA_CHECK(cudaFree(d));
+    check(h[0]==4294967296.0f && h[1]==-4294967296.0f,"Q32: diferenças extremas com sinal correto na GPU");
+}
+
 
 // Formatos em software (lowbit_float.hpp) contra a tabela do host, e esquema de Ozaki contra aritmética exata (DEC-028).
 template <class L>
@@ -159,6 +190,12 @@ static void check_ozaki() {
 
 int main() {
     using stencil::Fmt;
+    check_small_probability_gpu<stencil::LayoutF16>("FP16");
+    check_small_probability_gpu<stencil::LayoutBF16>("BF16");
+    check_small_probability_gpu<stencil::LayoutE4M3>("FP8 E4M3");
+    check_small_probability_gpu<stencil::LayoutE5M2>("FP8 E5M2");
+    check_small_probability_gpu<stencil::FpLayout<2,1,stencil::FpSpecials::None>>("FP4 E2M1");
+    check_fixed_difference_gpu();
     check_lowbit<stencil::LayoutF16>(Fmt::F16, "FP16");
     check_lowbit<stencil::LayoutBF16>(Fmt::BF16, "BF16");
     check_lowbit<stencil::LayoutE4M3>(Fmt::E4M3, "E4M3");

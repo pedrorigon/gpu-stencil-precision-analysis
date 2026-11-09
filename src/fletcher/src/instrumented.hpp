@@ -19,6 +19,7 @@
 
 #include <chrono>
 #include <string>
+#include <cstdint>
 
 #include "utils.hpp"
 
@@ -29,6 +30,11 @@ struct RunOptions {
     double nvml_interval_ms = 20.0, warmup_ms = 0.0;
     bool save_final = true;
     bool snapshot_copies = false;
+    bool save_q = false;
+    bool diagnostics = false;
+    bool cuda_graph = false;
+    std::uint64_t rounding_seed=0;
+    unsigned boundary_seed=1;
     bool instrumented() const { return !output_dir.empty(); }
 };
 

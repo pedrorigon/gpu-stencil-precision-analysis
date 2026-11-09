@@ -46,6 +46,16 @@ target_include_directories(stencil_compare PRIVATE src/common)
 # Formatos de 8 e 16 bits: biblioteca do host x conversões do CUDA na GPU (teste autoverificável).
 add_executable(minifloat_check tests/numerical/minifloat_check.cu)
 target_include_directories(minifloat_check PRIVATE src/common src/hotspot3d)
+add_executable(precision_contract_check tests/numerical/precision_contract_check.cpp)
+target_include_directories(precision_contract_check PRIVATE src/common)
+add_executable(fixed_point_check tests/numerical/fixed_point_check.cpp)
+target_include_directories(fixed_point_check PRIVATE src/common)
+add_executable(tensor_mma_check tests/numerical/tensor_mma_check.cu)
+target_include_directories(tensor_mma_check PRIVATE src/common)
+add_executable(integer_tensor_check tests/numerical/integer_tensor_check.cu)
+target_include_directories(integer_tensor_check PRIVATE src/common)
+add_executable(hotspot_tensor_check tests/numerical/hotspot_tensor_check.cu)
+target_include_directories(hotspot_tensor_check PRIVATE src/common src/hotspot3d)
 
 # ---- HotSpot3D adaptado ----
 # hotspot3d: build de produção (contração FMA padrão do nvcc).
@@ -87,6 +97,10 @@ target_include_directories(rodinia_hotspot3d_harness PRIVATE ${RODINIA_HS3D})
 include(ExternalProject)
 function(add_fletcher name source_dir)  # ARGN: definições extras de compilação; NO_FMAD: -fmad=false no dispositivo
   set(defs "")
+  set(register_limit 127)
+  if(name MATCHES "^fletcher_(tc|dp4a|bfp)")
+    set(register_limit 255)
+  endif()
   set(cuda_extra "")
   foreach(d ${ARGN})
     if(d STREQUAL "NO_FMAD")
@@ -108,6 +122,7 @@ function(add_fletcher name source_dir)  # ARGN: definições extras de compilaç
       -DCMAKE_CXX_FLAGS:STRING=-ffp-contract=off${defs}
       -DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=-ffp-contract=off${defs}${cuda_extra}
       -DSTENCIL_GENERATED_DIR:PATH=${GENERATED_DIR}
+      -DSTENCIL_MAX_REGISTERS:STRING=${register_limit}
     DEPENDS git_info
     INSTALL_COMMAND ""
     BUILD_ALWAYS ON)
@@ -127,7 +142,20 @@ foreach(policy Fp8e4m3s Fp8e5m2s Fp32mbf16 Fp16smbf16 Bf16smbf16 Fp16ssr Bf16ssr
 endforeach()
 # Aritmética de pares só é válida sem contração de FMA (lowbit_field.hpp; DEC-028).
 add_fletcher(fletcher_dw32 ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Dw32 NO_FMAD)
+foreach(policy Fp32diff Fp64diff Bf16diff Fp32nd I16q12 I32q24 I16q12sr Emue4m3 Emue5m2 Emufp6 Emufp4)
+  string(TOLOWER ${policy} policy_id)
+  add_fletcher(fletcher_${policy_id} ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=${policy} NO_FMAD)
+endforeach()
+foreach(policy Fp16nd Fp16ndsr Bf16nd)
+  string(TOLOWER ${policy} policy_id)
+  add_fletcher(fletcher_${policy_id} ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=${policy} FLETCHER_NATIVE_SIMD=1 NO_FMAD)
+endforeach()
 add_fletcher(fletcher_pristine ${CMAKE_SOURCE_DIR}/third_party/fletcher-mixed-precision/fletcher-default)
+add_fletcher(fletcher_bf16legacy ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=Bf16legacy)
+foreach(policy Tc16 Tcbf16 Tce4m3 Tce5m2 Tc32control Tcbf16x9 Tci8fp64 Tci8crt Dp4afp64 Bfp16tc16 Bfp8tc16 Bfp8tce4m3)
+  string(TOLOWER ${policy} policy_id)
+  add_fletcher(fletcher_${policy_id} ${CMAKE_SOURCE_DIR}/src/fletcher FLETCHER_PRECISION=${policy} NO_FMAD)
+endforeach()
 
 # ---- Testes ----
 enable_testing()
@@ -144,6 +172,9 @@ foreach(t
     tests/regression/test_rodinia_buffer_swap.py
     tests/regression/test_fletcher_fp32_pristine.py
     tests/correctness/test_fletcher_physics.py
+    tests/correctness/test_precision_v2.py
+    tests/correctness/test_precision_v2_sanitizer.py
+    tests/correctness/test_precision_v2_isa.py
     tests/correctness/test_fletcher_modes.py
     tests/correctness/test_fletcher_sanitizer.py)
   get_filename_component(_n ${t} NAME_WE)
@@ -152,3 +183,11 @@ foreach(t
 endforeach()
 add_test(NAME third_party_pristine COMMAND ${CMAKE_SOURCE_DIR}/third_party/verify_sources.sh)
 add_test(NAME test_minifloat COMMAND minifloat_check)
+add_test(NAME test_precision_contract COMMAND precision_contract_check)
+add_test(NAME test_fixed_point COMMAND fixed_point_check)
+add_test(NAME test_tensor_mma COMMAND tensor_mma_check)
+set_tests_properties(test_tensor_mma PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME test_integer_tensor COMMAND integer_tensor_check)
+set_tests_properties(test_integer_tensor PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME test_hotspot_tensor COMMAND hotspot_tensor_check)
+set_tests_properties(test_hotspot_tensor PROPERTIES SKIP_RETURN_CODE 77)

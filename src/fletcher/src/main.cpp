@@ -8,6 +8,8 @@
 #include "instrumented.hpp"
 #include <chrono>
 #include <vector>
+#include <cerrno>
+#include <climits>
 
 #define BORD 4
 #define FLETCHER_ARGS 11
@@ -61,6 +63,12 @@ int main(int argc, char** argv){
         exit(-1);
     }
 
+    if(std::strlen(args[1])>=sizeof fNameSec){std::fprintf(stderr,"prefixo de saída muito longo\n");return 2;}
+    for(int i=2;i<npos;++i) {
+        char* end=nullptr;errno=0;
+        if(i<=5||i>=11){const long v=std::strtol(args[i],&end,10);if(errno||end==args[i]||*end||v<INT_MIN||v>INT_MAX){std::fprintf(stderr,"argumento inteiro inválido: %s\n",args[i]);return 2;}}
+        else {const float v=std::strtof(args[i],&end);if(errno||end==args[i]||*end||!std::isfinite(v)){std::fprintf(stderr,"argumento real inválido: %s\n",args[i]);return 2;}}
+    }
     strcpy(fNameSec,args[1]);
     nx=atoi(args[2]);
     ny=atoi(args[3]);
@@ -91,10 +99,23 @@ int main(int argc, char** argv){
     if(block_y == 0)
         block_y = BSIZE_Y;
 
+    if(nx<1 || ny<1 || nz<1 || absorb<0 || !(dx>0) || !(dy>0) || !(dz>0) || !(dt>0) ||
+       !std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz) || !std::isfinite(dt) ||
+       !(tmax>=0) || !std::isfinite(tmax) || tmax/dt>2147483646.0 || block_x<1 || block_y<1 ||
+       static_cast<long long>(block_x)*block_y>1024 ||
+       static_cast<long long>(nx)+2ll*bord+2ll*absorb>2147483647ll ||
+       static_cast<long long>(ny)+2ll*bord+2ll*absorb>2147483647ll ||
+       static_cast<long long>(nz)+2ll*bord+2ll*absorb>2147483647ll) {
+        std::fprintf(stderr,"precondition_failed: dimensões, espaçamentos, passos, absorvedor ou bloco inválidos\n");return 2;
+    }
+
     // grid dimensions from problem size
     sx=nx+2*bord+2*absorb;
     sy=ny+2*bord+2*absorb;
     sz=nz+2*bord+2*absorb;
+    if(static_cast<long long>(sx)*sy>2147483647ll || static_cast<long long>(sx)*sy>2147483647ll/sz) {
+        std::fprintf(stderr,"precondition_failed: a malha completa excede a indexação de 32 bits do Fletcher\n");return 2;
+    }
     // number of time iterations
     st=ceil(tmax/dt);
     // source position

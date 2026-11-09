@@ -52,7 +52,10 @@
 #include "hotspot3d_kernel.cuh"
 #include "hotspot3d_model.hpp"
 #include "hotspot3d_precision.cuh"
+#include "hotspot3d_tensor.cuh"
+#include "hotspot3d_temporal.cuh"
 #include "json_writer.hpp"
+#include "numeric_contract.hpp"
 #include "nvml_sampler.hpp"
 #include "nvml_summary.hpp"
 #include "timing.hpp"
@@ -70,13 +73,17 @@ struct Options {
     int nx = -1, ny = -1, nz = -1, steps = -1;
     std::string input = "synthetic";
     std::uint64_t seed = 1;
+    std::uint64_t rounding_seed = 0;
     std::string temp_file, power_file;
     double t0_value = NAN, power_value = NAN;
     std::string mode = "benchmark";
     int checkpoint_every = 0;
+    int state_every=0,state_stride=2;
     std::string output_dir;
     bool save_final = true;
     bool save_inputs = false;
+    bool diagnostics = false;
+    bool cuda_graph = false;
     int device = 0;
     int block_x = 64, block_y = 4;  // opt1.cu:81
     int warmup_launches = 3;
@@ -107,6 +114,8 @@ struct Strategy {
 constexpr Strategy STRATEGIES[] = {
     {"fp64", Fmt::F64, Fmt::F64, Fmt::F64, "FP64 nativo em armazenamento, cálculo e acumulação (referência)"},
     {"fp32", Fmt::F32, Fmt::F32, Fmt::F32, "FP32 em armazenamento, cálculo e acumulação (como o original)"},
+    {"fp32t2",Fmt::F32,Fmt::F32,Fmt::F32,"FP32 nativo com dois passos por tile compartilhado"},
+    {"fp32t4",Fmt::F32,Fmt::F32,Fmt::F32,"FP32 nativo com quatro passos por tile compartilhado"},
     {"fp16s", Fmt::F16, Fmt::F32, Fmt::F32, "armazenamento FP16; cálculo e acumulação FP32"},
     {"bf16s", Fmt::BF16, Fmt::F32, Fmt::F32, "armazenamento BF16; cálculo e acumulação FP32"},
     {"fp16", Fmt::F16, Fmt::F16, Fmt::F16, "FP16 em armazenamento, cálculo e acumulação"},
@@ -132,6 +141,15 @@ constexpr Strategy STRATEGIES[] = {
     HS3D_EXT("q12dsr", "q12", "stochastic"),
     HS3D_EXT("q8d", "q8", "nearest"), HS3D_EXT("q8dsr", "q8", "stochastic"),
     HS3D_EXT("q6dsr", "q6", "stochastic"), HS3D_EXT("q5dsr", "q5", "stochastic"), HS3D_EXT("q4dsr", "q4", "stochastic"),
+    HS3D_EXT("fp16c", "fp16", "nearest"),HS3D_EXT("bf16c", "bf16", "nearest"),
+    HS3D_EXT("i16q12", "i16q12", "nearest"),HS3D_EXT("i32q24", "i32q24", "nearest"),HS3D_EXT("i16q12sr", "i16q12", "stochastic"),
+    HS3D_EXT("tc16", "fp16", "nearest"),HS3D_EXT("tcbf16", "bf16", "nearest"),
+    HS3D_EXT("tce4m3", "fp8-e4m3", "nearest"),HS3D_EXT("tce5m2", "fp8-e5m2", "nearest"),HS3D_EXT("tcbf16x9", "fp32", "nearest"),
+    HS3D_EXT("emue4m3", "logical-e4m3", "nearest"),HS3D_EXT("emue5m2", "logical-e5m2", "nearest"),
+    HS3D_EXT("emufp6", "logical-e3m2", "nearest"),HS3D_EXT("emufp4", "logical-e2m1", "nearest"),
+    HS3D_EXT("tci8fp64", "fp64", "nearest"),HS3D_EXT("tci8crt", "fp64", "nearest"),HS3D_EXT("dp4afp64", "fp64", "nearest"),
+    HS3D_EXT("fp16res", "fp16+fp16-residual", "nearest"),
+    HS3D_EXT("fp32dt2", "fp32", "nearest"),HS3D_EXT("fp32dt4", "fp32", "nearest"),
 #undef HS3D_EXT
     {"oz64", Fmt::F32, Fmt::F32, Fmt::F32, "FP64 emulado: esquema de Ozaki com fatias em FP32, sem instrução FP64 (DEC-028)",
      "fp64", "nearest", "absolute"},
@@ -186,7 +204,7 @@ bool parse_options(int argc, char** argv, Options& o) {
             if (!val(v)) return false;
             char* end = nullptr;
             long x = std::strtol(v.c_str(), &end, 10);
-            if (*end || x < INT32_MIN || x > INT32_MAX) { std::fprintf(stderr, "inteiro inválido em %s\n", k.c_str()); return false; }
+            if (end==v.c_str() || *end || x < INT32_MIN || x > INT32_MAX) { std::fprintf(stderr, "inteiro inválido em %s\n", k.c_str()); return false; }
             out = static_cast<int>(x);
             return true;
         };
@@ -194,8 +212,12 @@ bool parse_options(int argc, char** argv, Options& o) {
             if (!val(v)) return false;
             char* end = nullptr;
             out = std::strtod(v.c_str(), &end);
-            if (*end) { std::fprintf(stderr, "número inválido em %s\n", k.c_str()); return false; }
+            if (end==v.c_str() || *end || !std::isfinite(out)) { std::fprintf(stderr, "número inválido em %s\n", k.c_str()); return false; }
             return true;
+        };
+        auto as_seed=[&](std::uint64_t& out){
+            if(!val(v)||v.empty()||v[0]=='-')return false;
+            char* end=nullptr;errno=0;out=std::strtoull(v.c_str(),&end,10);return !errno&&end!=v.c_str()&&!*end;
         };
         bool ok = true;
         if (k == "--precision") ok = val(o.precision);
@@ -204,16 +226,21 @@ bool parse_options(int argc, char** argv, Options& o) {
         else if (k == "--nz") ok = as_int(o.nz);
         else if (k == "--steps") ok = as_int(o.steps);
         else if (k == "--input") ok = val(o.input);
-        else if (k == "--seed") { ok = val(v); if (ok) o.seed = std::strtoull(v.c_str(), nullptr, 10); }
+        else if (k == "--seed") ok=as_seed(o.seed);
+        else if (k == "--rounding-seed") ok=as_seed(o.rounding_seed);
         else if (k == "--temp-file") ok = val(o.temp_file);
         else if (k == "--power-file") ok = val(o.power_file);
         else if (k == "--t0") ok = as_double(o.t0_value);
         else if (k == "--power-value") ok = as_double(o.power_value);
         else if (k == "--mode") ok = val(o.mode);
         else if (k == "--checkpoint-every") ok = as_int(o.checkpoint_every);
+        else if(k=="--state-every")ok=as_int(o.state_every);
+        else if(k=="--state-stride")ok=as_int(o.state_stride);
         else if (k == "--output-dir") ok = val(o.output_dir);
         else if (k == "--no-save-final") o.save_final = false;
         else if (k == "--save-inputs") o.save_inputs = true;
+        else if (k == "--diagnostics") o.diagnostics=true;
+        else if (k == "--cuda-graph")o.cuda_graph=true;
         else if (k == "--device") ok = as_int(o.device);
         else if (k == "--block-x") ok = as_int(o.block_x);
         else if (k == "--block-y") ok = as_int(o.block_y);
@@ -229,6 +256,7 @@ bool parse_options(int argc, char** argv, Options& o) {
         else if (k == "--run-id") ok = val(o.run_id);
         else if (k == "--write-rodinia-text") ok = val(o.rodinia_text_out);
         else if (k == "--help" || k == "-h") { usage(); std::exit(EXIT_OK); }
+        else if(k=="--list-precisions"){for(const auto& s:STRATEGIES)std::printf("%s\n",s.id);std::exit(EXIT_OK);}
         else { std::fprintf(stderr, "opção desconhecida: %s\n", k.c_str()); ok = false; }
         if (!ok) return false;
     }
@@ -246,7 +274,12 @@ bool parse_options(int argc, char** argv, Options& o) {
     else if (o.input != "synthetic" && o.input != "rodinia" && o.input != "uniform") err = "--input inválido";
     else if (o.input == "rodinia" && (o.temp_file.empty() || o.power_file.empty())) err = "--input rodinia exige --temp-file e --power-file";
     else if (o.input == "uniform" && (std::isnan(o.t0_value) || std::isnan(o.power_value))) err = "--input uniform exige --t0 e --power-value";
-    else if (o.block_x < 1 || o.block_y < 1 || o.block_x * o.block_y > 1024) err = "bloco inválido (1..1024 threads)";
+    else if (o.diagnostics&&o.mode!="validate")err="--diagnostics exige --mode validate";
+    else if(o.state_every<0||o.state_stride<1||(o.state_every>0&&o.mode!="validate"))err="--state-every exige validate; stride >= 1";
+    else if(o.cuda_graph&&(o.checkpoint_every>0||o.state_every>0||o.per_step_events))err="--cuda-graph é incompatível com checkpoints ou eventos por passo";
+    else if(o.per_step_events&&(o.precision=="fp32t2"||o.precision=="fp32t4"||o.precision=="fp32dt2"||o.precision=="fp32dt4"))err="eventos por passo não são definidos para fusão temporal";
+    else if (o.block_x < 1 || o.block_y < 1 || static_cast<long long>(o.block_x) * o.block_y > 1024) err = "bloco inválido (1..1024 threads)";
+    else if (std::uint64_t(o.nx)*o.ny >= (1ULL<<40)/std::uint64_t(o.nz)) err="nx*ny*nz deve ser < 2^40";
     else if ((o.precision == "fp32" || o.precision == "fp64") && static_cast<long long>(o.nx) * o.ny * o.nz >= (1ll << 31))
         err = "nx*ny*nz deve ser < 2^31 em fp32 e fp64 (índices int do kernel original)";
     else if (static_cast<long long>(o.nx) * o.ny * o.nz >= (1ll << 40)) err = "nx*ny*nz deve ser < 2^40";
@@ -431,11 +464,12 @@ private:
 template <class Cod> struct CodecUnit { using U = typename Cod::U; static constexpr bool kOzaki = Cod::kOzaki; };
 template <> struct CodecUnit<void> { using U = unsigned char; static constexpr bool kOzaki = false; };
 
-template <Fmt S, Fmt C, Fmt A, class Cod = void>
+template <Fmt S, Fmt C, Fmt A, class Cod = void,int Temporal=1>
 int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_proc0) {
     using namespace hotspot3d;
     constexpr bool CODEC = !std::is_void<Cod>::value;  // estratégias estendidas (DEC-028)
     constexpr bool OZAKI = CodecUnit<Cod>::kOzaki;
+    constexpr bool TENSOR=TensorInfo<Cod>::active;
     // Estratégias uniformes nativas usam o kernel e a referência CPU validados (idênticos ao original em FP32).
     constexpr bool UNIFORM = !CODEC && (S == C && C == A && is_native(S));
     constexpr bool SCALED = !CODEC && is_scaled(S);
@@ -444,6 +478,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     // Precisão da entrada antes do armazenamento e do cálculo dos coeficientes (nas estendidas, no host: FP64).
     using Src = std::conditional_t<CODEC || S == Fmt::F64, double, float>;
     using PT = std::conditional_t<CODEC || C == Fmt::F64, double, float>;
+    using TemporalUpdate=std::conditional_t<CODEC,TemporalDelta,TemporalAbsolute<DS>>;
+    TemporalUpdate temporal_update{};
     static_assert(sizeof(DS) == sizeof(HB), "armazenamento do host e do dispositivo com tamanhos diferentes");
     const int nx = o.nx, ny = o.ny, nz = o.nz, steps = o.steps;
     const std::size_t n = static_cast<std::size_t>(nx) * ny * nz;
@@ -457,7 +493,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     // com cc >= 0 todos os pesos são não negativos e somam 1 - ct < 1 (atualização monótona). Em cálculo FP16/BF16
     // os coeficientes vêm do cálculo em FP32 arredondado para C (alguns intermediários sairiam da faixa do FP16).
     const Params<PT> P = compute_params<PT>(nx, ny, nz, o.dt_scale);
+    if constexpr(Temporal>1&&!CODEC)temporal_update.p=P;
     const bool stable = static_cast<double>(P.cc) >= 0.0;
+    if (!std::isfinite(double(P.cc))||!std::isfinite(double(P.stepDivCap))||!(P.ct>0))
+        fail(o,"precondition_failed","parâmetros do modelo não finitos ou ct <= 0",EXIT_PRECONDITION);
     if (!stable && !o.allow_unstable)
         fail(o, "precondition_failed", "cc = " + std::to_string(static_cast<double>(P.cc)) +
                  " < 0: esquema explícito não monótono para esta malha (use --allow-unstable para forçar)",
@@ -465,6 +504,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     struct { DevT<C> sdc, ce, cw, cn, cs, ct, cb, cc; } kc{};
     MixedCoeffs K{};
     DeltaCoeffs dc{};
+    DeltaParams<Cod> typed_dc{};
     OzakiCoeffs oz{};
     CodecRange trange, prange;  // estendidas: T = offset + armazenado * lsb, definidos a partir da entrada
     if constexpr (!UNIFORM && !CODEC) {
@@ -479,33 +519,58 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     const auto tc0 = HostClock::now();
     CUDA_CHECK(cudaSetDevice(o.device));
     CUDA_CHECK(cudaFree(nullptr));
+    if constexpr(Temporal>1) {
+        cudaDeviceProp prop{};CUDA_CHECK(cudaGetDeviceProperties(&prop,o.device));
+        constexpr int bytes=2*TemporalTile<Temporal>::V*sizeof(DS);
+        if(prop.sharedMemPerBlockOptin<bytes)fail(o,"resource_unavailable","memória compartilhada insuficiente para fusão temporal",EXIT_RESOURCE);
+        CUDA_CHECK(cudaFuncSetAttribute(hotspot_temporal_kernel<DS,Temporal,TemporalUpdate>,cudaFuncAttributeMaxDynamicSharedMemorySize,bytes));
+    }
+    if constexpr(TENSOR) {
+        cudaDeviceProp prop{};CUDA_CHECK(cudaGetDeviceProperties(&prop,o.device));
+        if(prop.major*10+prop.minor<TensorInfo<Cod>::minimum_cc)
+            fail(o,"resource_unavailable","estratégia Tensor Core exige sm_"+std::to_string(TensorInfo<Cod>::minimum_cc),EXIT_RESOURCE);
+    }
     const auto tc1 = HostClock::now();
+    stencil::NumericDiagnostics* diagnostics_d=nullptr;
+    stencil::NumericDiagnostics diagnostic_stats{};
+    const cudaStream_t execution_stream=o.cuda_graph?cudaStreamPerThread:nullptr;
 
     stencil::NvmlSampler nvml(t_proc0);
     const bool nvml_requested = o.nvml_interval_ms > 0;
     if (nvml_requested) nvml.init(o.device);
 
-    auto launch = [&](dim3 g, dim3 b, DS* pp, DS* in, DS* out, int lnx, int lny, int lnz, int step) {
-        if constexpr (OZAKI)
-            hotspot_ozaki_kernel<<<g, b>>>(pp, in, out, lnx, lny, lnz, oz);
+    auto launch = [&](dim3 g, dim3 b, DS* pp, DS* in, DS* out, int lnx, int lny, int lnz, int step,int batch_count=-1) {
+        if constexpr(Temporal>1) {
+            constexpr int tile=TemporalTile<Temporal>::B;
+            const dim3 tg((lnx+tile-1)/tile,(lny+tile-1)/tile,(lnz+tile-1)/tile);
+            hotspot_temporal_kernel<DS,Temporal,TemporalUpdate><<<tg,256,2*TemporalTile<Temporal>::V*sizeof(DS),execution_stream>>>(pp,in,out,lnx,lny,lnz,temporal_update,batch_count<0?Temporal:batch_count,diagnostics_d);
+        } else if constexpr(TENSOR) {
+            if constexpr(TensorInfo<Cod>::integer)hotspot_integer_tensor_kernel<Cod><<<g,b,0,execution_stream>>>(pp,in,out,lnx,lny,lnz,typed_dc,0u,diagnostics_d);
+            else hotspot_tensor_kernel<Cod><<<g,b,0,execution_stream>>>(pp,in,out,lnx,lny,lnz,dc,Cod::kStochastic?stencil::rounding_step_key(step,o.rounding_seed):0u,diagnostics_d);
+        }
+        else if constexpr (OZAKI)
+            hotspot_ozaki_kernel<<<g,b,0,execution_stream>>>(pp, in, out, lnx, lny, lnz, oz);
         else if constexpr (CODEC)
-            hotspot_delta_kernel<Cod><<<g, b>>>(pp, in, out, lnx, lny, lnz, dc,
-                                                Cod::kStochastic ? stencil::mix32(static_cast<std::uint32_t>(step) + 1u) : 0u);
-        else if constexpr (UNIFORM)
-            hotspot_opt1_kernel<DS><<<g, b>>>(pp, in, out, P.stepDivCap, lnx, lny, lnz, P.ce, P.cw, P.cn, P.cs, P.ct,
-                                              P.cb, P.cc);
+            hotspot_delta_kernel<Cod><<<g,b,0,execution_stream>>>(pp, in, out, lnx, lny, lnz, typed_dc,
+                                                Cod::kStochastic ? stencil::rounding_step_key(step,o.rounding_seed) : 0u,diagnostics_d);
+        else if constexpr (UNIFORM) {
+            if(o.diagnostics)hotspot_opt1_kernel<DS,true><<<g,b,0,execution_stream>>>(pp,in,out,P.stepDivCap,lnx,lny,lnz,P.ce,P.cw,P.cn,P.cs,P.ct,P.cb,P.cc,diagnostics_d);
+            else hotspot_opt1_kernel<DS,false><<<g,b,0,execution_stream>>>(pp,in,out,P.stepDivCap,lnx,lny,lnz,P.ce,P.cw,P.cn,P.cs,P.ct,P.cb,P.cc,nullptr);
+        }
         else
-            hotspot_mixed_kernel<S, C, A><<<g, b>>>(pp, in, out, kc.sdc, lnx, lny, lnz, kc.ce, kc.cw, kc.cn, kc.cs,
-                                                    kc.ct, kc.cb, kc.cc, tcod, pcod);
+            hotspot_mixed_kernel<S, C, A><<<g,b,0,execution_stream>>>(pp, in, out, kc.sdc, lnx, lny, lnz, kc.ce, kc.cw, kc.cn, kc.cs,
+                                                    kc.ct, kc.cb, kc.cc, tcod, pcod,diagnostics_d);
     };
 
     // Carrega o módulo (lazy loading) e aquece o caminho de lançamento numa malha mínima separada,
     // sem tocar nos dados do problema medido.
     const auto tw0 = HostClock::now();
     cudaFuncAttributes attr{};
-    if constexpr (OZAKI) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_ozaki_kernel));
+    if constexpr(Temporal>1)CUDA_CHECK(cudaFuncGetAttributes(&attr,hotspot_temporal_kernel<DS,Temporal,TemporalUpdate>));
+    else if constexpr(TENSOR) CUDA_CHECK(cudaFuncGetAttributes(&attr,tensor_kernel<Cod>()));
+    else if constexpr (OZAKI) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_ozaki_kernel));
     else if constexpr (CODEC) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_delta_kernel<Cod>));
-    else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_opt1_kernel<DS>));
+    else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncGetAttributes(&attr,o.diagnostics?hotspot_opt1_kernel<DS,true>:hotspot_opt1_kernel<DS,false>));
     else CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_mixed_kernel<S, C, A>));
     if (o.warmup_launches > 0) {
         const int wn = o.block_x * o.block_y * 2;
@@ -515,8 +580,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         CUDA_CHECK(cudaMalloc(&wb, sizeof(DS) * wn));
         CUDA_CHECK(cudaMemset(wp, 0, sizeof(DS) * wn));
         CUDA_CHECK(cudaMemset(wa, 0, sizeof(DS) * wn));
+        CUDA_CHECK(cudaMemset(wp, 0, sizeof(DS) * wn));
+        CUDA_CHECK(cudaMemset(wb, 0, sizeof(DS) * wn));
         for (int i = 0; i < o.warmup_launches; ++i) {
-            launch(1, dim3(o.block_x, o.block_y, 1), wp, wa, wb, o.block_x, o.block_y, 2, 0);
+            launch(TENSOR?dim3((o.block_x+7)/8,(o.block_y+7)/8,1):dim3(1), TENSOR?dim3(128):dim3(o.block_x,o.block_y,1), wp, wa, wb, o.block_x, o.block_y, 2, 0);
             std::swap(wa, wb);
         }
         CUDA_CHECK(cudaGetLastError());
@@ -557,7 +624,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         return o.input == "uniform" ? static_cast<Src>(o.power_value) : psrc[i];
     };
     if constexpr (SCALED || CODEC) {
-        struct Bounds { double tlo = INFINITY, thi = -INFINITY, plo = INFINITY, phi = -INFINITY; } blocks[64], b;
+        if(!stable)fail(o,"precondition_failed","escala invariante exige pesos não negativos; --allow-unstable não garante esse domínio",EXIT_PRECONDITION);
+        struct Bounds { double tlo = INFINITY, thi = -INFINITY, plo = INFINITY, phi = -INFINITY;bool finite=true; } blocks[64], b;
         if constexpr (CODEC) {
             // Entrada sintética: limites conhecidos do gerador (T em [320, 340), P em [0, 1)), sem varrer bilhões de células.
             if (synthetic) b = {320.0, 340.0, 0.0, 1.0};
@@ -567,6 +635,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
                 Bounds& r = blocks[idx];
                 for (std::size_t i = i0; i < i1; ++i) {
                     const double t = t_at(i), q = p_at(i);
+                    r.finite=r.finite&&std::isfinite(t)&&std::isfinite(q);
                     r.tlo = std::min(r.tlo, t);
                     r.thi = std::max(r.thi, t);
                     r.plo = std::min(r.plo, q);
@@ -574,18 +643,30 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
                 }
             });
             for (const auto& r : blocks) {
+                b.finite=b.finite&&r.finite;
                 b.tlo = std::min(b.tlo, r.tlo);
                 b.thi = std::max(b.thi, r.thi);
                 b.plo = std::min(b.plo, r.plo);
                 b.phi = std::max(b.phi, r.phi);
             }
         }
+        if(!b.finite)fail(o,"precondition_failed","a entrada contém NaN ou infinito; escala invariante indefinida",EXIT_PRECONDITION);
         if constexpr (SCALED) {
+            if (!stable)
+                fail(o, "precondition_failed", "FP8 escalado exige pesos não negativos para calcular a faixa invariante", EXIT_PRECONDITION);
             const double fmax = minifloat(S).max_finite();
-            tcod = stencil::make_scale_codec(b.tlo, b.thi, fmax, o.storage_headroom);
+            const double tlo = std::min(b.tlo, AMB_TEMP + P.stepDivCap * b.plo / P.ct);
+            const double thi = std::max(b.thi, AMB_TEMP + P.stepDivCap * b.phi / P.ct);
+            tcod = stencil::make_scale_codec(tlo, thi, fmax, o.storage_headroom);
             pcod = stencil::make_scale_codec(b.plo, b.phi, fmax, o.storage_headroom);
         } else if constexpr (OZAKI) {
+            if(!(P.cc<1))fail(o,"precondition_failed","oz64 exige pesos estritamente menores que 1; o passo fornecido arredonda cc para 1",EXIT_PRECONDITION);
             oz = ozaki_coeffs(P.cc, P.cw, P.ce, P.cs, P.cn, P.cb, P.ct, P.stepDivCap, AMB_TEMP);
+            const double lo = std::min(b.tlo, AMB_TEMP + P.stepDivCap * b.plo / P.ct);
+            const double hi = std::max(b.thi, AMB_TEMP + P.stepDivCap * b.phi / P.ct);
+            if (!stable || !std::isfinite(lo) || !std::isfinite(hi) || lo < 0.0 || hi >= 1024.0 ||
+                b.plo < 0.0 || !std::isfinite(b.phi) || std::ldexp(b.phi, oz.power_shift) >= 1024.0)
+                fail(o, "precondition_failed", "oz64 exige temperaturas positivas < 1024, pesos não negativos e potência escalada < 1024", EXIT_PRECONDITION);
         } else {
             // Região invariante da atualização com cc >= 0: combinação convexa dos vizinhos e do ponto de equilíbrio local.
             const double t_lo = std::min(b.tlo, AMB_TEMP + P.stepDivCap * b.plo / P.ct);
@@ -600,13 +681,17 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
                   static_cast<float>((AMB_TEMP - trange.offset) / trange.lsb)};
         }
     }
+    if constexpr(TensorInfo<Cod>::integer)typed_dc={P.ce,P.cw,P.cn,P.cs,P.ct,P.cb,P.stepDivCap,0.0,AMB_TEMP};
+    else if constexpr(CODEC)typed_dc=typed_coeffs<Cod>(dc);
+    if constexpr(Temporal>1&&CODEC)temporal_update.d=dc;
     HostBuffer<HB> temp(n, pinned), power(n, pinned), result(n, pinned);
     stencil::parallel_blocks(n, [&](std::size_t i0, std::size_t i1, std::size_t) {
         for (std::size_t i = i0; i < i1; ++i) {
             if constexpr (CODEC) {
                 // Com arredondamento estocástico, também a entrada: mesmo sorteio em qualquer divisão em blocos.
-                const std::uint32_t rt = Cod::kStochastic ? stencil::rounding_bits(static_cast<long long>(i), 0x5bd1e995u) : 0u;
-                const std::uint32_t rp = Cod::kStochastic ? stencil::rounding_bits(static_cast<long long>(i), 0x1b873593u) : 0u;
+                const std::uint32_t salt=stencil::rounding_step_key(0,o.rounding_seed)^stencil::rounding_step_key(0,0);
+                const std::uint32_t rt = Cod::kStochastic ? stencil::rounding_bits(static_cast<long long>(i), 0x5bd1e995u^salt) : 0u;
+                const std::uint32_t rp = Cod::kStochastic ? stencil::rounding_bits(static_cast<long long>(i), 0x1b873593u^salt) : 0u;
                 temp[i] = Cod::to_units((static_cast<double>(t_at(i)) - trange.offset) / trange.lsb, rt);
                 power[i] = Cod::to_units((static_cast<double>(p_at(i)) - prange.offset) / prange.lsb, rp);
             } else {
@@ -619,8 +704,9 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     std::vector<Src>().swap(psrc);
     const auto ti1 = HostClock::now();
 
-    const dim3 block(o.block_x, o.block_y, 1);
-    const dim3 grid((nx + o.block_x - 1) / o.block_x, (ny + o.block_y - 1) / o.block_y, 1);  // [ADAPTAÇÃO 2]
+    constexpr int temporal_b=TemporalTile<Temporal>::B;
+    const dim3 block=Temporal>1?dim3(256):TENSOR?dim3(128):dim3(o.block_x,o.block_y,1);
+    const dim3 grid=Temporal>1?dim3((nx+temporal_b-1)/temporal_b,(ny+temporal_b-1)/temporal_b,(nz+temporal_b-1)/temporal_b):TENSOR?dim3((nx+7)/8,(ny+7)/8,(nz+7)/8):dim3((nx+o.block_x-1)/o.block_x,(ny+o.block_y-1)/o.block_y,1);
     std::vector<cudaEvent_t> step_ev;
     if (o.per_step_events) {
         step_ev.resize(static_cast<std::size_t>(steps) + 1);
@@ -667,6 +753,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     }
 
     CUDA_CHECK(cudaDeviceSynchronize());
+    if(o.diagnostics) {
+        CUDA_CHECK(cudaMalloc(&diagnostics_d,sizeof diagnostic_stats));
+        CUDA_CHECK(cudaMemcpy(diagnostics_d,&diagnostic_stats,sizeof diagnostic_stats,cudaMemcpyHostToDevice));
+    }
     if (nvml.available()) nvml.start(o.nvml_interval_ms * 1e-3);
 
     // ---------------- região medida (time_total_s) ----------------
@@ -679,9 +769,11 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     CUDA_CHECK(cudaMemcpy(tIn_d, temp.data(), bytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(p_d, power.data(), bytes, cudaMemcpyHostToDevice));
     ev_h2d.record_stop();
-    if constexpr (OZAKI) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_ozaki_kernel, cudaFuncCachePreferL1));
+    if constexpr(Temporal>1)CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_temporal_kernel<DS,Temporal,TemporalUpdate>,cudaFuncCachePreferShared));
+    else if constexpr(TENSOR) CUDA_CHECK(cudaFuncSetCacheConfig(tensor_kernel<Cod>(),cudaFuncCachePreferShared));
+    else if constexpr (OZAKI) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_ozaki_kernel, cudaFuncCachePreferL1));
     else if constexpr (CODEC) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_delta_kernel<Cod>, cudaFuncCachePreferL1));
-    else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_opt1_kernel<DS>, cudaFuncCachePreferL1));  // opt1.cu:79
+    else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncSetCacheConfig(o.diagnostics?hotspot_opt1_kernel<DS,true>:hotspot_opt1_kernel<DS,false>, cudaFuncCachePreferL1));
     else CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_mixed_kernel<S, C, A>, cudaFuncCachePreferL1));
 
     // Estendidas: estado em FP64 (temperatura), para comparar com a referência sem tipos novos.
@@ -708,20 +800,51 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         checkpoint_steps.push_back(step);
     };
     if (validate && o.checkpoint_every > 0) checkpoint(0);
+    const std::string sample_dir=o.output_dir+"/states";std::vector<int> sample_steps;
+    if(o.state_every>0&&!make_dir(sample_dir))fail(o,"io_error","não foi possível criar states",EXIT_IO);
+    auto sample_state=[&](int step) {
+        ckbuf.resize(n);CUDA_CHECK(cudaMemcpy(ckbuf.data(),tIn_d,bytes,cudaMemcpyDeviceToHost));
+        const auto at=[&](int x,int y,int z){const auto v=ckbuf[(static_cast<std::size_t>(z)*ny+y)*nx+x];
+            if constexpr(CODEC)return trange.offset+Cod::from_units(v)*trange.lsb;else return decode<S>(v,tcod);};
+        std::vector<double> v;v.reserve(std::size_t(nx)*ny+std::size_t(nx)*nz+std::size_t(ny)*nz+((nx+o.state_stride-1)/o.state_stride)*std::size_t((ny+o.state_stride-1)/o.state_stride)*((nz+o.state_stride-1)/o.state_stride));
+        for(int y=0;y<ny;++y)for(int x=0;x<nx;++x)v.push_back(at(x,y,nz/2));
+        for(int z=0;z<nz;++z)for(int x=0;x<nx;++x)v.push_back(at(x,ny/2,z));
+        for(int z=0;z<nz;++z)for(int y=0;y<ny;++y)v.push_back(at(nx/2,y,z));
+        for(int z=0;z<nz;z+=o.state_stride)for(int y=0;y<ny;y+=o.state_stride)for(int x=0;x<nx;x+=o.state_stride)v.push_back(at(x,y,z));
+        char name[64];std::snprintf(name,sizeof name,"/step_%08d.bin",step);FILE* f=std::fopen((sample_dir+name).c_str(),"wb");
+        if(!f||std::fwrite(v.data(),sizeof(double),v.size(),f)!=v.size()||std::fclose(f)!=0)fail(o,"io_error","falha ao gravar amostra",EXIT_IO);
+        sample_steps.push_back(step);
+    };
+    if(o.state_every>0)sample_state(0);
 
+
+    cudaGraph_t graph=nullptr;cudaGraphExec_t graph_exec=nullptr;double graph_setup_s=0;long long kernel_launches=0;
+    if(o.cuda_graph) {
+        const auto tg=HostClock::now();CUDA_CHECK(cudaStreamBeginCapture(execution_stream,cudaStreamCaptureModeGlobal));
+        for(int s=0;s<steps;s+=Temporal){launch(grid,block,p_d,tIn_d,tOut_d,nx,ny,nz,s,std::min(Temporal,steps-s));std::swap(tIn_d,tOut_d);++kernel_launches;}
+        CUDA_CHECK(cudaStreamEndCapture(execution_stream,&graph));CUDA_CHECK(cudaGraphInstantiate(&graph_exec,graph,nullptr,nullptr,0));
+        graph_setup_s=HostClock::seconds(tg,HostClock::now());
+    }
     const auto tk0 = HostClock::now();
-    ev_kernels.record_start();
+    ev_kernels.record_start(execution_stream);
     if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[0]));
-    for (int s = 0; s < steps; ++s) {
-        launch(grid, block, p_d, tIn_d, tOut_d, nx, ny, nz, s);
-        if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[s + 1]));
+    if(o.cuda_graph)CUDA_CHECK(cudaGraphLaunch(graph_exec,execution_stream));
+    else for (int s = 0; s < steps;) {
+        int batch=std::min(Temporal,steps-s);
+        if(validate&&o.checkpoint_every>0)batch=std::min(batch,o.checkpoint_every-s%o.checkpoint_every);
+        if(validate&&o.state_every>0)batch=std::min(batch,o.state_every-s%o.state_every);
+        launch(grid, block, p_d, tIn_d, tOut_d, nx, ny, nz, s,batch);++kernel_launches;
+        const int completed=s+batch;
+        if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[completed]));
         std::swap(tIn_d, tOut_d);
         if (validate) {
             CUDA_CHECK(cudaGetLastError());
-            if (o.checkpoint_every > 0 && ((s + 1) % o.checkpoint_every == 0 || s + 1 == steps)) checkpoint(s + 1);
+            if (o.checkpoint_every > 0 && (completed % o.checkpoint_every == 0 || completed == steps)) checkpoint(completed);
+            if(o.state_every>0&&(completed%o.state_every==0||completed==steps))sample_state(completed);
         }
+        s=completed;
     }
-    ev_kernels.record_stop();
+    ev_kernels.record_stop(execution_stream);
     CUDA_CHECK(cudaGetLastError());
     const double kernel_region_s = ev_kernels.seconds();  // sincroniza com o fim do último kernel
     const auto tk1 = HostClock::now();
@@ -742,6 +865,11 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     CUDA_CHECK(cudaFree(tIn_d));
     CUDA_CHECK(cudaFree(tOut_d));
     const auto t1 = HostClock::now();
+    if(graph_exec)CUDA_CHECK(cudaGraphExecDestroy(graph_exec));if(graph)CUDA_CHECK(cudaGraphDestroy(graph));
+    if(diagnostics_d) {
+        CUDA_CHECK(cudaMemcpy(&diagnostic_stats,diagnostics_d,sizeof diagnostic_stats,cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaFree(diagnostics_d));
+    }
     // ---------------- fim da região medida ----------------
     nvml.stop();
 
@@ -761,6 +889,16 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     }
 
     // ---------------- pós-processamento (fora das janelas medidas) ----------------
+    if(o.state_every>0) {
+        JsonWriter m;m.begin_object();m.kv("schema","hotspot3d_field_samples/1");m.kv("dtype","f64");m.kv("field","temperature");m.kv("endianness","little");
+        m.kv("layout","xy[ny][nx], xz[nz][nx], yz[nz][ny], volume[mz][my][mx]");
+        m.kv("nx",nx);m.kv("ny",ny);m.kv("nz",nz);m.kv("stride",o.state_stride);
+        m.kv("mx",(nx+o.state_stride-1)/o.state_stride);m.kv("my",(ny+o.state_stride-1)/o.state_stride);m.kv("mz",(nz+o.state_stride-1)/o.state_stride);
+        m.kv("plane_x",nx/2);m.kv("plane_y",ny/2);m.kv("plane_z",nz/2);m.kv("dx",double(P.dx));m.kv("dy",double(P.dy));m.kv("dz",double(P.dz));m.kv("dt",double(P.dt));m.kv("every",o.state_every);
+        m.begin_array("steps");for(int s:sample_steps)m.value((long long)s);m.end_array();m.end_object();
+        if(!m.write_file(sample_dir+"/manifest.json"))fail(o,"io_error","falha ao gravar manifesto de amostras",EXIT_IO);
+    }
+
     const StateStats st = [&] {
         if constexpr (CODEC)
             return state_stats(n, [&](std::size_t i) { return trange.offset + Cod::from_units(result[i]) * trange.lsb; },
@@ -791,7 +929,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         const auto tcpu0 = HostClock::now();
         std::vector<HB> cpu_state(temp.data(), temp.data() + n), scratch(n);
         if constexpr (OZAKI) cpu_reference_ozaki(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, oz);
-        else if constexpr (CODEC) cpu_reference_delta<Cod>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, dc);
+        else if constexpr (CODEC) cpu_reference_delta<Cod>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, typed_dc,o.rounding_seed);
         else if constexpr (UNIFORM) cpu_reference<DS>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, P);
         else cpu_reference_mixed<S, C, A>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, K, tcod, pcod);
         cpu_s = HostClock::seconds(tcpu0, HostClock::now());
@@ -819,6 +957,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("status", "ok");
     w.kv("exit_code", 0);
     w.kv("application", "hotspot3d");
+    if(o.diagnostics) {
+        stencil::write_diagnostics(w,diagnostic_stats,false);
+        w.kv("diagnostics_available",!OZAKI);
+    }
     w.kv("variant", "rodinia3.1-opt1-adapted");
     w.begin_array("argv");
     for (const auto& a : o.argv) w.value(a);
@@ -830,13 +972,53 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("precision", strat.id);
     w.kv("precision_description", strat.description);
     w.kv("precision_storage", strat.storage ? strat.storage : stencil::fmt_info(S).name);
-    w.kv("precision_compute", OZAKI ? "fp32-ozaki" : stencil::fmt_info(C).name);
-    w.kv("precision_accumulation", OZAKI ? "int64" : stencil::fmt_info(A).name);
+    stencil::NumericContract nc;
+    nc.logical=strat.id;nc.storage=strat.storage?strat.storage:stencil::fmt_info(S).name;
+    nc.operands=OZAKI?"fp32_split":stencil::fmt_info(C).name;
+    nc.product=nc.operands;nc.accumulation=OZAKI?"int64_exact_bounded":stencil::fmt_info(A).name;
+    nc.model_input=std::is_same<PT,double>::value?"fp64":"fp32";nc.setup=nc.model_input+"_host";
+    nc.model=OZAKI?"fp32_slices":CODEC?"fp32":stencil::fmt_info(C).name;
+    nc.backend="cuda_scalar";nc.kernel=OZAKI?"hotspot_ozaki_kernel":CODEC?"hotspot_delta_kernel":UNIFORM?"hotspot_opt1_kernel":"hotspot_mixed_kernel";
+    nc.rounding=strat.rounding;nc.storage_bits=int(sizeof(DS)*8);
+    nc.storage_only=!OZAKI && C==Fmt::F32 && (CODEC || S!=Fmt::F32);
+    nc.quantization=nc.storage_only?"state_store":"each_arithmetic_operation_and_state_store";
+    nc.model_transform=CODEC&&!OZAKI?"centered_invariant_range":"identity";
+    if constexpr(OZAKI)nc.domain="nonnegative_temperature_and_scaled_power_below_1024; nonnegative_weights";
+    if constexpr(ArithmeticInfo<Cod>::active) {
+        nc.model=Cod::compute_name();
+        nc.logical=nc.operands=nc.accumulation=Cod::compute_name();nc.storage_only=false;
+        nc.product=stencil::is_fixed<typename ArithmeticInfo<Cod>::C>::value?"int64_wide_rounded_to_q24":nc.operands;
+        nc.backend=stencil::is_fixed<typename ArithmeticInfo<Cod>::C>::value?"cuda_integer":"cuda_scalar";
+        nc.quantization="each_arithmetic_operation_and_state_store";
+    }
+    if constexpr(HasTemporalResidual<Cod>::value) {
+        nc.operands="fp16";nc.product="fp16";nc.accumulation="fp16_stencil; fp32_temporal_compensation";nc.model="fp16";
+        nc.backend="cuda_half_temporal_residual";nc.quantization="FP16_stencil_operations; two_FP16_temporal_components";
+    }
+    if constexpr(Temporal>1) {nc.backend="cuda_temporal_shared";nc.kernel="hotspot_temporal_kernel";nc.quantization="native_fp32_at_every_substep";}
+    if constexpr(TENSOR) {
+        nc.backend="cuda_tensor_mma";nc.kernel="hotspot_tensor_kernel";nc.tensor=true;nc.storage_only=false;
+        nc.minimum_cc=TensorInfo<Cod>::minimum_cc;nc.accumulation="fp32";nc.product="exact_low_precision_product";
+        nc.operands=TensorInfo<Cod>::parts==3?"bf16_3_input_components; exact_integer_weights; 3_nonzero_MMA_of_9":TensorInfo<Cod>::kind==stencil::tensor::Kind::F16?"fp16":TensorInfo<Cod>::kind==stencil::tensor::Kind::BF16?"bf16":TensorInfo<Cod>::kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
+        nc.quantization="MMA_operands_and_state_store; fp32_epilogue";
+        if constexpr(TensorInfo<Cod>::integer) {
+            nc.backend=TensorInfo<Cod>::dp4a?"cuda_dp4a":"cuda_tensor_mma_int8";nc.tensor=!TensorInfo<Cod>::dp4a;
+            nc.operands="int8_signed_components";nc.product="int32_exact";
+            nc.accumulation=TensorInfo<Cod>::crt?"int32_modular; uint128_CRT; fp64_reconstruction_and_epilogue":"int32_partial; int128_exact; fp64_reconstruction_and_epilogue";
+            nc.kernel="hotspot_integer_tensor_kernel";nc.model="fp64";nc.domain="finite_values; native_FP64_reconstruction_and_epilogue";
+            nc.quantization=TensorInfo<Cod>::crt?"Q56_normalized_input_residues":"8_balanced_radix128_input_slices";
+        }
+    }
+    w.kv("precision_compute",nc.operands);w.kv("precision_accumulation",nc.accumulation);
+    w.kv("precision_model",nc.model);
+    w.kv("temporal_steps_per_tile",Temporal);
+    stencil::write_numeric_contract(w,nc);
+    w.kv("rounding_seed",static_cast<unsigned long long>(o.rounding_seed));
     w.kv("rounding", strat.rounding);
     w.kv("update_form", strat.form);
-    w.kv("fp64_kind", OZAKI ? "emulated" : (!CODEC && (S == Fmt::F64 || C == Fmt::F64 || A == Fmt::F64)) ? "native" : "n/a");
+    w.kv("fp64_kind", TensorInfo<Cod>::integer?"hybrid_native_reconstruction":OZAKI ? "emulated" : (!CODEC && (S == Fmt::F64 || C == Fmt::F64 || A == Fmt::F64)) ? "native" : "n/a");
     w.kv("coefficients_computed_in", std::is_same<PT, double>::value ? "fp64" : "fp32");
-    w.kv("kernel", OZAKI ? "hotspot_ozaki_kernel" : CODEC ? "hotspot_delta_kernel" : UNIFORM ? "hotspot_opt1_kernel" : "hotspot_mixed_kernel");
+    w.kv("kernel",nc.kernel);
     w.kv("storage_scaled", SCALED || (CODEC && !OZAKI && (trange.offset != 0.0 || trange.lsb != 1.0)));
     if (CODEC && !OZAKI) {
         w.begin_object("storage_codec");
@@ -868,19 +1050,20 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     if (o.input == "rodinia") { w.kv("temp_file", o.temp_file); w.kv("power_file", o.power_file); }
     if (o.input == "uniform") { w.kv("t0", o.t0_value); w.kv("power_value", o.power_value); }
     w.begin_array("block");
-    w.value(static_cast<long long>(o.block_x));
-    w.value(static_cast<long long>(o.block_y));
-    w.value(1ll);
+    w.value(static_cast<long long>(block.x));
+    w.value(static_cast<long long>(block.y));
+    w.value(static_cast<long long>(block.z));
     w.end_array();
     w.begin_array("grid");
     w.value(static_cast<long long>(grid.x));
     w.value(static_cast<long long>(grid.y));
-    w.value(1ll);
+    w.value(static_cast<long long>(grid.z));
     w.end_array();
     w.kv("warmup_launches", o.warmup_launches);
     w.kv("warmup_ms", o.warmup_ms);
     w.kv("per_step_events", o.per_step_events);
-    w.kv("checkpoint_every", o.checkpoint_every);
+    w.kv("cuda_graph",o.cuda_graph);
+    w.kv("checkpoint_every", o.checkpoint_every);w.kv("state_every",o.state_every);w.kv("state_stride",o.state_stride);
     w.kv("nvml_interval_ms", o.nvml_interval_ms);
     w.end_object();
 
@@ -926,12 +1109,16 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("fmad", STENCIL_FMAD != 0);
     w.kv("kernel_num_regs", attr.numRegs);
     w.kv("kernel_local_bytes", static_cast<unsigned long long>(attr.localSizeBytes));
+    w.kv("kernel_static_shared_bytes",static_cast<unsigned long long>(attr.sharedSizeBytes));
+    w.kv("kernel_dynamic_shared_bytes",Temporal>1?2*TemporalTile<Temporal>::V*sizeof(DS):0ULL);
     w.kv("kernel_binary_version", attr.binaryVersion);
     w.kv("kernel_ptx_version", attr.ptxVersion);
     w.end_object();
 
     w.begin_object("timing");
+    w.kv("graph_setup_s",graph_setup_s);
     w.kv("time_total_s", HostClock::seconds(t0, t1));
+    w.kv("time_total_excluding_graph_setup_s",HostClock::seconds(t0,t1)-graph_setup_s);
     w.kv("alloc_s", HostClock::seconds(t0, t_alloc));
     w.kv("h2d_s", h2d_s);
     w.kv("kernel_region_s", kernel_region_s);
@@ -949,7 +1136,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     if (o.cpu_check) w.kv("cpu_reference_s", cpu_s);
     w.kv("h2d_bytes", static_cast<unsigned long long>(2 * bytes));
     w.kv("d2h_bytes", static_cast<unsigned long long>(bytes));
-    w.kv("kernel_launches", steps);
+    w.kv("kernel_launches", kernel_launches);
+    w.kv("host_gpu_work_launches",o.cuda_graph?1LL:kernel_launches);
     if (o.per_step_events) {
         w.begin_array("per_step_s");
         for (double d : per_step) w.value(d);
@@ -960,7 +1148,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.begin_object("memory");
     w.kv("app_device_bytes", static_cast<unsigned long long>(3 * bytes));
     w.kv("storage_bytes_per_cell", static_cast<unsigned long long>(sizeof(DS)));
-    w.kv("min_bytes_per_update", static_cast<unsigned long long>(3 * sizeof(DS)));
+    w.kv("min_bytes_per_update",3.0*sizeof(DS)*(steps>0?double(kernel_launches)/steps:1));
+    w.kv("min_bytes_excludes_redundant_halos",Temporal>1||TENSOR);
     w.kv("host_buffer_bytes", static_cast<unsigned long long>(3 * n * sizeof(HB)));
     w.kv("host_pinned_bytes", static_cast<unsigned long long>(pinned ? 3 * n * sizeof(HB) : 0));
     w.kv("host_rss_peak_bytes", stencil::host_rss().peak_bytes);
@@ -1016,6 +1205,8 @@ int main(int argc, char** argv) {
     if (o.precision == ID) return run<Fmt::S, Fmt::C, Fmt::A>(o, st, t_proc0);
     HOTSPOT3D_RUN("fp64", F64, F64, F64)
     HOTSPOT3D_RUN("fp32", F32, F32, F32)
+    if(o.precision=="fp32t2")return run<Fmt::F32,Fmt::F32,Fmt::F32,void,2>(o,st,t_proc0);
+    if(o.precision=="fp32t4")return run<Fmt::F32,Fmt::F32,Fmt::F32,void,4>(o,st,t_proc0);
     HOTSPOT3D_RUN("fp16s", F16, F32, F32)
     HOTSPOT3D_RUN("bf16s", BF16, F32, F32)
     HOTSPOT3D_RUN("fp16", F16, F16, F16)
@@ -1063,6 +1254,26 @@ int main(int argc, char** argv) {
     HOTSPOT3D_EXT("q6dsr", FixedCodec<6, true>)
     HOTSPOT3D_EXT("q5dsr", FixedCodec<5, true>)
     HOTSPOT3D_EXT("q4dsr", FixedCodec<4, true>)
+    HOTSPOT3D_EXT("fp16c", ComputeCodec<__half,__half>)
+    HOTSPOT3D_EXT("bf16c", ComputeCodec<__nv_bfloat16,__nv_bfloat16>)
+    HOTSPOT3D_EXT("i16q12", ComputeCodec<stencil::I16Q12,stencil::I32Q24>)
+    HOTSPOT3D_EXT("i32q24", ComputeCodec<stencil::I32Q24,stencil::I32Q24>)
+    HOTSPOT3D_EXT("i16q12sr", ComputeCodec<stencil::I16Q12,stencil::I32Q24,true>)
+    HOTSPOT3D_EXT("tc16", TensorCodec<HwFpCodec<LayoutF16,false>,stencil::tensor::Kind::F16>)
+    HOTSPOT3D_EXT("tcbf16", TensorCodec<HwFpCodec<LayoutBF16,false>,stencil::tensor::Kind::BF16>)
+    HOTSPOT3D_EXT("tce4m3", TensorCodec<HwFpCodec<LayoutE4M3,false>,stencil::tensor::Kind::E4M3>)
+    HOTSPOT3D_EXT("tce5m2", TensorCodec<HwFpCodec<LayoutE5M2,false>,stencil::tensor::Kind::E5M2>)
+    HOTSPOT3D_EXT("tcbf16x9", TensorCodec<F32DeltaCodec<false>,stencil::tensor::Kind::BF16,3>)
+    HOTSPOT3D_EXT("tci8fp64", F64TensorCodec<false,false>)
+    HOTSPOT3D_EXT("tci8crt", F64TensorCodec<true,false>)
+    HOTSPOT3D_EXT("dp4afp64", F64TensorCodec<false,true>)
+    HOTSPOT3D_EXT("fp16res", Fp16ResidualCodec)
+    if(o.precision=="fp32dt2")return run<Fmt::F32,Fmt::F32,Fmt::F32,F32DeltaCodec<false>,2>(o,st,t_proc0);
+    if(o.precision=="fp32dt4")return run<Fmt::F32,Fmt::F32,Fmt::F32,F32DeltaCodec<false>,4>(o,st,t_proc0);
+    HOTSPOT3D_EXT("emue4m3", ComputeCodec<stencil::EmulatedFloat<LayoutE4M3>,stencil::EmulatedFloat<LayoutE4M3>>)
+    HOTSPOT3D_EXT("emue5m2", ComputeCodec<stencil::EmulatedFloat<LayoutE5M2>,stencil::EmulatedFloat<LayoutE5M2>>)
+    HOTSPOT3D_EXT("emufp6", ComputeCodec<stencil::EmulatedFloat<stencil::FpLayout<3,2,stencil::FpSpecials::None>>,stencil::EmulatedFloat<stencil::FpLayout<3,2,stencil::FpSpecials::None>>>)
+    HOTSPOT3D_EXT("emufp4", ComputeCodec<stencil::EmulatedFloat<stencil::FpLayout<2,1,stencil::FpSpecials::None>>,stencil::EmulatedFloat<stencil::FpLayout<2,1,stencil::FpSpecials::None>>>)
     HOTSPOT3D_EXT("oz64", OzakiCodec)
 #undef HOTSPOT3D_EXT
     return EXIT_USAGE;

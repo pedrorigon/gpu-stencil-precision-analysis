@@ -3,6 +3,8 @@
 #include "kernels/kernel_extract_output.hpp"
 #include "kernels/kernel_insert_source.hpp"
 #include "kernels/kernel_propagate.hpp"
+#include "kernels/kernel_propagate_tensor.hpp"
+#include "kernels/kernel_propagate_integer_tensor.hpp"
 #include <chrono>
 #include <climits>
 #include <cstdio>
@@ -16,10 +18,10 @@
 // "too many resources", then CUDA_CALL(cudaDeviceSynchronize()) for
 // asynchronous execution errors. Without both, launch failures pass silently.
 #define CUDA_CALL(call) do {                                                  \
-    const cudaError_t err = (call);                                           \
-    if (err != cudaSuccess) {                                                 \
+    const cudaError_t stencil_cuda_call_status = (call);                                           \
+    if (stencil_cuda_call_status != cudaSuccess) {                                                 \
         fprintf(stderr, "CUDA ERROR: %s at %s:%d\n",                          \
-                cudaGetErrorString(err), __FILE__, __LINE__);                 \
+                cudaGetErrorString(stencil_cuda_call_status), __FILE__, __LINE__);                 \
         exit(1);                                                              \
     }                                                                         \
 } while (0)
@@ -36,6 +38,11 @@
 } while (0)
 
 namespace {
+template<class P> auto tensorKernel() {
+    if constexpr(P::tensor_integer)return fletcher_tensor::kernel_propagate_integer_tensor<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
+    else return fletcher_tensor::kernel_propagate_tensor<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
+}
+template<class P> constexpr size_t tensorSharedBytes(){if constexpr(P::tensor_integer)return fletcher_tensor::IntegerLayout<6>::bytes;else return fletcher_tensor::Layout<8>::bytes;}
 
 // Host data of a model array in precision M: float goes up as built, any other
 // M is converted into `converted` first.
@@ -66,7 +73,14 @@ const M* asModel(const std::vector<float>& host, std::vector<M>& converted)
 template<class T> struct StateFileT { using type = T; };
 template<class C> struct StateFileT<fletcher_field::ScaledField<C>> { using type = float; };
 template<> struct StateFileT<fletcher_field::DW32> { using type = double; };
+template<class I,int F> struct StateFileT<stencil::FixedPoint<I,F>> {using type=std::conditional_t<(sizeof(I)>2),double,float>;};
+template<class L>struct StateFileT<stencil::EmulatedFloat<L>>{using type=float;};
 template<class T> using StateFile = typename StateFileT<T>::type;
+using OutputState=std::conditional_t<Precision::block_scaled,float,StateFile<Precision::Field>>;
+float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+    const int s=fletcher_bfp::index(i%sx,(i/sx)%sy,i/(sx*sy),sx,sy,sz,bord);
+    return s<0?1.0f:(component?scales[s].y:scales[s].x);
+}
 template<class To, class From>
 To stateValue(const From& v)
 {
@@ -87,9 +101,11 @@ double elapsed(cudaEvent_t a, cudaEvent_t b)
 
 } // namespace
 
-CudaDriver::CudaDriver(int argc, char** argv){}
+template<class Policy>
+CudaDriverT<Policy>::CudaDriverT(int argc, char** argv){}
 
-void CudaDriver::initialize(
+template<class Policy>
+void CudaDriverT<Policy>::initialize(
     const int sx_, const int sy_, const int sz_,
     const float dx_, const float dy_, const float dz_,
     const float dt_,
@@ -103,6 +119,13 @@ void CudaDriver::initialize(
     nx = nx_;     ny = ny_;    nz = nz_;
     bord = bord_; absorb = absorb_;
     block_x = block_x_; block_y = block_y_;
+    if constexpr(Precision::tensor) {
+        int device=0;CUDA_CALL(cudaGetDevice(&device));cudaDeviceProp p{};CUDA_CALL(cudaGetDeviceProperties(&p,device));
+        if(p.major*10+p.minor<Precision::minimum_cc || p.sharedMemPerBlockOptin<tensorSharedBytes<Precision>()) {
+            fprintf(stderr,"resource_unavailable: %s requires sm_%d and %zu bytes shared memory per block\n",Precision::id,Precision::minimum_cc,tensorSharedBytes<Precision>());exit(5);
+        }
+        CUDA_CALL(cudaFuncSetAttribute(tensorKernel<Precision>(),cudaFuncAttributeMaxDynamicSharedMemorySize,int(tensorSharedBytes<Precision>())));
+    }
 
     const size_t n = (size_t)sx * sy * sz;
     if (n > (size_t)INT_MAX) {
@@ -123,8 +146,15 @@ void CudaDriver::initialize(
     // (eventos) e zeragem dos campos. Mesmos dados e tipos do original; só a ordem das chamadas muda (o original
     // alocava e copiava cada array em sequência), o que não afeta o resultado numérico.
     const auto tm0 = Clock::now();
-    const HostModel model = medium_ ? buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb, *medium_)
+    HostModel model = medium_ ? buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb, *medium_)
                                     : buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
+    if constexpr (Precision::nondimensional) {
+        // Same real operator in units h_ref and dt; setup in FP64 avoids
+        // overflowing h*h in Q24 and underflowing dimensional inverse spacings in FP16.
+        const double h=std::min(double(dx),std::min(double(dy),double(dz)));
+        for (auto* a:{&model.v2px,&model.v2pz,&model.v2sz,&model.v2pn})
+            for (float& v:*a) v=static_cast<float>(double(v)*double(dt)*double(dt)/(h*h));
+    }
     Model** const model_dev[10] = {&dev_ch1dxx, &dev_ch1dyy, &dev_ch1dzz, &dev_ch1dxy, &dev_ch1dyz, &dev_ch1dxz,
                                    &dev_v2px, &dev_v2pz, &dev_v2sz, &dev_v2pn};
     const std::vector<float>* const model_host[10] = {&model.ch1dxx, &model.ch1dyy, &model.ch1dzz, &model.ch1dxy,
@@ -141,7 +171,16 @@ void CudaDriver::initialize(
     for (Model** d : model_dev) CUDA_ALLOC(cudaMalloc(d, model_bytes));
     CUDA_ALLOC(cudaMalloc(&dev_wc, field_bytes));
     CUDA_ALLOC(cudaMalloc(&dev_wp, field_bytes));
+    if constexpr(Precision::block_scaled) {
+        const int ns=fletcher_bfp::count(sx,sy,sz,bord);
+        CUDA_ALLOC(cudaMalloc(&scales_wc_,ns*sizeof(float2)));CUDA_ALLOC(cudaMalloc(&scales_wp_,ns*sizeof(float2)));
+        fletcher_bfp::initialize<<<(ns+255)/256,256>>>(scales_wc_,scales_wp_,ns);
+    }
     CUDA_ALLOC(cudaMalloc(&dev_out, n * sizeof(float)));
+    if(diagnostics_enabled_) {
+        const stencil::NumericDiagnostics empty{};CUDA_ALLOC(cudaMalloc(&diagnostics_,sizeof empty));
+        CUDA_CALL(cudaMemcpy(diagnostics_,&empty,sizeof empty,cudaMemcpyHostToDevice));
+    }
     CUDA_CALL(cudaMallocHost(&host_out, n * sizeof(float)));
     times_.alloc_s = since(ta0);
 
@@ -162,33 +201,39 @@ void CudaDriver::initialize(
     CUDA_CALL(cudaDeviceSynchronize());
 }
 
-void CudaDriver::insertSource(int index, float value)
+template<class Policy>
+void CudaDriverT<Policy>::insertSource(int index, float value)
 {
-    kernel_insert_source<Field, Compute><<<1, 1>>>(static_cast<Compute>(value), index, dev_wc);
+    if constexpr(Precision::block_scaled)fletcher_bfp::insert_source<<<1,128,0,executionStream()>>>(dev_wc,scales_wc_,index,value,sx,sy,sz,bord);
+    else kernel_insert_source<Field, Compute><<<1,1,0,executionStream()>>>(static_cast<Compute>(value), index, dev_wc);
     CUDA_CALL(cudaGetLastError());
-    CUDA_CALL(cudaDeviceSynchronize());
+    if(synchronize_steps_)CUDA_CALL(cudaDeviceSynchronize());
 }
 
-void CudaDriver::propagate()
+template<class Policy>
+void CudaDriverT<Policy>::propagate()
 {
     launchPropagate(dev_wc, dev_wp);
     CUDA_CALL(cudaGetLastError());        // launch error
-    CUDA_CALL(cudaDeviceSynchronize());   // asynchronous execution error
+    if(synchronize_steps_)CUDA_CALL(cudaDeviceSynchronize());
 
     std::swap(dev_wp, dev_wc);
+    if constexpr(Precision::block_scaled)std::swap(scales_wp_,scales_wc_);
 }
 
-void CudaDriver::launchPropagate(const Field2<Field>* wc, Field2<Field>* wp)
+template<class Policy>
+void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>* wp)
 {
     const Compute hx = static_cast<Compute>(dx);
     const Compute hy = static_cast<Compute>(dy);
     const Compute hz = static_cast<Compute>(dz);
-    const Compute dxxinv = Compute(1) / (hx * hx);
-    const Compute dyyinv = Compute(1) / (hy * hy);
-    const Compute dzzinv = Compute(1) / (hz * hz);
-    const Compute dxyinv = Compute(1) / (hx * hy);
-    const Compute dxzinv = Compute(1) / (hx * hz);
-    const Compute dyzinv = Compute(1) / (hy * hz);
+    const double hr=std::min(double(dx),std::min(double(dy),double(dz)));
+    const Compute dxxinv = Precision::nondimensional?Compute(hr*hr/(double(dx)*dx)):Compute(1)/(hx*hx);
+    const Compute dyyinv = Precision::nondimensional?Compute(hr*hr/(double(dy)*dy)):Compute(1)/(hy*hy);
+    const Compute dzzinv = Precision::nondimensional?Compute(hr*hr/(double(dz)*dz)):Compute(1)/(hz*hz);
+    const Compute dxyinv = Precision::nondimensional?Compute(hr*hr/(double(dx)*dy)):Compute(1)/(hx*hy);
+    const Compute dxzinv = Precision::nondimensional?Compute(hr*hr/(double(dx)*dz)):Compute(1)/(hx*hz);
+    const Compute dyzinv = Precision::nondimensional?Compute(hr*hr/(double(dy)*dz)):Compute(1)/(hy*hz);
 
     const int strideX = 1;
     const int strideY = sx;
@@ -200,7 +245,18 @@ void CudaDriver::launchPropagate(const Field2<Field>* wc, Field2<Field>* wp)
     const size_t tile_bytes = (size_t)(block_x + 2 * STENCIL_R) * (block_y + 2 * STENCIL_R)
                             * sizeof(Field2<Tile>);
 
-    kernel_propagate<Field, Tile, Compute, Model, Precision::stochastic><<<numBlocks, threadsPerBlock, tile_bytes>>>(
+    if constexpr(Precision::tensor) {
+        constexpr int b=Precision::tensor_tile;
+        const dim3 grid((sx-2*bord+b-1)/b,(sy-2*bord+b-1)/b,(sz-2*bord+b-1)/b);
+        if constexpr(Precision::tensor_integer)
+            fletcher_tensor::kernel_propagate_integer_tensor<Field,Model,Precision::integer_crt,Precision::integer_dp4a><<<grid,128,tensorSharedBytes<Precision>(),executionStream()>>>(
+                bord,double(dt),sx,sy,sz,double(dxxinv),double(dyyinv),double(dzzinv),double(dxyinv),double(dxzinv),double(dyzinv),
+                dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,wc,wp,0u,diagnostics_);
+        else fletcher_tensor::kernel_propagate_tensor<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,128,tensorSharedBytes<Precision>(),executionStream()>>>(
+            bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
+            dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
+            wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_,scales_wc_,scales_wp_);
+    } else kernel_propagate<Field, Tile, Compute, Model, Precision::stochastic,Precision::difference,Precision::nondimensional,Precision::wide_temporal><<<numBlocks,threadsPerBlock,tile_bytes,executionStream()>>>(
         bord, static_cast<Compute>(dt),
         sx, sy, sz,
         strideX, strideY, strideZ,
@@ -208,10 +264,11 @@ void CudaDriver::launchPropagate(const Field2<Field>* wc, Field2<Field>* wp)
         dxyinv, dxzinv, dyzinv,
         dev_ch1dxx, dev_ch1dyy, dev_ch1dzz, dev_ch1dxy, dev_ch1dyz, dev_ch1dxz,
         dev_v2px, dev_v2pz, dev_v2sz, dev_v2pn,
-        wc, wp, Precision::stochastic ? stencil::mix32(++step_) : 0u);
+        wc, wp, Precision::stochastic ? stencil::rounding_step_key(step_++,rounding_seed_) : 0u,diagnostics_);
 }
 
-void CudaDriver::updateHost()
+template<class Policy>
+void CudaDriverT<Policy>::updateHost()
 {
     const int n = sx * sy * sz;
     const int threads = 256;
@@ -219,14 +276,22 @@ void CudaDriver::updateHost()
     CUDA_CALL(cudaGetLastError());
     // Synchronous: returns once the extraction and the copy have completed.
     CUDA_CALL(cudaMemcpy(host_out, dev_out, (size_t)n * sizeof(float), cudaMemcpyDeviceToHost));
+    if constexpr(Precision::block_scaled) {
+        const auto scales=hostScales();for(int i=0;i<n;++i)host_out[i]*=hostBlockScale(i,0,scales,sx,sy,sz,bord);
+    }
 }
 
-float* CudaDriver::getData(){
+template<class Policy>
+float* CudaDriverT<Policy>::getData(){
     return host_out;
 }
 
-void CudaDriver::finalize(){
+template<class Policy>
+void CudaDriverT<Policy>::finalize(){
     const auto tf0 = Clock::now();
+    if(graph_exec_)CUDA_CALL(cudaGraphExecDestroy(graph_exec_));
+    if(graph_)CUDA_CALL(cudaGraphDestroy(graph_));
+    if(region_start_){CUDA_CALL(cudaEventDestroy(region_start_));CUDA_CALL(cudaEventDestroy(region_stop_));}
     CUDA_CALL(cudaFree(dev_ch1dxx));
     CUDA_CALL(cudaFree(dev_ch1dyy));
     CUDA_CALL(cudaFree(dev_ch1dzz));
@@ -239,7 +304,9 @@ void CudaDriver::finalize(){
     CUDA_CALL(cudaFree(dev_v2pn));
     CUDA_CALL(cudaFree(dev_wc));
     CUDA_CALL(cudaFree(dev_wp));
+    if(scales_wc_) {CUDA_CALL(cudaFree(scales_wc_));CUDA_CALL(cudaFree(scales_wp_));}
     CUDA_CALL(cudaFree(dev_out));
+    if(diagnostics_)CUDA_CALL(cudaFree(diagnostics_));
     CUDA_CALL(cudaFreeHost(host_out));
     CUDA_CALL(cudaDeviceSynchronize());
     times_.free_s = since(tf0);
@@ -250,7 +317,8 @@ void CudaDriver::finalize(){
 // ~20 ms, para a região medida começar no regime de carga sustentada. Ao fim os campos são zerados de novo: a região
 // parte do mesmo estado inicial. Sem buffers extras, o pico de memória é o da execução (com dois campos à parte, o
 // FP64 de 344^3 não cabia nos 8 GB da RTX 3070; DIFF-22).
-void CudaDriver::warmup(double ms, double& seconds, long long& launches)
+template<class Policy>
+void CudaDriverT<Policy>::warmup(double ms, double& seconds, long long& launches)
 {
     seconds = 0;
     launches = 0;
@@ -264,6 +332,7 @@ void CudaDriver::warmup(double ms, double& seconds, long long& launches)
         for (long long i = 0; i < batch; ++i) {
             launchPropagate(a, b);
             std::swap(a, b);
+            if constexpr(Precision::block_scaled)std::swap(scales_wc_,scales_wp_);
         }
         CUDA_CALL(cudaGetLastError());
         CUDA_CALL(cudaDeviceSynchronize());
@@ -273,27 +342,32 @@ void CudaDriver::warmup(double ms, double& seconds, long long& launches)
     seconds = since(t0);
     CUDA_CALL(cudaMemset(dev_wc, 0, bytes));
     CUDA_CALL(cudaMemset(dev_wp, 0, bytes));
+    if constexpr(Precision::block_scaled){const int ns=fletcher_bfp::count(sx,sy,sz,bord);fletcher_bfp::initialize<<<(ns+255)/256,256>>>(scales_wc_,scales_wp_,ns);}
     CUDA_CALL(cudaDeviceSynchronize());
     step_ = 0;  // o sorteio da região medida não depende de quantos lançamentos o aquecimento fez
+    if(diagnostics_){const stencil::NumericDiagnostics empty{};CUDA_CALL(cudaMemcpy(diagnostics_,&empty,sizeof empty,cudaMemcpyHostToDevice));}
 }
 
-void CudaDriver::beginRegion()
+template<class Policy>
+void CudaDriverT<Policy>::beginRegion()
 {
     if (!region_start_) {
         CUDA_CALL(cudaEventCreate(&region_start_));
         CUDA_CALL(cudaEventCreate(&region_stop_));
     }
-    CUDA_CALL(cudaEventRecord(region_start_));
+    CUDA_CALL(cudaEventRecord(region_start_,executionStream()));
 }
 
-double CudaDriver::endRegion()
+template<class Policy>
+double CudaDriverT<Policy>::endRegion()
 {
-    CUDA_CALL(cudaEventRecord(region_stop_));
+    CUDA_CALL(cudaEventRecord(region_stop_,executionStream()));
     return elapsed(region_start_, region_stop_);
 }
 
 // Estado final (p, q) copiado do dispositivo; grava a componente p no tipo nativo do campo (DEC-019).
-double CudaDriver::saveFinalState(const std::string& path)
+template<class Policy>
+double CudaDriverT<Policy>::saveFinalState(const std::string& path,int component)
 {
     const size_t n = (size_t)sx * sy * sz;
     std::vector<Field2<Field>> host(n);
@@ -302,16 +376,20 @@ double CudaDriver::saveFinalState(const std::string& path)
     CUDA_CALL(cudaEventCreate(&e1));
     CUDA_CALL(cudaEventRecord(e0));
     CUDA_CALL(cudaMemcpy(host.data(), dev_wc, n * sizeof(Field2<Field>), cudaMemcpyDeviceToHost));
+    const auto scales=hostScales();
     CUDA_CALL(cudaEventRecord(e1));
     const double s = elapsed(e0, e1);
     CUDA_CALL(cudaEventDestroy(e0));
     CUDA_CALL(cudaEventDestroy(e1));
     if (!path.empty()) {
         // Tipos da lowbit_field.hpp: gravados decodificados (FP32; FP64 no par de FP32), comparáveis com a referência.
-        std::vector<StateFile<Field>> p(n);
-        for (size_t i = 0; i < n; ++i) p[i] = stateValue<StateFile<Field>>(host[i].x);
+        std::vector<OutputState> p(n);
+        for(size_t i=0;i<n;++i) {
+            p[i]=stateValue<OutputState>(component?host[i].y:host[i].x);
+            if constexpr(Precision::block_scaled)p[i]*=hostBlockScale(i,component,scales,sx,sy,sz,bord);
+        }
         FILE* f = std::fopen(path.c_str(), "wb");
-        if (!f || std::fwrite(p.data(), sizeof(StateFile<Field>), n, f) != n || std::fclose(f) != 0) {
+        if (!f || std::fwrite(p.data(), sizeof(OutputState), n, f) != n || std::fclose(f) != 0) {
             std::fprintf(stderr, "falha ao gravar %s\n", path.c_str());
             std::exit(4);
         }
@@ -321,14 +399,19 @@ double CudaDriver::saveFinalState(const std::string& path)
 
 // [ADAPTAÇÃO, DEC-029] Planos xy, xz e yz pelo ponto pedido e volume interior a cada `stride` pontos, nesta ordem e no
 // tipo do estado final. Só copia e lê: o estado da simulação não muda (conferido em test_fletcher_modes).
-void CudaDriver::saveFieldSample(const std::string& path, const FieldSampleSpec& s)
+template<class Policy>
+void CudaDriverT<Policy>::saveFieldSample(const std::string& path, const FieldSampleSpec& s)
 {
     const size_t n = (size_t)sx * sy * sz;
     std::vector<Field2<Field>> host(n);
     CUDA_CALL(cudaMemcpy(host.data(), dev_wc, n * sizeof(Field2<Field>), cudaMemcpyDeviceToHost));
-    using V = StateFile<Field>;
+    const auto scales=hostScales();
+    using V = OutputState;
     const auto at = [&](const int x, const int y, const int z) {
-        return stateValue<V>(host[((size_t)z * sy + y) * sx + x].x);
+        const auto v=host[((size_t)z * sy + y) * sx + x];
+        V d=stateValue<V>(s.component?v.y:v.x);
+        if constexpr(Precision::block_scaled)d*=hostBlockScale(((long long)z*sy+y)*sx+x,s.component,scales,sx,sy,sz,bord);
+        return d;
     };
     const size_t mx = (s.nx + s.stride - 1) / s.stride, my = (s.ny + s.stride - 1) / s.stride, mz = (s.nz + s.stride - 1) / s.stride;
     std::vector<V> out;
@@ -349,11 +432,16 @@ void CudaDriver::saveFieldSample(const std::string& path, const FieldSampleSpec&
     }
 }
 
-double CudaDriver::readPoint(long long index)
+template<class Policy>
+double CudaDriverT<Policy>::readPoint(long long index)
 {
     Field v;
     CUDA_CALL(cudaMemcpy(&v, &dev_wc[index].x, sizeof(Field), cudaMemcpyDeviceToHost));
-    return static_cast<double>(static_cast<float>(v));
+    if constexpr(Precision::block_scaled) {
+        float2 scale;const int s=fletcher_bfp::index(index%sx,(index/sx)%sy,index/(sx*sy),sx,sy,sz,bord);
+        if(s<0)return float(v);
+        CUDA_CALL(cudaMemcpy(&scale,scales_wc_+s,sizeof scale,cudaMemcpyDeviceToHost));return double(float(v)*scale.x);
+    } else return static_cast<double>(stateValue<OutputState>(v));
 }
 
 template<class T> constexpr const char* dtypeOf();
@@ -364,7 +452,8 @@ template<> constexpr const char* dtypeOf<__nv_bfloat16>() { return "bf16"; }
 template<> constexpr const char* dtypeOf<__nv_fp8_e4m3>() { return "e4m3"; }
 template<> constexpr const char* dtypeOf<__nv_fp8_e5m2>() { return "e5m2"; }
 
-DriverInfo CudaDriver::info() const
+template<class Policy>
+DriverInfo CudaDriverT<Policy>::info() const
 {
     DriverInfo d;
     d.precision = Precision::id;
@@ -372,16 +461,63 @@ DriverInfo CudaDriver::info() const
     d.tile = Precision::names[1];
     d.compute = Precision::names[2];
     d.model = Precision::names[3];
-    d.field_dtype = dtypeOf<StateFile<Field>>();
+    d.field_dtype = dtypeOf<OutputState>();
     d.field_value_bytes = sizeof(Field);
+    d.contract.logical=d.compute=="dw32"?"paired_fp32_approx48":d.compute;
+    d.launch_block[0]=Precision::tensor?128:block_x;d.launch_block[1]=Precision::tensor?1:block_y;
+    d.launch_grid[0]=Precision::tensor?(sx-2*bord+Precision::tensor_tile-1)/Precision::tensor_tile:(sx+block_x-1)/block_x;
+    d.launch_grid[1]=Precision::tensor?(sy-2*bord+Precision::tensor_tile-1)/Precision::tensor_tile:(sy+block_y-1)/block_y;
+    d.launch_grid[2]=Precision::tensor?(sz-2*bord+Precision::tensor_tile-1)/Precision::tensor_tile:1;
+    d.contract.storage=d.field;d.contract.storage_bits=8*sizeof(Field);
+    d.contract.operands=d.compute=="dw32"?"fp32_components":d.compute;
+    d.contract.product=stencil::is_fixed<Compute>::value?"int64_wide":d.compute=="dw32"?"fp32_fma_residual":d.compute;
+    d.contract.accumulation=d.compute;d.contract.model=d.model;
+    d.contract.backend=stencil::is_fixed<Compute>::value?"cuda_integer":d.compute=="dw32"?"cuda_expansion":Precision::backend;
+#ifdef FLETCHER_NATIVE_SIMD
+    d.contract.backend="cuda_simd";
+#endif
+    if constexpr(stencil::is_emulated<Compute>::value)d.contract.backend="logical_low_precision_emulation_on_fp32";
+    d.contract.kernel=Precision::difference?"kernel_propagate_difference":"kernel_propagate";
+    d.contract.rounding=Precision::stochastic?"rn_arithmetic; stochastic_u32_state_store":"nearest";
+    d.contract.model_transform=Precision::nondimensional?"velocity_squared_times_(dt/h_ref)_squared; inverse_spacing_times_h_ref_squared":"identity";
+    if constexpr(Precision::nondimensional)d.contract.setup="host_fp32_model; fp64_nondimensionalization";
+    d.contract.storage_only=std::is_same<Compute,float>::value && !std::is_same<Field,float>::value;
+    d.contract.quantization=d.contract.storage_only?"state_store":"each_arithmetic_operation_and_state_store";
+    if constexpr(Precision::wide_temporal) {
+        d.contract.accumulation="fp16_spatial_and_rhs; fp32_temporal_sum";
+        d.contract.quantization="each_fp16_spatial_operation; fp32_temporal_sum; stochastic_fp16_state_store";
+    }
+    if (d.compute=="dw32")d.contract.domain="fp32_exponent_range; approximate_48_significant_bits";
+    if constexpr(Precision::tensor) {
+        d.contract.backend=Precision::tensor_scalar?"cuda_scalar_tensor_layout":"cuda_tensor_mma";
+        d.contract.tensor=!Precision::tensor_scalar;d.contract.minimum_cc=Precision::minimum_cc;
+        d.contract.operands=Precision::tensor_parts==3?"bf16_3_components_9_mma":Precision::tensor_scalar?"fp32":Precision::tensor_kind==stencil::tensor::Kind::F16?"fp16":Precision::tensor_kind==stencil::tensor::Kind::BF16?"bf16":Precision::tensor_kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
+        d.contract.product="exact_low_precision_product";d.contract.accumulation="fp32";d.contract.storage_only=false;
+        d.contract.kernel="kernel_propagate_tensor";d.contract.quantization="MMA_operands_and_state_store; fp32_epilogue";
+        d.contract.model_transform="centered_derivatives; power_of_two_line_scaling; DC_and_leading_moment_correction";
+        if constexpr(Precision::tensor_integer) {
+            d.contract.backend=Precision::integer_dp4a?"cuda_dp4a":"cuda_tensor_mma_int8";
+            d.contract.tensor=!Precision::integer_dp4a;d.contract.operands="int8_signed_components";d.contract.product="int32_exact";
+            d.contract.accumulation=Precision::integer_crt?"int32_modular; uint128_CRT; fp64_reconstruction_and_epilogue":"int32_partial; int128_exact; fp64_reconstruction_and_epilogue";
+            d.contract.kernel="kernel_propagate_integer_tensor";d.contract.quantization=Precision::integer_crt?"Q56_normalized_input_residues":"8_balanced_radix128_input_slices";
+            d.contract.model_transform="exact_rational_FD_weights; IEEE_significand_integer_preparation";
+            d.contract.domain="finite_normalized_derivatives; FP64_reconstruction_is_native_not_emulated";
+        }
+    }
     const double n = (double)sx * sy * sz;
     d.device_bytes = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + n * sizeof(float);
     d.host_pinned_bytes = n * sizeof(float);
     d.host_model_bytes = 10.0 * n * (sizeof(float) + (std::is_same<Model, float>::value ? 0 : sizeof(Model)));
     // kernel_propagate, por ponto atualizado: lê wc (p, q), os 10 coeficientes e wp (p, q); escreve wp (p, q).
     d.min_bytes_per_update = 3.0 * sizeof(Field2<Field>) + 10.0 * sizeof(Model);
+    if constexpr(Precision::block_scaled) {
+        d.scale_metadata_bytes=2.0*fletcher_bfp::count(sx,sy,sz,bord)*sizeof(float2);d.device_bytes+=d.scale_metadata_bytes;
+        d.contract.storage="block_scaled_"+d.field;d.contract.quantization="block_8x8x8_power_of_two_state_scales; MMA_operands; fp32_epilogue";
+        d.min_bytes_per_update+=3.0*sizeof(float2)/512;
+    }
     cudaFuncAttributes attr{};
-    if (cudaFuncGetAttributes(&attr, kernel_propagate<Field, Tile, Compute, Model, Precision::stochastic>) == cudaSuccess) {
+    const auto attr_error=[&](){if constexpr(Precision::tensor)return cudaFuncGetAttributes(&attr,tensorKernel<Precision>());else return cudaFuncGetAttributes(&attr,kernel_propagate<Field,Tile,Compute,Model,Precision::stochastic,Precision::difference,Precision::nondimensional,Precision::wide_temporal>);}();
+    if (attr_error == cudaSuccess) {
         d.kernel_num_regs = attr.numRegs;
         d.kernel_local_bytes = (long long)attr.localSizeBytes;
     }
@@ -393,3 +529,20 @@ DriverInfo CudaDriver::info() const
 std::unique_ptr<Driver> createDriver(int argc, char** argv) {
     return std::make_unique<CudaDriver>(argc, argv);
 }
+template<class Policy>
+stencil::NumericDiagnostics CudaDriverT<Policy>::numericalDiagnostics() const {
+    stencil::NumericDiagnostics d{};if(diagnostics_)CUDA_CALL(cudaMemcpy(&d,diagnostics_,sizeof d,cudaMemcpyDeviceToHost));return d;
+}
+template<class Policy>
+std::vector<float2> CudaDriverT<Policy>::hostScales() const {
+    std::vector<float2> s;
+    if constexpr(Precision::block_scaled){s.resize(fletcher_bfp::count(sx,sy,sz,bord));CUDA_CALL(cudaMemcpy(s.data(),scales_wc_,s.size()*sizeof(float2),cudaMemcpyDeviceToHost));}
+    return s;
+}
+
+template<class Policy>
+void CudaDriverT<Policy>::beginCapture(){CUDA_CALL(cudaStreamBeginCapture(executionStream(),cudaStreamCaptureModeGlobal));}
+template<class Policy>
+void CudaDriverT<Policy>::endCapture(){CUDA_CALL(cudaStreamEndCapture(executionStream(),&graph_));CUDA_CALL(cudaGraphInstantiate(&graph_exec_,graph_,nullptr,nullptr,0));}
+template<class Policy>
+void CudaDriverT<Policy>::launchCaptured(){CUDA_CALL(cudaGraphLaunch(graph_exec_,executionStream()));}

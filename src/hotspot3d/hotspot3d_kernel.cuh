@@ -18,9 +18,9 @@
 
 namespace hotspot3d {
 
-template <typename T>
+template <typename T,bool Diagnostics=false>
 __global__ void hotspot_opt1_kernel(T* p, T* tIn, T* tOut, T sdc, int nx, int ny, int nz, T ce, T cw, T cn,
-                                    T cs, T ct, T cb, T cc) {
+                                    T cs, T ct, T cb, T cc,stencil::NumericDiagnostics* diagnostics=nullptr) {
     T amb_temp = 80.0;
 
     int i = blockDim.x * blockIdx.x + threadIdx.x;
@@ -40,6 +40,7 @@ __global__ void hotspot_opt1_kernel(T* p, T* tIn, T* tOut, T sdc, int nx, int ny
     temp3 = tIn[c + xy];
     tOut[c] = cc * temp2 + cw * tIn[W] + ce * tIn[E] + cs * tIn[S] + cn * tIn[N] + cb * temp1 + ct * temp3 +
               sdc * p[c] + ct * amb_temp;
+    if constexpr(Diagnostics)if(diagnostics)stencil::observe_store(&diagnostics->field[0],tOut[c],tOut[c],temp2,T(std::is_same<T,double>::value?-DBL_MAX:-FLT_MAX),T(std::is_same<T,double>::value?DBL_MAX:FLT_MAX));
     c += xy;
     W += xy;
     E += xy;
@@ -52,6 +53,7 @@ __global__ void hotspot_opt1_kernel(T* p, T* tIn, T* tOut, T sdc, int nx, int ny
         temp3 = tIn[c + xy];
         tOut[c] = cc * temp2 + cw * tIn[W] + ce * tIn[E] + cs * tIn[S] + cn * tIn[N] + cb * temp1 + ct * temp3 +
                   sdc * p[c] + ct * amb_temp;
+        if constexpr(Diagnostics)if(diagnostics)stencil::observe_store(&diagnostics->field[0],tOut[c],tOut[c],temp2,T(std::is_same<T,double>::value?-DBL_MAX:-FLT_MAX),T(std::is_same<T,double>::value?DBL_MAX:FLT_MAX));
         c += xy;
         W += xy;
         E += xy;
@@ -62,6 +64,7 @@ __global__ void hotspot_opt1_kernel(T* p, T* tIn, T* tOut, T sdc, int nx, int ny
     temp2 = temp3;
     tOut[c] = cc * temp2 + cw * tIn[W] + ce * tIn[E] + cs * tIn[S] + cn * tIn[N] + cb * temp1 + ct * temp3 +
               sdc * p[c] + ct * amb_temp;
+    if constexpr(Diagnostics)if(diagnostics)stencil::observe_store(&diagnostics->field[0],tOut[c],tOut[c],temp2,T(std::is_same<T,double>::value?-DBL_MAX:-FLT_MAX),T(std::is_same<T,double>::value?DBL_MAX:FLT_MAX));
 }
 
 // [ADAPTAÇÃO 3, DEC-004] Mesmo percurso e mesma ordem de operações do kernel acima, com formatos
@@ -71,7 +74,7 @@ __global__ void hotspot_opt1_kernel(T* p, T* tIn, T* tOut, T sdc, int nx, int ny
 template <Fmt S, Fmt C, Fmt A>
 __global__ void hotspot_mixed_kernel(const DevT<S>* p, const DevT<S>* tIn, DevT<S>* tOut, DevT<C> sdc, int nx,
                                      int ny, int nz, DevT<C> ce, DevT<C> cw, DevT<C> cn, DevT<C> cs, DevT<C> ct,
-                                     DevT<C> cb, DevT<C> cc, stencil::ScaleCodec tcod, stencil::ScaleCodec pcod) {
+                                     DevT<C> cb, DevT<C> cc, stencil::ScaleCodec tcod, stencil::ScaleCodec pcod,stencil::NumericDiagnostics* diagnostics=nullptr) {
     const DevT<C> amb_temp = from_f32<C>(80.0f);
 
     int i = blockDim.x * blockIdx.x + threadIdx.x;
@@ -108,6 +111,12 @@ __global__ void hotspot_mixed_kernel(const DevT<S>* p, const DevT<S>* tIn, DevT<
         acc = acc + term(sdc, load(p[c], pcod));
         acc = acc + term(ct, amb_temp);
         tOut[c] = store(acc, tcod);
+        if(diagnostics) {
+            constexpr float hi=S==Fmt::F16?65504.0f:S==Fmt::BF16?0x1.fep127f:S==Fmt::E4M3?448.0f:S==Fmt::E5M2?57344.0f:FLT_MAX;
+            const float lo=kScaled<S> ?tcod.offset-hi*tcod.inv_scale:-hi;
+            const float upper=kScaled<S> ?tcod.offset+hi*tcod.inv_scale:hi;
+            stencil::observe_store(&diagnostics->field[0],to_f32<A>(acc),to_f32<C>(load(tOut[c],tcod)),to_f32<C>(center),lo,upper);
+        }
     };
 
     DevT<C> temp1, temp2, temp3;
@@ -139,7 +148,7 @@ __global__ void hotspot_mixed_kernel(const DevT<S>* p, const DevT<S>* tIn, DevT<
 // Estratégias estendidas (DEC-028): mesmo percurso, com a atualização de delta_update (hotspot3d_codec.cuh).
 template <class K>
 __global__ void hotspot_delta_kernel(const typename K::U* p, const typename K::U* tIn, typename K::U* tOut, int nx, int ny,
-                                     int nz, DeltaCoeffs d, std::uint32_t step_key) {
+                                     int nz, DeltaParams<K> d, std::uint32_t step_key,stencil::NumericDiagnostics* diagnostics=nullptr) {
     using U = typename K::U;
     const int i = blockDim.x * blockIdx.x + threadIdx.x;
     const int j = blockDim.y * blockIdx.y + threadIdx.y;
@@ -154,7 +163,7 @@ __global__ void hotspot_delta_kernel(const typename K::U* p, const typename K::U
 
     auto update = [&](U below, U center, U above) {
         const std::uint32_t r = K::kStochastic ? stencil::rounding_bits(c, step_key) : 0u;
-        tOut[c] = delta_update<K>(center, tIn[W], tIn[E], tIn[So], tIn[N], below, above, p[c], d, r);
+        tOut[c] = delta_update<K>(center, tIn[W], tIn[E], tIn[So], tIn[N], below, above, p[c], d, r,diagnostics);
     };
     U temp1, temp2, temp3;
     temp1 = temp2 = tIn[c];

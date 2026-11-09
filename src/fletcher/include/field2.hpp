@@ -31,3 +31,32 @@ INLINE Field2<To> convert(const Field2<From> v)
 {
     return Field2<To>{static_cast<To>(v.x), static_cast<To>(v.y)};
 }
+
+#if defined(__CUDACC__) && defined(FLETCHER_NATIVE_SIMD)
+#include <cuda_fp16.h>
+#include <cuda_bf16.h>
+// Explicit SIMD for the independent p/q lanes; coupling still uses the declared scalar compute type.
+template<> INLINE Field2<__half> operator+(Field2<__half> a,Field2<__half> b) {
+    const __half2 v=__hadd2(__halves2half2(a.x,a.y),__halves2half2(b.x,b.y));
+    return {__low2half(v),__high2half(v)};
+}
+template<> INLINE Field2<__half> operator-(Field2<__half> a,Field2<__half> b) {
+    const __half2 v=__hsub2(__halves2half2(a.x,a.y),__halves2half2(b.x,b.y));
+    return {__low2half(v),__high2half(v)};
+}
+template<> INLINE Field2<__half> operator*(__half a,Field2<__half> b) {
+    const __half2 v=__hmul2(__halves2half2(a,a),__halves2half2(b.x,b.y));
+    return {__low2half(v),__high2half(v)};
+}
+template<> INLINE Field2<__half> operator*(Field2<__half> a,__half b) {return b*a;}
+template<> INLINE Field2<__nv_bfloat16> operator+(Field2<__nv_bfloat16> a,Field2<__nv_bfloat16> b) {
+    const auto v=__hadd2(__halves2bfloat162(a.x,a.y),__halves2bfloat162(b.x,b.y));return {__low2bfloat16(v),__high2bfloat16(v)};
+}
+template<> INLINE Field2<__nv_bfloat16> operator-(Field2<__nv_bfloat16> a,Field2<__nv_bfloat16> b) {
+    const auto v=__hsub2(__halves2bfloat162(a.x,a.y),__halves2bfloat162(b.x,b.y));return {__low2bfloat16(v),__high2bfloat16(v)};
+}
+template<> INLINE Field2<__nv_bfloat16> operator*(__nv_bfloat16 a,Field2<__nv_bfloat16> b) {
+    const auto v=__hmul2(__halves2bfloat162(a,a),__halves2bfloat162(b.x,b.y));return {__low2bfloat16(v),__high2bfloat16(v)};
+}
+template<> INLINE Field2<__nv_bfloat16> operator*(Field2<__nv_bfloat16> a,__nv_bfloat16 b) {return b*a;}
+#endif

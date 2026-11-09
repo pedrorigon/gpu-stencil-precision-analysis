@@ -27,6 +27,10 @@
 #include <cuda_fp8.h>
 
 #include "lowbit_float.hpp"
+#include "fixed_point.hpp"
+#include "emulated_float.hpp"
+#include "numeric_diagnostics.cuh"
+#include <cfloat>
 
 namespace hotspot3d {
 
@@ -40,6 +44,22 @@ struct DeltaCoeffs {
     float src_a, src_b;
     float amb;
 };
+template<class C> struct TypedDeltaCoeffs {C ce,cw,cn,cs,ct,cb,src_a,src_b,amb;};
+template<class K,class=void> struct ArithmeticInfo {using C=float;using Coeffs=DeltaCoeffs;static constexpr bool active=false;};
+template<class K> struct ArithmeticInfo<K,std::void_t<typename K::Compute>> {
+    using C=typename K::Compute;using Coeffs=TypedDeltaCoeffs<C>;static constexpr bool active=true;
+};
+template<class K> using DeltaParams=typename ArithmeticInfo<K>::Coeffs;
+template<class K,class=void>struct HasTemporalResidual:std::false_type{};
+template<class K>struct HasTemporalResidual<K,std::void_t<decltype(K::kTemporalResidual)>>:std::true_type{};
+template<class K,class=void>struct CodecBounds{static constexpr float lo=-FLT_MAX,hi=FLT_MAX;};
+template<class K>struct CodecBounds<K,std::void_t<decltype(K::max_units())>> {
+    static constexpr float lo=K::min_units(),hi=K::max_units();
+};
+template<class K> DeltaParams<K> typed_coeffs(const DeltaCoeffs& d) {
+    using C=typename ArithmeticInfo<K>::C;
+    return {C(d.ce),C(d.cw),C(d.cn),C(d.cs),C(d.ct),C(d.cb),C(d.src_a),C(d.src_b),C(d.amb)};
+}
 
 // T = offset + v * lsb.
 struct CodecRange {
@@ -56,6 +76,64 @@ inline CodecRange fp_range(double lo, double hi, double fmt_max) {
     if (dev > 0) c.lsb = std::ldexp(1.0, -static_cast<int>(std::floor(std::log2(top / dev))));
     return c;
 }
+// Centered state and true scalar arithmetic. Conversion to FP32 is confined to
+// input/output and the optional stochastic final conversion, never accumulation.
+template<class F,class C,bool SR=false> struct ComputeCodec {
+    using U=F;using Compute=C;
+    static constexpr bool kStochastic=SR,kOzaki=false;
+    static constexpr int kBits=sizeof(F)*8;
+    static const char* compute_name(){
+        if constexpr(std::is_same<C,__half>::value)return "fp16";
+        else if constexpr(std::is_same<C,__nv_bfloat16>::value)return "bf16";
+        else if constexpr(stencil::is_fixed<C>::value)return "i32q24";
+        else return "logical_minifloat_emulated_on_fp32";
+    }
+    static constexpr float max_units(){
+        if constexpr(stencil::is_fixed<F>::value)return F::max_value;
+        else if constexpr(std::is_same<F,__half>::value)return 65504;
+        else if constexpr(std::is_same<F,__nv_bfloat16>::value)return 0x1.fep127f;
+        else return F::max_value;
+    }
+    static constexpr float min_units(){if constexpr(stencil::is_fixed<F>::value)return F::min_value;else return -max_units();}
+    HS3D_HD static C load(U u){return C(u);}
+    HS3D_HD static float value(U u){return float(u);}
+    HS3D_HD static U finish(C v,std::uint32_t r) {
+        if constexpr(SR && stencil::is_fixed<F>::value)return F::stochastic_from(v,r);
+        else if constexpr(SR && std::is_same<F,__half>::value)
+            return __ushort_as_half(stencil::fp_encode<stencil::LayoutF16,true>(float(v),r));
+        else if constexpr(SR && std::is_same<F,__nv_bfloat16>::value)
+            return __ushort_as_bfloat16(stencil::fp_encode<stencil::LayoutBF16,true>(float(v),r));
+        else return F(v);
+    }
+    static CodecRange make_range(double lo,double hi){return fp_range(lo,hi,4.0);}
+    static U to_units(double v,std::uint32_t r){if constexpr(std::is_same<C,double>::value)return finish(C(v),r);else return finish(C(float(v)),r);}
+    static double from_units(U u){return double(u);}
+    static bool saturated(U u) {
+        if constexpr(stencil::is_fixed<F>::value)return u.raw==std::numeric_limits<decltype(u.raw)>::min()||u.raw==std::numeric_limits<decltype(u.raw)>::max();
+        else return !std::isfinite(double(u));
+    }
+};
+struct Residual16 {__half hi,lo;};
+// Native FP16 spatial arithmetic with a deferred half-precision residual.
+// FP32 is used explicitly for the compensated temporal reconstruction, not the stencil.
+struct Fp16ResidualCodec {
+    using U=Residual16;using Compute=__half;
+    static constexpr bool kOzaki=false,kStochastic=false,kTemporalResidual=true;
+    static constexpr int kBits=32;
+    static constexpr float max_units(){return 65504;}static constexpr float min_units(){return -65504;}
+    HS3D_HD static __half load(U x){return x.hi;}
+    HS3D_HD static float value(U x){return float(x.hi)+float(x.lo);}
+    HS3D_HD static U finish_delta(U current,__half delta) {
+        const float update=float(delta)+float(current.lo),old=float(current.hi);
+        const __half hi=__float2half_rn(old+update);
+        return {hi,__float2half_rn((old-float(hi))+update)};
+    }
+    static const char* compute_name(){return "fp16_stencil_fp32_temporal_compensation";}
+    static CodecRange make_range(double lo,double hi){return fp_range(lo,hi,4.0);}
+    static U to_units(double v,std::uint32_t){const __half hi=__float2half_rn(float(v));return {hi,__float2half_rn(float(v)-float(hi))};}
+    static double from_units(U u){return double(float(u.hi))+double(float(u.lo));}
+    static bool saturated(U u){return !std::isfinite(value(u));}
+};
 
 // Ponto flutuante de poucos bits, em software (sem conversão de hardware em nenhuma das GPUs do estudo).
 // O contêiner é o menor inteiro que guarda os bits: FP4 a FP7 ocupam 1 byte (ver DEC-028).
@@ -65,6 +143,7 @@ struct SoftFpCodec {
     using U = std::uint8_t;
     static constexpr bool kStochastic = SR, kOzaki = false;
     static constexpr int kBits = L::kBits;
+    static constexpr float max_units(){return L::max_finite();}static constexpr float min_units(){return -max_units();}
     HS3D_HD static float value(U u) { return stencil::fp_decode<L>(u); }
     HS3D_HD static float diff(U a, U, float vm) { return value(a) - vm; }
     HS3D_HD static U step(U, float vm, float delta, std::uint32_t r) {
@@ -105,6 +184,7 @@ struct HwFpCodec {
     using U = typename HwFp<L>::U;
     static constexpr bool kStochastic = SR, kOzaki = false;
     static constexpr int kBits = L::kBits;
+    static constexpr float max_units(){return L::max_finite();}static constexpr float min_units(){return -max_units();}
     HS3D_HD static float value(U u) { return HwFp<L>::value(u); }
     HS3D_HD static float diff(U a, U, float vm) { return value(a) - vm; }
     HS3D_HD static U step(U, float vm, float delta, std::uint32_t r) {
@@ -124,9 +204,13 @@ struct FixedCodec {
     static constexpr bool kStochastic = SR, kOzaki = false;
     static constexpr int kBits = B;
     static constexpr std::uint32_t kMax = B == 32 ? 0xFFFFFFFFu : (1u << (B % 32)) - 1u;
+    static constexpr float max_units(){return float(kMax);}static constexpr float min_units(){return 0;}
     HS3D_HD static float value(U u) { return static_cast<float>(u); }
     HS3D_HD static float diff(U a, U m, float) {
-        return static_cast<float>(static_cast<std::int32_t>(static_cast<std::uint32_t>(a) - static_cast<std::uint32_t>(m)));
+        if constexpr (B == 32)
+            return static_cast<float>(static_cast<std::int64_t>(a) - static_cast<std::int64_t>(m));
+        else
+            return static_cast<float>(static_cast<std::int32_t>(a) - static_cast<std::int32_t>(m));
     }
     HS3D_HD static U step(U m, float, float delta, std::uint32_t r) {
         const float fl = floorf(delta);
@@ -195,8 +279,22 @@ struct F32DeltaCodec {
 // Uma atualização, igual no kernel e na referência CPU (mesma ordem dos termos do original).
 template <class K>
 HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K::U e, typename K::U s, typename K::U n,
-                                   typename K::U below, typename K::U above, typename K::U pw, const DeltaCoeffs& d,
-                                   std::uint32_t r) {
+                                   typename K::U below, typename K::U above, typename K::U pw, const DeltaParams<K>& d,
+                                   std::uint32_t r,stencil::NumericDiagnostics* diagnostics=nullptr) {
+    if constexpr(ArithmeticInfo<K>::active) {
+        using C=typename ArithmeticInfo<K>::C;
+        const C vm=K::load(m);
+        C acc=d.cw*(K::load(w)-vm);
+        acc=acc+d.ce*(K::load(e)-vm);acc=acc+d.cs*(K::load(s)-vm);acc=acc+d.cn*(K::load(n)-vm);
+        acc=acc+d.cb*(K::load(below)-vm);acc=acc+d.ct*(K::load(above)-vm);
+        acc=acc+d.src_a*K::load(pw);acc=acc+d.src_b;acc=acc+d.ct*(d.amb-vm);
+        const C raw=vm+acc;
+        const auto stored=[&](){if constexpr(HasTemporalResidual<K>::value)return K::finish_delta(m,acc);else return K::finish(raw,r);}();
+#if defined(__CUDA_ARCH__)
+        if(diagnostics)stencil::observe_store(&diagnostics->field[0],float(raw),K::value(stored),float(vm),CodecBounds<K>::lo,CodecBounds<K>::hi);
+#endif
+        return stored;
+    } else {
     const float vm = K::value(m);
     float acc = d.cw * K::diff(w, m, vm);
     acc = acc + d.ce * K::diff(e, m, vm);
@@ -207,19 +305,24 @@ HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K:
     acc = acc + d.src_a * K::value(pw);
     acc = acc + d.src_b;
     acc = acc + d.ct * (d.amb - vm);
-    return K::step(m, vm, acc, r);
+    const auto stored=K::step(m,vm,acc,r);
+#if defined(__CUDA_ARCH__)
+    if(diagnostics)stencil::observe_store(&diagnostics->field[0],vm+acc,K::value(stored),vm,CodecBounds<K>::lo,CodecBounds<K>::hi);
+#endif
+    return stored;
+    }
 }
 
 // Referência CPU das estratégias estendidas: mesmo laço do kernel, com as mesmas funções e o mesmo sorteio.
 template <class K>
 void cpu_reference_delta(const typename K::U* power, typename K::U* state, typename K::U* scratch, int nx, int ny, int nz,
-                         int steps, const DeltaCoeffs& d) {
+                         int steps, const DeltaParams<K>& d, std::uint64_t rounding_seed=0) {
     using U = typename K::U;
     const long long plane = static_cast<long long>(nx) * ny;
     U* in = state;
     U* out = scratch;
     for (int s = 0; s < steps; ++s) {
-        const std::uint32_t key = K::kStochastic ? stencil::mix32(static_cast<std::uint32_t>(s) + 1u) : 0u;
+        const std::uint32_t key = K::kStochastic ? stencil::rounding_step_key(s,rounding_seed) : 0u;
         for (int z = 0; z < nz; ++z)
             for (int y = 0; y < ny; ++y)
                 for (int x = 0; x < nx; ++x) {

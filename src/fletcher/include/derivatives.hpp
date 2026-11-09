@@ -64,6 +64,17 @@ FORCE_INLINE Field2<C> der2(const Field2<T>* const p, const int i, const int s, 
 }
 
 // Mixed derivative along strides s11 and s21.
+// Consistent form: constants vanish exactly even when individual coefficients are rounded to BF16/FP16.
+template<class C,class T>
+FORCE_INLINE Field2<C> der2_difference(const Field2<T>* p,const int i,const int s,const C dinv) {
+    const auto v=[p](int k){return convert<C>(p[k]);};
+    const Field2<C> center=v(i);
+    return (C(stencil::K1)*((v(i+s)-center)+(v(i-s)-center))
+          + C(stencil::K2)*((v(i+2*s)-center)+(v(i-2*s)-center))
+          + C(stencil::K3)*((v(i+3*s)-center)+(v(i-3*s)-center))
+          + C(stencil::K4)*((v(i+4*s)-center)+(v(i-4*s)-center)))*dinv;
+}
+
 template<class C, class T>
 FORCE_INLINE Field2<C> derCross(const Field2<T>* const p, const int i,
                                 const int s11, const int s21, const C dinv)
