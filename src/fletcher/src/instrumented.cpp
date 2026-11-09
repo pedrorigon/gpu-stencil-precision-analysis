@@ -130,7 +130,7 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
         if (!val(v)) return false;
         char* end = nullptr;
         out = std::strtod(v.c_str(), &end);
-        if (end == v.c_str() || *end) { std::fprintf(stderr, "número inválido em %s\n", k.c_str()); return false; }
+        if (end == v.c_str() || *end || !std::isfinite(out)) { std::fprintf(stderr, "número inválido em %s\n", k.c_str()); return false; }
         return true;
     };
     double d = 0;
@@ -141,11 +141,19 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
     if (k == "--receivers") return val(o.receivers);
     if (k == "--no-save-final") { o.save_final = false; return true; }
     if (k == "--snapshot-copies") { o.snapshot_copies = true; return true; }
+    if (k == "--save-q") {o.save_q=true;return true;}
+    if (k == "--diagnostics") {o.diagnostics=true;return true;}
+    if(k=="--cuda-graph"){o.cuda_graph=true;return true;}
+    if(k=="--rounding-seed") {
+        std::string v;if(!val(v)||v.empty()||v[0]=='-')return false;
+        char* end=nullptr;errno=0;o.rounding_seed=std::strtoull(v.c_str(),&end,10);return !errno&&end!=v.c_str()&&!*end;
+    }
+    if (k == "--boundary-seed") {if(!num(d)||d<0||d>4294967295.0||d!=std::floor(d))return false;o.boundary_seed=static_cast<unsigned>(d);return true;}
     if (k == "--device") { if (!num(d)) return false; o.device = static_cast<int>(d); return true; }
     if (k == "--nvml-interval-ms") return num(o.nvml_interval_ms) && o.nvml_interval_ms >= 0;
     if (k == "--warmup-ms") return num(o.warmup_ms) && o.warmup_ms >= 0;
-    if (k == "--state-every") { if (!num(d) || d < 1) return false; o.state_every = static_cast<int>(d); return true; }
-    if (k == "--state-stride") { if (!num(d) || d < 1) return false; o.state_stride = static_cast<int>(d); return true; }
+    if (k == "--state-every") { if (!num(d) || d < 1 || d>2147483647 || d!=std::floor(d)) return false; o.state_every = static_cast<int>(d); return true; }
+    if (k == "--state-stride") { if (!num(d) || d < 1 || d>2147483647 || d!=std::floor(d)) return false; o.state_stride = static_cast<int>(d); return true; }
     std::fprintf(stderr, "opção desconhecida ou inválida: %s\n", k.c_str());
     return false;
 }
@@ -193,7 +201,11 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     }
 
     if (o.state_every > 0 && !validate) fail(o, "usage_error", "--state-every exige --mode validate", 2);
+    if (o.save_q && !validate) fail(o,"usage_error","--save-q exige --mode validate",2);
+    if(o.diagnostics&&!validate)fail(o,"usage_error","--diagnostics exige --mode validate",2);
+    if(o.cuda_graph&&(!receivers.empty()||o.state_every>0||write_data||o.snapshot_copies))fail(o,"usage_error","--cuda-graph exige execução sem receptores ou instantâneos dentro do laço",2);
     if (o.state_every > 0 && !make_dir("states")) fail(o, "io_error", "falha ao criar states/", 4);
+    if (o.state_every>0 && o.save_q && !make_dir("states_q")) fail(o,"io_error","falha ao criar states_q/",4);
     FieldSampleSpec sample;
     sample.first = bord + absorb;
     sample.nx = nx; sample.ny = ny; sample.nz = nz;
@@ -214,6 +226,11 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
 
     std::unique_ptr<Driver> driver = createDriver(argc, argv);
     driver->setMedium(&medium);
+    driver->setRoundingSeed(o.rounding_seed);
+    driver->enableNumericalDiagnostics(o.diagnostics);
+    driver->setStepSynchronization(!o.cuda_graph&&(validate || !receivers.empty() || write_data || o.snapshot_copies));
+    driver->enableCudaGraph(o.cuda_graph);
+    std::srand(o.boundary_seed);
     std::size_t free0 = 0, total0 = 0, free1 = 0, total1 = 0;
     cudaMemGetInfo(&free0, &total0);
     driver->initialize(sx, sy, sz, dx, dy, dz, dt, nx, ny, nz, bord, absorb, block_x, block_y);
@@ -232,8 +249,9 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     double t_propagate = 0.0;  // como no original: tempo de host de propagate() (lançamento + sincronização)
     double t_snapshot = 0.0;   // tempo de host das cópias do instantâneo (extração + D2H síncrona)
     long long snapshots = 0;
-    const auto tk0 = HostClock::now();
-    driver->beginRegion();
+    auto tk0 = HostClock::now();
+    const auto graph_t0=tk0;double graph_setup_s=0;
+    if(o.cuda_graph)driver->beginCapture();else driver->beginRegion();
     for (int it = 1; it <= st; it++) {
         const float src_value = Source(dt, it - 1);
         driver->insertSource(iSource, src_value);
@@ -242,10 +260,15 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         t_propagate += HostClock::seconds(tp0, HostClock::now());
         tSim = it * dt;
         for (long long idx : receivers) rec_values.push_back(driver->readPoint(idx));
-        if (o.state_every > 0 && it % o.state_every == 0) {
+        if (o.state_every > 0 && (it % o.state_every == 0 || it==st)) {
             char name[64];
             std::snprintf(name, sizeof name, "states/step_%08d.bin", it);
             driver->saveFieldSample(name, sample);
+            if(o.save_q) {
+                FieldSampleSpec qs=sample;qs.component=1;
+                std::snprintf(name,sizeof name,"states_q/step_%08d.bin",it);
+                driver->saveFieldSample(name,qs);
+            }
             state_steps.push_back(it);
         }
         if (tSim >= tOut) {  // instantâneo a cada dtOutput, como no original (cópia: ver o cabeçalho)
@@ -259,24 +282,28 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
             tOut = (++nOut) * dtOutput;
         }
     }
+    if(o.cuda_graph){driver->endCapture();graph_setup_s=HostClock::seconds(graph_t0,HostClock::now());tk0=HostClock::now();driver->beginRegion();driver->launchCaptured();t_propagate=NAN;}
     const double kernel_region_s = driver->endRegion();
     const auto tk1 = HostClock::now();
     // ---------------- fim da região medida ----------------
 
     const DriverInfo info = driver->info();
-    const double d2h_s = driver->saveFinalState(o.save_final ? "final_state.bin" : "");
+    double d2h_s = driver->saveFinalState(o.save_final ? "final_state.bin" : "");
+    if(o.save_final && o.save_q)d2h_s+=driver->saveFinalState("final_state_q.bin",1);
+    const auto diagnostic_stats=driver->numericalDiagnostics();
     driver->finalize();
     nvml.stop();
     const DriverTimes tm = driver->times();
     const std::size_t n = static_cast<std::size_t>(sx) * sy * sz;
     const long long updated = static_cast<long long>(sx - 2 * bord) * (sy - 2 * bord) * (sz - 2 * bord);
 
-    if (o.save_final) {
+    if (o.save_final) for(int component=0;component<(o.save_q?2:1);++component) {
         JsonWriter d;
         d.begin_object();
         d.kv("schema", "stencil_state/1");
+        d.kv("field",component?"q":"p");
         d.kv("dtype", info.field_dtype);
-        d.kv("field", "p");
+        d.kv("numerical_contract_version",stencil::kNumericContractVersion);
         d.kv("endianness", "little");
         d.kv("layout", "C-order [z][y][x] da malha completa (sx, sy, sz), x mais rápido");
         d.kv("nx", sx);
@@ -285,14 +312,15 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         d.kv("step", st);
         d.kv("run_id", o.run_id);
         d.end_object();
-        if (!d.write_file("final_state.json")) fail(o, "io_error", "falha ao gravar final_state.json", 4);
+        if (!d.write_file(component?"final_state_q.json":"final_state.json")) fail(o, "io_error", "falha ao gravar final_state.json", 4);
     }
-    if (o.state_every > 0) {
+    if (o.state_every > 0) for(int component=0;component<(o.save_q?2:1);++component) {
         JsonWriter d;
         d.begin_object();
         d.kv("schema", "fletcher_field_samples/1");
         d.kv("dtype", info.field_dtype);
-        d.kv("field", "p");
+        d.kv("field", component?"q":"p");
+        d.kv("numerical_contract_version",stencil::kNumericContractVersion);
         d.kv("endianness", "little");
         d.kv("layout", "xy[ny][nx], xz[nz][nx], yz[nz][ny], volume[mz][my][mx], nesta ordem, no interior da malha");
         d.kv("nx", nx);
@@ -314,7 +342,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         for (const int s : state_steps) d.value(static_cast<long long>(s));
         d.end_array();
         d.end_object();
-        if (!d.write_file("states/manifest.json")) fail(o, "io_error", "falha ao gravar states/manifest.json", 4);
+        if (!d.write_file(component?"states_q/manifest.json":"states/manifest.json")) fail(o, "io_error", "falha ao gravar manifest.json", 4);
     }
     const Stats stat = o.save_final ? state_stats("final_state.bin", info.field_dtype, n) : Stats{};
     if (!receivers.empty()) {
@@ -340,6 +368,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("status", "ok");
     w.kv("exit_code", 0);
     w.kv("application", "fletcher");
+    if(o.diagnostics)stencil::write_diagnostics(w,diagnostic_stats,true);
     w.kv("variant", "fletcher-default-adapted");
     w.begin_array("argv");
     for (int i = 0; i < argc; ++i) w.value(std::string(argv[i]));
@@ -352,9 +381,12 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("precision_storage", info.field);
     w.kv("precision_tile", info.tile);
     w.kv("precision_compute", info.compute);
-    w.kv("precision_accumulation", info.compute);
+    w.kv("precision_accumulation", info.contract.accumulation);
     w.kv("precision_model", info.model);
-    w.kv("fp64_kind", info.compute == "fp64" ? "native" : (info.compute == "dw32" ? "emulated" : "n/a"));
+    stencil::write_numeric_contract(w,info.contract);
+    w.kv("rounding_seed",static_cast<unsigned long long>(o.rounding_seed));
+    w.kv("boundary_seed",static_cast<unsigned long long>(o.boundary_seed));
+    w.kv("fp64_kind", info.compute == "fp64" ? "native" : info.compute=="dw32"?"emulated":info.contract.accumulation.find("fp64")!=std::string::npos?"hybrid_native_reconstruction":"n/a");
     w.kv("nx", nx);
     w.kv("ny", ny);
     w.kv("nz", nz);
@@ -382,13 +414,18 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("phi", static_cast<double>(medium.phi));
     w.end_object();
     w.begin_array("block");
-    w.value(static_cast<long long>(block_x));
-    w.value(static_cast<long long>(block_y));
+    w.value(static_cast<long long>(info.launch_block[0]));
+    w.value(static_cast<long long>(info.launch_block[1]));
+    w.value(static_cast<long long>(info.launch_block[2]));
+    w.end_array();
+    w.begin_array("grid");for(int v:info.launch_grid)w.value(static_cast<long long>(v));w.end_array();
+    w.begin_array("requested_block");w.value(static_cast<long long>(block_x));w.value(static_cast<long long>(block_y));
     w.end_array();
     w.kv("write_data", write_data != 0);
     w.kv("snapshot_copies", o.snapshot_copies);
     w.kv("state_every", o.state_every);
     w.kv("state_stride", o.state_stride);
+    w.kv("cuda_graph",o.cuda_graph);
     w.kv("warmup_ms", o.warmup_ms);
     w.kv("nvml_interval_ms", o.nvml_interval_ms);
     w.end_object();
@@ -406,8 +443,10 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.end_object();
 
     w.begin_object("timing");
+    w.kv("graph_setup_s",graph_setup_s);
     // Soma das janelas medidas (o aquecimento precisa do modelo já alocado, por isso não há um intervalo único).
-    w.kv("time_total_s", tm.alloc_s + tm.h2d_s + HostClock::seconds(tk0, tk1) + d2h_s + tm.free_s);
+    w.kv("time_total_s", tm.alloc_s + tm.h2d_s + graph_setup_s + HostClock::seconds(tk0, tk1) + d2h_s + tm.free_s);
+    w.kv("time_total_excluding_graph_setup_s",tm.alloc_s+tm.h2d_s+HostClock::seconds(tk0,tk1)+d2h_s+tm.free_s);
     w.kv("model_build_s", tm.model_build_s);
     w.kv("alloc_s", tm.alloc_s);
     w.kv("h2d_s", tm.h2d_s);
@@ -421,8 +460,9 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("warmup_load_launches", warmup_launches);
     w.kv("propagate_host_sum_s", t_propagate);
     w.kv("h2d_bytes", tm.h2d_bytes);
-    w.kv("d2h_bytes", static_cast<double>(n) * 2.0 * info.field_value_bytes);
+    w.kv("d2h_bytes", (static_cast<double>(n) * 2.0 * info.field_value_bytes+info.scale_metadata_bytes/2)*(o.save_q&&o.save_final?2:1));
     w.kv("kernel_launches", 2LL * st + snapshots);
+    w.kv("host_gpu_work_launches",o.cuda_graph?1LL:2LL*st+snapshots);
     // Cópias do instantâneo para o host dentro da região (WRITE_DATA=1 ou --snapshot-copies): extração de p num
     // buffer float na GPU + D2H síncrona para memória fixada, n × 4 bytes cada.
     w.kv("snapshot_count", snapshots);
@@ -432,6 +472,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
 
     w.begin_object("memory");
     w.kv("app_device_bytes", info.device_bytes);
+    w.kv("scale_metadata_bytes",info.scale_metadata_bytes);
     w.kv("min_bytes_per_update", info.min_bytes_per_update);
     w.kv("host_model_bytes", info.host_model_bytes);
     w.kv("host_pinned_bytes", info.host_pinned_bytes);
@@ -458,6 +499,11 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
                      ? stat.sum / static_cast<double>(n - static_cast<std::size_t>(stat.nonfinite)) : NAN);
     w.kv("nonfinite_count", stat.nonfinite);
     w.kv("receivers_file", receivers.empty() ? "" : "receivers.csv");
+    if(o.save_q && o.save_final) {
+        const Stats q=state_stats("final_state_q.bin",info.field_dtype,n);
+        w.begin_object("q");w.kv("field","q");w.kv("dtype",info.field_dtype);w.kv("final_state_file","final_state_q.bin");
+        w.kv("min",q.min);w.kv("max",q.max);w.kv("max_abs",q.max_abs);w.kv("nonfinite_count",q.nonfinite);w.end_object();
+    }
     w.end_object();
     w.kv("wall_process_s", HostClock::seconds(t_proc0, HostClock::now()));
     w.end_object();

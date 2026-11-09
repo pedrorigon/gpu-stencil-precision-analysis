@@ -34,6 +34,7 @@ target_include_directories(fletcher_${BACKEND}
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common
 )
 
 # [ADAPTAÇÃO] Modo instrumentado do projeto (src/instrumented.cpp; usa o código comum em ../common). Só no

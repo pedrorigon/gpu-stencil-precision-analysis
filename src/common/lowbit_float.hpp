@@ -2,7 +2,7 @@
 // codificação de um float para um formato (E, M) qualquer, com arredondamento ao mais próximo (empate para par) ou
 // estocástico. Arredondamento estocástico: o resultado é o vizinho inferior ou superior do formato, com probabilidade
 // proporcional à distância, de modo que o erro tem média zero e um incremento menor que meio ULP não se perde sempre
-// (Croci e Giles, IMA J. Numer. Anal., 2022). O sorteio vem de um hash determinístico de (índice, passo): a execução
+// (Croci, Fasi, Higham, Mary e Mikaitis, Royal Society Open Science, 2022). O sorteio vem de um hash determinístico de (índice, passo): a execução
 // continua reproduzível bit a bit e não depende da ordem das threads.
 // Sem dependência além do C++17; em CUDA, as funções valem no host e no dispositivo.
 #pragma once
@@ -17,6 +17,9 @@
 #endif
 
 namespace stencil {
+
+// Incrementar quando uma correção altera a trajetória numérica. Dados da versão 1 permanecem históricos.
+inline constexpr int kNumericContractVersion = 2;
 
 LOWBIT_HD std::uint32_t float_to_bits(float x) {
 #if defined(__CUDA_ARCH__)
@@ -55,12 +58,19 @@ LOWBIT_HD std::uint32_t rounding_bits(long long cell, std::uint32_t step_key) {
     return mix32(lo * 0x9E3779B1u + hi * 0x85EBCA77u + step_key);
 }
 
+// Semente de arredondamento independente da entrada. Zero preserva a sequência histórica fora das correções do codec.
+LOWBIT_HD std::uint32_t rounding_step_key(std::uint32_t step, std::uint64_t seed=0) {
+    const std::uint32_t salt=seed?mix32(std::uint32_t(seed))^mix32(std::uint32_t(seed>>32)^0x85ebca6bu):0u;
+    return mix32((step+1u)^salt);
+}
+
 // Códigos reservados: nenhum (todos finitos, como FP4 e FP6 do OCP), só o NaN em S.1..1.1..1 (E4M3 "fn") ou o
 // expoente todo em 1 para infinito e NaN (IEEE: FP16, BF16, E5M2).
 enum class FpSpecials { None, Fn, Ieee };
 
 template <int E, int M, FpSpecials SP>
 struct FpLayout {
+    static constexpr FpSpecials kSpecials = SP;
     static constexpr int kE = E, kM = M, kBits = 1 + E + M;
     static constexpr int kBias = (1 << (E - 1)) - 1;
     static constexpr int kEmin = 1 - kBias;  // menor expoente normal
@@ -88,12 +98,23 @@ LOWBIT_HD std::uint32_t fp_encode(float y, std::uint32_t r) {
     const std::uint32_t b = float_to_bits(y);
     const std::uint32_t sign = (b >> 31) << (L::kE + L::kM);
     const std::uint32_t mag = b & 0x7FFFFFFFu;
-    if (mag < 0x00800000u) return sign;  // zero (subnormais do FP32 estão muito abaixo dos formatos usados)
-    const int ey = static_cast<int>(mag >> 23) - 127;
+    if (mag == 0) return sign;
+    // Este codec é satfinite, inclusive para entradas não finitas. Diagnósticos contam essas entradas antes daqui.
+    if (mag >= 0x7F800000u) return sign | L::kMaxCode;
+    const bool float_subnormal = mag < 0x00800000u;
+    const int ey = float_subnormal ? -126 : static_cast<int>(mag >> 23) - 127;
     const int extra = L::kEmin - ey;  // > 0: subnormal do formato
     const int shift = (23 - L::kM) + (extra > 0 ? extra : 0);
-    if (shift > 31) return sign;
-    const std::uint32_t m24 = (mag & 0x7FFFFFu) | 0x800000u;
+    const std::uint32_t m24 = (mag & 0x7FFFFFu) | (float_subnormal ? 0u : 0x800000u);
+    if (shift >= 32) {
+        if constexpr (STOCHASTIC) {
+            // Probabilidade m24 / 2^shift, discretizada para o sorteio de 32 bits (erro < 2^-32).
+            // Antes, toda esta região era zerada, mesmo para probabilidades como 1/1024.
+            const std::uint32_t threshold = shift < 56 ? m24 >> (shift - 32) : 0u;
+            return sign | (r < threshold ? 1u : 0u);
+        }
+        return sign;  // m24 < 2^24: RN é zero neste regime.
+    }
     std::uint32_t i = m24 >> shift;
     const std::uint32_t rem = m24 & ((1u << shift) - 1u);
     if constexpr (STOCHASTIC) {
@@ -103,18 +124,26 @@ LOWBIT_HD std::uint32_t fp_encode(float y, std::uint32_t r) {
         i += (rem > half || (rem == half && (i & 1u))) ? 1u : 0u;
     }
     // Normal: o vai-um da mantissa incrementa o expoente naturalmente; subnormal: i já é o código.
-    std::uint32_t code = extra > 0 ? i : (static_cast<std::uint32_t>(ey + L::kBias) << L::kM) + (i - (1u << L::kM));
+    std::uint32_t code = extra > 0 || float_subnormal ? i : (static_cast<std::uint32_t>(ey + L::kBias) << L::kM) + (i - (1u << L::kM));
     if (code > L::kMaxCode) code = L::kMaxCode;
     return sign | code;
 }
 
-// Código do formato L -> float (exato). Só para formatos cuja menor unidade é normal em FP32 (todos, menos BF16).
+// Código do formato L -> float, incluindo subnormais BF16 e códigos especiais IEEE/FN.
 template <class L>
 LOWBIT_HD float fp_decode(std::uint32_t u) {
     const std::uint32_t mag = u & L::kMagMask;
     const std::uint32_t e = mag >> L::kM, m = mag & ((1u << L::kM) - 1u);
     const std::uint32_t sign = ((u >> (L::kE + L::kM)) & 1u) << 31;
+    if constexpr (L::kSpecials == FpSpecials::Ieee) {
+        if (e == (1u << L::kE) - 1u)
+            return bits_to_float(sign | 0x7F800000u | (m << (23 - L::kM)));
+    } else if constexpr (L::kSpecials == FpSpecials::Fn) {
+        if (mag == L::kMagMask) return bits_to_float(sign | 0x7FC00000u);
+    }
     if (e == 0) {
+        if constexpr (L::kEmin - L::kM < -126)
+            return bits_to_float(sign | (m << (L::kEmin - L::kM + 149)));
         const float unit = bits_to_float(static_cast<std::uint32_t>(L::kEmin - L::kM + 127) << 23);
         return bits_to_float(float_to_bits(static_cast<float>(static_cast<int>(m)) * unit) | sign);
     }

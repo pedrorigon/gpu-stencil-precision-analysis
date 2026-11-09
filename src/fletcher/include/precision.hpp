@@ -27,12 +27,28 @@
   #include <cuda_fp8.h>
   #include <type_traits>
   #include "lowbit_field.hpp"
+  #include "fixed_point.hpp"
+  #include "emulated_float.hpp"
+  #include "tensor_mma.cuh"
 #elif defined(__HIPCC__)
   #include <hip/hip_bf16.h>
   #include <hip/hip_fp16.h>
 #endif
 
-struct Fp32 {
+struct ConventionalPolicy {
+    static constexpr bool difference=false, nondimensional=false;
+    static constexpr bool wide_temporal=false;
+    static constexpr bool tensor=false,tensor_scalar=false;
+    static constexpr bool block_scaled=false;
+    static constexpr bool tensor_integer=false,integer_crt=false,integer_dp4a=false;
+    static constexpr int tensor_tile=8;
+    static constexpr int minimum_cc=0,tensor_parts=1;
+#if defined(__CUDACC__)
+    static constexpr stencil::tensor::Kind tensor_kind=stencil::tensor::Kind::F16;
+#endif
+    static constexpr const char* backend="cuda_scalar";
+};
+struct Fp32 : ConventionalPolicy {
     using Field   = float;
     using Tile    = float;
     using Compute = float;
@@ -42,7 +58,7 @@ struct Fp32 {
     static constexpr bool stochastic = false;
 };
 
-struct Fp64 {
+struct Fp64 : ConventionalPolicy {
     using Field   = double;
     using Tile    = double;
     using Compute = double;
@@ -54,7 +70,7 @@ struct Fp64 {
 
 #if defined(__CUDACC__)
 // Armazenamento do campo em 16 bits; o plano em memória compartilhada, o cálculo e o modelo em FP32.
-struct Fp16s {
+struct Fp16s : ConventionalPolicy {
     using Field   = __half;
     using Tile    = float;
     using Compute = float;
@@ -64,7 +80,7 @@ struct Fp16s {
     static constexpr bool stochastic = false;
 };
 
-struct Bf16s {
+struct Bf16s : ConventionalPolicy {
     using Field   = __nv_bfloat16;
     using Tile    = float;
     using Compute = float;
@@ -75,7 +91,7 @@ struct Bf16s {
 };
 
 // BF16 em armazenamento, plano, cálculo e modelo (faixa dinâmica do FP32, 8 bits de significando).
-struct Bf16 {
+struct Bf16 : ConventionalPolicy {
     using Field   = __nv_bfloat16;
     using Tile    = __nv_bfloat16;
     using Compute = __nv_bfloat16;
@@ -83,11 +99,13 @@ struct Bf16 {
     static constexpr const char* id = "bf16";
     static constexpr const char* names[4] = {"bf16", "bf16", "bf16", "bf16"};
     static constexpr bool stochastic = false;
+    static constexpr bool difference=true;
 };
+struct Bf16legacy:Bf16 {static constexpr const char* id="bf16legacy";static constexpr bool difference=false;};
 
 // Estendidas (DEC-028): plano, cálculo e acumulação em FP32 em todas.
 template <class FieldT, class ModelT, bool SR>
-struct ExtendedPolicy {
+struct ExtendedPolicy : ConventionalPolicy {
     using Field   = FieldT;
     using Tile    = float;
     using Compute = float;
@@ -159,7 +177,7 @@ FLETCHER_LOWBIT(Q4sr, "q4sr", "q4", true, fletcher_field::Fixed<4>)
 #undef FLETCHER_LOWBIT
 
 // FP64 emulado por pares de FP32, sem instrução FP64 no kernel (estado em 8 bytes, como o FP64 nativo).
-struct Dw32 {
+struct Dw32 : ConventionalPolicy {
     using Field   = fletcher_field::DW32;
     using Tile    = fletcher_field::DW32;
     using Compute = fletcher_field::DW32;
@@ -167,6 +185,80 @@ struct Dw32 {
     static constexpr const char* id = "dw32";
     static constexpr const char* names[4] = {"dw32", "dw32", "dw32", "fp32"};
     static constexpr bool stochastic = false;
+};
+
+// DEC-034: arithmetic policies, independently selectable from storage-only controls.
+template<class F,class C,class M,bool ND=false> struct DifferencePolicy:ConventionalPolicy {
+    using Field=F;using Tile=C;using Compute=C;using Model=M;
+    static constexpr bool difference=true, nondimensional=ND, stochastic=false;
+};
+#define FLETCHER_COMPUTE(NAME,ID,F,C,M,ND,FS,CS,MS) \
+    struct NAME:DifferencePolicy<F,C,M,ND> { \
+      static constexpr const char* id=ID; \
+      static constexpr const char* names[4]={FS,CS,CS,MS}; \
+    };
+FLETCHER_COMPUTE(Fp32diff,"fp32diff",float,float,float,false,"fp32","fp32","fp32")
+FLETCHER_COMPUTE(Fp64diff,"fp64diff",double,double,double,false,"fp64","fp64","fp64")
+FLETCHER_COMPUTE(Bf16diff,"bf16diff",__nv_bfloat16,__nv_bfloat16,__nv_bfloat16,false,"bf16","bf16","bf16")
+FLETCHER_COMPUTE(Fp32nd,"fp32nd",float,float,float,true,"fp32","fp32","fp32-dt2")
+FLETCHER_COMPUTE(Fp16nd,"fp16nd",__half,__half,__half,true,"fp16","fp16","fp16-dt2")
+FLETCHER_COMPUTE(Bf16nd,"bf16nd",__nv_bfloat16,__nv_bfloat16,__nv_bfloat16,true,"bf16","bf16","bf16-dt2")
+FLETCHER_COMPUTE(I16q12,"i16q12",stencil::I16Q12,stencil::I32Q24,stencil::I32Q24,true,"i16q12","i32q24","i32q24-dt2")
+FLETCHER_COMPUTE(I32q24,"i32q24",stencil::I32Q24,stencil::I32Q24,stencil::I32Q24,true,"i32q24","i32q24","i32q24-dt2")
+using E4C=stencil::EmulatedFloat<stencil::LayoutE4M3>;
+using E5C=stencil::EmulatedFloat<stencil::LayoutE5M2>;
+using E6C=stencil::EmulatedFloat<stencil::FpLayout<3,2,stencil::FpSpecials::None>>;
+using E4B=stencil::EmulatedFloat<stencil::FpLayout<2,1,stencil::FpSpecials::None>>;
+FLETCHER_COMPUTE(Emue4m3,"emue4m3",E4C,E4C,E4C,true,"logical-e4m3","logical-e4m3","logical-e4m3")
+FLETCHER_COMPUTE(Emue5m2,"emue5m2",E5C,E5C,E5C,true,"logical-e5m2","logical-e5m2","logical-e5m2")
+FLETCHER_COMPUTE(Emufp6,"emufp6",E6C,E6C,E6C,true,"logical-e3m2","logical-e3m2","logical-e3m2")
+FLETCHER_COMPUTE(Emufp4,"emufp4",E4B,E4B,E4B,true,"logical-e2m1","logical-e2m1","logical-e2m1")
+#undef FLETCHER_COMPUTE
+struct Fp16ndsr:Fp16nd {
+    static constexpr const char* id="fp16ndsr";static constexpr bool stochastic=true,wide_temporal=true;
+};
+struct I16q12sr:I16q12 { static constexpr const char* id="i16q12sr";static constexpr bool stochastic=true; };
+template<class F,stencil::tensor::Kind K,bool Scalar=false> struct TensorPolicy:ConventionalPolicy {
+    using Field=F;using Tile=float;using Compute=float;using Model=float;
+    static constexpr bool tensor=true,tensor_scalar=Scalar,stochastic=false;
+    static constexpr stencil::tensor::Kind tensor_kind=K;
+    static constexpr int minimum_cc=(K==stencil::tensor::Kind::E4M3||K==stencil::tensor::Kind::E5M2)?89:80;
+};
+#define FLETCHER_TENSOR(NAME,ID,F,K,SCALAR,FS,CS) \
+struct NAME:TensorPolicy<F,stencil::tensor::Kind::K,SCALAR> { \
+static constexpr const char* id=ID;static constexpr const char* names[4]={FS,"fp32",CS,"fp32"};};
+FLETCHER_TENSOR(Tc16,"tc16",__half,F16,false,"fp16","tensor_fp16_fp32")
+FLETCHER_TENSOR(Tcbf16,"tcbf16",__nv_bfloat16,BF16,false,"bf16","tensor_bf16_fp32")
+FLETCHER_TENSOR(Tce4m3,"tce4m3",fletcher_field::ScaledField<FF_E4M3>,E4M3,false,"fp8-e4m3","tensor_e4m3_fp32")
+FLETCHER_TENSOR(Tce5m2,"tce5m2",fletcher_field::ScaledField<FF_E5M2>,E5M2,false,"fp8-e5m2","tensor_e5m2_fp32")
+FLETCHER_TENSOR(Tc32control,"tc32control",float,F16,true,"fp32","fp32")
+#undef FLETCHER_TENSOR
+struct Tcbf16x9:TensorPolicy<float,stencil::tensor::Kind::BF16> {
+ static constexpr const char* id="tcbf16x9";static constexpr const char* names[4]={"fp32","fp32","bf16_3_components_9_mma","fp32"};static constexpr int tensor_parts=3;
+};
+struct Bfp16tc16:Tc16 {static constexpr const char* id="bfp16tc16";static constexpr bool block_scaled=true;};
+struct Bfp8tc16:TensorPolicy<__nv_fp8_e4m3,stencil::tensor::Kind::F16> {
+    static constexpr const char* id="bfp8tc16";static constexpr bool block_scaled=true;
+    static constexpr const char* names[4]={"bfp8-e4m3","fp32","tensor_fp16_fp32","fp32"};
+};
+struct Bfp8tce4m3:TensorPolicy<__nv_fp8_e4m3,stencil::tensor::Kind::E4M3> {
+    static constexpr const char* id="bfp8tce4m3";static constexpr bool block_scaled=true;
+    static constexpr const char* names[4]={"bfp8-e4m3","fp32","tensor_e4m3_fp32","fp32"};
+};
+template<bool CRT,bool DP> struct IntegerTensorPolicy:ConventionalPolicy {
+    using Field=double;using Tile=double;using Compute=double;using Model=double;
+    static constexpr bool tensor=true,tensor_integer=true,integer_crt=CRT,integer_dp4a=DP,stochastic=false;
+    static constexpr int tensor_tile=6,minimum_cc=80;
+};
+struct Tci8fp64:IntegerTensorPolicy<false,false> {
+    static constexpr const char* id="tci8fp64";static constexpr const char* names[4]={"fp64","fp64","int8_mma_fp64_reconstruction","fp64"};
+};
+struct Tci8crt:IntegerTensorPolicy<true,false> {
+    static constexpr const char* id="tci8crt";static constexpr const char* names[4]={"fp64","fp64","int8_mma_crt_fp64_reconstruction","fp64"};
+};
+struct Dp4afp64:IntegerTensorPolicy<false,true> {
+    static constexpr int minimum_cc=61;
+    static constexpr const char* id="dp4afp64";static constexpr const char* names[4]={"fp64","fp64","int8_dp4a_fp64_reconstruction","fp64"};
 };
 #endif
 

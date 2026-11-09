@@ -22,6 +22,9 @@ target_link_libraries(cuda_backend
         CUDA::cudart
 )
 
+if(NOT STENCIL_MAX_REGISTERS)
+    set(STENCIL_MAX_REGISTERS 127)
+endif()
 target_compile_options(cuda_backend
-    PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-O3 --maxrregcount=127 -allow-unsupported-compiler>
+    PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-O3 --maxrregcount=${STENCIL_MAX_REGISTERS} -allow-unsupported-compiler>
 )

@@ -17,8 +17,8 @@ struct Coeffs {
 // Fletcher's TTI right-hand side and the leapfrog update of one point, with p
 // in .x and q in .y. The expressions and their evaluation order are
 // fletcher-baseline's; changing either changes the rounding.
-template<class C>
-INLINE Field2<C> computeRHS(const Terms6<Field2<C>>& t, const Coeffs<C>& c,
+template<class C, bool ScaledTime=false,bool WideTemporal=false>
+INLINE auto computeRHS(const Terms6<Field2<C>>& t, const Coeffs<C>& c,
                             const Field2<C> wc, const Field2<C> wp_old, const C dt)
 {
     const Field2<C> h1 = c.ch1dxx * t.xx + c.ch1dyy * t.yy + c.ch1dzz * t.zz
@@ -34,6 +34,15 @@ INLINE Field2<C> computeRHS(const Terms6<Field2<C>>& t, const Coeffs<C>& c,
     const C rhsp = c.v2px * h2p + c.v2pz * h1q + c.v2sz * h1pmq;
     const C rhsq = c.v2pn * h2p + c.v2pz * h1q - c.v2sz * h2pmq;
 
-    return Field2<C>{C(2) * wc.x - wp_old.x + rhsp * dt * dt,
-                     C(2) * wc.y - wp_old.y + rhsq * dt * dt};
+    if constexpr(WideTemporal) {
+        static_assert(ScaledTime,"the mixed temporal update requires nondimensional coefficients");
+        // The spatial operator and coupled RHS above remain in C. Only the
+        // leapfrog sum is widened, so SR sees the unrounded temporal result.
+        return Field2<float>{2.0f*float(wc.x)-float(wp_old.x)+float(rhsp),
+                             2.0f*float(wc.y)-float(wp_old.y)+float(rhsq)};
+    } else if constexpr (ScaledTime)
+        return Field2<C>{C(2)*wc.x-wp_old.x+rhsp,C(2)*wc.y-wp_old.y+rhsq};
+    else
+        return Field2<C>{C(2) * wc.x - wp_old.x + rhsp * dt * dt,
+                         C(2) * wc.y - wp_old.y + rhsq * dt * dt};
 }

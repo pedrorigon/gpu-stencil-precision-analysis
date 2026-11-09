@@ -4,7 +4,10 @@
 #include "derivatives.hpp"
 #include "field2.hpp"
 #include "lowbit_float.hpp"
+#include "fixed_point.hpp"
 #include "physics.hpp"
+#include "numeric_diagnostics.cuh"
+#include "field_limits.hpp"
 
 #include <type_traits>
 
@@ -54,10 +57,20 @@ __device__ __forceinline__ Field2<Field> storeField(const Field2<Compute> v, con
 {
     if constexpr (SR) {
         const std::uint32_t r = stencil::rounding_bits(i, step_key);
-        return Field2<Field>{stochasticValue<Field>(v.x, r), stochasticValue<Field>(v.y, stencil::mix32(r))};
+        if constexpr (stencil::is_fixed<Field>::value && stencil::is_fixed<Compute>::value)
+            return Field2<Field>{Field::stochastic_from(v.x,r),Field::stochastic_from(v.y,stencil::mix32(r))};
+        else
+            return Field2<Field>{stochasticValue<Field>(static_cast<float>(v.x), r), stochasticValue<Field>(static_cast<float>(v.y), stencil::mix32(r))};
     } else {
         return convert<Field>(v);
     }
+}
+template<class Field,class C,class Current>
+__device__ __forceinline__ void observe_field(stencil::NumericDiagnostics* stats,const Field2<C>& raw,const Field2<Field>& stored,const Field2<Current>& current) {
+    if(!stats)return;
+    using O=std::conditional_t<std::is_same<C,double>::value,double,float>;
+    stencil::observe_store(&stats->field[0],O(raw.x),O(stored.x),O(current.x),O(FieldLimits<Field>::lo),O(FieldLimits<Field>::hi));
+    stencil::observe_store(&stats->field[1],O(raw.y),O(stored.y),O(current.y),O(FieldLimits<Field>::lo),O(FieldLimits<Field>::hi));
 }
 
 // One time step of the fused TTI update with 2.5D blocking
@@ -71,7 +84,7 @@ __device__ __forceinline__ Field2<Field> storeField(const Field2<Compute> v, con
 //
 // The tile is stored as Tile and every read is converted to Compute; the
 // register window holds Compute values.
-template<class Field, class Tile, class Compute, class Model, bool SR = false>
+template<class Field, class Tile, class Compute, class Model, bool SR = false, bool Difference=false, bool ScaledTime=false,bool WideTemporal=false>
 __global__ void kernel_propagate(
     const int bord, const Compute dt,
     const int sx, const int sy, const int sz,
@@ -90,7 +103,7 @@ __global__ void kernel_propagate(
     const Model * const __restrict__ v2pn,
     const Field2<Field> * const __restrict__ wc,
     Field2<Field> * const __restrict__ wp,
-    const std::uint32_t step_key)
+    const std::uint32_t step_key,stencil::NumericDiagnostics* diagnostics=nullptr)
 {
     constexpr int R = STENCIL_R;
     const int BX = blockDim.x;
@@ -139,10 +152,16 @@ __global__ void kernel_propagate(
             const int i = IDX_3D(ix, iy, iz, sx, sy);
 
             Terms6<Field2<Compute>> t;
-            t.xx = der2<Compute>(s_wc, s, 1,  dxxinv);
-            t.yy = der2<Compute>(s_wc, s, TX, dyyinv);
+            if constexpr (Difference) {
+                t.xx=der2_difference<Compute>(s_wc,s,1,dxxinv);
+                t.yy=der2_difference<Compute>(s_wc,s,TX,dyyinv);
+                t.zz=der2_difference<Compute>(r_wc,R,1,dzzinv);
+            } else {
+                t.xx = der2<Compute>(s_wc, s, 1,  dxxinv);
+                t.yy = der2<Compute>(s_wc, s, TX, dyyinv);
+                t.zz = der2<Compute>(r_wc, R, 1, dzzinv);
+            }
             t.xy = derCross<Compute>(s_wc, s, 1, TX, dxyinv);
-            t.zz = der2<Compute>(r_wc, R, 1, dzzinv);
             t.xz = derCross<Compute>(wc, i, strideX, strideZ, dxzinv);
             t.yz = derCross<Compute>(wc, i, strideY, strideZ, dyzinv);
 
@@ -152,7 +171,9 @@ __global__ void kernel_propagate(
                 static_cast<Compute>(ch1dyz[i]), static_cast<Compute>(ch1dxz[i]),
                 static_cast<Compute>(v2px[i]),   static_cast<Compute>(v2pz[i]),
                 static_cast<Compute>(v2sz[i]),   static_cast<Compute>(v2pn[i])};
-            wp[i] = storeField<Field, SR>(computeRHS(t, c, r_wc[R], convert<Compute>(wp[i]), dt), i, step_key);
+            const auto raw=computeRHS<Compute,ScaledTime,WideTemporal>(t,c,r_wc[R],convert<Compute>(wp[i]),dt);
+            const auto stored=storeField<Field,SR>(raw,i,step_key);
+            observe_field(diagnostics,raw,stored,r_wc[R]);wp[i]=stored;
         }
         __syncthreads();
 

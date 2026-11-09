@@ -4,6 +4,9 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <cstdint>
+#include "numeric_contract.hpp"
+#include "numeric_diagnostics.hpp"
 
 #if defined(USE_CUDA)
     #define BACKEND "CUDA"
@@ -31,6 +34,7 @@ struct DriverTimes {
 };
 
 struct DriverInfo {
+    stencil::NumericContract contract;
     std::string precision, field, tile, compute, model;  // política de precisão (DEC-004)
     double field_value_bytes = 0;  // bytes de um valor do campo no dispositivo
     std::string field_dtype;                             // dtype do estado final gravado
@@ -38,6 +42,8 @@ struct DriverInfo {
     double host_pinned_bytes = NAN;                      // memória de host fixada (buffer dos instantâneos)
     double host_model_bytes = NAN;                       // modelo no host (float e, se Model != float, convertido)
     double min_bytes_per_update = NAN;                   // tráfego mínimo de memória global por ponto e passo (DEC-027)
+    double scale_metadata_bytes=0;
+    int launch_block[3]={-1,-1,1},launch_grid[3]={-1,-1,1};
     int kernel_num_regs = -1;
     long long kernel_local_bytes = -1;                   // spill para memória local
     std::string cuda_compiler;
@@ -49,6 +55,7 @@ struct FieldSampleSpec {
     int first = 0, nx = 0, ny = 0, nz = 0;
     int px = 0, py = 0, pz = 0;
     int stride = 1;
+    int component = 0;  // 0=p, 1=q; same layout and coordinates
 };
 
 class Driver {
@@ -70,16 +77,28 @@ public:
 
     // [ADAPTAÇÃO] Instrumentação do projeto. O driver CUDA implementa; os demais herdam estas versões neutras.
     void setMedium(const Medium* m) { medium_ = m; }
+    void setRoundingSeed(std::uint64_t seed) {rounding_seed_=seed;}
+    void enableNumericalDiagnostics(bool enable){diagnostics_enabled_=enable;}
+    void setStepSynchronization(bool enable){synchronize_steps_=enable;}
+    void enableCudaGraph(bool enable){graph_enabled_=enable;}
+    virtual void beginCapture(){}
+    virtual void endCapture(){}
+    virtual void launchCaptured(){}
+    virtual stencil::NumericDiagnostics numericalDiagnostics() const{return {};}
     virtual void warmup(double /*ms*/, double& seconds, long long& launches) { seconds = 0; launches = 0; }
     virtual void beginRegion() {}
     virtual double endRegion() { return NAN; }                                   // segundos entre eventos
-    virtual double saveFinalState(const std::string& /*path*/) { return NAN; }  // d2h_s; grava p no tipo nativo
+    virtual double saveFinalState(const std::string& /*path*/,int /*component*/=0) { return NAN; }
     virtual double readPoint(long long /*index*/) { return NAN; }               // p num ponto (receptores)
     virtual void saveFieldSample(const std::string& /*path*/, const FieldSampleSpec& /*spec*/) {}
     virtual DriverTimes times() const { return {}; }
     virtual DriverInfo info() const { return {}; }
 
 protected:
+    std::uint64_t rounding_seed_=0;
+    bool diagnostics_enabled_=false;
+    bool synchronize_steps_=true;
+    bool graph_enabled_=false;
     const Medium* medium_ = nullptr;  // nullptr: meio padrão do original
 };
 
