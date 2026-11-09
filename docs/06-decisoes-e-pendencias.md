@@ -30,7 +30,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Item | Estado | Evidência |
 |---|---|---|
 | Ambiente local caracterizado | VERIFICADO | `environment/README.md` §1; inventário automático `environment/collect_env.sh` |
-| PCAD | **USADO em 08/11: desenho inteiro no tupi5, job alocado pelo usuário (DEC-021).** PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar). Em 09/11, a automação do experimento fatorial passou a resolver o que depende do nó (tupi1, grace; DEC-033), testada só localmente | `environment/README.md` §2, §4.5 e §4.6 |
+| PCAD | **USADO em 08/11: desenho inteiro no tupi5, job alocado pelo usuário (DEC-021).** PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar). Em 09/11, a automação do experimento fatorial passou a resolver o que depende do nó (tupi1, grace; DEC-033). Na noite de 09/11, a cópia do repositório passou a ser um clone do GitHub, feito na tupi5 com uma chave própria do PCAD, e o repositório bare do home foi removido; o smoke do experimento único passou na tupi5 (DEC-039) | `environment/README.md` §2, §4.5 e §4.6 |
 | HotSpot3D original (Rodinia 3.1 @ `366b283`) | INCORPORADO INTOCADO, COMPILADO E EXECUTADO NA RTX 3070 | `third_party/rodinia_3.1/`; CTest `third_party_pristine`, `test_rodinia_buffer_swap` |
 | DEC-003 (buffers) | **CONFIRMADO E CORRIGIDO**, com teste de regressão | ver DEC-003 |
 | HotSpot3D FP32/FP64 adaptado | IMPLEMENTADO E TESTADO (aprovação humana pendente) | `src/hotspot3d/`; suíte CTest (9 testes) aprovada nos dois toolchains, sistema (CUDA 12.6, GCC 11) e Nix (CUDA 12.9, GCC 14), com estados finais idênticos bit a bit entre eles |
@@ -1075,6 +1075,53 @@ controle convencional equivalente e repetições com incerteza. Ganhos publicado
 **Smoke:** 128 estratégias ativas, duas réplicas e domínios pequenos próprios, totalizando 256 execuções; marcado exclusivamente como validação da automação. Os resultados do smoke não integram a análise científica.
 **[VALIDADO — desenho/configuração]:** ambos os CSVs regenerados pelo código R; contagens, blocos completos, cobertura das estratégias, constante OFF e hashes conferidos. Os 256 comandos do smoke não incluem `--cuda-graph`. O executor recusa linhas ON e metadados ON; o gerador recusa a opção `--graphs`. Essas verificações não executaram medições na GPU.
 **[PENDENTE — execução]:** concluir a integração e a validação da coleta única, incluindo referências, campos, diagnósticos e perfilamento, antes de publicar e executar a campanha. A duração histórica estimada na DEC-037 não vale para o catálogo ampliado. Preparação e execução remotas dependem de acesso SSH ao PCAD; a tentativa desta sessão foi recusada por autenticação de chave pública. Nenhum diretório remoto foi removido nem experimento remoto iniciado nesta alteração.
+
+### DEC-039 — Experimento único pelo fluxo do sbatch e cópia do PCAD a partir do GitHub
+**Status:** pedido do usuário em 09/11/2026: verificar e versionar as alterações do experimento único (DEC-038), integrá-las à `main` por rebase & merge, recriar a cópia do PCAD a partir do GitHub e preparar a execução na tupi5 (job 835860, do usuário), sempre direto no nó, sem trabalho no frontend.
+**[VALIDADO — sem GPU] Verificação das alterações da DEC-038:**
+- **Desenhos:** os dois, regenerados pelo R, são idênticos byte a byte aos versionados; os metadados só diferem em `created_utc`.
+- **Contagens:**
+  - 21.120 linhas = 15 blocos completos de 1.408 tratamentos (896 HotSpot3D + 512 Fletcher);
+  - 64 estratégias por aplicação, iguais às ativas no registro, e 14 e 8 cargas;
+  - `cuda_graph = 0` em todas as linhas;
+  - uma semente SR por réplica, distinta entre réplicas;
+  - 6.952 marcações de acurácia (réplica 1 e todas as sementes SR);
+  - hashes do gerador, do registro e do CSV conferidos.
+- **Comandos:** `run_experiment.py --dry-run`, com binários falsos, gera 256 e 21.120 comandos, nenhum com `--cuda-graph`, cada um com a semente da sua réplica.
+- **Testes:** os de `tests/runner` e `tests/analysis` passam (58, com os novos desta decisão).
+- **Imagem:** a do PCAD (nixpkgs-6f06d20) tem o mesmo nvcc 12.9.86 dos builds locais do código novo; desde ela, o `flake.nix` só ganhou pacotes de análise.
+
+**Lacuna encontrada e corrigida:** o fluxo do sbatch (`factorial.sbatch` → `pcad_session.sh` → `campaign.sbatch`) ainda chamava `run_campaign.py` e `accuracy_stage.py`. Por ele, o desenho unificado rodaria sem a semente de cada réplica (as 15 réplicas SR repetiriam a semente 0) e sem as fases de evidência. Agora:
+- **Escolha do executor:** vem do desenho (`common.py design-runner`). O unificado (`unified_stencil_experiment/1`) roda em `run_experiment.py`, e `run_campaign.py` o recusa.
+- **Acurácia:** no desenho unificado, `factorial.sbatch` não chama `accuracy_stage.py`, porque as fases de acurácia estão na própria campanha. O executor é conferido de novo na cópia de trabalho, que pode ser de um commit anterior (`STENCIL_COMMIT`).
+- **Fim do job:** o contêiner recebe o fim do job (`STENCIL_JOB_END_EPOCH`), e o executor não começa uma fase que não termine antes dele.
+- **Situação:** `STATUS.txt` conta `domain_unsupported` como resultado e resume `validation.csv` e `profiles.csv`.
+- **Duração:** a verificação prévia deixou de citar 12,5 h, estimativa do catálogo antigo. A duração do desenho unificado ainda não foi medida; só as execuções de desempenho, no ritmo antigo, levariam cerca de 20 h.
+
+**PCAD:**
+- **Clone:** a cópia do repositório agora é um clone do GitHub, feito na tupi5, que alcança o GitHub com a chave própria do PCAD (`~/.ssh/github_pcad`).
+- **Remoções:** antes de apagar o repositório bare `~/repos` e a cópia antiga, conferiu-se que nada neles faltava no GitHub. O `feat/precision-sweep` do bare (16b2b4c) tem a mesma árvore do 0ebfa5c, e os outros ramos estão no GitHub.
+- **Dados do Rodinia:** foram levados para o clone novo; o `verify_sources.sh` conferiu todos como íntegros.
+- **Remoto local:** o remoto `pcad` da máquina local foi removido.
+- **Log:** o log da execução vai para o scratch do nó, para nada ir ao `/home` durante a medição.
+
+**Ordem das fases (DECISÃO DO USUÁRIO em 09/11/2026):**
+- **Problema:** no `run_experiment.py` recebido, a validação e o perfil de cada tratamento rodavam imediatamente antes da execução cronometrada dele. Em toda a réplica 1, e nas estratégias SR em todas as réplicas, a medição vinha logo depois de uma execução completa com gravação e comparação de estados.
+- **Risco:** um possível viés térmico e de E/S justamente nesses grupos. A trava de clock atenua, mas não elimina; a plataforma não espera uma temperatura de partida (`max_start_temp_c` vazio).
+- **Escolha do usuário: separar por bloco.**
+  - Em cada réplica, primeiro vem a passada de evidências das linhas do bloco: validação e perfil, com os recibos em cache por tratamento determinístico e por semente SR.
+  - Depois vêm as execuções cronometradas, na ordem aleatória do desenho.
+  - A execução cronometrada usa a evidência do bloco e não valida de novo; uma validação que falhou não é repetida logo antes da medição.
+- **Testes:** `tests/runner/test_unified_runner.py` cobre a ordem por bloco, o reuso da evidência e uma parada durante a passada de evidências, que não deixa medição começar.
+
+**[VALIDADO — tupi5, automação] Smoke de 09/11, commit f926334, com a ordem anterior das fases:**
+- **Execução:** sessão com código 0; 23 de 23 testes do CTest.
+- **Linhas:** 256 de 256 `ok`, nenhuma falha, contaminação ou clock fora da trava de 2535 MHz; 2 réplicas completas.
+- **Evidências:**
+  - 164 validações `ok`; o critério de erro reprovou as estratégias de poucos bits, o que é resultado, não falha;
+  - 128 perfis `ncu_unavailable`, porque o Nsight Compute não está na imagem.
+- **Cópia final:** completa e conferida, mas levou 294 s para 401 MB em 8.165 arquivos. O custo é por arquivo, cerca de 33 ms cada, porque o `/home` é NFS exportado com `sync` sobre HDD.
+- **Risco para o conjunto completo:** cerca de 260 mil arquivos levariam mais de 2 h de cópia no fim do job, que não cabem na margem antes do fim. Isso exige trocar a forma da cópia final antes da execução completa.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.

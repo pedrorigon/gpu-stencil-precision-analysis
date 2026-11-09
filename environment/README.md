@@ -177,18 +177,22 @@ O runner confere o clock em cada execução (`sm_clock_as_expected` em `runs.csv
 execuções que saírem da trava (verificação de integridade).
 
 ### 4.5 Roteiro de uma sessão no PCAD (tupi)
-Preparação, feita de uma máquina com o repositório e o Nix (só transferência de arquivos pelo frontend):
+Preparação (DEC-039): a cópia do repositório no PCAD é um clone do GitHub, feito no próprio nó alocado, que alcança o GitHub
+(nada roda no frontend; ele só repassa a conexão). O PCAD tem uma chave SSH própria, `~/.ssh/github_pcad`, cadastrada na
+conta do dono do repositório e usada para `github.com` pelo `~/.ssh/config` do PCAD; o `/home` é o mesmo em todos os nós.
+Os dados do Rodinia e a imagem ficam fora do Git:
 ```bash
-ssh gppd-hpc 'git init --bare ~/repos/gpu-stencil-precision-analysis.git'          # uma vez
-git remote add pcad gppd-hpc:repos/gpu-stencil-precision-analysis.git               # uma vez
-git push pcad <branch>
-ssh gppd-hpc 'git clone -b <branch> ~/repos/gpu-stencil-precision-analysis.git ~/gpu-stencil-precision-analysis'
-rsync -a third_party/rodinia_3.1/data/hotspot3D/*_512x* \
-      gppd-hpc:gpu-stencil-precision-analysis/third_party/rodinia_3.1/data/hotspot3D/   # dados fora do Git
+ssh -l <usuário> -J gppd-hpc <nó> \
+    'git clone git@github.com:pedrorigon/gpu-stencil-precision-analysis.git ~/gpu-stencil-precision-analysis'   # uma vez
+rsync -a -e 'ssh -l <usuário> -J gppd-hpc' third_party/rodinia_3.1/data/hotspot3D/*_512x* \
+      <nó>:gpu-stencil-precision-analysis/third_party/rodinia_3.1/data/hotspot3D/   # dados fora do Git
+ssh -l <usuário> -J gppd-hpc <nó> 'cd ~/gpu-stencil-precision-analysis && third_party/verify_sources.sh'
 $(nix build .#container --print-out-paths --no-link) | gzip > gpu-stencil-env-<tag>.tar.gz
 sha256sum gpu-stencil-env-<tag>.tar.gz > gpu-stencil-env-<tag>.tar.gz.sha256
-rsync -a gpu-stencil-env-<tag>.tar.gz* gppd-hpc:gpu-stencil-images/
+rsync -a -e 'ssh -l <usuário> -J gppd-hpc' gpu-stencil-env-<tag>.tar.gz* <nó>:gpu-stencil-images/
 ```
+Até 09/11/2026, o código ia por um repositório bare no home do PCAD (`git push pcad <ramo>`); ele foi removido quando a
+cópia passou a vir do GitHub.
 Execução, com o nó alocado pelo usuário e acesso direto a ele (nada roda no frontend):
 ```bash
 salloc -p tupi -w tupi3 --time=08:00:00          # no frontend, pelo usuário; manter o terminal aberto
@@ -213,9 +217,18 @@ dados do Rodinia na cópia do repositório:
 sbatch -p tupi -w tupi5 experiments/runner/slurm/factorial.sbatch            # o experimento inteiro
 STENCIL_SET=smoke sbatch -p tupi -w tupi5 --time=01:00:00 experiments/runner/slurm/factorial.sbatch   # teste curto da automação
 ```
-O conjunto completo usa **15 réplicas**, em 892 combinações de aplicação, estratégia e carga: **13.380 execuções por nó**
-(DEC-037). HotSpot3D: 8.820; Fletcher: 4.560. O `smoke` mantém duas réplicas e 60 execuções, incluindo quatro verificações
-adicionais nos maiores domínios. Os desenhos e dados das campanhas anteriores permanecem históricos.
+O conjunto completo é o experimento único da DEC-038: as 128 estratégias ativas de `experiments/strategies.json` (64 por
+aplicação), as 14 cargas do HotSpot3D e as 8 do Fletcher, **15 réplicas** e CUDA Graphs desligado. São 1.408 tratamentos por
+réplica, **21.120 execuções de desempenho por nó** (HotSpot3D: 13.440; Fletcher: 7.680). Ele roda em `run_experiment.py`,
+escolhido pelo próprio desenho (DEC-039). Na mesma campanha, esse executor faz:
+- as referências FP64;
+- a validação com diagnósticos e amostras do campo;
+- os perfis do Nsight Compute, ou o registro de que ele não está disponível;
+- os controles de passo de tempo e de passos fixos;
+- a semente de arredondamento de cada réplica.
+
+O `smoke` roda as 128 estratégias em domínios de 24³, com duas réplicas (256 execuções), só para validar a automação. A
+duração do conjunto completo ainda não foi medida. Os desenhos e dados das campanhas anteriores permanecem históricos.
 A situação fica em `~/stencil-factorial-<conjunto>/<commit>/<nó>/STATUS.txt`, e os dados em texto, em
 `~/stencil-factorial-<conjunto>/<commit>/<nó>/raw/`, copiados só no fim da execução (uma pasta por commit e por nó desde o
 DEC-033). Durante a execução, o andamento fica no nó: no `tmux` e no `runs.csv` do scratch. Se o job parar antes do fim, o mesmo
@@ -305,10 +318,11 @@ sinal a todos os processos da sessão.
 tmux new -s stencil
 cd ~/gpu-stencil-precision-analysis
 export SLURM_JOB_ID=$(squeue --me -h -w "$(hostname -s)" -t R -o %i | head -1)
-STENCIL_SET=smoke bash experiments/runner/slurm/factorial.sbatch 2>&1 | tee -a ~/stencil-factorial-$(hostname -s).out  # 1º num nó novo
-bash experiments/runner/slurm/factorial.sbatch 2>&1 | tee -a ~/stencil-factorial-$(hostname -s).out                   # depois, o completo
+log=/scratch/$USER/stencil-factorial-$(hostname -s).out   # no disco do nó: nada vai para o /home durante a medição
+STENCIL_SET=smoke bash experiments/runner/slurm/factorial.sbatch 2>&1 | tee -a "$log"  # 1º num nó novo
+bash experiments/runner/slurm/factorial.sbatch 2>&1 | tee -a "$log"                    # depois, o completo
 ```
-Num nó novo, e a cada versão nova do código, o conjunto `smoke` vem primeiro (DEC-031: testes, acurácia, 60 linhas e duas
+Num nó novo, e a cada versão nova do código, o conjunto `smoke` vem primeiro (testes, fases de evidência, 256 linhas e duas
 réplicas completas); só então o completo.
 
 **Imagem aarch64 (grace).** Ainda não construída. Ela só depende de `flake.nix` e `flake.lock`, então sai com as mesmas versões
