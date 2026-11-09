@@ -1,9 +1,9 @@
 {
   "generator": "experiments/design/precision_factorial.R",
-  "generator_sha256": "c98e8c5088d029c186e416dd3ca0f731944d2d294690eb2ca2bdd3fecb2ab51f",
+  "generator_sha256": "aa88fdfa3397bfb4a8f3228e766001342813833e74835642ea434b6c38516145",
   "output": "precision_factorial.csv",
-  "output_sha256": "869a3ffadd506bfffe71cc229458617e5d0b728a9a51a067061baa05cff36938",
-  "status": "pedido do usuário em 09/11/2026 (docs/06, DEC-031)",
+  "output_sha256": "810acffffa16767ef9564eecff612906e07be40a933bbdf60232019f4b4ce913",
+  "status": "pedido do usuário em 09/11/2026 (docs/06, DEC-031; réplicas atualizadas na DEC-037)",
   "set": "full",
   "seed": 20261110,
   "rng_kind": [
@@ -12,7 +12,7 @@
     "Rejection"
   ],
   "r_version": "R version 4.1.2 (2021-11-01)",
-  "replicates": 20,
+  "replicates": 15,
   "factors": {
     "application": ["hotspot3d", "fletcher"],
     "strategy": {
@@ -24,9 +24,9 @@
       "fletcher": ["fl-tti-c120-a16-t0.5", "fl-tti-c184-a16-t0.5", "fl-tti-c248-a16-t0.5", "fl-tti-c312-a16-t0.5", "fl-tti-c376-a16-t0.5", "fl-tti-c440-a16-t0.5", "fl-tti-c504-a16-t0.5", "fl-tti-c536-a16-t0.5"]
     }
   },
-  "n_runs": 17840,
+  "n_runs": 13380,
   "n_accuracy_runs": 892,
   "blocking": "réplica: blocos completos em sequência",
   "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
-  "created_utc": "2026-11-09 04:14:45 UTC"
+  "created_utc": "2026-11-09 22:40:30 UTC"
 }

@@ -213,6 +213,9 @@ dados do Rodinia na cópia do repositório:
 sbatch -p tupi -w tupi5 experiments/runner/slurm/factorial.sbatch            # o experimento inteiro
 STENCIL_SET=smoke sbatch -p tupi -w tupi5 --time=01:00:00 experiments/runner/slurm/factorial.sbatch   # teste curto da automação
 ```
+O conjunto completo usa **15 réplicas**, em 892 combinações de aplicação, estratégia e carga: **13.380 execuções por nó**
+(DEC-037). HotSpot3D: 8.820; Fletcher: 4.560. O `smoke` mantém duas réplicas e 60 execuções, incluindo quatro verificações
+adicionais nos maiores domínios. Os desenhos e dados das campanhas anteriores permanecem históricos.
 A situação fica em `~/stencil-factorial-<conjunto>/<commit>/<nó>/STATUS.txt`, e os dados em texto, em
 `~/stencil-factorial-<conjunto>/<commit>/<nó>/raw/`, copiados só no fim da execução (uma pasta por commit e por nó desde o
 DEC-033). Durante a execução, o andamento fica no nó: no `tmux` e no `runs.csv` do scratch. Se o job parar antes do fim, o mesmo
