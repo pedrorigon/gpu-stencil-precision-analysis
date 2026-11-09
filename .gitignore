@@ -47,3 +47,11 @@ logs/tmp/
 # Dados grandes do Rodinia (~93 MB): não versionados; obtidos e verificados por
 # third_party/verify_sources.sh --fetch-missing (SHA-256 em third_party/manifests/).
 third_party/rodinia_3.1/data/hotspot3D/*_512x*
+
+# Etapa 2: o caderno executado, o PDF e o pacote trazem resultados ainda não validados; regeneráveis por report/etapa2/build.sh.
+/dist/
+report/etapa2/*.pdf
+report/etapa2/*.build.log
+
+# Configuração local da sincronização com o nó (usuário, chave e caminhos)
+report/etapa2/sync.local.env
