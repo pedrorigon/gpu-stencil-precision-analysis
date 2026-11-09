@@ -31,12 +31,13 @@
   },
   "extra_env": {},
   "site": {
-    "_doc": "Lido por experiments/runner/slurm/factorial.sbatch; variáveis de ambiente e ~ são expandidas. gpu_lock_mhz: trava verificada pela sonda de clock nesta GPU; null faz a sessão rodar a sonda.",
+    "_doc": "Lido por experiments/runner/slurm/factorial.sbatch (common.py site); variáveis de ambiente e ~ são expandidas. Cada valor é um escalar, que vale em qualquer nó, ou um mapa resolvido pelo nome do nó, depois pelo modelo da GPU (nome do nvidia-smi), pela arquitetura (uname -m) e por fim por \"default\" (DEC-033). gpu_lock_mhz: trava comum ao mesmo hardware, por modelo de GPU (decisão do usuário, DEC-033): a 2535 MHz da RTX 4090 foi escolhida e verificada pela sonda no tupi5 (DEC-031); a entrada do tupi5 a mantém mesmo se a consulta do modelo falhar. gpu_lock_verified: nós em que a trava já se sustentou numa sessão e é aplicada direto; nas outras placas do mesmo modelo, a sessão a verifica sob carga antes de medir e para se ela não se sustentar. Modelo sem trava: a sonda escolhe o maior clock aceito e estável. background_cpus: CPUs das cópias e da situação; \"auto\" = núcleos de eficiência num processador híbrido, senão as CPUs fora dos núcleos de medição.",
     "scratch": "/scratch/$USER",
     "container": "podman:gpu-stencil-env:nixpkgs-6f06d20",
     "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
-    "gpu_lock_mhz": 2535,
-    "background_cpus": "16-31",
+    "gpu_lock_mhz": {"tupi5": 2535, "NVIDIA GeForce RTX 4090": 2535, "default": null},
+    "gpu_lock_verified": {"tupi5": true},
+    "background_cpus": {"tupi5": "16-31", "default": "auto"},
     "min_free_gib": 150
   }
 }

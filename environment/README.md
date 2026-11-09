@@ -213,8 +213,11 @@ dados do Rodinia na cópia do repositório:
 sbatch -p tupi -w tupi5 experiments/runner/slurm/factorial.sbatch            # o experimento inteiro
 STENCIL_SET=smoke sbatch -p tupi -w tupi5 --time=01:00:00 experiments/runner/slurm/factorial.sbatch   # teste curto da automação
 ```
-A situação fica em `~/stencil-factorial-<conjunto>/STATUS.txt`, e os dados em texto, em `~/stencil-factorial-<conjunto>/raw/`, atualizados a
-cada 20 min. Se o job parar antes do fim, o mesmo comando continua de onde parou. O script fica detalhado no próprio cabeçalho.
+A situação fica em `~/stencil-factorial-<conjunto>/<commit>/<nó>/STATUS.txt`, e os dados em texto, em
+`~/stencil-factorial-<conjunto>/<commit>/<nó>/raw/`, copiados só no fim da execução (uma pasta por commit e por nó desde o
+DEC-033). Durante a execução, o andamento fica no nó: no `tmux` e no `runs.csv` do scratch. Se o job parar antes do fim, o mesmo
+comando continua de onde parou, no mesmo nó e no mesmo commit. O script fica detalhado no próprio cabeçalho; outros nós, a versão
+do código, as cópias e a execução dentro de um `salloc` estão em §4.6.
 
 `environment/pcad_session.sh` faz essa sequência inteira no nó, com a trava de clock escolhida e verificada pela
 sonda (como `isolated_session.sh` na máquina local) e os controles restaurados no fim. Rodar num `tmux` do nó, para
@@ -225,3 +228,98 @@ export STENCIL_IMAGE_ARCHIVE=~/gpu-stencil-images/gpu-stencil-env-<tag>.tar.gz
 environment/pcad_session.sh --platform experiments/platforms/pcad-tupi.json          # piloto (replicação 1)
 environment/pcad_session.sh --platform experiments/platforms/pcad-tupi.json --full   # desenho inteiro
 ```
+
+### 4.6 Outros nós (tupi1, grace) e execução dentro de um `salloc` (DEC-033)
+O que depende do nó é resolvido para ele, e o que não serve nele para a execução antes de alterar qualquer coisa:
+- **Plataforma pela partição:** `pcad-grace-factorial.json` na grace, `pcad-tupi-factorial.json` nas demais (`STENCIL_PLATFORM`
+  escolhe outra). As condições de medição são as mesmas nas duas.
+- **Valores por nó** (`site.*`, `common.py site`): um escalar vale em qualquer nó; um mapa é resolvido pelo nome do nó, pelo
+  modelo da GPU, pela arquitetura e por `default`. A tupi5 continua com a trava de 2535 MHz e as CPUs de fundo 16-31, e
+  `"auto"` põe as cópias longe das CPUs de medição.
+- **Trava comum para hardware comum** (decisão do usuário):
+  - **RTX 4090:** 2535 MHz em todos os nós. Aplicada direto onde já se sustentou (tupi5); verificada sob carga, antes de
+    medir, nas outras placas (tupi1, 3, 6), e a sessão para se ela não se sustentar.
+  - **Hardware diferente (a L40S da grace):** sem padronização; a sonda escolhe o maior clock aceito e estável sob a carga real
+    e o verifica.
+  - **Escolha manual:** `STENCIL_CLOCK_MHZ` fixa uma trava; 0 força a sonda.
+- **Controles** (seção 6 da página do PCAD, a mesma em todos os nós):
+  - `cpufreq-set`: governor `performance` e frequência fixa na base;
+  - o arquivo de boost: boost desligado;
+  - `sudo /sbin/sysctl`: NUMA balancing desligado na grace;
+  - `gpu_control`: a trava.
+
+  No ARM (driver CPPC), a base é a frequência nominal ACPI CPPC, e, sem arquivo de boost, a frequência máxima limitada à
+  nominal é o boost desligado. Um controle que o nó não tem, nem equivalente, fica documentado e não é exigido; um que existe e
+  não fica no valor pedido para a sessão.
+- **Versão do código, sempre a mais recente** (decisão do usuário): cada execução usa o commit atual da cópia do repositório
+  no PCAD. Antes de rodar, `git pull --ff-only` nela; só o que tem commit entra, porque a campanha exige árvore limpa.
+  - **Pastas por commit e por nó:** cópia de trabalho `<scratch>/stencil-factorial-<conjunto>-<commit>` e cópias em
+    `~/stencil-factorial-<conjunto>/<commit>/<nó>/` (`<commit>` = os 7 primeiros caracteres). Uma execução de outro commit
+    fica intocada, inclusive o `smoke` de 09/11 na tupi5.
+  - **Retomada:** só continua a execução do mesmo commit. Depois de um `git pull`, o comando começa uma execução nova;
+    `STENCIL_COMMIT=<commit>` continua a anterior.
+  - **Aviso:** a verificação prévia avisa se o remoto tiver uma versão mais nova que a cópia (faltou o `git pull`).
+- **O nó é fator da análise:** o mesmo desenho roda inteiro em cada nó, e `hostname` e o commit vão em cada linha de
+  `runs.csv`. Compare nós que rodaram o mesmo commit; a verificação prévia lista as execuções já registradas, por commit e nó.
+- **Verificação prévia** (`experiments/runner/preflight.py`), só leitura: job, ferramentas, GPU, trava aceita pela placa,
+  controles de CPU que a sessão exige, imagem da arquitetura do nó e GPU no contêiner, disco, pasta de cópias, CPUs de fundo,
+  dados do desenho, commit, versão em relação ao remoto e tempo restante. `factorial.sbatch` a roda antes de criar a cópia de
+  trabalho e para em qualquer bloqueio; o relatório fica em `<pasta de cópias>/preflight_<nó>_<job>.txt`. A sessão também
+  confere os controles logo depois de aplicá-los, antes da acurácia, e a arquitetura da imagem antes de qualquer controle.
+- **Parada pelo relógio do job** (`stop_at_deadline.sh`): 25 min antes do fim (`STENCIL_STOP_MARGIN_S`), com sbatch, srun ou
+  execução à mão. O aviso USR1 só chega a jobs em lote.
+- **Cópia para o `/home` só no fim** (`copy_raw.sh`). O `/home` é NFS servido pelo frontend, em HDDs; o scratch é o disco
+  local do nó (§2.2 da página do PCAD).
+  - **Durante a execução:** nada vai para o `/home`, para nenhuma E/S de rede ou de disco a mais disputar a máquina com as
+    medições (decisão do usuário). Só o vigia do prazo roda em paralelo, nas CPUs de fundo.
+  - **No fim normal:** a cópia só começa com pelo menos 5 min de job pela frente (`STENCIL_FINAL_COPY_MIN_S`). Ela espera a
+    gravação de verdade (`sync`, que no `/home` vai até o disco do frontend, porque o export é `sync`), confere arquivo por
+    arquivo por checksum e grava o resultado em `<pasta de cópias>/COPIA_FINAL.txt` ("completa" ou "INCOMPLETA", com o motivo).
+    Falha no `sync` dos dados ou da marca retorna erro; a verificação por conteúdo detecta também arquivos corrompidos
+    com tamanho e data iguais aos da origem.
+  - **Se o Slurm estiver encerrando o job (TERM):** nenhuma cópia começa. Um job que termina com E/S em andamento deixa
+    processos presos; o Slurm do PCAD dá 30 s entre o TERM e o KILL (`KillWait`) e tira de serviço o nó cujo processo não
+    morre em 60 s (`UnkillableStepTimeout`, "Kill task failed").
+  - **Dados presos no nó:** se o job terminar sem a cópia, eles ficam só no scratch daquele nó. Numa próxima alocação dele,
+    `STENCIL_COMMIT=<commit>` continua a campanha e copia no fim, e `STENCIL_COPY_ONLY=1 STENCIL_COMMIT=<commit>` só copia.
+    O scratch é apagado após 30 dias sem acesso, ou quando o disco do nó fica com menos de 200 GB livres, então copie logo.
+
+  Antes de usar os dados do `/home`, confira o `COPIA_FINAL.txt`. Se você mesmo copiar algo grande no fim de um `salloc`,
+  rode `sync` e espere terminar antes do `scancel`.
+
+Logo que o nó sair, ainda sem alterar nada (de 1 a 2 min):
+```bash
+ssh -l <usuário> -J gppd-hpc <nó>                          # direto ao nó; nada roda no frontend
+cd ~/gpu-stencil-precision-analysis && git pull --ff-only && git log -1 --oneline
+export SLURM_JOB_ID=$(squeue --me -h -w "$(hostname -s)" -t R -o %i | head -1)
+python3 experiments/runner/preflight.py --set full        # ou: STENCIL_DRY_RUN=1 bash experiments/runner/slurm/factorial.sbatch
+```
+
+**Dentro de um `salloc`.** As partições são exclusivas: um `sbatch` para um nó preso por `salloc` só começa quando o `salloc`
+acabar. Rode o mesmo script à mão no nó, num `tmux` (sobrevive à queda da conexão). Nenhum `srun --signal`: ele mandaria o
+sinal a todos os processos da sessão.
+```bash
+tmux new -s stencil
+cd ~/gpu-stencil-precision-analysis
+export SLURM_JOB_ID=$(squeue --me -h -w "$(hostname -s)" -t R -o %i | head -1)
+STENCIL_SET=smoke bash experiments/runner/slurm/factorial.sbatch 2>&1 | tee -a ~/stencil-factorial-$(hostname -s).out  # 1º num nó novo
+bash experiments/runner/slurm/factorial.sbatch 2>&1 | tee -a ~/stencil-factorial-$(hostname -s).out                   # depois, o completo
+```
+Num nó novo, e a cada versão nova do código, o conjunto `smoke` vem primeiro (DEC-031: testes, acurácia, 60 linhas e duas
+réplicas completas); só então o completo.
+
+**Imagem aarch64 (grace).** Ainda não construída. Ela só depende de `flake.nix` e `flake.lock`, então sai com as mesmas versões
+da x86_64. Dois caminhos:
+```bash
+# (a) no próprio nó grace, dentro do job, se ele tiver internet (item "internet" da verificação prévia):
+environment/build_image.sh              # Nix dentro do Podman (imagem nixos/nix); grava ~/gpu-stencil-images/gpu-stencil-env-<tag>-aarch64.tar.gz
+# (b) numa máquina x86_64 com Nix, por emulação (exige root, uma vez):
+sudo apt install qemu-user-static binfmt-support
+echo 'extra-platforms = aarch64-linux' | sudo tee -a /etc/nix/nix.conf && sudo systemctl restart nix-daemon
+$(nix build .#packages.aarch64-linux.container --print-out-paths --no-link) | gzip > gpu-stencil-env-<tag>-aarch64.tar.gz
+sha256sum gpu-stencil-env-<tag>-aarch64.tar.gz > gpu-stencil-env-<tag>-aarch64.tar.gz.sha256
+rsync -a gpu-stencil-env-<tag>-aarch64.tar.gz* gppd-hpc:gpu-stencil-images/
+```
+Na primeira sessão na grace, a validação é a mesma de qualquer nó novo: os 15 testes do CTest, o conjunto `smoke` e a
+comparação de `final_state_sha256` com as mesmas linhas da tupi5, que mostra se os estados finais coincidem bit a bit entre
+as duas placas.

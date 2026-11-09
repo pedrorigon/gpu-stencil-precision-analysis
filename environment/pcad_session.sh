@@ -9,12 +9,16 @@
 #   export SLURM_JOB_ID=<job> STENCIL_CONTAINER=podman:<imagem> STENCIL_IMAGE_ARCHIVE=<arquivo.tar.gz>
 #   environment/pcad_session.sh --platform experiments/platforms/pcad-<partição>.json [opções]
 #
-# Ordem: CPU na frequência base sem boost; imagem; build e suíte de testes no contêiner; sonda de clock
+# Ordem: imagem, conferidas a arquitetura dela e a GPU no contêiner antes de qualquer controle; CPU na frequência base
+# sem boost (e as opções --cpu-freq e --numa-balancing de controls.apply da plataforma); os controles exigidos, conferidos
+# logo depois de aplicados (DEC-033); build e suíte de testes no contêiner; sonda de clock
 # (experiments/runner/clock_probe.py) e trava verificada sob carga, tentando os clocks seguintes se não se sustentar;
 # e, por experiments/runner/slurm/campaign.sbatch, diagnóstico de interferência, campanha (padrão: piloto,
-# --select replicate=1; --full: o desenho inteiro) e limites de erro. A plataforma da sessão exige os controles
-# (política require), a trava (expect_sm_clock_mhz, o valor observado) e fixa as CPUs de medição. Registro em
-# data/raw/session_<nó>_<UTC>Z/: session.json, session.log, estado antes e depois, sonda, verificação e plataforma.
+# --select replicate=1; --full: o desenho inteiro) e limites de erro. A plataforma da sessão (common.py
+# session_platform) exige os controles (política require), a trava (expect_sm_clock_mhz, o valor observado) e fixa as
+# CPUs de medição; com controls.unsupported = "record" na plataforma, um controle que o nó não tem só é registrado.
+# Registro em data/raw/session_<nó>_<UTC>Z/: session.json, session.log, estado antes e depois, sonda, verificação e
+# plataforma.
 #
 # Opções:
 #   --design CSV          desenho (padrão experiments/design/precision_study.csv)
@@ -25,6 +29,8 @@
 #   --no-clock-lock       sem trava de clock da GPU
 #   --clock-mhz M         trava já verificada nesta GPU (outra campanha a ser comparada com esta), sem nova sonda; o runner
 #                         confere o clock em cada execução
+#   --clock-verify-mhz M  trava comum ao modelo de GPU (hardware comum, trava comum; DEC-033) ainda não sustentada nesta
+#                         placa: aplicada e verificada sob carga antes de medir; se não se sustentar, a sessão para
 #   --runner-arg ARG      repassado ao runner (repetível: um argumento por vez)
 #   --before-campaign CMD comando executado no contêiner com a trava já aplicada, antes da campanha, com --build-dir no fim;
 #                         se falhar, a sessão registra e continua
@@ -34,7 +40,7 @@ set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 design="experiments/design/precision_study.csv" platform=""
-selects=() full=0 limits=1 clock_lock=1 fixed_clock="" runner_args=() before_campaign=""
+selects=() full=0 limits=1 clock_lock=1 fixed_clock="" verify_clock="" runner_args=() before_campaign=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --design) design="$2"; shift 2 ;;
@@ -44,6 +50,7 @@ while [[ $# -gt 0 ]]; do
     --no-error-limits) limits=0; shift ;;
     --no-clock-lock) clock_lock=0; shift ;;
     --clock-mhz) fixed_clock="$2"; shift 2 ;;
+    --clock-verify-mhz) verify_clock="$2"; shift 2 ;;
     --runner-arg) runner_args+=("$2"); shift 2 ;;
     --before-campaign) before_campaign="$2"; shift 2 ;;
     -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
@@ -108,13 +115,7 @@ in_container() {
 }
 json_get() { python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get(sys.argv[2]); print("" if v is None else (",".join(map(str, v)) if isinstance(v, list) else v))' "$1" "$2"; }
 
-# ---------------- CPU ----------------
-log "CPU: governor performance, boost desligado, frequência base fixa"
-environment/hpc_controls.sh apply --state "$session/base.state" --cpu-freq base || log "  aviso: algum controle de CPU falhou (a plataforma da sessão os exige)"
-cpus="$(python3 experiments/runner/common.py resolve-cpus "$platform")"
-log "CPUs de medição: ${cpus:-sem fixação}"
-
-# ---------------- imagem, build e testes ----------------
+# ---------------- imagem (antes de qualquer controle: uma imagem de outra arquitetura para a sessão aqui) ----------------
 if ! podman image exists "$image"; then
   archive="${STENCIL_IMAGE_ARCHIVE:?imagem $image ausente neste nó: defina STENCIL_IMAGE_ARCHIVE}"
   if [[ -f "$archive.sha256" ]]; then
@@ -124,6 +125,21 @@ if ! podman image exists "$image"; then
   # Descomprimido antes: o podman 4.3 do PCAD recusa ler este .tar.gz diretamente (DIFF-26).
   gzip -dcf "$archive" | podman load 9>&- || die "podman load falhou"
 fi
+image_arch="$(podman image inspect --format '{{.Architecture}}' "$image" 2>/dev/null)"
+case "$(uname -m)" in x86_64) node_arch=amd64 ;; aarch64) node_arch=arm64 ;; *) node_arch="$(uname -m)" ;; esac
+[[ -z "$image_arch" || "$image_arch" == "$node_arch" ]] || die "a imagem $image é $image_arch, e este nó é $(uname -m)" \
+  "($node_arch): carregue a imagem desta arquitetura (environment/README.md §4.6)"
+in_container nvidia-smi -L >/dev/null 2>&1 || die "GPU inacessível no contêiner (CDI: --device nvidia.com/gpu=all)"
+log "imagem $image (${image_arch:-arquitetura não informada}), GPU visível no contêiner"
+
+# ---------------- CPU ----------------
+mapfile -t cpu_extra < <(python3 experiments/runner/common.py session-apply "$platform" | grep -v '^$')
+log "CPU: governor performance, boost desligado, frequência base fixa${cpu_extra[*]:+; da plataforma: ${cpu_extra[*]}}"
+environment/hpc_controls.sh apply --state "$session/base.state" --cpu-freq base "${cpu_extra[@]}" || log "  aviso: algum controle de CPU falhou (a plataforma da sessão os exige)"
+cpus="$(python3 experiments/runner/common.py resolve-cpus "$platform")"
+log "CPUs de medição: ${cpus:-sem fixação}"
+
+# ---------------- build e testes ----------------
 log "build e suíte de testes no contêiner"
 build="$(in_container bash -c 'environment/build.sh | tail -n 1' | tail -n 1)"
 build="${build#/work/}"
@@ -131,20 +147,9 @@ build="${build#/work/}"
 in_container bash -c "cd $build && ctest --output-on-failure" || die "suíte de testes falhou"
 
 # ---------------- plataforma da sessão, sonda e trava de clock ----------------
-make_platform() {  # controles exigidos, CPUs de medição e trava observada (ou null)
-  python3 - "$platform" "$session/platform.json" "$cpus" "$1" <<'PY'
-import json, sys
-base, out, cpus, lock = sys.argv[1:]
-p = json.load(open(base))
-p["_doc_session"] = "Gerada por environment/pcad_session.sh: controles aplicados pela sessão e exigidos aqui."
-c = p.setdefault("controls", {})
-c.update(policy="require", apply=[], expect={"cpu.governor": "performance", "cpu.boost": "0", "gpu.graphics_procs": "0"})
-c["expect_sm_clock_mhz"] = int(lock) if lock else None
-if cpus:
-    p["cpu_affinity"] = [int(x) for x in cpus.split(",")]
-p["require_clean_git"] = True
-json.dump(p, open(out, "w"), indent=2, ensure_ascii=False)
-PY
+make_platform() {  # controles exigidos, CPUs de medição e trava observada (ou null): common.py session_platform
+  python3 experiments/runner/common.py session-platform "$platform" "$session/platform.json" "$cpus" "$1" \
+    || die "plataforma da sessão não gerada"
 }
 probe() {  # sonda de clock (sem trava, ou verificação com --expect-clock)
   in_container python3 experiments/runner/clock_probe.py --build-dir "$build" \
@@ -153,6 +158,13 @@ probe() {  # sonda de clock (sem trava, ou verificação com --expect-clock)
 
 observed="" lock_note="sem trava (--no-clock-lock)"
 make_platform ""
+# Os controles exigidos são conferidos já, e não só pelo runner da campanha de desempenho, que vem depois da acurácia
+# (horas): um controle que este nó não aceita encerra a sessão aqui, com os controles restaurados (DEC-033).
+mismatch="$(python3 experiments/runner/common.py check-controls "$session/platform.json")" \
+  || die "controles fora do esperado, exigidos pela sessão: $(echo "$mismatch" | paste -sd ';' -)"
+absent="$(python3 -c 'import json, sys; print(", ".join(json.load(open(sys.argv[1]))["controls"].get("unsupported_not_required", [])))' \
+          "$session/platform.json")"
+[[ -z "$absent" ]] || log "controles que este nó não tem, nem equivalentes: $absent (documentados, não exigidos; DEC-033)"
 if [[ -n "$fixed_clock" ]]; then
   if environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$fixed_clock"; then
     observed="$fixed_clock"
@@ -160,6 +172,18 @@ if [[ -n "$fixed_clock" ]]; then
   else
     die "trava de $fixed_clock MHz recusada"
   fi
+elif [[ -n "$verify_clock" ]]; then
+  # Trava comum ao modelo de GPU (DEC-033): a mesma dos outros nós com esta placa, verificada nesta antes de medir.
+  log "trava comum de $verify_clock MHz (mesmo modelo de GPU): verificação sob carga nesta placa antes de medir"
+  environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$verify_clock" \
+    || die "trava comum de $verify_clock MHz recusada nesta GPU"
+  probe --campaign-id clock_verify_common --expect-clock "$verify_clock" --repetitions 1 \
+    || die "a trava comum de $verify_clock MHz não se sustentou nesta GPU ($session/clock_verify_common/probe.csv)." \
+           "Para medir com a trava mais alta estável desta placa (própria, registrada): STENCIL_CLOCK_MHZ=0. Para manter" \
+           "uma trava comum: baixá-la para todo o modelo em site.gpu_lock_mhz da plataforma (DEC-033)"
+  observed="$(json_get "$session/clock_verify_common/result.json" observed_mhz)"
+  lock_note="trava comum de $verify_clock MHz verificada nesta GPU ($observed MHz constantes sob carga)"
+  log "clock da GPU: $lock_note"
 elif (( clock_lock )); then
   lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
   log "sonda de clock sem trava: todas as estratégias dos maiores workloads (HotSpot3D com 4x os passos)"
@@ -219,7 +243,8 @@ log "campanha: código $campaign_rc"
 created="$(comm -13 <(echo "$before_dirs" | sort) <(ls -1 data/raw | sort) | grep -v "^session_" | paste -sd, -)"
 python3 - "$session/session.json" <<PY
 import json, sys
-json.dump({"host": "$node", "slurm_job_id": "$SLURM_JOB_ID", "partition": "$SLURM_JOB_PARTITION", "image": "$image",
+json.dump({"host": "$node", "arch": "$(uname -m)", "image_arch": "$image_arch" or None,
+           "slurm_job_id": "$SLURM_JOB_ID", "partition": "$SLURM_JOB_PARTITION", "image": "$image",
            "started_utc": "$stamp", "ended_utc": "$(date -u +%Y%m%dT%H%M%S)", "design": "$design",
            "base_platform": "$platform", "selection": "${selects[*]}", "measured_cpus": "$cpus",
            "gpu_clock_lock_mhz": int("$observed") if "$observed" else None, "gpu_clock_note": "$lock_note",

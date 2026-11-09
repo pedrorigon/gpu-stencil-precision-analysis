@@ -33,7 +33,7 @@
 # medida; experiments/runner/interference_check.py e controls.expect_sm_clock_mhz da plataforma).
 set -uo pipefail
 
-CPU=/sys/devices/system/cpu
+CPU="${STENCIL_SYSFS_CPU:-/sys/devices/system/cpu}"  # STENCIL_SYSFS_CPU: só nos testes (árvore sysfs falsa)
 cmd="${1:-}"; [[ $# -gt 0 ]] && shift
 state="" gpu=0 cpu_freq=base no_cpu=0 cstates_max="" numa="" gpu_clock="" gpu_mem_clock="" power="" exclusive=0
 dry=0 backend=auto
@@ -83,6 +83,16 @@ boost_file() {  # acpi-cpufreq/amd-pstate: cpufreq/boost (1 = ligado); intel_pst
   fi
 }
 
+# Frequência nominal ACPI CPPC (a base, sem boost) da primeira CPU de uma política, em kHz; falha se o nó não a
+# publicar. É o equivalente da base_frequency do intel_pstate em drivers como o cppc_cpufreq (ARM, ex.: Grace; DEC-033).
+nominal_khz() {
+  local cpu mhz
+  cpu="$(awk '{print $1; exit}' "$1/affected_cpus" 2>/dev/null)"
+  mhz="$(cat "$CPU/cpu${cpu:-0}/acpi_cppc/nominal_freq" 2>/dev/null)"
+  if ! [[ "$mhz" =~ ^[0-9]+$ ]] || (( mhz == 0 )); then return 1; fi
+  echo $(( mhz * 1000 ))
+}
+
 # Pares (memória, gráfico) aceitos; supported_clock G [M]: G aceito com a memória M (padrão: a maior, a usada
 # sob carga quando só o clock gráfico é travado).
 supported_pairs() { smi --query-supported-clocks=memory,graphics --format=csv,noheader,nounits 2>/dev/null | tr -d ' '; }
@@ -110,6 +120,7 @@ status() {
   local p; p="$(policies)"
   if [[ -n "$p" ]]; then
     echo "cpu.governor=$(for d in $p; do cat "$d/scaling_governor"; done | uniq_join)"
+    echo "cpu.governors_available=$(tr ' ' '\n' <"$(echo "$p" | head -n 1)/scaling_available_governors" 2>/dev/null | grep . | paste -sd, -)"
     echo "cpu.scaling_min_khz=$(for d in $p; do cat "$d/scaling_min_freq"; done | uniq_join)"
     echo "cpu.scaling_max_khz=$(for d in $p; do cat "$d/scaling_max_freq"; done | uniq_join)"
     echo "cpu.cur_khz_range=$(for d in $p; do cat "$d/scaling_cur_freq"; done | sort -n | sed -n '1p;$p' | paste -sd- -)"
@@ -119,7 +130,20 @@ status() {
   local bf; bf="$(boost_file)"
   if [[ "$bf" == *" boost" ]]; then echo "cpu.boost=$(cat "${bf% *}")"
   elif [[ "$bf" == *" no_turbo" ]]; then echo "cpu.boost=$((1 - $(cat "${bf% *}")))"
-  else echo "cpu.boost=na"; fi
+  else  # sem arquivo de boost: o equivalente é o limite de frequência na nominal (DEC-033); sem a nominal, na
+    local d nom over=0 known=0
+    for d in $p; do
+      nom="$(nominal_khz "$d")" || continue
+      known=1
+      if (( $(cat "$d/scaling_max_freq") > nom )); then over=1; fi
+    done
+    if (( known )); then
+      echo "cpu.boost=$over"
+      echo "cpu.boost_control=scaling_max_freq<=acpi_cppc/nominal_freq"
+    else
+      echo "cpu.boost=na"
+    fi
+  fi
   echo "cpu.smt=$(cat "$CPU/smt/control" 2>/dev/null || echo na)"
   local dis
   dis="$(for f in "$CPU"/cpu[0-9]*/cpuidle/state*/disable; do [[ -r "$f" && "$(cat "$f")" == 1 ]] && basename "$(dirname "$f")"; done | uniq_join)"
@@ -170,6 +194,7 @@ target_khz() {  # frequência fixa da política: base (sem boost) ou valor dado 
   if [[ "$cpu_freq" != base ]]; then echo "$cpu_freq"
   elif [[ -r "$d/base_frequency" ]]; then cat "$d/base_frequency"
   elif [[ -r "$d/scaling_available_frequencies" ]]; then tr ' ' '\n' <"$d/scaling_available_frequencies" | grep . | sort -n | tail -1
+  elif nominal_khz "$d"; then :  # ACPI CPPC (ARM): a nominal é a base (DEC-033)
   else cat "$d/cpuinfo_max_freq"; fi
 }
 
@@ -227,6 +252,8 @@ apply() {
     local bf; bf="$(boost_file)"
     if [[ "$bf" == *" boost" ]]; then put "${bf% *}" 0 || rc=1
     elif [[ "$bf" == *" no_turbo" ]]; then put "${bf% *}" 1 || rc=1
+    elif [[ "$cpu_freq" == base ]] && nominal_khz "$(policies | head -n 1)" >/dev/null; then
+      echo "  boost: sem arquivo de controle; desligado pelo limite de frequência na nominal (equivalente; DEC-033)"
     else echo "  sem suporte: controle de boost não encontrado" >&2; rc=1; fi
     for d in $(policies); do
       local t; t="$(target_khz "$d")"
