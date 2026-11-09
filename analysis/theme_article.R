@@ -13,7 +13,7 @@ suppressPackageStartupMessages({
 FIG_FONT <- Sys.getenv("STENCIL_FIG_FONT", "TeX Gyre Heros")
 FIG_BASE_PT <- 8                 # corpo dos rótulos na escala 1:1 (largura da coluna)
 FIG_W1 <- 3.5                    # largura de uma coluna (pol.; IEEE/ACM ~ 8,9 cm)
-FIG_W2 <- 7.16                   # largura de duas colunas (pol.; ~ 18,2 cm)
+FIG_W2 <- as.numeric(Sys.getenv("STENCIL_FIG_W2", "7.16"))  # largura de duas colunas (pol.; ~ 18,2 cm), ou a do texto do documento
 
 theme_article <- function(base_size = FIG_BASE_PT, base_family = FIG_FONT) {
   theme_bw(base_size = base_size, base_family = base_family) +
@@ -118,16 +118,46 @@ save_figure <- function(plot, name, width, height, dir = getOption("stencil.fig_
 
 # Grupos das estratégias da varredura (DEC-028), pelos bits do armazenamento: para as figuras com todas as estratégias, em
 # que STRATEGIES (só as dez primeiras) não basta. FP64 emulado fica com o FP64 nativo.
-STRATEGY_GROUPS <- c("FP64 e emulações", "32 bits", "12 a 16 bits", "8 bits ou menos")
+STRATEGY_GROUPS <- c("FP64 e emulações", "32 bits", "16 a 8 bits", "menos de 8 bits")
 STRATEGY_GROUP_COLOURS <- setNames(c("#0072B2", "#D55E00", "#009E73", "#E69F00"), STRATEGY_GROUPS)
 strategy_group <- function(id) {
   factor(ifelse(id %in% c("fp64", "oz64", "dw32"), STRATEGY_GROUPS[1],
                 ifelse(grepl("^(fp32|q32)", id), STRATEGY_GROUPS[2],
-                       ifelse(grepl("^(fp16|bf16|q16|q12)", id), STRATEGY_GROUPS[3], STRATEGY_GROUPS[4]))),
+                       ifelse(grepl("^(fp16|bf16|q16|q12|fp8|q8)", id), STRATEGY_GROUPS[3], STRATEGY_GROUPS[4]))),
          levels = STRATEGY_GROUPS)
 }
 # Ordem das estratégias nas figuras: por grupo e, dentro do grupo, FP com sorteio logo depois da versão sem sorteio.
 strategy_order <- function(ids) {
   ids <- unique(as.character(ids))
-  ids[order(as.integer(strategy_group(ids)), ids)]
+  ids[order(as.integer(strategy_group(ids)), ids != "fp64", ids)]
+}
+
+# Nome padronizado das estratégias: <formato> + <tipo>, por exemplo "FP16 + Arm", "E4M3 + Esc + SR", "FP64 + Emu (Ozaki)".
+# Arm: só armazenamento reduzido; Inc: forma de incremento; Esc: escala estática; SR: arredondamento estocástico;
+# Acum FP32: acumulação em FP32; Meio BF16: parâmetros do meio em BF16; Emu: FP64 emulado sem instruções FP64.
+SPECIAL_NAMES <- c(fp64 = "FP64", oz64 = "FP64 + Emu (Ozaki)", dw32 = "FP64 + Emu (2×FP32)")
+strategy_name <- function(id) {
+  unname(vapply(as.character(id), function(x) {
+    if (is.na(x)) return(NA_character_)
+    if (x %in% names(SPECIAL_NAMES)) return(SPECIAL_NAMES[[x]])
+    sr <- grepl("sr$", x); x <- sub("sr$", "", x)
+    med <- grepl("mbf16$", x); x <- sub("mbf16$", "", x)
+    acc <- grepl("a32$", x); x <- sub("a32$", "", x)
+    m <- regmatches(x, regexec("^(fp[0-9]+(e[0-9]+m[0-9]+)?|bf16|q[0-9]+)([sdz]?)$", x))[[1]]
+    if (!length(m)) return(x)
+    base <- m[2]; suf <- m[4]
+    fname <- if (nzchar(m[3])) toupper(m[3]) else toupper(base)
+    parts <- c(fname, switch(suf, s = "Arm", d = "Inc", z = "Esc", NULL), if (acc) "Acum FP32", if (med) "Meio BF16", if (sr) "SR")
+    paste(parts, collapse = " + ")
+  }, ""))
+}
+strategy_factor <- function(ids) { lv <- strategy_order(ids); factor(strategy_name(ids), levels = unique(strategy_name(lv))) }
+# O glifo ³ é minúsculo nesta fonte e alguns leitores de PDF não o desenham: nos gráficos, escrever a malha por extenso.
+plot_text <- function(x) gsub("(\\d+)³", "\\1×\\1×\\1", x)
+# Grupos de bits do formato de armazenamento, usados nos painéis por faixa de precisão.
+BIT_GROUPS <- c("64 e 32 bits", "16 a 8 bits", "menos de 8 bits")
+bit_group <- function(id) {
+  id <- as.character(id)
+  factor(ifelse(grepl("^(fp64|oz64|dw32|fp32|q32)", id), BIT_GROUPS[1],
+                ifelse(grepl("^(fp16|bf16|q16|q12|fp8|q8)", id), BIT_GROUPS[2], BIT_GROUPS[3])), levels = BIT_GROUPS)
 }

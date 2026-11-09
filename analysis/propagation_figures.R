@@ -6,7 +6,7 @@
 #   3. histograma de log10 |p - p_FP64| nos pontos do volume amostrado, no instante final: a variação do erro por estratégia;
 #   4. erro relativo L2 ao longo do tempo (tabela de analysis/render_propagation.py, se existir).
 #
-# Uso: Rscript analysis/propagation_figures.R --campaign data/raw/<id> --out results/<id> [--time 0.40]
+# Uso: Rscript analysis/propagation_figures.R --campaign data/raw/<id> --out results/<id> [--time 0.40] [--strategies a,b,c]
 suppressPackageStartupMessages({
   library(dplyr)
   library(readr)
@@ -29,7 +29,8 @@ dir.create(file.path(out, "tables"), recursive = TRUE, showWarnings = FALSE)
 meta <- fromJSON(file.path(campaign, "campaign.json"))
 runs <- read_csv(file.path(campaign, "runs.csv"), show_col_types = FALSE) %>% filter(status == "ok")
 reference <- meta$reference
-ids <- strategy_order(runs$precision)
+selection <- opt("--strategies")  # opcional: lista separada por vírgulas, na ordem dos painéis (use outro --out)
+ids <- if (is.null(selection)) strategy_order(runs$precision) else intersect(strsplit(selection, ",")[[1]], runs$precision)
 workload <- meta$workload$workload_id
 stem <- gsub("[^A-Za-z0-9]+", "_", workload)
 
@@ -108,7 +109,7 @@ hist_table <- bind_rows(hist_rows) %>% mutate(fraction = count / points, relativ
 write_csv(hist_table, file.path(out, "tables", "pointwise_error_histogram_by_strategy.csv"))
 
 levels_order <- ids
-per_row <- 7
+per_row <- if (is.null(selection)) 7 else length(ids)
 rows <- ceiling(length(ids) / per_row)
 panel_height <- FIG_W2 / per_row
 strategy_factor <- function(x) factor(x, levels = levels_order)
@@ -184,4 +185,40 @@ if (file.exists(err_path)) {
     labs(x = "Tempo simulado (s)", y = "Erro relativo L2 em relação ao FP64") +
     theme_article()
   print(save_figure(fig_err, sprintf("relative_l2_error_over_time_by_strategy_%s", stem), FIG_W1, 2.6))
+}
+
+# Opcional (--grouped): as mesmas figuras do plano, com todas as estratégias organizadas por faixa de bits, nomes
+# padronizados (strategy_name) e legendas por extenso. Usa patchwork para empilhar as faixas.
+if (!is.null(opt("--grouped"))) {
+  group_figure <- function(df, fill_scale, legend_title) {
+    groups <- BIT_GROUPS[BIT_GROUPS %in% as.character(bit_group(levels_order))]
+    plots <- list(); heights <- c()
+    for (g in groups) {
+      ids_g <- levels_order[as.character(bit_group(levels_order)) == g]
+      wrap_name <- function(x) ifelse(lengths(regmatches(x, gregexpr(" \\+ ", x))) >= 2, sub("^(.*) \\+ ", "\\1\n+ ", x), sub(" \\+ Emu ", " + Emu\n", x))  # nomes longos em duas linhas
+      d <- df %>% filter(as.character(precision) %in% ids_g) %>% mutate(name = factor(wrap_name(strategy_name(as.character(precision))), levels = wrap_name(strategy_name(ids_g))))
+      if (!nrow(d)) next
+      k <- length(ids_g); per_row_g <- 9
+      p <- ggplot(d, aes(x, z, fill = fillv)) + geom_raster() + fill_scale + coord_fixed(expand = FALSE) +
+        facet_wrap(~ name, ncol = per_row_g) + labs(x = NULL, y = g, fill = legend_title) + theme_article() +
+        theme(axis.text = element_blank(), axis.ticks = element_blank(), panel.grid = element_blank(), panel.spacing = unit(1.5, "pt"),
+              strip.text = element_text(size = rel(0.68), margin = margin(1, 0, 1, 0)), strip.clip = "off", axis.title.y = element_text(size = rel(0.8)), legend.position = "top",
+              legend.title = element_text(size = rel(0.85)), legend.key.width = unit(40, "pt"), legend.key.height = unit(6, "pt"))
+      if (k < per_row_g) p <- patchwork::wrap_plots(p, patchwork::plot_spacer(), widths = c(k, per_row_g - k))
+      plots[[g]] <- p; heights <- c(heights, ceiling(k / per_row_g))
+    }
+    patchwork::wrap_plots(plots, ncol = 1, heights = heights, guides = "collect") & theme(legend.position = "top")
+  }
+  vals_g <- values %>% mutate(fillv = pmax(pmin(to_u(p), 1), -1))
+  fill_v <- scale_fill_gradientn(colours = c("#053061", "#2166ac", "#92c5de", "#f7f7f7", "#f4a582", "#b2182b", "#67001f"), limits = c(-1, 1), breaks = ticks,
+                                 labels = function(u) gsub("\\.", ",", sprintf("%.1e", from_u(u))), na.value = "#ff00ff",
+                                 guide = guide_colourbar(title.position = "top", title.hjust = 0.5))
+  rows_total <- sum(ceiling(table(as.character(bit_group(levels_order))) / 9))
+  print(save_figure(group_figure(vals_g, fill_v, "Pressão da onda no plano xz pela fonte (unidades do solver)"),
+                    sprintf("propagation_field_grouped_%s_t%s", stem, sub(",", "_", t_label)), FIG_W2, 0.9 + (FIG_W2 / 9) * rows_total))
+  dels_g <- deltas %>% mutate(fillv = pmax(pmin(log_delta, 1), -14))
+  fill_d <- scale_fill_gradientn(colours = c("#000004", "#3b0f70", "#8c2981", "#de4968", "#fe9f6d", "#fcfdbf"), limits = c(-14, 1), breaks = c(-14, -11, -8, -5, -2, 1),
+                                 labels = function(x) parse(text = paste0("10^", x)), na.value = "#ff00ff", guide = guide_colourbar(title.position = "top", title.hjust = 0.5))
+  print(save_figure(group_figure(dels_g, fill_d, "Diferença absoluta em relação ao FP64 (mesmo plano e instante)"),
+                    sprintf("propagation_difference_grouped_%s_t%s", stem, sub(",", "_", t_label)), FIG_W2, 0.9 + (FIG_W2 / 9) * rows_total))
 }
