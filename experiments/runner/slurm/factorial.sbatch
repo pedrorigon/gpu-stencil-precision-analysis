@@ -17,8 +17,9 @@
 # build, suíte de testes e trava de clock verificada em cada execução; (4) medições de acurácia (accuracy_stage.py); (5) campanha
 # de desempenho em blocos por réplica; (6) restaura os controles, e os dados em texto vão para a área do usuário a cada 20 min.
 #
-# Retomada: o mesmo comando continua de onde parou, sem repetir linhas, e refaz as que falharam (com as falhas registradas). Se
-# o disco local do nó tiver sido limpo, ela recomeça do mesmo commit, a partir dos dados em texto da área de cópia.
+# Retomada: o mesmo comando continua de onde parou, sem repetir linhas, e refaz as que falharam (com as falhas registradas). Exige
+# os binários da primeira sessão no disco local do nó. Se ele tiver sido limpo, os dados em texto voltam da área de cópia, mas a
+# recompilação não é idêntica byte a byte, e o executor recusa continuar, sem alterar nada (DEC-031).
 # Tempo: o aviso USR1 do Slurm, 25 min antes do limite, pede a parada entre duas linhas. Nada é interrompido no meio.
 #
 # Variáveis opcionais: STENCIL_SET (full ou smoke), STENCIL_PLATFORM, STENCIL_WORK, STENCIL_BACKUP, STENCIL_CLOCK_MHZ (0 roda a
