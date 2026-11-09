@@ -29,6 +29,9 @@ for p in ("fp32", "bf16", "bf16legacy", "bf16diff", "fp32nd", "fp16nd", "i16q12"
     t.check(os.path.getsize(a["_dir"] + "/final_state_q.bin") == os.path.getsize(a["_dir"] + "/final_state.bin"), p + ": q exported")
     if p == "tc32control":
         t.check(e["relative_l2_error"] < .002, "tensor layout FP32 control agrees with FP64")
+        t.check(not nc["uses_tensor_cores"] and nc["product_precision"] == "fp32" and
+                nc["quantization_points"] == "fp32_operations_and_state_store",
+                "scalar tensor-layout control declares FP32 arithmetic without MMA")
     if p in ("tci8fp64", "tci8crt", "dp4afp64"):
         t.check(max(e["relative_l2_error"],qerr["relative_l2_error"]) < 1e-11, p + ": FP64 reconstruction agrees with computational reference")
     if p == "tcbf16x9":
