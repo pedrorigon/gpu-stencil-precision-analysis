@@ -3,12 +3,15 @@
 Somente biblioteca padrão (Python >= 3.8), para rodar em nós de cluster sem dependências extras.
 Nenhuma característica de GPU é suposta: dispositivo, UUID e processos concorrentes são consultados.
 """
+import copy
 import csv
 import datetime
 import hashlib
 import json
 import os
+import platform as _platform
 import re
+import socket
 import subprocess
 import time
 
@@ -227,6 +230,102 @@ def resolve_cpus(spec, device_index):
     return sorted(chosen)
 
 
+def background_cpus(measured, allowed=None, perf=None, core_of=None):
+    """CPUs das tarefas de fundo de uma sessão (cópias e situação; DEC-033), longe das CPUs medidas: num processador
+    híbrido, os núcleos de eficiência; senão, as CPUs fora dos núcleos físicos das CPUs medidas (o que exclui também
+    os irmãos de SMT delas). Vazio se não sobrar nenhuma. allowed, perf e core_of substituem a topologia do nó (testes).
+    """
+    allowed = set(os.sched_getaffinity(0) if allowed is None else allowed)
+    perf = set(performance_cpus() if perf is None else perf)
+    core_of = core_of or _core_of
+    pool = (allowed - perf) if perf and (allowed - perf) else allowed
+    busy = {core_of(c) for c in (measured or [])}
+    return sorted(c for c in pool if core_of(c) not in busy)
+
+
+def node_name():
+    """Nome curto do nó, como `hostname -s`."""
+    return socket.gethostname().split(".")[0]
+
+
+def site_value(plat, key, node=None, arch=None, gpu=None):
+    """Valor de site.<key> da plataforma (factorial.sbatch; DEC-033). Um escalar vale em qualquer nó; um mapa é
+    resolvido pelo nome do nó, depois pelo modelo da GPU (nome do nvidia-smi, ex. "NVIDIA GeForce RTX 4090"), pela
+    arquitetura (`uname -m`) e por fim por "default". None se ausente."""
+    value = (plat.get("site") or {}).get(key)
+    if not isinstance(value, dict):
+        return value
+    for k in (node or node_name(), gpu, arch or _platform.machine(), "default"):
+        if k and k in value:
+            return value[k]
+    return None
+
+
+def lock_plan(plat, node=None, arch=None, gpu=None, override=None):
+    """(trava em MHz ou None, modo) da GPU deste nó (DEC-033). Trava comum para hardware comum: site.gpu_lock_mhz por
+    modelo de GPU. Modos: "fixed" aplica a trava direto (já sustentada neste nó, em site.gpu_lock_verified, ou dada
+    pelo usuário em STENCIL_CLOCK_MHZ); "verify" aplica a trava comum do modelo e a verifica sob carga antes de medir;
+    "probe" (modelo sem trava, ou STENCIL_CLOCK_MHZ=0) deixa a sonda escolher o maior clock aceito e estável na GPU."""
+    if override not in (None, ""):
+        return (None, "probe") if str(override).strip() == "0" else (int(override), "fixed")
+    lock = site_value(plat, "gpu_lock_mhz", node, arch, gpu)
+    if lock in (None, "", 0, "0"):
+        return None, "probe"
+    return int(lock), ("fixed" if site_value(plat, "gpu_lock_verified", node, arch, gpu) is True else "verify")
+
+
+# Sessão do PCAD (environment/pcad_session.sh): opções de controls.apply que ela repassa ao aplicar os controles de
+# CPU (as de GPU ficam com a própria sessão, que verifica a trava sob carga) e os controles que ela sempre exige.
+SESSION_APPLY_OPTIONS = ("--cpu-freq", "--numa-balancing")
+SESSION_EXPECT = {"cpu.governor": "performance", "cpu.boost": "0", "gpu.graphics_procs": "0"}
+
+
+def session_apply_options(base):
+    """(repassadas, ignoradas): opções de controls.apply da plataforma base, aos pares opção/valor."""
+    apply = [str(a) for a in ((base.get("controls") or {}).get("apply") or [])]
+    used, ignored = [], []
+    i = 0
+    while i < len(apply):
+        value = apply[i + 1] if i + 1 < len(apply) and not apply[i + 1].startswith("--") else None
+        pair = apply[i:i + 2] if value is not None else apply[i:i + 1]
+        (used if apply[i] in SESSION_APPLY_OPTIONS and value is not None else ignored).extend(pair)
+        i += len(pair)
+    return used, ignored
+
+
+def session_platform(base, cpus="", lock="", status=None):
+    """Plataforma de uma sessão do PCAD: exige os controles que a sessão aplica (CPU em performance sem boost, nenhum
+    processo gráfico na GPU e, se controls.apply da base pedir, o balanceamento de NUMA), fixa as CPUs de medição e a
+    trava observada. Um controle que não existe no nó nem tem equivalente (valor "na" em status) deixa de ser exigido
+    e fica documentado em unsupported_not_required (controls.unsupported = "record", o padrão; decisão do usuário,
+    DEC-033); com "block", ele é exigido assim mesmo. Um controle que existe e não ficou no valor pedido é sempre
+    exigido."""
+    p = copy.deepcopy(base)
+    p["_doc_session"] = "Gerada por environment/pcad_session.sh: controles aplicados pela sessão e exigidos aqui."
+    c = p.setdefault("controls", {})
+    expect = dict(SESSION_EXPECT)
+    used, _ = session_apply_options(base)
+    if "--numa-balancing" in used:
+        expect["kernel.numa_balancing"] = used[used.index("--numa-balancing") + 1]
+    if c.get("unsupported", "record") == "record" and status is not None:
+        missing = [k for k in expect if status.get(k) == "na"]
+        # Sem o governor performance, a frequência fixa (mín. = máx. na base, aplicada pela sessão) é o equivalente.
+        governors = status.get("cpu.governors_available") or ""
+        if "cpu.governor" in expect and "cpu.governor" not in missing and governors \
+                and "performance" not in governors.split(","):
+            missing.append("cpu.governor")
+        for k in missing:
+            del expect[k]
+        if missing:
+            c["unsupported_not_required"] = missing
+    c.update(policy="require", apply=[], expect=expect)
+    c["expect_sm_clock_mhz"] = int(lock) if lock else None
+    if cpus:
+        p["cpu_affinity"] = [int(x) for x in cpus.split(",")]
+    p["require_clean_git"] = True
+    return p
+
+
 def gpu_temperature(uuid):
     out, _ = nvidia_smi(["--query-gpu=uuid,temperature.gpu", "--format=csv,noheader,nounits"])
     for line in (out or "").strip().splitlines():
@@ -436,20 +535,77 @@ def environment_identity():
 
 
 if __name__ == "__main__":
-    # Uso por scripts de shell (environment/isolated_session.sh): a mesma escolha de CPUs do runner.
-    #   common.py resolve-cpus PLATAFORMA.json   -> CPUs de medição (ex.: 4,5), vazio se a plataforma não fixar
-    #   common.py complement LISTA                -> CPUs online fora da LISTA (ex.: 0-3)
+    # Uso por scripts de shell (isolated_session.sh, pcad_session.sh, factorial.sbatch): as mesmas escolhas do runner.
+    #   common.py resolve-cpus PLATAFORMA.json             -> CPUs de medição (ex.: 4,5), vazio se a plataforma não fixar
+    #   common.py complement LISTA                          -> CPUs online fora da LISTA (ex.: 0-3)
+    #   common.py site PLATAFORMA.json CHAVE [--node N] [--arch A] [--gpu MODELO]
+    #                                                       -> site.CHAVE resolvido para o nó, com variáveis e ~ expandidas
+    #   common.py lock-plan PLATAFORMA.json [--node N] [--arch A] [--gpu MODELO]
+    #                                                       -> "MODO [TRAVA]" (fixed, verify ou probe); lê STENCIL_CLOCK_MHZ
+    #   common.py background-cpus PLATAFORMA.json          -> CPUs das tarefas de fundo (vazio se nenhuma)
+    #   common.py session-apply PLATAFORMA.json            -> opções de controls.apply repassadas pela sessão, uma por linha
+    #   common.py session-platform BASE.json SAÍDA.json CPUS TRAVA   -> plataforma da sessão do PCAD
+    #   common.py check-controls PLATAFORMA.json           -> diferenças entre o estado e controls.expect; código 1 se
+    #                                                         a política for require e houver alguma
+    import argparse
     import sys
 
     def _fmt(cpus):
         return ",".join(str(c) for c in sorted(cpus))
 
-    if len(sys.argv) == 3 and sys.argv[1] == "resolve-cpus":
-        plat = load_json(sys.argv[2])
+    ap = argparse.ArgumentParser(prog="common.py")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("resolve-cpus").add_argument("platform")
+    sub.add_parser("complement").add_argument("cpus")
+    s = sub.add_parser("site")
+    s.add_argument("platform")
+    s.add_argument("key")
+    for opt in ("--node", "--arch", "--gpu"):
+        s.add_argument(opt)
+    s = sub.add_parser("lock-plan")
+    s.add_argument("platform")
+    for opt in ("--node", "--arch", "--gpu"):
+        s.add_argument(opt)
+    sub.add_parser("background-cpus").add_argument("platform")
+    sub.add_parser("session-apply").add_argument("platform")
+    s = sub.add_parser("session-platform")
+    for a in ("base", "out", "cpus", "lock"):
+        s.add_argument(a)
+    sub.add_parser("check-controls").add_argument("platform")
+    a = ap.parse_args()
+
+    if a.cmd == "resolve-cpus":
+        plat = load_json(a.platform)
         print(_fmt(resolve_cpus(plat.get("cpu_affinity"), str(plat.get("device", 0))) or []))
-    elif len(sys.argv) == 3 and sys.argv[1] == "complement":
+    elif a.cmd == "complement":
         with open("/sys/devices/system/cpu/online") as f:
             online = _cpu_list(f.read())
-        print(_fmt(online - _cpu_list(sys.argv[2])))
-    else:
-        sys.exit("uso: common.py resolve-cpus PLATAFORMA.json | complement LISTA")
+        print(_fmt(online - _cpu_list(a.cpus)))
+    elif a.cmd == "site":
+        v = site_value(load_json(a.platform), a.key, a.node, a.arch, a.gpu)
+        print("" if v is None else os.path.expanduser(os.path.expandvars(str(v))))
+    elif a.cmd == "lock-plan":
+        lock, mode = lock_plan(load_json(a.platform), a.node, a.arch, a.gpu, os.environ.get("STENCIL_CLOCK_MHZ"))
+        print(mode if lock is None else f"{mode} {lock}")
+    elif a.cmd == "background-cpus":
+        plat = load_json(a.platform)
+        print(_fmt(background_cpus(resolve_cpus(plat.get("cpu_affinity"), str(plat.get("device", 0))))))
+    elif a.cmd == "session-apply":
+        used, ignored = session_apply_options(load_json(a.platform))
+        if ignored:
+            print(f"controls.apply: ignorado pela sessão (a GPU é controlada por ela): {' '.join(ignored)}", file=sys.stderr)
+        if used:  # nenhuma linha (nem vazia) sem opções: a sessão repassa cada linha como argumento
+            print("\n".join(used))
+    elif a.cmd == "session-platform":
+        base = load_json(a.base)
+        record = (base.get("controls") or {}).get("unsupported", "record") == "record"
+        p = session_platform(base, a.cpus, a.lock, controls_status(base.get("device", 0)) if record else None)
+        with open(a.out, "w") as f:
+            json.dump(p, f, indent=2, ensure_ascii=False)
+    elif a.cmd == "check-controls":
+        plat = load_json(a.platform)
+        c = plat.get("controls") or {}
+        mismatches = check_controls(controls_status(plat.get("device", 0)), c.get("expect") or {})
+        for m in mismatches:
+            print(f"{m['key']} = {m['actual']!r}, esperado {m['expected']!r}")
+        sys.exit(1 if mismatches and c.get("policy") == "require" else 0)

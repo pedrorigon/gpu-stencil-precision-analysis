@@ -1,0 +1,47 @@
+{
+  "_doc": "PCAD, partição grace (2 x Grace aarch64, NVIDIA L40S 46 GB): o mesmo experimento fatorial único (DEC-031) de pcad-tupi-factorial.json, com as mesmas condições de medição em todas as linhas; o que é específico deste local fica aqui (DEC-033). Escolhida por factorial.sbatch quando a partição é grace. Não validada num nó grace até a primeira sessão (environment/README.md §4.6).",
+  "device": 0,
+  "nvml_interval_ms": 20,
+  "warmup_runs": 1,
+  "_doc_warmup_ms": "DEC-020: aquecimento por tempo dentro do processo, antes da região medida. O mesmo de pcad-tupi-factorial.json; confirmar nesta GPU com interference_check.py (o diagnóstico da sessão).",
+  "warmup_ms": 500,
+  "cpu_affinity": "auto",
+  "host_memory": "pinned",
+  "require_clean_git": true,
+  "max_start_temp_c": null,
+  "temp_wait_max_s": 600,
+  "temp_poll_s": 5,
+  "sleep_between_runs_s": 0.5,
+  "run_timeout_s": 1800,
+  "keep_state_max_bytes": 0,
+  "concurrency_policy": "wait",
+  "concurrency_wait_max_s": 1800,
+  "concurrency_poll_s": 10,
+  "max_attempts": 3,
+  "_doc_max_consecutive_failures": "Falhas seguidas indicam problema da máquina: a campanha para e as linhas não tentadas continuam pendentes.",
+  "max_consecutive_failures": 5,
+  "controls": {
+    "policy": "record",
+    "expect": {
+      "cpu.governor": "performance",
+      "cpu.boost": "0",
+      "kernel.numa_balancing": "0"
+    },
+    "_doc_apply": "Dois nós NUMA: a sessão (pcad_session.sh) repassa --numa-balancing 0 (sudo /sbin/sysctl, seção 6.2 da página do PCAD) e passa a exigi-lo. Os demais controles são os mesmos da tupi (seção 6.1: cpufreq-set e o arquivo de boost), ou o equivalente no ARM: a base é a frequência nominal ACPI CPPC, e, sem arquivo de boost, o limite de frequência na nominal desliga o boost. Um controle que o nó não tem, nem equivalente, fica documentado e não é exigido (unsupported = record, o padrão; decisão do usuário, DEC-033).",
+    "apply": ["--numa-balancing", "0"],
+    "expect_sm_clock_mhz": null
+  },
+  "extra_env": {},
+  "site": {
+    "_doc": "Como em pcad-tupi-factorial.json (common.py site). Hardware diferente, trava própria (decisão do usuário, DEC-033): sem trava definida para a L40S, a sessão roda a sonda, que escolhe o maior clock aceito (390 a 2520 MHz, pela página do PCAD) e estável sob a carga real, e o verifica. Imagem por arquitetura: a de aarch64 sai de environment/build_image.sh no nó.",
+    "scratch": "/scratch/$USER",
+    "container": "podman:gpu-stencil-env:nixpkgs-6f06d20",
+    "image_archive": {
+      "aarch64": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz",
+      "x86_64": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
+    },
+    "gpu_lock_mhz": null,
+    "background_cpus": "auto",
+    "min_free_gib": 150
+  }
+}
