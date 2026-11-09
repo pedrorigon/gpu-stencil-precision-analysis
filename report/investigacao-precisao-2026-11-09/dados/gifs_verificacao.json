@@ -1,0 +1,42 @@
+[
+  {
+    "name": "comparison_64_32_bits",
+    "frames": 50,
+    "size": [
+      888,
+      464
+    ],
+    "total_duration_ms": 5720,
+    "bytes": 1663610
+  },
+  {
+    "name": "comparison_16_bits",
+    "frames": 50,
+    "size": [
+      888,
+      464
+    ],
+    "total_duration_ms": 5720,
+    "bytes": 3149271
+  },
+  {
+    "name": "comparison_8_bits",
+    "frames": 50,
+    "size": [
+      888,
+      464
+    ],
+    "total_duration_ms": 5720,
+    "bytes": 2991434
+  },
+  {
+    "name": "comparison_under_8_bits",
+    "frames": 50,
+    "size": [
+      888,
+      464
+    ],
+    "total_duration_ms": 5720,
+    "bytes": 2606537
+  }
+]

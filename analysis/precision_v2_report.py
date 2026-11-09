@@ -136,6 +136,13 @@ def main():
     if tests.exists():
         summary=load(tests)
         out += [f"Suíte final conjunta: **{summary['passed']}/{summary['total']} testes passaram**, sem falhas. [Log completo](tests/test-final-all.log). Os logs anteriores, inclusive a regressão detectada e sua correção, foram preservados em `results/tmp/precision-implementation/`.",""]
+    review=root/"tests/merge-review-summary.json"
+    if review.exists():
+        summary=load(review)
+        out += ["## Revisão anterior à integração", "",
+                "A revisão corrigiu os campos de produto e quantização do controle escalar `tc32control`: são operações FP32, sem MMA. Os kernels numéricos não mudaram; os registros originais das campanhas continuam preservados com os metadados que emitiram na coleta. A nova asserção verifica explicitamente esse contrato.","",
+                f"Uma cópia limpa dos commits, sem alterações pendentes das outras frentes, compilou todos os alvos SM86 e passou em **{summary['passed']}/{summary['total']} testes**. A verificação integrada agora contém {summary['integrated_checks']} asserções. [Log da revisão](tests/merge-review-test.log), [recibo e identificação do código](tests/merge-review-summary.json).", "",
+                "O pacote publicado preserva os bytes dos dados e fontes arquivados; `PUBLISHED.sha256` verifica o subconjunto versionado. Estados binários, executáveis e campanhas brutas permanecem no ambiente de coleta, conforme o README da publicação.", ""]
     (root/"relatorio-implementacao.md").write_text("\n".join(out))
     for name in ("precision_v2_report.py","precision_v2_figures.py","precision_v2_evidence.py"):
         (root/name).write_bytes(Path(__file__).with_name(name).read_bytes())

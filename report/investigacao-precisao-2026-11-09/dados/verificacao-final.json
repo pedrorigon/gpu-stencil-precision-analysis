@@ -1,0 +1,21 @@
+{
+  "files_checked": 130,
+  "changed": [],
+  "missing": [],
+  "benchmark_source_untouched": true,
+  "new_gpu_runs": 0,
+  "host_header_counterexamples": 8,
+  "rn_positive_cases": 1644,
+  "consolidated_manifest_files_verified": 50,
+  "codecs_cpu_test_only": true,
+  "head_commit": "16b2b4c9047305d164e49fc0f28c9302a7986b24",
+  "pdf_pages": 30,
+  "pdf_sha256": "ccc0afb8571a365bb5d00e8ea2316b8d51b9b417b0e0418d9e7f3baf959676fd",
+  "pdf_bytes": 5097916,
+  "figures": 7,
+  "primary_sources": 20,
+  "fletcher_plane_rows": 3800,
+  "strategy_rows": 80,
+  "pdf_render_review": "30 pages inspected in contact sheets; figures/tables/formulas and revised charts inspected at larger scale",
+  "latex_layout_warnings": 0
+}

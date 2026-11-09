@@ -1,0 +1,174 @@
+[  0%] Registrando commit Git do código-fonte
+[  0%] Built target git_info
+[  0%] Creating directories for 'fletcher_tce4m3'
+[  0%] No download step for 'fletcher_tce4m3'
+[  0%] No update step for 'fletcher_tce4m3'
+[ 50%] No patch step for 'fletcher_tce4m3'
+[ 50%] Performing configure step for 'fletcher_tce4m3'
+loading initial cache file /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/build/precision-v2-sm89/fletcher_tce4m3-prefix/tmp/fletcher_tce4m3-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Configuring for backend: CUDA
+-- Configuring done (4.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/build/precision-v2-sm89/fletcher_tce4m3
+[ 50%] Performing build step for 'fletcher_tce4m3'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/common/nvml_sampler.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 50%] No install step for 'fletcher_tce4m3'
+[100%] Completed 'fletcher_tce4m3'
+[100%] Built target fletcher_tce4m3
+[  0%] Registrando commit Git do código-fonte
+[  0%] Built target git_info
+[  0%] Creating directories for 'fletcher_tce5m2'
+[100%] No download step for 'fletcher_tce5m2'
+[100%] No update step for 'fletcher_tce5m2'
+[100%] No patch step for 'fletcher_tce5m2'
+[100%] Performing configure step for 'fletcher_tce5m2'
+loading initial cache file /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/build/precision-v2-sm89/fletcher_tce5m2-prefix/tmp/fletcher_tce5m2-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Configuring for backend: CUDA
+-- Configuring done (4.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/build/precision-v2-sm89/fletcher_tce5m2
+[100%] Performing build step for 'fletcher_tce5m2'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/common/nvml_sampler.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[100%] No install step for 'fletcher_tce5m2'
+[100%] Completed 'fletcher_tce5m2'
+[100%] Built target fletcher_tce5m2
+[  0%] Registrando commit Git do código-fonte
+[  0%] Built target git_info
+[  0%] Creating directories for 'fletcher_bfp8tce4m3'
+[  0%] No download step for 'fletcher_bfp8tce4m3'
+[  0%] No update step for 'fletcher_bfp8tce4m3'
+[ 50%] No patch step for 'fletcher_bfp8tce4m3'
+[ 50%] Performing configure step for 'fletcher_bfp8tce4m3'
+loading initial cache file /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/build/precision-v2-sm89/fletcher_bfp8tce4m3-prefix/tmp/fletcher_bfp8tce4m3-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/build/precision-v2-sm89/fletcher_bfp8tce4m3
+[100%] Performing build step for 'fletcher_bfp8tce4m3'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/common/nvml_sampler.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[100%] No install step for 'fletcher_bfp8tce4m3'
+[100%] Completed 'fletcher_bfp8tce4m3'
+[100%] Built target fletcher_bfp8tce4m3
+[  0%] Building CUDA object CMakeFiles/tensor_mma_check.dir/tests/numerical/tensor_mma_check.cu.o
+[100%] Linking CUDA executable tensor_mma_check
+[100%] Built target tensor_mma_check
+[ 50%] Registrando commit Git do código-fonte
+[ 50%] Building CXX object CMakeFiles/stencil_common.dir/src/common/nvml_sampler.cpp.o
+[ 50%] Built target git_info
+[ 50%] Linking CXX static library libstencil_common.a
+[ 50%] Built target stencil_common
+[ 50%] Building CXX object CMakeFiles/hotspot3d.dir/src/hotspot3d/hotspot3d_cpu.cpp.o
+[100%] Building CUDA object CMakeFiles/hotspot3d.dir/src/hotspot3d/hotspot3d_main.cu.o
+/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/common/integer_tensor.cuh(100): warning #177-D: variable "g" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                    ^
+          detected during:
+            instantiation of "void hotspot3d::tensor_axis_integer<Axis,Cod>(const double *, double *, double) [with Axis=0, Cod=hotspot3d::F64TensorCodec<true, false>]" at line 121 of /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/hotspot3d/hotspot3d_tensor.cuh
+            instantiation of "void hotspot3d::hotspot_integer_tensor_kernel<Cod>(const double *, const double *, double *, int, int, int, hotspot3d::DeltaParams<Cod>, uint32_t, stencil::NumericDiagnostics *) [with Cod=hotspot3d::F64TensorCodec<true, false>]" at line 548 of /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/hotspot3d/hotspot3d_main.cu
+            instantiation of "int <unnamed>::run<S,C,A,Cod,Temporal>(const <unnamed>::Options &, const <unnamed>::Strategy &, std::chrono::_V2::steady_clock::time_point) [with S=stencil::Fmt::F32, C=stencil::Fmt::F32, A=stencil::Fmt::F32, Cod=hotspot3d::F64TensorCodec<true, false>, Temporal=1]" at line 1266 of /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/hotspot3d/hotspot3d_main.cu
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/common/integer_tensor.cuh(100): warning #177-D: variable "t" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                             ^
+          detected during:
+            instantiation of "void hotspot3d::tensor_axis_integer<Axis,Cod>(const double *, double *, double) [with Axis=0, Cod=hotspot3d::F64TensorCodec<true, false>]" at line 121 of /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/hotspot3d/hotspot3d_tensor.cuh
+            instantiation of "void hotspot3d::hotspot_integer_tensor_kernel<Cod>(const double *, const double *, double *, int, int, int, hotspot3d::DeltaParams<Cod>, uint32_t, stencil::NumericDiagnostics *) [with Cod=hotspot3d::F64TensorCodec<true, false>]" at line 548 of /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/hotspot3d/hotspot3d_main.cu
+            instantiation of "int <unnamed>::run<S,C,A,Cod,Temporal>(const <unnamed>::Options &, const <unnamed>::Strategy &, std::chrono::_V2::steady_clock::time_point) [with S=stencil::Fmt::F32, C=stencil::Fmt::F32, A=stencil::Fmt::F32, Cod=hotspot3d::F64TensorCodec<true, false>, Temporal=1]" at line 1266 of /home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis/src/hotspot3d/hotspot3d_main.cu
+
+[100%] Linking CXX executable hotspot3d
+[100%] Built target hotspot3d

@@ -1,0 +1,1742 @@
+[  0%] Registrando commit Git do código-fonte
+[  1%] Built target stencil_compare
+[  1%] Built target stencil_common
+[  1%] Built target minifloat_check
+[  3%] Built target fixed_point_check
+[  3%] Built target precision_contract_check
+[  3%] Built target tensor_mma_check
+[  3%] Built target git_info
+[  3%] Built target rodinia_hotspot3d_makefile_flags_target
+[  4%] Built target integer_tensor_check
+[  4%] Built target hotspot_tensor_check
+[  4%] Built target rodinia_hotspot3d_opt
+[  4%] Performing build step for 'fletcher'
+[  4%] Performing build step for 'fletcher_fp64'
+[  4%] Built target rodinia_hotspot3d_harness
+[  5%] Performing build step for 'fletcher_fp16s'
+[  5%] Performing build step for 'fletcher_bf16s'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[  5%] No install step for 'fletcher'
+[  5%] Completed 'fletcher'
+[100%] Built target fletcher_CUDA
+[  6%] Built target fletcher
+[  6%] No install step for 'fletcher_fp64'
+[  7%] Performing build step for 'fletcher_bf16'
+[  8%] Completed 'fletcher_fp64'
+[  9%] Built target fletcher_fp64
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[  9%] Performing build step for 'fletcher_fp8e4m3s'
+[  9%] No install step for 'fletcher_bf16s'
+[  9%] Completed 'fletcher_bf16s'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 10%] Built target fletcher_bf16s
+[ 11%] Performing build step for 'fletcher_fp8e5m2s'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[ 11%] No install step for 'fletcher_fp16s'
+[ 11%] Completed 'fletcher_fp16s'
+[ 12%] Built target fletcher_fp16s
+[ 12%] Performing build step for 'fletcher_fp32mbf16'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 12%] No install step for 'fletcher_bf16'
+[ 12%] Completed 'fletcher_bf16'
+[ 13%] Built target fletcher_bf16
+[ 13%] Performing build step for 'fletcher_fp16smbf16'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[ 13%] No install step for 'fletcher_fp8e5m2s'
+[100%] Built target fletcher_CUDA
+[ 13%] Completed 'fletcher_fp8e5m2s'
+[ 13%] No install step for 'fletcher_fp32mbf16'
+[ 13%] Completed 'fletcher_fp32mbf16'
+[ 14%] Built target fletcher_fp8e5m2s
+[ 15%] Built target fletcher_fp32mbf16
+[ 15%] Performing build step for 'fletcher_bf16smbf16'
+[ 15%] Performing build step for 'fletcher_fp16ssr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 15%] No install step for 'fletcher_fp8e4m3s'
+[ 15%] Completed 'fletcher_fp8e4m3s'
+[ 16%] Built target fletcher_fp8e4m3s
+[ 16%] Performing build step for 'fletcher_bf16ssr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 17%] No install step for 'fletcher_fp16smbf16'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 17%] Completed 'fletcher_fp16smbf16'
+[100%] Built target fletcher_CUDA
+[ 17%] No install step for 'fletcher_bf16smbf16'
+[ 17%] Built target fletcher_fp16smbf16
+[ 18%] Completed 'fletcher_bf16smbf16'
+[ 18%] Performing build step for 'fletcher_fp8e4m3z'
+[ 19%] Built target fletcher_bf16smbf16
+[ 19%] Performing build step for 'fletcher_fp8e4m3zsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[ 19%] No install step for 'fletcher_fp16ssr'
+[ 19%] Completed 'fletcher_fp16ssr'
+[ 21%] Built target fletcher_fp16ssr
+[ 21%] Performing build step for 'fletcher_fp8e5m2z'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 21%] No install step for 'fletcher_bf16ssr'
+[ 21%] Completed 'fletcher_bf16ssr'
+[ 22%] Built target fletcher_bf16ssr
+[ 23%] Performing build step for 'fletcher_fp8e5m2zsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 24%] No install step for 'fletcher_fp8e5m2z'
+[ 24%] Completed 'fletcher_fp8e5m2z'
+[ 24%] Built target fletcher_fp8e5m2z
+[ 24%] Performing build step for 'fletcher_fp7e3m3z'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 24%] No install step for 'fletcher_fp8e5m2zsr'
+[ 24%] Completed 'fletcher_fp8e5m2zsr'
+[ 25%] Built target fletcher_fp8e5m2zsr
+[ 25%] Performing build step for 'fletcher_fp7e3m3zsr'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 25%] No install step for 'fletcher_fp8e4m3z'
+[ 26%] Completed 'fletcher_fp8e4m3z'
+[ 27%] Built target fletcher_fp8e4m3z
+[ 27%] Performing build step for 'fletcher_fp6e2m3z'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[ 27%] No install step for 'fletcher_fp8e4m3zsr'
+[ 27%] Completed 'fletcher_fp8e4m3zsr'
+[ 28%] Built target fletcher_fp8e4m3zsr
+[ 28%] Performing build step for 'fletcher_fp6e2m3zsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 28%] No install step for 'fletcher_fp7e3m3z'
+[ 28%] Completed 'fletcher_fp7e3m3z'
+[ 30%] Built target fletcher_fp7e3m3z
+[ 31%] Performing build step for 'fletcher_fp6e3m2z'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 31%] No install step for 'fletcher_fp7e3m3zsr'
+[ 31%] Completed 'fletcher_fp7e3m3zsr'
+[ 32%] Built target fletcher_fp7e3m3zsr
+[ 32%] Performing build step for 'fletcher_fp6e3m2zsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 32%] No install step for 'fletcher_fp6e2m3zsr'
+[ 32%] Completed 'fletcher_fp6e2m3zsr'
+[100%] Built target fletcher_CUDA
+[ 33%] Built target fletcher_fp6e2m3zsr
+[ 33%] No install step for 'fletcher_fp6e2m3z'
+[ 33%] Performing build step for 'fletcher_fp5e2m2z'
+[ 34%] Completed 'fletcher_fp6e2m3z'
+[ 35%] Built target fletcher_fp6e2m3z
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 36%] Performing build step for 'fletcher_fp5e2m2zsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 36%] No install step for 'fletcher_fp6e3m2z'
+[ 36%] Completed 'fletcher_fp6e3m2z'
+[ 37%] Built target fletcher_fp6e3m2z
+[ 37%] Performing build step for 'fletcher_fp5e3m1z'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 38%] No install step for 'fletcher_fp6e3m2zsr'
+[ 38%] Completed 'fletcher_fp6e3m2zsr'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 38%] Built target fletcher_fp6e3m2zsr
+[ 38%] Performing build step for 'fletcher_fp5e3m1zsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 39%] No install step for 'fletcher_fp5e2m2z'
+[ 39%] No install step for 'fletcher_fp5e2m2zsr'
+[ 39%] Completed 'fletcher_fp5e2m2z'
+[ 39%] Completed 'fletcher_fp5e2m2zsr'
+[ 40%] Built target fletcher_fp5e2m2z
+[ 40%] Built target fletcher_fp5e2m2zsr
+[ 41%] Performing build step for 'fletcher_fp4e2m1z'
+[ 41%] Performing build step for 'fletcher_fp4e2m1zsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 41%] No install step for 'fletcher_fp5e3m1z'
+[ 41%] Completed 'fletcher_fp5e3m1z'
+[ 42%] Built target fletcher_fp5e3m1z
+[ 42%] Performing build step for 'fletcher_q32'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 42%] No install step for 'fletcher_fp5e3m1zsr'
+[ 42%] Completed 'fletcher_fp5e3m1zsr'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 43%] Built target fletcher_fp5e3m1zsr
+[ 43%] Performing build step for 'fletcher_q16'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[ 43%] No install step for 'fletcher_fp4e2m1z'
+[ 43%] Completed 'fletcher_fp4e2m1z'
+[100%] Built target fletcher_CUDA
+[ 43%] No install step for 'fletcher_fp4e2m1zsr'
+[ 44%] Built target fletcher_fp4e2m1z
+[ 44%] Completed 'fletcher_fp4e2m1zsr'
+[ 45%] Performing build step for 'fletcher_q16sr'
+[ 46%] Built target fletcher_fp4e2m1zsr
+[ 46%] Performing build step for 'fletcher_q12sr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 47%] No install step for 'fletcher_q32'
+[ 47%] Completed 'fletcher_q32'
+[ 47%] Built target fletcher_q32
+[ 47%] Performing build step for 'fletcher_q8'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 47%] No install step for 'fletcher_q16'
+[ 47%] Completed 'fletcher_q16'
+[ 48%] Built target fletcher_q16
+[ 48%] Performing build step for 'fletcher_q8sr'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[ 48%] No install step for 'fletcher_q16sr'
+[ 48%] Completed 'fletcher_q16sr'
+[ 49%] Built target fletcher_q16sr
+[ 49%] Performing build step for 'fletcher_q6sr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[100%] Built target fletcher_CUDA
+[ 49%] No install step for 'fletcher_q12sr'
+[ 50%] Completed 'fletcher_q12sr'
+[ 51%] Built target fletcher_q12sr
+[ 51%] Performing build step for 'fletcher_q5sr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 51%] No install step for 'fletcher_q8'
+[ 52%] Completed 'fletcher_q8'
+[ 53%] Built target fletcher_q8
+[ 53%] Performing build step for 'fletcher_q4sr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 53%] No install step for 'fletcher_q8sr'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 53%] Completed 'fletcher_q8sr'
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 54%] Built target fletcher_q8sr
+[ 54%] Performing build step for 'fletcher_dw32'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 54%] No install step for 'fletcher_q6sr'
+[ 54%] No install step for 'fletcher_q5sr'
+[ 54%] Completed 'fletcher_q6sr'
+[ 54%] Completed 'fletcher_q5sr'
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 55%] Built target fletcher_q6sr
+[ 56%] Built target fletcher_q5sr
+[ 56%] Performing build step for 'fletcher_fp32diff'
+[ 56%] Performing build step for 'fletcher_fp64diff'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Built target cuda_backend
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[100%] Built target fletcher_CUDA
+[ 56%] No install step for 'fletcher_q4sr'
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 56%] Completed 'fletcher_q4sr'
+[ 58%] Built target fletcher_q4sr
+[ 58%] Performing build step for 'fletcher_bf16diff'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 58%] No install step for 'fletcher_fp32diff'
+[ 58%] Completed 'fletcher_fp32diff'
+[ 59%] Built target fletcher_fp32diff
+[ 59%] Performing build step for 'fletcher_fp32nd'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[100%] Built target fletcher_CUDA
+[ 59%] No install step for 'fletcher_fp64diff'
+[ 59%] Completed 'fletcher_fp64diff'
+[ 60%] Built target fletcher_fp64diff
+[ 60%] Performing build step for 'fletcher_i16q12'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 60%] No install step for 'fletcher_dw32'
+[ 60%] Completed 'fletcher_dw32'
+[ 62%] Built target fletcher_dw32
+[ 62%] Performing build step for 'fletcher_i32q24'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 63%] No install step for 'fletcher_bf16diff'
+[ 63%] Completed 'fletcher_bf16diff'
+[ 63%] Built target fletcher_bf16diff
+[ 63%] Performing build step for 'fletcher_i16q12sr'
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 63%] No install step for 'fletcher_fp32nd'
+[ 64%] Completed 'fletcher_fp32nd'
+[ 65%] Built target fletcher_fp32nd
+[ 65%] Performing build step for 'fletcher_emue4m3'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 66%] No install step for 'fletcher_i16q12'
+[ 66%] Completed 'fletcher_i16q12'
+[ 66%] Built target fletcher_i16q12
+[ 66%] Performing build step for 'fletcher_emue5m2'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 66%] No install step for 'fletcher_i32q24'
+[ 67%] Completed 'fletcher_i32q24'
+[ 68%] Built target fletcher_i32q24
+[ 68%] Performing build step for 'fletcher_emufp6'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 40%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 68%] No install step for 'fletcher_i16q12sr'
+[ 68%] Completed 'fletcher_i16q12sr'
+[ 69%] Built target fletcher_i16q12sr
+[ 69%] Performing build step for 'fletcher_emufp4'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 40%] Linking CXX executable fletcher_CUDA
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 50%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 69%] No install step for 'fletcher_emue4m3'
+[ 69%] Completed 'fletcher_emue4m3'
+[ 70%] Built target fletcher_emue4m3
+[ 70%] Performing configure step for 'fletcher_fp16nd'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_fp16nd-prefix/tmp/fletcher_fp16nd-cache-Release.cmake
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[100%] Built target fletcher_CUDA
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 70%] No install step for 'fletcher_emufp6'
+[ 70%] Completed 'fletcher_emufp6'
+[ 71%] Built target fletcher_emufp6
+[ 71%] Creating directories for 'fletcher_fp16ndsr'
+[ 71%] No download step for 'fletcher_fp16ndsr'
+[ 71%] No update step for 'fletcher_fp16ndsr'
+[ 71%] No patch step for 'fletcher_fp16ndsr'
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+[ 71%] Performing configure step for 'fletcher_fp16ndsr'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_fp16ndsr-prefix/tmp/fletcher_fp16ndsr-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info - done
+-- Detecting CXX compiler ABI info
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting CXX compiler ABI info - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+[ 60%] Linking CXX executable fletcher_CUDA
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+[100%] Built target fletcher_CUDA
+[ 71%] No install step for 'fletcher_emue5m2'
+[ 71%] Completed 'fletcher_emue5m2'
+[ 72%] Built target fletcher_emue5m2
+[ 72%] Creating directories for 'fletcher_bf16nd'
+[ 72%] No download step for 'fletcher_bf16nd'
+[ 72%] No update step for 'fletcher_bf16nd'
+[ 72%] No patch step for 'fletcher_bf16nd'
+[ 72%] Performing configure step for 'fletcher_bf16nd'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bf16nd-prefix/tmp/fletcher_bf16nd-cache-Release.cmake
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Configuring for backend: CUDA
+-- Configuring done (4.5s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_fp16nd
+[ 72%] Performing build step for 'fletcher_fp16nd'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Configuring for backend: CUDA
+-- Configuring done (4.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_fp16ndsr
+[ 72%] Performing build step for 'fletcher_fp16ndsr'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 72%] No install step for 'fletcher_emufp4'
+[ 73%] Completed 'fletcher_emufp4'
+[ 74%] Built target fletcher_emufp4
+[ 74%] Creating directories for 'fletcher_pristine'
+[ 75%] No download step for 'fletcher_pristine'
+[ 75%] No update step for 'fletcher_pristine'
+[ 75%] No patch step for 'fletcher_pristine'
+[ 75%] Performing configure step for 'fletcher_pristine'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_pristine-prefix/tmp/fletcher_pristine-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bf16nd
+[ 75%] Performing build step for 'fletcher_bf16nd'
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+-- Configuring for backend: CUDA
+-- Configuring done (4.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_pristine
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 75%] Performing build step for 'fletcher_pristine'
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 12%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 25%] Linking CUDA static library libcuda_backend.a
+[ 25%] Built target cuda_backend
+[ 37%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 62%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 75%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 87%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[100%] Built target fletcher_CUDA
+[ 75%] No install step for 'fletcher_pristine'
+[ 75%] Completed 'fletcher_pristine'
+[ 75%] Built target fletcher_pristine
+[ 75%] Creating directories for 'fletcher_bf16legacy'
+[ 75%] No download step for 'fletcher_bf16legacy'
+[ 76%] No update step for 'fletcher_bf16legacy'
+[ 76%] No patch step for 'fletcher_bf16legacy'
+[ 76%] Performing configure step for 'fletcher_bf16legacy'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bf16legacy-prefix/tmp/fletcher_bf16legacy-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+-- Detecting CXX compiler ABI info - done
+[100%] Linking CXX executable fletcher_CUDA
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[100%] Built target fletcher_CUDA
+[ 77%] No install step for 'fletcher_fp16ndsr'
+[100%] Linking CXX executable fletcher_CUDA
+[ 77%] Completed 'fletcher_fp16ndsr'
+[ 77%] Built target fletcher_fp16ndsr
+[ 77%] Creating directories for 'fletcher_tc16'
+[ 77%] No download step for 'fletcher_tc16'
+[ 77%] No update step for 'fletcher_tc16'
+[ 78%] No patch step for 'fletcher_tc16'
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+[ 78%] Performing configure step for 'fletcher_tc16'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tc16-prefix/tmp/fletcher_tc16-cache-Release.cmake
+[100%] Built target fletcher_CUDA
+[ 78%] No install step for 'fletcher_fp16nd'
+[ 79%] Completed 'fletcher_fp16nd'
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 80%] Built target fletcher_fp16nd
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+-- The CXX compiler identification is GNU 14.4.0
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[ 80%] Creating directories for 'fletcher_tcbf16'
+[ 80%] No download step for 'fletcher_tcbf16'
+[ 81%] No update step for 'fletcher_tcbf16'
+[ 81%] No patch step for 'fletcher_tcbf16'
+[ 81%] Performing configure step for 'fletcher_tcbf16'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tcbf16-prefix/tmp/fletcher_tcbf16-cache-Release.cmake
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+[100%] Linking CXX executable fletcher_CUDA
+-- Detecting CUDA compile features
+[100%] Built target fletcher_CUDA
+-- Detecting CUDA compile features - done
+[ 82%] No install step for 'fletcher_bf16nd'
+[ 82%] Completed 'fletcher_bf16nd'
+[ 82%] Built target fletcher_bf16nd
+[ 82%] Creating directories for 'fletcher_tce4m3'
+[ 82%] No download step for 'fletcher_tce4m3'
+[ 83%] No update step for 'fletcher_tce4m3'
+[ 83%] No patch step for 'fletcher_tce4m3'
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+[ 84%] Performing configure step for 'fletcher_tce4m3'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tce4m3-prefix/tmp/fletcher_tce4m3-cache-Release.cmake
+-- Detecting CUDA compiler ABI info - done
+-- The CXX compiler identification is GNU 14.4.0
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CXX compiler ABI info
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring for backend: CUDA
+-- Configuring done (4.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bf16legacy
+[ 85%] Performing build step for 'fletcher_bf16legacy'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tc16
+[ 86%] Performing build step for 'fletcher_tc16'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tcbf16
+[ 87%] Performing build step for 'fletcher_tcbf16'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tce4m3
+[ 87%] Performing build step for 'fletcher_tce4m3'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[100%] Built target fletcher_CUDA
+[ 87%] No install step for 'fletcher_bf16legacy'
+[ 87%] Completed 'fletcher_bf16legacy'
+[ 87%] Built target fletcher_bf16legacy
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 87%] No install step for 'fletcher_tc16'
+[ 87%] Completed 'fletcher_tc16'
+[ 87%] Built target fletcher_tc16
+[ 88%] Creating directories for 'fletcher_tce5m2'
+[ 88%] No download step for 'fletcher_tce5m2'
+[ 88%] No update step for 'fletcher_tce5m2'
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 88%] No patch step for 'fletcher_tce5m2'
+[ 88%] Performing configure step for 'fletcher_tce5m2'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tce5m2-prefix/tmp/fletcher_tce5m2-cache-Release.cmake
+[100%] Linking CXX executable fletcher_CUDA
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+[100%] Built target fletcher_CUDA
+[ 88%] No install step for 'fletcher_tcbf16'
+[ 88%] Completed 'fletcher_tcbf16'
+[ 88%] Built target fletcher_tcbf16
+[ 88%] Creating directories for 'fletcher_tc32control'
+[ 88%] No download step for 'fletcher_tc32control'
+[ 88%] No update step for 'fletcher_tc32control'
+[ 88%] No patch step for 'fletcher_tc32control'
+-- Detecting CXX compiler ABI info - done
+[ 88%] Performing configure step for 'fletcher_tc32control'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tc32control-prefix/tmp/fletcher_tc32control-cache-Release.cmake
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+[ 88%] Creating directories for 'fletcher_tcbf16x9'
+[ 88%] No download step for 'fletcher_tcbf16x9'
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[ 88%] No update step for 'fletcher_tcbf16x9'
+[ 88%] No patch step for 'fletcher_tcbf16x9'
+[ 88%] Performing configure step for 'fletcher_tcbf16x9'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tcbf16x9-prefix/tmp/fletcher_tcbf16x9-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+[100%] Linking CXX executable fletcher_CUDA
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[100%] Built target fletcher_CUDA
+[ 88%] No install step for 'fletcher_tce4m3'
+[ 88%] Completed 'fletcher_tce4m3'
+[ 88%] Built target fletcher_tce4m3
+[ 88%] Creating directories for 'fletcher_tci8fp64'
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+[ 88%] No download step for 'fletcher_tci8fp64'
+-- Detecting CUDA compiler ABI info
+[ 88%] No update step for 'fletcher_tci8fp64'
+[ 89%] No patch step for 'fletcher_tci8fp64'
+[ 89%] Performing configure step for 'fletcher_tci8fp64'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tci8fp64-prefix/tmp/fletcher_tci8fp64-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Configuring for backend: CUDA
+-- Configuring done (4.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tce5m2
+[ 89%] Performing build step for 'fletcher_tce5m2'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Configuring for backend: CUDA
+-- Configuring done (4.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tc32control
+[ 89%] Performing build step for 'fletcher_tc32control'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Configuring for backend: CUDA
+-- Configuring done (4.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tcbf16x9
+[ 89%] Performing build step for 'fletcher_tcbf16x9'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+-- Configuring for backend: CUDA
+-- Configuring done (4.5s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tci8fp64
+[ 89%] Performing build step for 'fletcher_tci8fp64'
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[100%] Built target fletcher_CUDA
+[ 89%] No install step for 'fletcher_tce5m2'
+[ 89%] Completed 'fletcher_tce5m2'
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 89%] Built target fletcher_tce5m2
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 90%] No install step for 'fletcher_tc32control'
+[ 90%] Completed 'fletcher_tc32control'
+[ 90%] Built target fletcher_tc32control
+[ 90%] Creating directories for 'fletcher_tci8crt'
+[ 91%] No download step for 'fletcher_tci8crt'
+[ 91%] No update step for 'fletcher_tci8crt'
+[ 91%] No patch step for 'fletcher_tci8crt'
+[ 91%] Performing configure step for 'fletcher_tci8crt'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tci8crt-prefix/tmp/fletcher_tci8crt-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+[100%] Linking CXX executable fletcher_CUDA
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+[100%] Built target fletcher_CUDA
+[ 92%] No install step for 'fletcher_tcbf16x9'
+[ 92%] Completed 'fletcher_tcbf16x9'
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+[ 92%] Built target fletcher_tcbf16x9
+[ 92%] Creating directories for 'fletcher_dp4afp64'
+[ 92%] No download step for 'fletcher_dp4afp64'
+[ 92%] No update step for 'fletcher_dp4afp64'
+[ 92%] No patch step for 'fletcher_dp4afp64'
+[ 92%] Performing configure step for 'fletcher_dp4afp64'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_dp4afp64-prefix/tmp/fletcher_dp4afp64-cache-Release.cmake
+[ 92%] Creating directories for 'fletcher_bfp16tc16'
+[ 92%] No download step for 'fletcher_bfp16tc16'
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[ 92%] No update step for 'fletcher_bfp16tc16'
+[ 93%] No patch step for 'fletcher_bfp16tc16'
+[ 93%] Performing configure step for 'fletcher_bfp16tc16'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bfp16tc16-prefix/tmp/fletcher_bfp16tc16-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 93%] No install step for 'fletcher_tci8fp64'
+[ 94%] Completed 'fletcher_tci8fp64'
+[ 94%] Built target fletcher_tci8fp64
+[ 94%] Creating directories for 'fletcher_bfp8tc16'
+[ 95%] No download step for 'fletcher_bfp8tc16'
+[ 95%] No update step for 'fletcher_bfp8tc16'
+[ 95%] No patch step for 'fletcher_bfp8tc16'
+[ 95%] Performing configure step for 'fletcher_bfp8tc16'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bfp8tc16-prefix/tmp/fletcher_bfp8tc16-cache-Release.cmake
+-- The CXX compiler identification is GNU 14.4.0
+-- Detecting CXX compiler ABI info
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting CUDA compiler ABI info - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compiler ABI info - done
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Detecting CUDA compiler ABI info
+-- Configuring for backend: CUDA
+-- Configuring done (4.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_tci8crt
+[ 95%] Performing build step for 'fletcher_tci8crt'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_dp4afp64
+[ 95%] Performing build step for 'fletcher_dp4afp64'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bfp16tc16
+[ 95%] Performing build step for 'fletcher_bfp16tc16'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+/tmp/stencil-precision-review-20261109/src/fletcher/../common/integer_tensor.cuh(100): warning #177-D: variable "g" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                    ^
+          detected during:
+            instantiation of "void fletcher_tensor::sweep_integer<B,Axis,Wide,Order,CRT,DP4A>(const Field2<double> *, Field2<double> *) [with B=6, Axis=0, Wide=false, Order=2, CRT=true, DP4A=false]" at line 76 of /tmp/stencil-precision-review-20261109/src/fletcher/kernels/kernel_propagate_integer_tensor.hpp
+            instantiation of "void fletcher_tensor::kernel_propagate_integer_tensor(int, double, int, int, int, double, double, double, double, double, double, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Field2<Field> *, Field2<Field> *, uint32_t, stencil::NumericDiagnostics *) [with Field=double, Model=double, CRT=true, DP4A=false, B=6]" at line 127 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            instantiation of "void CudaDriverT<Policy>::initialize(int, int, int, float, float, float, float, int, int, int, int, int, int, int) [with Policy=Precision]" at line 105 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            implicit generation of "CudaDriverT<Policy>::~CudaDriverT() noexcept [with Policy=Precision]" at line 105 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            instantiation of class "CudaDriverT<Policy> [with Policy=Precision]" at line 105 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            instantiation of "CudaDriverT<Policy>::CudaDriverT(int, char **) [with Policy=Precision]" at line 1076 of /nix/store/0rib1f8s4ig9095wwjknapnalmlf69qj-gcc-14.4.0/include/c++/14.4.0/bits/unique_ptr.h
+            instantiation of "std::__detail::__unique_ptr_t<_Tp> std::make_unique<_Tp,_Args...>(_Args &&...) [with _Tp=CudaDriver, _Args=<int &, char **&>]" at line 530 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/../common/integer_tensor.cuh(100): warning #177-D: variable "t" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                             ^
+          detected during:
+            instantiation of "void fletcher_tensor::sweep_integer<B,Axis,Wide,Order,CRT,DP4A>(const Field2<double> *, Field2<double> *) [with B=6, Axis=0, Wide=false, Order=2, CRT=true, DP4A=false]" at line 76 of /tmp/stencil-precision-review-20261109/src/fletcher/kernels/kernel_propagate_integer_tensor.hpp
+            instantiation of "void fletcher_tensor::kernel_propagate_integer_tensor(int, double, int, int, int, double, double, double, double, double, double, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Model *, const Field2<Field> *, Field2<Field> *, uint32_t, stencil::NumericDiagnostics *) [with Field=double, Model=double, CRT=true, DP4A=false, B=6]" at line 127 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            instantiation of "void CudaDriverT<Policy>::initialize(int, int, int, float, float, float, float, int, int, int, int, int, int, int) [with Policy=Precision]" at line 105 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            implicit generation of "CudaDriverT<Policy>::~CudaDriverT() noexcept [with Policy=Precision]" at line 105 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            instantiation of class "CudaDriverT<Policy> [with Policy=Precision]" at line 105 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+            instantiation of "CudaDriverT<Policy>::CudaDriverT(int, char **) [with Policy=Precision]" at line 1076 of /nix/store/0rib1f8s4ig9095wwjknapnalmlf69qj-gcc-14.4.0/include/c++/14.4.0/bits/unique_ptr.h
+            instantiation of "std::__detail::__unique_ptr_t<_Tp> std::make_unique<_Tp,_Args...>(_Args &&...) [with _Tp=CudaDriver, _Args=<int &, char **&>]" at line 530 of /tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+-- Configuring for backend: CUDA
+-- Configuring done (4.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bfp8tc16
+[ 95%] Performing build step for 'fletcher_bfp8tc16'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(49): warning #177-D: function "<unnamed>::asModel(const std::vector<float, std::allocator<float>> &, std::vector<float, std::allocator<float>> &)" was declared but never referenced
+  inline const float* asModel(const std::vector<float>& host, std::vector<float>&)
+                      ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/fletcher/backends/cuda/cuda_driver.cpp(80): warning #177-D: function "<unnamed>::hostBlockScale" was declared but never referenced
+  float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
+        ^
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[100%] Built target fletcher_CUDA
+[ 95%] No install step for 'fletcher_bfp16tc16'
+[ 96%] Completed 'fletcher_bfp16tc16'
+[ 96%] Built target fletcher_bfp16tc16
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[ 96%] Creating directories for 'fletcher_bfp8tce4m3'
+[ 96%] No download step for 'fletcher_bfp8tce4m3'
+[ 96%] No update step for 'fletcher_bfp8tce4m3'
+[ 97%] No patch step for 'fletcher_bfp8tce4m3'
+[100%] Linking CXX executable fletcher_CUDA
+[ 97%] Performing configure step for 'fletcher_bfp8tce4m3'
+loading initial cache file /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bfp8tce4m3-prefix/tmp/fletcher_bfp8tce4m3-cache-Release.cmake
+[100%] Built target fletcher_CUDA
+[ 97%] No install step for 'fletcher_bfp8tc16'
+[ 97%] Completed 'fletcher_bfp8tc16'
+-- The CXX compiler identification is GNU 14.4.0
+[ 97%] Built target fletcher_bfp8tc16
+-- Detecting CXX compiler ABI info
+[ 97%] Building CUDA object CMakeFiles/hotspot3d.dir/src/hotspot3d/hotspot3d_main.cu.o
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/vcyh71w8lpqxg6xjp9ikzijcy6q33zd6-gcc-wrapper-14.4.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 98%] No install step for 'fletcher_dp4afp64'
+[ 98%] Completed 'fletcher_dp4afp64'
+[ 98%] Built target fletcher_dp4afp64
+[ 98%] Building CUDA object CMakeFiles/hotspot3d_nofma.dir/src/hotspot3d/hotspot3d_main.cu.o
+-- The CUDA compiler identification is NVIDIA 12.9.86 with host compiler GNU 14.4.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /nix/store/i618wibyimxi7lh3rq0d6mrsp0xarf4z-cuda12.9-cuda_nvcc-12.9.86/include (found version "12.9.86")
+-- Configuring for backend: CUDA
+-- Configuring done (4.6s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/stencil-precision-review-20261109/build/review-sm86/fletcher_bfp8tce4m3
+[ 99%] Performing build step for 'fletcher_bfp8tce4m3'
+[ 10%] Building CUDA object backends/cuda/CMakeFiles/cuda_backend.dir/cuda_driver.cpp.o
+/tmp/stencil-precision-review-20261109/src/common/integer_tensor.cuh(100): warning #177-D: variable "g" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                    ^
+          detected during:
+            instantiation of "void hotspot3d::tensor_axis_integer<Axis,Cod>(const double *, double *, double) [with Axis=0, Cod=hotspot3d::F64TensorCodec<true, false>]" at line 142 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_tensor.cuh
+            instantiation of "void hotspot3d::hotspot_integer_tensor_kernel<Cod>(const double *, const double *, double *, int, int, int, hotspot3d::DeltaParams<Cod>, uint32_t, stencil::NumericDiagnostics *) [with Cod=hotspot3d::F64TensorCodec<true, false>]" at line 548 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+            instantiation of "int <unnamed>::run<S,C,A,Cod,Temporal>(const <unnamed>::Options &, const <unnamed>::Strategy &, std::chrono::_V2::steady_clock::time_point) [with S=stencil::Fmt::F32, C=stencil::Fmt::F32, A=stencil::Fmt::F32, Cod=hotspot3d::F64TensorCodec<true, false>, Temporal=1]" at line 1268 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/common/integer_tensor.cuh(100): warning #177-D: variable "t" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                             ^
+          detected during:
+            instantiation of "void hotspot3d::tensor_axis_integer<Axis,Cod>(const double *, double *, double) [with Axis=0, Cod=hotspot3d::F64TensorCodec<true, false>]" at line 142 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_tensor.cuh
+            instantiation of "void hotspot3d::hotspot_integer_tensor_kernel<Cod>(const double *, const double *, double *, int, int, int, hotspot3d::DeltaParams<Cod>, uint32_t, stencil::NumericDiagnostics *) [with Cod=hotspot3d::F64TensorCodec<true, false>]" at line 548 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+            instantiation of "int <unnamed>::run<S,C,A,Cod,Temporal>(const <unnamed>::Options &, const <unnamed>::Strategy &, std::chrono::_V2::steady_clock::time_point) [with S=stencil::Fmt::F32, C=stencil::Fmt::F32, A=stencil::Fmt::F32, Cod=hotspot3d::F64TensorCodec<true, false>, Temporal=1]" at line 1268 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+
+/tmp/stencil-precision-review-20261109/src/common/integer_tensor.cuh(100): warning #177-D: variable "g" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                    ^
+          detected during:
+            instantiation of "void hotspot3d::tensor_axis_integer<Axis,Cod>(const double *, double *, double) [with Axis=0, Cod=hotspot3d::F64TensorCodec<true, false>]" at line 142 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_tensor.cuh
+            instantiation of "void hotspot3d::hotspot_integer_tensor_kernel<Cod>(const double *, const double *, double *, int, int, int, hotspot3d::DeltaParams<Cod>, uint32_t, stencil::NumericDiagnostics *) [with Cod=hotspot3d::F64TensorCodec<true, false>]" at line 548 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+            instantiation of "int <unnamed>::run<S,C,A,Cod,Temporal>(const <unnamed>::Options &, const <unnamed>::Strategy &, std::chrono::_V2::steady_clock::time_point) [with S=stencil::Fmt::F32, C=stencil::Fmt::F32, A=stencil::Fmt::F32, Cod=hotspot3d::F64TensorCodec<true, false>, Temporal=1]" at line 1268 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/tmp/stencil-precision-review-20261109/src/common/integer_tensor.cuh(100): warning #177-D: variable "t" was declared but never referenced
+      const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+                                             ^
+          detected during:
+            instantiation of "void hotspot3d::tensor_axis_integer<Axis,Cod>(const double *, double *, double) [with Axis=0, Cod=hotspot3d::F64TensorCodec<true, false>]" at line 142 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_tensor.cuh
+            instantiation of "void hotspot3d::hotspot_integer_tensor_kernel<Cod>(const double *, const double *, double *, int, int, int, hotspot3d::DeltaParams<Cod>, uint32_t, stencil::NumericDiagnostics *) [with Cod=hotspot3d::F64TensorCodec<true, false>]" at line 548 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+            instantiation of "int <unnamed>::run<S,C,A,Cod,Temporal>(const <unnamed>::Options &, const <unnamed>::Strategy &, std::chrono::_V2::steady_clock::time_point) [with S=stencil::Fmt::F32, C=stencil::Fmt::F32, A=stencil::Fmt::F32, Cod=hotspot3d::F64TensorCodec<true, false>, Temporal=1]" at line 1268 of /tmp/stencil-precision-review-20261109/src/hotspot3d/hotspot3d_main.cu
+
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 30%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 99%] No install step for 'fletcher_bfp8tce4m3'
+[ 99%] Completed 'fletcher_bfp8tce4m3'
+[ 99%] Built target fletcher_bfp8tce4m3
+[ 20%] Linking CUDA static library libcuda_backend.a
+[ 20%] Built target cuda_backend
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/main.cpp.o
+[ 40%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/model.cpp.o
+[ 50%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/walltime.cpp.o
+[ 60%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/source.cpp.o
+[ 70%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/utils.cpp.o
+[ 80%] Building CXX object CMakeFiles/fletcher_CUDA.dir/src/instrumented.cpp.o
+[ 90%] Building CXX object CMakeFiles/fletcher_CUDA.dir/tmp/stencil-precision-review-20261109/src/common/nvml_sampler.cpp.o
+[100%] Linking CXX executable fletcher_CUDA
+[100%] Built target fletcher_CUDA
+[ 99%] No install step for 'fletcher_tci8crt'
+[ 99%] Completed 'fletcher_tci8crt'
+[ 99%] Built target fletcher_tci8crt
+[ 99%] Linking CXX executable hotspot3d_nofma
+[ 99%] Built target hotspot3d_nofma
+[100%] Linking CXX executable hotspot3d
+[100%] Built target hotspot3d

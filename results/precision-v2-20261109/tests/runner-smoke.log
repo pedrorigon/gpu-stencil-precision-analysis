@@ -1,0 +1,10 @@
+ambiente Nix: CUDA 12.9, cmake version 4.1.6, driver em /lib/x86_64-linux-gnu
+1/5 00001_tc16_24_r1_g0: ok
+2/5 00002_tc32control_24_r1_g0: ok
+3/5 00003_bfp16tc16_24_r1_g0: ok
+4/5 00004_fp32_24_r1_g0: ok
+5/5 00005_fp16nd_24_r1_g0: ok
+1/4 00001_tcbf16x9_16_r1_g0: ok
+2/4 00002_i32q24_16_r1_g0: ok
+3/4 00003_fp32d_16_r1_g0: ok
+4/4 00004_fp32dt4_16_r1_g0: ok
