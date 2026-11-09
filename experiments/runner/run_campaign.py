@@ -38,7 +38,7 @@ import common as C  # noqa: E402
 # 4: estratégias e malhas da varredura (DEC-028): coluna accuracy do desenho, "não coube" como resultado (não falha)
 # 5: energia, potência média, memória e uso de CPU por execução; parada entre linhas (--stop-file); nova tentativa de
 #    linhas com falha numa retomada (--retry-failed); parada depois de falhas seguidas, sem queimar o desenho (DEC-031)
-RUNNER_VERSION = "5"
+RUNNER_VERSION = "6"
 FINAL_STATE = "final_state.bin"
 DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workload_id", "replicate")
 
@@ -457,7 +457,7 @@ class Campaign:
         log(f"fim: {executed} linhas executadas, {failures} com falha -> {self.dir}")
 
 
-def main():
+def argument_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--design", required=True, help="CSV do desenho experimental (gerado em R)")
     ap.add_argument("--workloads", action="append",
@@ -472,7 +472,11 @@ def main():
     ap.add_argument("--retry-failed", action="store_true", help="na retomada, refaz linhas cuja última tentativa falhou")
     ap.add_argument("--stop-file", help="se este arquivo existir, a campanha termina entre duas linhas, sem erro")
     ap.add_argument("--dry-run", action="store_true", help="mostra os comandos sem executar")
-    camp = Campaign(ap.parse_args())
+    return ap
+
+
+def main():
+    camp = Campaign(argument_parser().parse_args())
     if camp.args.dry_run:
         for r in camp.rows:
             print(" ".join(camp.command(r["workload_id"], r["precision"], "<run_dir>", "<run_id>")))

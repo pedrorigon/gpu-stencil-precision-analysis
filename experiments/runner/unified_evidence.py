@@ -1,0 +1,323 @@
+"""Evidence phases belonging to one campaign; never performance observations.
+
+One validation is cached per deterministic treatment and per SR seed otherwise.
+All execution attempts, including missing profiler/hardware, have an explicit receipt.
+"""
+import csv
+import glob
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+import common as C
+import kernel_profile as K
+import run_campaign as R
+
+
+def truth(value):
+    return str(value).lower() in ("1", "true", "yes")
+
+
+def append_csv(path, row):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    exists = path.exists()
+    if exists:
+        with path.open(newline="") as stream:
+            columns = next(csv.reader(stream))
+        if set(row) != set(columns):
+            raise ValueError("CSV schema changed: " + str(path))
+    else:
+        columns = list(row)
+    with path.open("a", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns)
+        if not exists:
+            writer.writeheader()
+        writer.writerow(row)
+
+
+def drop_full_state(path, keep_max):
+    path = Path(path)
+    if not path.exists():
+        return ""
+    digest = C.sha256(str(path))
+    path.with_name(path.name + ".sha256").write_text(f"{digest}  {path.name}\n")
+    if path.stat().st_size > keep_max:
+        path.unlink()
+    return digest
+
+
+def fields_for(application):
+    return ("p", "q") if application == "fletcher" else ("temperature",)
+
+
+def state_name(field):
+    return "final_state_q.bin" if field == "q" else "final_state.bin"
+
+
+def acceptance(application, metrics):
+    if metrics.get("error") or metrics.get("nonfinite_candidate") or metrics.get("nonfinite_reference"):
+        return False
+    key, limit = ("max_abs_error_rel_reference_max", .1) if application == "fletcher" else ("max_abs_error", .001)
+    value = metrics.get(key)
+    return isinstance(value, (float, int)) and math.isfinite(value) and value <= limit
+
+
+class Evidence:
+    def __init__(self, campaign):
+        self.camp = campaign
+        self.root = Path(campaign.dir)
+        self.refs = {}
+        self.ncu = None
+        self.ncu_error = ""
+        try:
+            self.ncu = K.find_ncu(campaign.args.ncu, campaign.build)
+        except SystemExit as error:
+            self.ncu_error = str(error)
+
+    def execute(self, workload, precision, directory, extra=(), timeout=None):
+        directory = Path(directory)
+        cmd = C.command(self.camp.build, workload, precision, str(directory),
+                        self.camp.id + ":" + str(directory.relative_to(self.root)), self.camp.device,
+                        "validate", 0, 0, self.camp.host_memory, extra)
+        before, _ = C.wait_for_exclusive_gpu(self.camp.uuid, self.camp.plat.get("concurrency_policy", "wait"),
+                                           float(self.camp.plat.get("concurrency_wait_max_s", 0)),
+                                           float(self.camp.plat.get("concurrency_poll_s", 10)), R.log)
+        rec = C.run_process(cmd, str(directory), timeout or self.camp.timeout, self.camp.env, self.camp.cpus)
+        rec["phase"] = "validation"
+        rec["timing_comparable"] = False
+        rec["concurrent_apps_before"] = before
+        rec["concurrent_apps_after"] = C.compute_apps(self.camp.uuid)
+        C.write_json(str(directory / "execution.json"), rec)
+        self.relocate_samples(directory)
+        return rec
+
+    @staticmethod
+    def relocate_samples(directory):
+        # The existing final-copy policy retains **/fields/***, excluding other large states.
+        for name in ("states", "states_q"):
+            src = directory / name
+            if src.is_dir() and not src.is_symlink():
+                (directory / "fields").mkdir(exist_ok=True)
+                src.rename(directory / "fields" / name)
+                src.symlink_to(Path("fields") / name, target_is_directory=True)
+
+    def sample_options(self, workload):
+        if workload["application"] == "hotspot3d":
+            steps = int(workload["steps"])
+        else:
+            steps = math.ceil(float(workload["tmax"]) / float(workload["dt"]))
+        representative = workload["workload_id"] in (
+            "hs3d-c248", "fl-tti-c248-a16-t0.5", "hs3d-512x512x8-s20000",
+            "hs3d-unified-smoke", "fl-tti-unified-smoke")
+        every = max(1, steps // (self.camp.args.evidence_frames - 1)) if representative else max(1, steps)
+        stride = max(1, math.ceil(max(int(workload[k]) for k in ("nx", "ny", "nz")) / self.camp.args.evidence_grid))
+        return ["--state-every", every, "--state-stride", stride]
+
+    @staticmethod
+    def next_attempt(base):
+        base = Path(base)
+        number = 1
+        while (base / f"a{number}").exists():
+            number += 1
+        return base / f"a{number}"
+
+    def reference(self, workload):
+        wid = workload["workload_id"]
+        if wid in self.refs:
+            return self.refs[wid]
+        base = self.root / "references" / wid
+        fields = fields_for(workload["application"])
+        previous_hashes = {}
+        for path in sorted(base.glob("a*/receipt.json")):
+            receipt = C.load_json(str(path))
+            if receipt["status"] == "resource_unavailable":
+                self.refs[wid] = receipt
+                return receipt
+            if receipt["status"] == "ok":
+                previous_hashes = receipt.get("hashes", {})
+                directory = self.root / receipt["run_dir"]
+                if all((directory / state_name(f)).exists() for f in fields):
+                    self.refs[wid] = receipt
+                    return receipt
+        directory = self.next_attempt(base)
+        extra = self.sample_options(workload)
+        if workload["application"] == "fletcher":
+            extra += ["--save-q"]
+        rec = self.execute(workload, "fp64", directory, extra)
+        status = "ok" if rec["exit_code"] == 0 else "resource_unavailable" if rec["exit_code"] == 5 else "failed"
+        hashes = {}
+        if status == "ok":
+            for field in fields:
+                path = directory / state_name(field)
+                hashes[field] = C.sha256(str(path))
+                path.with_name(path.name + ".sha256").write_text(f"{hashes[field]}  {path.name}\n")
+            if previous_hashes and previous_hashes != hashes:
+                raise RuntimeError("Regenerated FP64 reference changed: " + wid)
+        receipt = {"status": status, "workload_id": wid, "hashes": hashes,
+                   "run_dir": str(directory.relative_to(self.root))}
+        C.write_json(str(directory / "receipt.json"), receipt)
+        self.refs[wid] = receipt
+        return receipt
+
+    def validate(self, row):
+        app, precision, wid = (row[k] for k in ("application", "precision", "workload_id"))
+        info = C.strategy_info(app, precision)
+        seed = int(row["rounding_seed"]) if info["stochastic"] else 0
+        key = f"g{row['cuda_graph']}_seed{seed}"
+        base = self.root / "validation" / wid / precision / key
+        for path in sorted(base.glob("a*/receipt.json")):
+            receipt = C.load_json(str(path))
+            if receipt["status"] in ("ok", "resource_unavailable", "domain_unsupported"):
+                return receipt
+        workload = self.camp.workloads[wid]
+        reference = self.reference(workload)
+        directory = self.next_attempt(base)
+        extra = ["--diagnostics", "--rounding-seed", row["rounding_seed"]]
+        if app == "fletcher":
+            extra += ["--save-q"]
+        if row["cuda_graph"] != "0":
+            raise ValueError("Unified experiment requires CUDA Graphs OFF")
+        extra += self.sample_options(workload)
+        rec = self.execute(workload, precision, directory, extra)
+        status = {0: "ok", 5: "resource_unavailable", 6: "domain_unsupported"}.get(rec["exit_code"], "failed")
+        metrics, hashes = {}, {}
+        if status == "ok":
+            for field in fields_for(app):
+                candidate = directory / state_name(field)
+                if reference["status"] == "ok":
+                    ref = self.root / reference["run_dir"] / state_name(field)
+                    metrics[field] = C.compare_states(self.camp.build, str(ref), str(candidate), str(directory / f"accuracy_{field}.json"))
+                    metrics[field]["criterion_pass"] = acceptance(app, metrics[field])
+                    C.write_json(str(directory / f"accuracy_{field}.json"), metrics[field])
+                else:
+                    metrics[field] = {"error": "FP64 reference unavailable", "criterion_pass": False}
+                hashes[field] = drop_full_state(candidate, self.camp.keep_max)
+        receipt = {"status": status, "application": app, "precision": precision, "workload_id": wid,
+                   "cuda_graph": truth(row["cuda_graph"]), "rounding_seed": int(row["rounding_seed"]),
+                   "run_dir": str(directory.relative_to(self.root)), "errors": metrics, "hashes": hashes,
+                   "criterion_pass": bool(metrics) and all(e["criterion_pass"] for e in metrics.values()),
+                   "timing_comparable": False}
+        C.write_json(str(directory / "receipt.json"), receipt)
+        append_csv(self.root / "validation.csv", {"application": app, "precision": precision, "workload_id": wid,
+                   "cuda_graph": row["cuda_graph"], "rounding_seed": seed, "status": status,
+                   "criterion_pass": receipt["criterion_pass"], "run_dir": receipt["run_dir"]})
+        R.log(f"validation {wid} {precision} {key}: {status}, criterion={receipt['criterion_pass']}")
+        return receipt
+
+    def profile(self, row, validation):
+        # Profiling follows the same fixed OFF launch mode; its times are not performance observations.
+        app, precision, wid = (row[k] for k in ("application", "precision", "workload_id"))
+        base = self.root / "profiles" / wid / precision
+        for path in sorted(base.glob("a*/receipt.json")):
+            receipt = C.load_json(str(path))
+            if receipt["status"] in ("ok", "ncu_unavailable", "counter_permission_denied", "resource_unavailable", "domain_unsupported"):
+                return receipt
+        directory = self.next_attempt(base)
+        directory.mkdir(parents=True)
+        receipt = {"status": "pending", "application": app, "precision": precision, "workload_id": wid,
+                   "run_dir": str(directory.relative_to(self.root)), "cuda_graph": False,
+                   "rounding_seed": int(row["rounding_seed"]), "timing_comparable": False, "reason": ""}
+        if validation["status"] in ("resource_unavailable", "domain_unsupported"):
+            receipt.update(status=validation["status"], reason="Validation reports unavailable hardware/resources/domain")
+        elif not self.ncu:
+            receipt.update(status="ncu_unavailable", reason=self.ncu_error)
+        else:
+            workload = self.camp.workloads[wid]
+            steps = int(workload["steps"]) if app == "hotspot3d" else math.ceil(float(workload["tmax"]) / float(workload["dt"]))
+            fused = 4 if precision in ("fp32t4", "fp32dt4") else 2 if precision in ("fp32t2", "fp32dt2") else 1
+            skip = max(0, steps // fused // 2 - 1)
+            extra = ["--no-save-final", "--rounding-seed", row["rounding_seed"]]
+            if app == "hotspot3d":
+                extra += ["--warmup-launches", "0"]
+            app_cmd = C.command(self.camp.build, workload, precision, str(directory / "app"), self.camp.id + ":profile",
+                                self.camp.device, "benchmark", 0, 0, self.camp.host_memory, extra)
+            cmd = [self.ncu, "--target-processes", "all", "--kernel-name", "regex:" + K.KERNEL[app],
+                   "--launch-skip", str(skip), "--launch-count", str(self.camp.args.profile_launch_count),
+                   "--metrics", ",".join(K.METRICS), "--export", str(directory / "profile"), *app_cmd]
+            rec = C.run_process(cmd, str(directory), self.camp.timeout, self.camp.env, self.camp.cpus)
+            C.write_json(str(directory / "execution.json"), rec)
+            text = (directory / "stdout.txt").read_text() + (directory / "stderr.txt").read_text()
+            report = directory / "profile.ncu-rep"
+            if "ERR_NVGPUCTRPERM" in text:
+                receipt.update(status="counter_permission_denied", reason="Driver restricts GPU performance counters")
+            elif rec["timed_out"]:
+                receipt.update(status="timeout", reason="Profiler time limit exceeded")
+            elif rec["exit_code"] != 0 or not report.exists():
+                receipt.update(status="profile_failed", reason=f"ncu exit {rec['exit_code']}; see stdout/stderr")
+            else:
+                imported = subprocess.run([self.ncu, "--import", str(report), "--csv", "--page", "raw", "--print-units", "base"],
+                                          capture_output=True, text=True, env=self.camp.env)
+                (directory / "ncu_raw.csv").write_text(imported.stdout)
+                (directory / "ncu_import.stderr").write_text(imported.stderr)
+                launches, units = K.parse_raw_csv(imported.stdout)
+                receipt.update(status="ok" if imported.returncode == 0 and launches else "no_launches_profiled",
+                               launches=len(launches), units=units, report_sha256=C.sha256(str(report)))
+        C.write_json(str(directory / "receipt.json"), receipt)
+        append_csv(self.root / "profiles.csv", {k: receipt[k] for k in
+                   ("application", "precision", "workload_id", "status", "run_dir", "reason")})
+        return receipt
+
+    def temporal_limits(self):
+        """One deterministic refinement check per selected workload, within the same parent campaign."""
+        for wid in sorted({r["workload_id"] for r in self.camp.rows}):
+            if self.stopped():
+                return
+            base = self.root / "validation" / "temporal_limits" / wid
+            if any(C.load_json(str(p))["status"] == "ok" for p in base.glob("a*/receipt.json")):
+                continue
+            directory = self.next_attempt(base)
+            args = ["--build-dir", self.camp.build, "--workload-id", wid, "--device", self.camp.device,
+                    "--output-root", str(directory.parent), "--campaign-id", directory.name]
+            for catalog in self.camp.catalogs:
+                args += ["--workloads", catalog]
+            cmd = [os.sys.executable, str(Path(C.ROOT) / "experiments/runner/error_limits.py"), *args]
+            # The helper owns its output directory and refuses overwrite; keep command logs beside it.
+            logdir = directory.with_name(directory.name + "_launcher")
+            rec = C.run_process(cmd, str(logdir), self.camp.args.stage_timeout_s, self.camp.env, self.camp.cpus)
+            directory.mkdir(parents=True, exist_ok=True)
+            C.write_json(str(logdir / "execution.json"), rec)
+            C.write_json(str(directory / "receipt.json"), {"status": "ok" if rec["exit_code"] == 0 else "failed",
+                         "timing_comparable": False, "workload_id": wid, "launcher": str(logdir.relative_to(self.root))})
+
+    def fixed_steps(self):
+        """Control the size/step confounding in HotSpot as an internal evidence phase."""
+        if self.camp.design_meta.get("set") == "smoke":
+            return
+        import accuracy_evolution as A
+        selected = {r["precision"] for r in self.camp.rows if r["application"] == "hotspot3d"}
+        for wid in ("hs3d-c120", "hs3d-c248", "hs3d-c504", "hs3d-512x512x8-s20000"):
+            if self.stopped():
+                return
+            if wid not in {r["workload_id"] for r in self.camp.rows}:
+                continue
+            base = self.root / "validation" / "full_temperature_evolution" / wid
+            if any(C.load_json(str(p))["status"] == "ok" for p in base.glob("a*/receipt.json")):
+                continue
+            directory = self.next_attempt(base)
+            args = ["--build-dir", self.camp.build, "--workload-id", wid, "--precisions", ",".join(sorted(selected)),
+                    "--checkpoint-every", "1000" if "512x512" in wid else "200", "--keep-final",
+                    "--output-root", str(directory.parent), "--campaign-id", directory.name,
+                    "--device", self.camp.device, "--rounding-seed", self.camp.rows[0]["rounding_seed"]]
+            if "512x512" not in wid:
+                args += ["--steps", "1000"]
+            cmd = [os.sys.executable, str(Path(A.__file__)), *args]
+            logdir = directory.with_name(directory.name + "_launcher")
+            rec = C.run_process(cmd, str(logdir), self.camp.args.stage_timeout_s, self.camp.env, self.camp.cpus)
+            directory.mkdir(parents=True, exist_ok=True)
+            C.write_json(str(logdir / "execution.json"), rec)
+            C.write_json(str(directory / "receipt.json"), {"status": "ok" if rec["exit_code"] == 0 else "failed",
+                         "rounding_seed": self.camp.rows[0]["rounding_seed"], "seed_scope": "representative_seed; SR ensemble in primary validation",
+                         "timing_comparable": False, "workload_id": wid})
+
+    def stopped(self):
+        return bool(self.camp.args.stop_file and Path(self.camp.args.stop_file).exists())
+
+    def release_references(self):
+        for ref in self.refs.values():
+            if ref["status"] == "ok":
+                for field in ref["hashes"]:
+                    drop_full_state(self.root / ref["run_dir"] / state_name(field), self.camp.keep_max)
