@@ -107,7 +107,7 @@ def validate_design(design, workloads):
             raise SystemExit(f"workload desconhecido: {r['workload_id']}")
         if w["application"] != r["application"]:
             raise SystemExit(f"aplicação do desenho difere da do workload na linha {r['run_order']}")
-        if r["precision"] not in C.PRECISIONS[r["application"]]:
+        if r["precision"] not in C.ALL_PRECISIONS[r["application"]]:
             raise SystemExit(f"estratégia não implementada em {r['application']}: {r['precision']}")
 
 

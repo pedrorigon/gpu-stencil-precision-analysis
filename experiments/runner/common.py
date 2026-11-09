@@ -30,6 +30,16 @@ PRECISIONS = {
                  "q12sr", "q8", "q8sr", "q6sr", "q5sr", "q4sr", "dw32"),
 }
 REFERENCE = "fp64"
+# DEC-034: preserve historical `all` designs; opt in to the new numerical contract.
+PRECISIONS_V2 = {
+    "fletcher": ("bf16legacy", "fp32diff", "fp64diff", "bf16diff", "fp32nd", "fp16nd", "bf16nd", "fp16ndsr",
+                 "i16q12", "i32q24", "i16q12sr", "emue4m3", "emue5m2", "emufp6", "emufp4",
+                 "tc32control", "tc16", "tcbf16", "tce4m3", "tce5m2", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64",
+                 "bfp16tc16", "bfp8tc16", "bfp8tce4m3"),
+    "hotspot3d": ("fp32t2", "fp32t4", "fp32dt2", "fp32dt4", "fp16c", "bf16c", "i16q12", "i32q24", "i16q12sr", "fp16res", "emue4m3", "emue5m2", "emufp6", "emufp4",
+                  "tc16", "tcbf16", "tce4m3", "tce5m2", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64"),
+}
+ALL_PRECISIONS = {app: PRECISIONS[app] + PRECISIONS_V2[app] for app in PRECISIONS}
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.
 STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}
 # Saídas das campanhas e da análise: não contam para o estado "limpo" da árvore (DEC-026).
