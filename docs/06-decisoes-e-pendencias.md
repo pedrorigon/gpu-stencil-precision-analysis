@@ -30,7 +30,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Item | Estado | Evidência |
 |---|---|---|
 | Ambiente local caracterizado | VERIFICADO | `environment/README.md` §1; inventário automático `environment/collect_env.sh` |
-| PCAD | **USADO em 08/11: desenho inteiro no tupi5, job alocado pelo usuário (DEC-021).** PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar) | `environment/README.md` §2 e §4.5 |
+| PCAD | **USADO em 08/11: desenho inteiro no tupi5, job alocado pelo usuário (DEC-021).** PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar). Em 09/11, a automação do experimento fatorial passou a resolver o que depende do nó (tupi1, grace; DEC-033), testada só localmente | `environment/README.md` §2, §4.5 e §4.6 |
 | HotSpot3D original (Rodinia 3.1 @ `366b283`) | INCORPORADO INTOCADO, COMPILADO E EXECUTADO NA RTX 3070 | `third_party/rodinia_3.1/`; CTest `third_party_pristine`, `test_rodinia_buffer_swap` |
 | DEC-003 (buffers) | **CONFIRMADO E CORRIGIDO**, com teste de regressão | ver DEC-003 |
 | HotSpot3D FP32/FP64 adaptado | IMPLEMENTADO E TESTADO (aprovação humana pendente) | `src/hotspot3d/`; suíte CTest (9 testes) aprovada nos dois toolchains, sistema (CUDA 12.6, GCC 11) e Nix (CUDA 12.9, GCC 14), com estados finais idênticos bit a bit entre eles |
@@ -940,6 +940,98 @@ aritméticas no host; pesquisa primária; hashes antes/depois dos 130 arquivos d
 predefinido; backend/ISA comprovados; preparação/conversões/reconstrução/epílogo incluídos no tempo; comparação com o melhor
 controle convencional equivalente e repetições com incerteza. Ganhos publicados de GEMM/stencils genéricos não provam ganho nestes kernels.
 
+### DEC-033 — O experimento fatorial em outros nós do PCAD (tupi1, grace) sem mudar a tupi5
+**Status:** DECISÃO DO USUÁRIO em 09/11/2026, ao aprovar a proposta que seguiu a análise de portabilidade, mais as três decisões de desenho do mesmo dia (abaixo); IMPLEMENTADO E TESTADO NESTA MÁQUINA (sem nó do PCAD); validação nos nós PENDENTE.
+**Motivo:** com alocações pedidas na grace1 e na tupi1, além da tupi5, o usuário perguntou se a automação do DEC-031 rodaria nelas como na tupi5. A análise, só de leitura, mostrou três situações:
+- **grace1, não rodaria:** a imagem só existe em x86_64 e nada conferia a arquitetura; a trava de 2535 MHz fica fora da faixa da L40S (390 a 2520 MHz, pela página do PCAD); `pcad-grace.json` não tem `site`.
+- **tupi1, rodaria com ressalvas:** aplicaria a trava da tupi5 sem verificação sob carga, e as CPUs de fundo 16–31 não existem ali (as cópias ficariam sem fixação, sem registro).
+- **Qualquer nó:**
+  - a pasta comum de cópias misturaria a acurácia de dois nós rodando ao mesmo tempo (`accuracy_stage/`, `accuracy_<etapa>_a<n>/`, `COMMIT`);
+  - o aviso USR1 só chega a jobs em lote;
+  - os controles exigidos só eram conferidos depois da etapa de acurácia, que leva horas.
+
+**Decisões do usuário em 09/11/2026, depois da implementação:**
+1. **O nó é um fator da análise.** O mesmo desenho, com a mesma semente e a mesma ordem, roda inteiro em cada nó, então o fator nó (tupi5, tupi1, grace1) fica cruzado com estratégia, carga e réplica; as réplicas são blocos dentro de cada nó.
+   - **Restrição:** o nó não é aleatorizado. Cada nível reúne tudo o que muda junto: a placa física, o host, o PCIe, o kernel e o driver; na grace, também o modelo da GPU, a arquitetura e a trava.
+   - **Consequência:** a diferença entre tupi1 e tupi5 (mesma GPU, mesma trava) mede o efeito da máquina com a GPU fixa; a da grace, a da plataforma inteira, sem separar causas.
+   - **Identificação:** os dados já trazem o nó e o commit em `runs.csv` (`hostname`, `build_git_commit`), no nome da campanha e na pasta de cópias. Como o código muda entre execuções (decisão 4), as comparações entre nós usam execuções do mesmo commit.
+2. **Trava comum para hardware comum.** A trava é por modelo de GPU: 2535 MHz para a RTX 4090, escolhida e verificada pela sonda no tupi5 (DEC-031).
+   - **Outras placas do mesmo modelo** (tupi1, tupi3, tupi6): a mesma trava, verificada sob carga antes de medir. Se não se sustentar, a sessão para sem medir; as opções são a trava mais alta estável da placa (`STENCIL_CLOCK_MHZ=0`) ou baixar a trava comum de todo o modelo.
+   - **Hardware diferente** (a L40S da grace): sem padronização. A sonda escolhe o maior clock aceito que fique 30 MHz abaixo do menor clock sustentado sob a carga real, e o verifica (clock constante, sem limitação de potência ou temperatura), descendo para os clocks seguintes se falhar.
+3. **Controles: o comando do PCAD, ou o equivalente; sem nenhum dos dois, só documentar.** São os da seção 6 da página do PCAD, a mesma em todos os nós:
+   - governor `performance` e frequência fixa na base (`cpufreq-set`);
+   - boost desligado (`/sys/devices/system/cpu/cpufreq/boost`);
+   - NUMA balancing desligado nos nós de dois soquetes (`sudo /sbin/sysctl`);
+   - clock e potência da GPU (`gpu_control`, `gpu_powerlimit`).
+
+   Equivalentes no ARM, para o driver CPPC:
+   - a base é a frequência nominal ACPI CPPC;
+   - sem arquivo de boost, limitar a frequência máxima à nominal é o boost desligado;
+   - sem o governor `performance`, a frequência fixa (mín. = máx.) cumpre o mesmo papel.
+
+   Um controle que o nó não tem, nem equivalente, fica documentado em `unsupported_not_required` e no registro da sessão, sem ser exigido (`controls.unsupported` = "record", o padrão). Um controle que existe e não fica no valor pedido continua parando a sessão.
+4. **O código é sempre o mais recente.** Os kernels mudam em paralelo (outra sessão), e cada execução nova usa o commit atual da cópia do repositório no PCAD, depois de um `git pull`.
+   - **Pastas por commit:** cada commit tem cópia de trabalho, pasta de cópias e campanha próprias (`<scratch>/stencil-factorial-<conjunto>-<commit>`, `~/stencil-factorial-<conjunto>/<commit>/<nó>/`, `factorial_<conjunto>_<nó>_<commit>`), e uma execução de outro commit fica preservada.
+   - **Retomada:** continua só a execução do mesmo commit, porque a campanha exige os mesmos binários; `STENCIL_COMMIT=<commit>` continua uma execução anterior depois de um pull.
+   - **Avisos da verificação prévia:** se o remoto tiver uma versão mais nova que a cópia, e quais commits cada nó já rodou.
+   - **Alternativas recusadas pelo usuário (09/11):** clonar sempre a ponta da `main`, e o script atualizar sozinho a cópia do PCAD. A `main` estava 49 commits atrás, ainda sem o experimento fatorial, e clonar de novo numa retomada obrigaria a recompilar, o que impede retomar (DEC-031). O `git pull` continua manual.
+5. **Cópias sem E/S no fim do job.** Pedido do usuário, a partir do relato dos administradores do PCAD: jobs que terminam copiando entre discos deixam o nó preso. O `/home` é NFS servido pelo frontend, em HDDs (§2.2 da página do PCAD; export com `sync`), e o scratch é o disco local do nó. O Slurm do PCAD dá 30 s entre o TERM e o KILL (`KillWait`) e tira do ar o nó cujo processo não morre em 60 s (`UnkillableStepTimeout`, "Kill task failed").
+   - **Só a cópia final** (decisão do usuário, para não acrescentar variância às medições, nem pequena): nada vai para o `/home` durante a execução. Antes havia uma cópia de texto a cada 20 min. Ela rodava nas CPUs de fundo, mas dividia cache, memória, disco e rede com a medição, e cerca de 840 arquivos e 3 MiB por janela, numa campanha da tupi5 de 08/11, iam para o NFS. O vigia do prazo também passou para as CPUs de fundo.
+   - **Fim normal** (`copy_raw.sh`): a cópia só começa com 5 min ou mais de job, grava de verdade (`sync` no `/home` e no scratch), confere arquivo por arquivo e registra o resultado em `COPIA_FINAL.txt`.
+   - **Com o TERM:** nenhuma cópia começa, e os dados ficam só no scratch do nó. `STENCIL_COPY_ONLY=1` com o `STENCIL_COMMIT` da execução só copia, numa próxima alocação do mesmo nó.
+   - **Risco aceito:** até a cópia, os dados existem só no disco do nó. Ele é apagado após 30 dias sem acesso, ou quando fica com menos de 200 GB livres.
+
+**O que muda.** Na tupi5, os valores resolvidos e a plataforma de sessão continuam os mesmos, byte a byte.
+- **Valores por nó:** `site.*` pode ser escalar, que vale em qualquer nó, ou mapa resolvido pelo nome do nó, pelo modelo da GPU, pela arquitetura e por `default` (`common.py site_value`).
+  - Em `pcad-tupi-factorial.json`, `gpu_lock_mhz` = {tupi5: 2535, "NVIDIA GeForce RTX 4090": 2535, default: null}, e `gpu_lock_verified` = {tupi5: true}. A entrada da tupi5 garante a mesma trava mesmo se a consulta do modelo falhar.
+  - `background_cpus` = {tupi5: "16-31", default: "auto"}.
+  - `common.py lock_plan` decide entre aplicar direto, verificar ou rodar a sonda; `STENCIL_CLOCK_MHZ` tem precedência (0 = sonda).
+- **CPUs de fundo "auto"** (`common.py background_cpus`): os núcleos de eficiência num processador híbrido; senão, as CPUs fora dos núcleos físicos das CPUs medidas. A escolha fica no registro do job.
+- **Pastas por commit e por nó** (decisão 4): cópia de trabalho, cópias e campanha; não havia nenhuma pasta `stencil-factorial-*` no PCAD em 09/11.
+- **Plataforma pela partição:** na grace, a nova `pcad-grace-factorial.json`, com as mesmas condições de medição, `--numa-balancing 0` exigido, imagem por arquitetura e trava pela sonda.
+- **Verificação prévia** (`experiments/runner/preflight.py`), só leitura: `factorial.sbatch` a roda antes de criar a cópia de trabalho e para em qualquer bloqueio, sem alterar nada. Inclui o commit, a versão em relação ao remoto (`git ls-remote`) e as execuções já registradas. `STENCIL_DRY_RUN=1` mostra os valores resolvidos e a verificação.
+- **Parada pelo relógio do job** (`stop_at_deadline.sh`, com o tempo restante de `job_time_left.sh`): o arquivo de parada é criado 25 min antes do fim, lido do Slurm a cada 2 min, em qualquer forma de execução. O USR1 continua.
+- **Cópia para o `/home`** (`copy_raw.sh`, decisão 5): só a final, com tempo mínimo, `sync`, conferência e `COPIA_FINAL.txt`; nenhuma com o TERM. `STENCIL_COPY_ONLY=1` faz só a cópia de uma execução que ficou no nó.
+- **Sessão** (`pcad_session.sh`):
+  - a imagem é conferida (arquitetura, GPU no contêiner) antes de qualquer controle;
+  - repassa `--cpu-freq` e `--numa-balancing` de `controls.apply`;
+  - confere os controles exigidos logo depois de aplicados;
+  - `--clock-verify-mhz`: aplica a trava comum do modelo e a verifica sob carga antes de medir;
+  - documenta, sem exigir, um controle que o nó não tem nem equivalente (`controls.unsupported` = "record", o padrão; "block" o exige);
+  - `session.json` registra a arquitetura do nó e da imagem.
+- **Controles** (`hpc_controls.sh`): equivalentes do ARM para a base e o boost (nominal ACPI CPPC), e o status passa a listar os governors disponíveis. No acpi-cpufreq da tupi5, nada muda.
+- **Imagem e descoberta:** `environment/build_image.sh` gera a imagem do flake para a arquitetura da máquina, com o Nix local ou com o Nix dentro do Podman, num nó com internet. `pcad_discovery.sbatch` passa a rodar a verificação prévia.
+
+**Testes em 09/11, nesta máquina (RTX 3070, sem Slurm):**
+- `tests/runner/test_node_portability.py`, 48 de 48, no Python 3.9 e no 3.10:
+  - as cópias (`copy_raw.sh`):
+    - o tempo restante do job, com `squeue` falso;
+    - a cópia final recusada com menos de 5 min;
+    - o filtro da cópia (texto e amostras de campo, sem `.bin` nem `.mp4`), e que não resta modo de cópia periódica;
+    - a cópia final completa e marcada;
+    - um arquivo ilegível na origem, que deixa `COPIA_FINAL.txt` como "INCOMPLETA" (rsync com código 23) e não como "completa";
+  - a versão do código: execução nova ou retomada por commit, `STENCIL_COMMIT` (commit anterior e inexistente), lista de execuções por commit e nó, e o aviso de versão atrasada num remoto local que recebeu um commit novo, que some depois do `git pull`;
+  - a tupi5 resolve os valores anteriores, também sem o modelo da GPU;
+  - o plano de trava: RTX 4090 comum (tupi5 aplica direto; tupi1, 3 e 6 verificam), outro modelo e a L40S vão à sonda, e `STENCIL_CLOCK_MHZ` tem precedência;
+  - a plataforma de sessão sai idêntica, byte a byte, à do código anterior em quatro combinações de CPUs e trava, com e sem o estado real da tupi5;
+  - controles ausentes documentados, inclusive o governor sem `performance`; um controle presente no valor errado continua exigido;
+  - `hpc_controls.sh` numa árvore sysfs falsa: no CPPC, a base é a nominal e o boost conta como desligado pelo limite; sem nominal, nada é inventado; o caminho do acpi-cpufreq (tupi5) não muda;
+  - CPUs de fundo em três topologias (híbrida, com SMT, dois soquetes);
+  - parada pelo relógio com `squeue` falso;
+  - verificação prévia fora de um job, sem exceções e sem criar pastas;
+  - `factorial.sbatch` com `STENCIL_DRY_RUN=1`, nome do nó e modelo da GPU falsos (tupi5, tupi1, grace1).
+- A trava de 2535 MHz foi recusada contra a lista real de clocks da RTX 3070 ("até 2100 MHz").
+- `hpc_controls.sh apply --dry-run`: na tupi, o comando de CPU continua `--cpu-freq base`; na grace, ganha `--numa-balancing 0`.
+- `bash -n` e shellcheck (nível warning) não acharam nada nos scripts alterados.
+- A derivação `.#packages.aarch64-linux.container` avalia.
+
+**Pendente:**
+1. Regressão na tupi5: o conjunto `smoke` com o código novo (as pastas do commit novo são outras, então ele começa do zero), comparado ao teste do DEC-031.
+2. tupi1 e grace1: verificação prévia, `smoke` e comparação de `final_state_sha256` com as mesmas linhas da tupi5. Na tupi1, a verificação da trava comum de 2535 MHz sob carga é a primeira evidência de que ela vale para o modelo.
+3. Imagem aarch64: nenhum caminho foi executado. O `build_image.sh` no nó exige internet, e a emulação local exige root.
+4. Controles da CPU Grace, na primeira sessão: driver de frequência, nominal ACPI CPPC, boost e `sudo /sbin/sysctl`.
+5. Análise do conjunto fatorial com o nó como fator: ler `~/stencil-factorial-<conjunto>/<commit>/<nó>/`, manter `hostname` como fator e comparar nós no mesmo commit.
+
 ### DEC-034 — Implementação autorizada da investigação numérica e novos backends
 **Status:** APROVADO PELO USUÁRIO em 09/11/2026 (“Está aprovado, pode implementar!”); implementação concluída e validada localmente nos caminhos suportados pela RTX 3070 (SM86). FP8 MMA e a validação no PCAD permanecem pendentes de hardware/ambiente próprios. O registro DEC-032 continua sendo o relatório anterior à implementação.
 **Objetivo e hipótese:** eliminar erros de implementação demonstrados e comparar estratégias com computação efetiva de baixa precisão, preservando fonte, contornos e física. Invariantes do operador, escalas adequadas e caminhos computacionais próprios podem melhorar a fidelidade ou o custo, mas ganhos de desempenho exigem medição.
@@ -959,6 +1051,14 @@ controle convencional equivalente e repetições com incerteza. Ganhos publicado
 **[VALIDADO]:** cópia limpa do commit `2675591`, sem as alterações pendentes das outras frentes: compilação integral SM86 e 23/23 testes, sem falhas, em 400,78 s. A revisão corrigiu apenas o contrato de produto/quantização do controle escalar `tc32control`, sem mudar os kernels numéricos; a suíte integrada passou de 148 para 149 verificações. Coletas pequenas adicionais: cinco estratégias Fletcher e quatro HotSpot3D, com referências FP64, estados completos finitos e análise posterior com verificação dos manifestos. [Recibo da revisão](../results/precision-v2-20261109/tests/merge-review-summary.json).
 **Publicação:** relatórios, figuras, GIFs, métricas, fontes de análise, logs e proveniência são versionados com `PUBLISHED.sha256`. Estados `.bin`, executáveis e diretórios brutos permanecem preservados no ambiente de coleta. Os arquivos arquivados mantêm seus bytes originais; a atualização do README da investigação apenas distingue o registro histórico da implementação posterior.
 **Controle de escopo:** os commits desta implementação não incorporam as alterações pendentes de apresentação ou portabilidade do PCAD. O commit da documentação usa índice isolado para preservar o trabalho e o estágio das outras frentes. O PR registra a integração da história já existente da branch e destes commits à `main`; nenhuma atualização do remoto PCAD foi solicitada.
+
+### DEC-036 — Revisão e versionamento de todas as alterações pendentes
+**Status:** AUTORIZADO PELO USUÁRIO em 09/11/2026 (“revise tudo e comite tudo”), incluindo os arquivos de apresentação e portabilidade do PCAD que ficaram fora da DEC-035. Conventional Commits em inglês, sem coautoria; todas as alterações visíveis em Changes entram em commits por assunto.
+**Revisão PCAD:** valores por nó/GPU/arquitetura, plataforma Grace, verificação prévia, execução por commit, controles equivalentes CPPC, parada pelo prazo, cópia somente no fim e construção da imagem por arquitetura. A revisão detectou que falhas de `sync` podiam não impedir uma marca de cópia completa e que a comparação por tamanho/data não detectava conteúdo corrompido; a cópia agora verifica checksums e retorna erro de sincronização, com testes de regressão. Os processos dos testes de prazo fecham os pipes ao terminar.
+**[VALIDADO localmente]:** `tests/runner/test_node_portability.py`: **50/50 testes** no Python do sistema e no shell Nix; `bash -n` e ShellCheck em nível warning nos oito scripts shell alterados; avaliação de `.#packages.aarch64-linux.container.drvPath`. Nenhum controle real de hardware foi aplicado durante esses testes. A avaliação da derivação ARM não equivale à construção ou execução da imagem em Grace.
+**Revisão da apresentação:** o notebook tem 33 células com os mesmos fontes, saídas atualizadas e nenhum erro de execução gravado. Os dois scripts R geraram nove e cinco figuras no ambiente Nix; foram incluídos patchwork, ggrepel e Liberation Sans no ambiente de análise, e UTF-8 nos scripts para evitar a falha com os nomes de colunas acentuados. Os geradores Python executaram localmente; o vigente contém **15 slides principais e quatro comparações intercaladas**, todos os blocos de texto dentro da página. As quatro famílias de GIFs foram geradas de checkpoints reais numa amostragem curta. `tests/analysis/test_comparison_gifs.py`: **4/4 testes**, incluindo formatos/subnormais, não finitos, sincronização e parâmetros inválidos. A leitura numérica da macro do pico DRAM também foi conferida.
+**Rastreabilidade:** [instruções dos geradores](../analysis/README-etapa2-apresentacao.md), DEC-033 e `environment/README.md`. Logs da revisão em `results/tmp/remaining-changes-review/`. O pré-relatório e os geradores mantêm os dados históricos da RTX 4090 separados da implementação posterior de precisão v2 na RTX 3070. Esta revisão não refez os experimentos de GPU nem editou o Google Slides remoto.
+**[PENDENTE]:** validação dos fluxos PCAD em tupi1/Grace e construção/execução da imagem aarch64, conforme DEC-033; nova conferência visual da apresentação remota após eventual aplicação das requisições. Sintaxe, testes locais e geração offline não substituem essas validações de ambiente.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
