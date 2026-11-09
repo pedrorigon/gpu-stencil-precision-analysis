@@ -1,0 +1,32 @@
+{
+  "generator": "experiments/design/precision_factorial.R",
+  "generator_sha256": "00861f9b827486b9993d74273e2b33df16509fa7701a9bdcefbbb6c423801d4e",
+  "output": "precision_factorial_smoke.csv",
+  "output_sha256": "4057b819742297a74f78622603e6b33d6b5c24b6ccba1372db95e85a8e211885",
+  "status": "pedido do usuário em 09/11/2026 (docs/06, DEC-031)",
+  "set": "smoke",
+  "seed": 20261110,
+  "rng_kind": [
+    "Mersenne-Twister",
+    "Inversion",
+    "Rejection"
+  ],
+  "r_version": "R version 4.1.2 (2021-11-01)",
+  "replicates": 2,
+  "factors": {
+    "application": ["hotspot3d", "fletcher"],
+    "strategy": {
+      "hotspot3d": ["fp64", "oz64", "fp32", "q32d", "fp16dsr", "fp8e4m3s"],
+      "fletcher": ["fp64", "dw32", "fp32", "fp16s", "q8sr"]
+    },
+    "workload": {
+      "hotspot3d": ["hs3d-c120", "hs3d-c152", "hs3d-512x512x8-s20000"],
+      "fletcher": ["fl-tti-c120-a16-t0.5", "fl-tti-c152-a16-t0.5"]
+    }
+  },
+  "n_runs": 56,
+  "n_accuracy_runs": 28,
+  "blocking": "réplica: blocos completos em sequência",
+  "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
+  "created_utc": "2026-11-09 04:08:24 UTC"
+}

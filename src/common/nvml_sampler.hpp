@@ -29,6 +29,7 @@ struct NvmlSample {
     int sm_clock_mhz = -1;
     int mem_clock_mhz = -1;
     long long power_mw = -1;
+    long long energy_mj = -1;        // energia acumulada do dispositivo desde a carga do driver (-1 = sem suporte)
     long long clock_event_reasons = -1;  // bitmask nvmlClocksEventReasons
 };
 

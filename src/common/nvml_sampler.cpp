@@ -20,6 +20,7 @@ struct NvmlSampler::Api {
     decltype(&nvmlDeviceGetClockInfo) clock_info = nullptr;
     decltype(&nvmlDeviceGetMaxClockInfo) max_clock_info = nullptr;
     decltype(&nvmlDeviceGetPowerUsage) power_usage = nullptr;
+    decltype(&nvmlDeviceGetTotalEnergyConsumption) total_energy = nullptr;
     decltype(&nvmlDeviceGetEnforcedPowerLimit) power_limit = nullptr;
     decltype(&nvmlDeviceGetCurrentClocksEventReasons) event_reasons = nullptr;
     decltype(&nvmlDeviceGetComputeRunningProcesses_v3) compute_procs = nullptr;
@@ -63,6 +64,7 @@ bool NvmlSampler::init(int cuda_device) {
     load(lib_, api_->clock_info, "nvmlDeviceGetClockInfo");
     load(lib_, api_->max_clock_info, "nvmlDeviceGetMaxClockInfo");
     load(lib_, api_->power_usage, "nvmlDeviceGetPowerUsage");
+    load(lib_, api_->total_energy, "nvmlDeviceGetTotalEnergyConsumption");
     load(lib_, api_->power_limit, "nvmlDeviceGetEnforcedPowerLimit");
     load(lib_, api_->event_reasons, "nvmlDeviceGetCurrentClocksEventReasons");
     if (!api_->event_reasons)  // drivers antigos expõem apenas o nome anterior, com a mesma assinatura
@@ -123,6 +125,8 @@ NvmlSample NvmlSampler::sample_now() {
     if (api_->clock_info && api_->clock_info(dev, NVML_CLOCK_SM, &v) == NVML_SUCCESS) s.sm_clock_mhz = static_cast<int>(v);
     if (api_->clock_info && api_->clock_info(dev, NVML_CLOCK_MEM, &v) == NVML_SUCCESS) s.mem_clock_mhz = static_cast<int>(v);
     if (api_->power_usage && api_->power_usage(dev, &v) == NVML_SUCCESS) s.power_mw = static_cast<long long>(v);
+    unsigned long long energy = 0;
+    if (api_->total_energy && api_->total_energy(dev, &energy) == NVML_SUCCESS) s.energy_mj = static_cast<long long>(energy);
     unsigned long long reasons = 0;
     if (api_->event_reasons && api_->event_reasons(dev, &reasons) == NVML_SUCCESS)
         s.clock_event_reasons = static_cast<long long>(reasons);
@@ -206,11 +210,11 @@ bool NvmlSampler::write_samples_csv(const std::string& path) const {
     std::FILE* f = std::fopen(path.c_str(), "w");
     if (!f) return false;
     std::fprintf(f, "t_s,cost_s,mem_used_bytes,proc_mem_bytes,n_compute_procs,util_gpu_pct,util_mem_pct,temp_c,"
-                    "sm_clock_mhz,mem_clock_mhz,power_mw,clock_event_reasons\n");
+                    "sm_clock_mhz,mem_clock_mhz,power_mw,clock_event_reasons,energy_mj\n");
     for (const auto& s : samples_)
-        std::fprintf(f, "%.9f,%.9f,%lld,%lld,%d,%d,%d,%d,%d,%d,%lld,%lld\n", s.t_s, s.cost_s, s.mem_used_bytes,
+        std::fprintf(f, "%.9f,%.9f,%lld,%lld,%d,%d,%d,%d,%d,%d,%lld,%lld,%lld\n", s.t_s, s.cost_s, s.mem_used_bytes,
                      s.proc_mem_bytes, s.n_compute_procs, s.util_gpu_pct, s.util_mem_pct, s.temp_c, s.sm_clock_mhz,
-                     s.mem_clock_mhz, s.power_mw, s.clock_event_reasons);
+                     s.mem_clock_mhz, s.power_mw, s.clock_event_reasons, s.energy_mj);
     return std::fclose(f) == 0;
 }
 

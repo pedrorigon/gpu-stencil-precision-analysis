@@ -36,7 +36,9 @@ import common as C  # noqa: E402
 # 3: Fletcher e estratégias de 8/16 bits (DEC-004, DEC-019), acurácia pelo descritor do estado, árvore limpa
 #    e identidade do ambiente (DEC-026)
 # 4: estratégias e malhas da varredura (DEC-028): coluna accuracy do desenho, "não coube" como resultado (não falha)
-RUNNER_VERSION = "4"
+# 5: energia, potência média, memória e uso de CPU por execução; parada entre linhas (--stop-file); nova tentativa de
+#    linhas com falha numa retomada (--retry-failed); parada depois de falhas seguidas, sem queimar o desenho (DEC-031)
+RUNNER_VERSION = "5"
 FINAL_STATE = "final_state.bin"
 DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workload_id", "replicate")
 
@@ -62,7 +64,11 @@ RESULT_COLUMNS = [
     ("nvml", "available"), ("nvml", "n_samples_in_region"), ("nvml", "mem_used_first_sample_bytes"),
     ("nvml", "mem_used_peak_bytes"), ("nvml", "proc_mem_peak_bytes"), ("nvml", "compute_procs_max_in_region"),
     ("nvml", "util_gpu_mean_pct"), ("nvml", "util_gpu_max_pct"), ("nvml", "temp_min_c"), ("nvml", "temp_max_c"),
-    ("nvml", "sm_clock_min_mhz"), ("nvml", "sm_clock_max_mhz"), ("nvml", "power_max_mw"),
+    ("nvml", "sm_clock_min_mhz"), ("nvml", "sm_clock_max_mhz"), ("nvml", "power_max_mw"), ("nvml", "power_mean_mw"),
+    ("nvml", "energy_counter_region_mj"), ("nvml", "energy_integrated_region_mj"), ("nvml", "util_mem_mean_pct"),
+    ("nvml", "util_mem_max_pct"), ("nvml", "temp_mean_c"), ("nvml", "mem_clock_min_mhz"), ("nvml", "mem_clock_max_mhz"),
+    ("host_usage", "user_s"), ("host_usage", "sys_s"), ("host_usage", "minor_faults"), ("host_usage", "major_faults"),
+    ("host_usage", "voluntary_ctx_switches"), ("host_usage", "involuntary_ctx_switches"),
     ("nvml", "clock_event_reasons_union"), ("nvml", "sample_cost_mean_s"),
     ("device", "name"), ("device", "uuid"), ("device", "compute_capability"), ("device", "cuda_driver_version"),
     ("device", "cuda_runtime_version"), ("device", "multiprocessor_count"), ("device", "memory_bus_width_bits"),
@@ -71,7 +77,7 @@ RESULT_COLUMNS = [
     ("output", "dtype"), ("output", "min"), ("output", "max"), ("output", "mean"), ("output", "nonfinite_count"),
     ("output", "saturated_count"),
 ]
-SECTION_PREFIX = {"config": "", "timing": "", "memory": "mem_", "nvml": "nvml_", "device": "gpu_",
+SECTION_PREFIX = {"config": "", "timing": "", "memory": "mem_", "nvml": "nvml_", "host_usage": "host_", "device": "gpu_",
                   "nvml_device": "gpu_nvml_", "build": "build_", "output": "output_"}
 ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "mean_abs_error", "reference_max_abs",
                     "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max", "ulp_max", "ulp_mean",
@@ -311,8 +317,12 @@ class Campaign:
         return (r.get("accuracy") or "1") != "0"
 
     def pending(self):
-        """Linhas selecionadas ainda sem tentativa registrada em runs.csv (falhas registradas não são refeitas)."""
-        done = {r["run_order"] for r in C.read_csv(self.runs_csv)} if os.path.exists(self.runs_csv) else set()
+        """Linhas selecionadas ainda sem tentativa registrada em runs.csv. Falhas registradas só são refeitas com
+        --retry-failed; o registro da falha continua em runs.csv, e a nova tentativa ganha outra numeração."""
+        recorded = C.read_csv(self.runs_csv) if os.path.exists(self.runs_csv) else []
+        if self.args.retry_failed:
+            recorded = [r for r in recorded if r["status"] in ("ok", "resource_unavailable")]
+        done = {r["run_order"] for r in recorded}
         return [r for r in self.rows if r["run_order"] not in done]
 
     def run_dir(self, r, attempt):
@@ -329,6 +339,7 @@ class Campaign:
                                                        float(self.plat.get("temp_wait_max_s", 600)),
                                                        float(self.plat.get("temp_poll_s", 5)), log)
         extra = () if self.wants_accuracy(r) else ("--no-save-final",)
+        load1 = C.load_average_1m()
         rec = C.run_process(self.command(r["workload_id"], r["precision"], rdir, run_id, extra=extra), rdir, self.timeout,
                             self.env, self.cpus)
         after = C.compute_apps(self.uuid)
@@ -361,6 +372,7 @@ class Campaign:
             "concurrent_app_names": ";".join(sorted({os.path.basename(a["name"]) for a in (before or []) + (after or [])})),
             "concurrency_wait_s": f"{waited:.1f}", "start_temp_c": "" if start_temp is None else start_temp,
             "temp_wait_s": f"{temp_wait:.1f}", "cpu_affinity": ",".join(map(str, self.cpus or [])),
+            "host_load_1m_before": load1,
             "run_dir": os.path.relpath(rdir, self.dir),
             "final_state_sha256": digest, "final_state_kept": kept, "sm_clock_as_expected": clock_ok,
             "reference_sha256": self.ref_digest(r["workload_id"], ref) if ref else "",
@@ -395,8 +407,15 @@ class Campaign:
     def run_design(self):
         max_attempts = int(self.plat.get("max_attempts", 1))
         pause = float(self.plat.get("sleep_between_runs_s", 0))
-        failures = executed = 0
+        failures = executed = in_a_row = 0
+        limit_in_a_row = int(self.plat.get("max_consecutive_failures", 5))
+        self.stop_reason = ""
         for r in self.pending():
+            # O arquivo de parada é conferido entre duas linhas: nenhuma execução é interrompida no meio.
+            if self.args.stop_file and os.path.exists(self.args.stop_file):
+                self.stop_reason = f"arquivo de parada {self.args.stop_file}"
+                log(f"parada pedida: {self.stop_reason}")
+                break
             # Diretório de uma tentativa interrompida (sem linha em runs.csv) é preservado: numeração segue.
             first = 1
             while os.path.exists(self.run_dir(r, first)):
@@ -408,7 +427,14 @@ class Campaign:
                 if row["status"] != "ok" or not row["contaminated"]:
                     break
             executed += 1
-            failures += row["status"] not in ("ok", "resource_unavailable")
+            failed = row["status"] not in ("ok", "resource_unavailable")
+            failures += failed
+            in_a_row = in_a_row + 1 if failed else 0
+            # Falhas seguidas indicam problema da máquina, e não da linha: parar preserva as linhas ainda não tentadas.
+            if limit_in_a_row and in_a_row >= limit_in_a_row:
+                self.stop_reason = f"{in_a_row} linhas seguidas com falha"
+                log(f"parada: {self.stop_reason}")
+                break
         return executed, failures
 
     def finish(self, executed, failures):
@@ -419,7 +445,8 @@ class Campaign:
         for ref_state in filter(None, self.refs.values()):
             keep_or_drop_state(os.path.dirname(ref_state), self.keep_max)
         meta = C.load_json(self.meta_path)
-        meta["sessions"][-1].update({"end_utc": C.utcnow(), "executed_rows": executed, "failed_rows": failures})
+        meta["sessions"][-1].update({"end_utc": C.utcnow(), "executed_rows": executed, "failed_rows": failures,
+                                     "stop_reason": self.stop_reason, "pending_rows": len(self.pending())})
         C.write_json(self.meta_path, meta)
         with open(os.path.join(self.dir, "MANIFEST.sha256"), "w") as man:
             for dirpath, _, files in sorted(os.walk(self.dir)):
@@ -442,6 +469,8 @@ def main():
     ap.add_argument("--select", action="append", default=[], metavar="COL=VAL",
                     help="executa apenas linhas com COL=VAL (repetível); registrado em campaign.json")
     ap.add_argument("--resume", action="store_true", help="continua campanha existente sem repetir execuções")
+    ap.add_argument("--retry-failed", action="store_true", help="na retomada, refaz linhas cuja última tentativa falhou")
+    ap.add_argument("--stop-file", help="se este arquivo existir, a campanha termina entre duas linhas, sem erro")
     ap.add_argument("--dry-run", action="store_true", help="mostra os comandos sem executar")
     camp = Campaign(ap.parse_args())
     if camp.args.dry_run:

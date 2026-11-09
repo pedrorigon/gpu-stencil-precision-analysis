@@ -1,0 +1,42 @@
+{
+  "_doc": "PCAD, partição tupi: experimento fatorial único (DEC-031). As mesmas condições em todas as linhas. Características de hardware são detectadas e registradas; o que é específico deste local fica neste arquivo.",
+  "device": 0,
+  "nvml_interval_ms": 20,
+  "warmup_runs": 1,
+  "_doc_warmup_ms": "DEC-020: aquecimento por tempo dentro do processo, antes da região medida. O FP64 chegou ao regime depois de 160 a 230 ms de carga; 500 ms dá margem, igual para todas as linhas.",
+  "warmup_ms": 500,
+  "cpu_affinity": "auto",
+  "host_memory": "pinned",
+  "require_clean_git": true,
+  "max_start_temp_c": null,
+  "temp_wait_max_s": 600,
+  "temp_poll_s": 5,
+  "sleep_between_runs_s": 0.5,
+  "run_timeout_s": 1800,
+  "keep_state_max_bytes": 0,
+  "concurrency_policy": "wait",
+  "concurrency_wait_max_s": 1800,
+  "concurrency_poll_s": 10,
+  "max_attempts": 3,
+  "_doc_max_consecutive_failures": "Falhas seguidas indicam problema da máquina: a campanha para e as linhas não tentadas continuam pendentes.",
+  "max_consecutive_failures": 5,
+  "controls": {
+    "policy": "record",
+    "expect": {
+      "cpu.governor": "performance",
+      "cpu.boost": "0"
+    },
+    "apply": [],
+    "expect_sm_clock_mhz": null
+  },
+  "extra_env": {},
+  "site": {
+    "_doc": "Lido por experiments/runner/slurm/factorial.sbatch; variáveis de ambiente e ~ são expandidas. gpu_lock_mhz: trava verificada pela sonda de clock nesta GPU; null faz a sessão rodar a sonda.",
+    "scratch": "/scratch/$USER",
+    "container": "podman:gpu-stencil-env:nixpkgs-6f06d20",
+    "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
+    "gpu_lock_mhz": 2535,
+    "background_cpus": "16-31",
+    "min_free_gib": 150
+  }
+}

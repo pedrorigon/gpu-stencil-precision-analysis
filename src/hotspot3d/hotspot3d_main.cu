@@ -972,6 +972,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     stencil::write_nvml_summary(w, nvml, nvml_requested, std::chrono::duration<double>(t0 - t_proc0).count(),
                                 std::chrono::duration<double>(t1 - t_proc0).count());
 
+    stencil::write_host_usage(w);
+
     w.begin_object("output");
     w.kv("final_state_file", o.save_final ? "final_state.bin" : "");
     w.kv("dtype", CODEC ? "f64" : stencil::fmt_info(S).id);
