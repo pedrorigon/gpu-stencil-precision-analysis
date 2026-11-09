@@ -1,8 +1,8 @@
 {
   "generator": "experiments/design/precision_factorial.R",
-  "generator_sha256": "00861f9b827486b9993d74273e2b33df16509fa7701a9bdcefbbb6c423801d4e",
+  "generator_sha256": "c98e8c5088d029c186e416dd3ca0f731944d2d294690eb2ca2bdd3fecb2ab51f",
   "output": "precision_factorial_smoke.csv",
-  "output_sha256": "4057b819742297a74f78622603e6b33d6b5c24b6ccba1372db95e85a8e211885",
+  "output_sha256": "e0d4d50b9dee94cbdf77cf4759d86f34c47afdae23bae29282c507264f2f6108",
   "status": "pedido do usuário em 09/11/2026 (docs/06, DEC-031)",
   "set": "smoke",
   "seed": 20261110,
@@ -24,9 +24,9 @@
       "fletcher": ["fl-tti-c120-a16-t0.5", "fl-tti-c152-a16-t0.5"]
     }
   },
-  "n_runs": 56,
-  "n_accuracy_runs": 28,
+  "n_runs": 60,
+  "n_accuracy_runs": 32,
   "blocking": "réplica: blocos completos em sequência",
   "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
-  "created_utc": "2026-11-09 04:08:24 UTC"
+  "created_utc": "2026-11-09 04:14:44 UTC"
 }

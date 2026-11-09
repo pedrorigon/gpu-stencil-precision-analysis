@@ -5,7 +5,8 @@
 # Uso: Rscript experiments/design/precision_factorial.R [--set full|smoke] [--replicates R] [saida.csv]
 #   full: todas as estratégias. HotSpot3D nos domínios cúbicos de COMMON_N e HOTSPOT_EXTRA_N e nas duas cargas do Rodinia;
 #         Fletcher nos domínios de COMMON_N. Os maiores valores são os maiores domínios em que o FP64 cabe na GPU medida.
-#   smoke: poucas linhas, para testar a automação de ponta a ponta em minutos. Os dados de um teste não entram na análise.
+#   smoke: poucas linhas, para testar a automação de ponta a ponta em minutos, inclusive os maiores domínios do experimento
+#          (uma vez, com as estratégias de maior memória). Os dados de um teste não entram na análise.
 #
 # Blocos: cada réplica é um bloco completo, com ordem sorteada dentro do bloco, e os blocos rodam em sequência. Se a campanha
 # for interrompida, as réplicas já feitas estão inteiras e comparáveis. O erro numérico é determinístico: ele é medido só na
@@ -60,8 +61,12 @@ fl_workloads <- sprintf("fl-tti-c%d-a16-t0.5", COMMON_N)
 
 cells <- bind_rows(crossing(application = "hotspot3d", precision = HOTSPOT, workload_id = hot_workloads),
                    crossing(application = "fletcher", precision = FLETCHER, workload_id = fl_workloads))
-design <- cells %>%
-  crossing(replicate = seq_len(replicas)) %>%
+grid <- crossing(cells, replicate = seq_len(replicas))
+if (set_name == "smoke") {
+  grid <- bind_rows(grid, tibble(application = c("hotspot3d", "hotspot3d", "fletcher", "fletcher"), precision = c("fp64", "oz64", "fp64", "dw32"),
+                                 workload_id = c("hs3d-c984", "hs3d-c984", "fl-tti-c536-a16-t0.5", "fl-tti-c536-a16-t0.5"), replicate = 1L))
+}
+design <- grid %>%
   mutate(accuracy = as.integer(replicate == 1L), expected_fit = TRUE) %>%
   arrange(application, precision, workload_id, replicate) %>%
   mutate(design_row = row_number()) %>%

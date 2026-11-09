@@ -5,6 +5,7 @@
 #SBATCH --time=24:00:00
 #SBATCH --signal=B:USR1@1500
 #SBATCH --output=stencil-factorial-%j.out
+#SBATCH --propagate=NONE
 # Experimento fatorial completo, de ponta a ponta, com um único comando (docs/06, DEC-031). Da raiz do repositório no PCAD:
 #
 #   sbatch -p <partição> -w <nó> experiments/runner/slurm/factorial.sbatch
@@ -16,12 +17,15 @@
 # build, suíte de testes e trava de clock verificada em cada execução; (4) medições de acurácia (accuracy_stage.py); (5) campanha
 # de desempenho em blocos por réplica; (6) restaura os controles, e os dados em texto vão para a área do usuário a cada 20 min.
 #
-# Retomada: o mesmo comando continua de onde parou, sem repetir linhas, e refaz as que falharam (com as falhas registradas).
+# Retomada: o mesmo comando continua de onde parou, sem repetir linhas, e refaz as que falharam (com as falhas registradas). Se
+# o disco local do nó tiver sido limpo, ela recomeça do mesmo commit, a partir dos dados em texto da área de cópia.
 # Tempo: o aviso USR1 do Slurm, 25 min antes do limite, pede a parada entre duas linhas. Nada é interrompido no meio.
 #
 # Variáveis opcionais: STENCIL_SET (full ou smoke), STENCIL_PLATFORM, STENCIL_WORK, STENCIL_BACKUP, STENCIL_CLOCK_MHZ (0 roda a
 # sonda). Situação da campanha: <área de cópia>/STATUS.txt.
 set -uo pipefail
+# A submissão pelo frontend traz o PATH dele, onde gcc e nvcc são outros programas: as ferramentas do nó vêm primeiro.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 
 log() { echo "[$(date '+%F %T')] $*"; }
 die() { log "ERRO: $*"; exit 1; }
@@ -79,16 +83,24 @@ podman info >/dev/null 2>&1 || die "podman info falhou (XDG_RUNTIME_DIR=${XDG_RU
 # ---------------- (2) cópia de trabalho ----------------
 head_commit="$(git -C "$SRC" rev-parse HEAD)" || die "commit atual indisponível"
 if [[ ! -d "$WORK/.git" ]]; then
+  # A campanha fica presa ao commit da primeira sessão: uma retomada precisa dos mesmos binários.
+  target="$head_commit"
+  [[ -s "$BACKUP/COMMIT" ]] && target="$(cat "$BACKUP/COMMIT")"
   git clone -q "$SRC" "$WORK" || die "clone falhou"
-  git -C "$WORK" checkout -q --detach "$head_commit" || die "checkout de $head_commit falhou"
+  git -C "$WORK" checkout -q --detach "$target" || die "checkout de $target falhou"
 fi
 work_commit="$(git -C "$WORK" rev-parse HEAD)"
+echo "$work_commit" >"$BACKUP/COMMIT"
 [[ "$work_commit" == "$head_commit" ]] || log "aviso: a cópia de trabalho segue no commit $work_commit (retomada); o repositório está em $head_commit"
 rodinia=third_party/rodinia_3.1/data/hotspot3D
 if [[ -d "$SRC/$rodinia" ]]; then rsync -a "$SRC/$rodinia/" "$WORK/$rodinia/" || die "cópia dos dados do Rodinia falhou"; fi
 cd "$WORK" || die "$WORK inacessível"
 mkdir -p data/raw
 rm -f "$STOP"
+if [[ ! -d "data/raw/$CAMPAIGN" && -f "$BACKUP/raw/$CAMPAIGN/runs.csv" ]]; then
+  log "disco local sem a campanha: restaurando os dados em texto de $BACKUP/raw"
+  rsync -a "$BACKUP/raw/" data/raw/ || die "restauração falhou"
+fi
 export SLURM_SUBMIT_DIR="$WORK"   # campaign.sbatch trabalha a partir daqui
 export SLURM_JOB_PARTITION="${SLURM_JOB_PARTITION:-$(squeue -h -j "$SLURM_JOB_ID" -o %P 2>/dev/null)}"
 resume=0
@@ -124,8 +136,9 @@ backup() {
   status
 }
 (
-  trap 'exit 0' TERM
-  while :; do sleep 1200 & wait $!; backup; done
+  sleeper=""
+  trap '[[ -n "$sleeper" ]] && kill "$sleeper" 2>/dev/null; exit 0' TERM
+  while :; do sleep 1200 >/dev/null 2>&1 & sleeper=$!; wait "$sleeper"; backup; done
 ) &
 backup_pid=$!
 

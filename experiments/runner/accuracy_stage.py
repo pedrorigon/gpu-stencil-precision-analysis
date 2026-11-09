@@ -33,7 +33,7 @@ def plan(args):
     """Etapas como (nome, script, argumentos), na ordem em que rodam."""
     limits = [a for w in design_workloads(args.design) for a in ("--workload-id", w)]
     if args.set == "smoke":
-        return [("limits", "error_limits.py", limits),
+        return [("limits", "error_limits.py", ["--workload-id", "hs3d-c120", "--workload-id", "fl-tti-c120-a16-t0.5"]),
                 ("evolution", "accuracy_evolution.py", ["--workload-id", "hs3d-c120", "--precisions", "fp32,q32d,fp16dsr", "--steps", "200",
                                                         "--checkpoint-every", "100", "--keep-final"]),
                 ("propagation", "run_propagation.py", ["--workload-id", "fl-tti-c120-a16-t0.5", "--precisions", "fp32,fp16s", "--every", "100", "--stride", "2"])]
