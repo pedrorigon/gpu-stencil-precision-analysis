@@ -230,8 +230,8 @@ escolhido pelo próprio desenho (DEC-039). Na mesma campanha, esse executor faz:
 O `smoke` roda as 128 estratégias em domínios de 24³, com duas réplicas (256 execuções), só para validar a automação. A
 duração do conjunto completo ainda não foi medida. Os desenhos e dados das campanhas anteriores permanecem históricos.
 A situação fica em `~/stencil-factorial-<conjunto>/<commit>/<nó>/STATUS.txt`, e os dados em texto, em
-`~/stencil-factorial-<conjunto>/<commit>/<nó>/raw/`, copiados só no fim da execução (uma pasta por commit e por nó desde o
-DEC-033). Durante a execução, o andamento fica no nó: no `tmux` e no `runs.csv` do scratch. Se o job parar antes do fim, o mesmo
+`~/stencil-factorial-<conjunto>/<commit>/<nó>/raw.tar`, um arquivo tar único com `raw.tar.sha256` ao lado (DEC-039), copiado
+só no fim da execução (uma pasta por commit e por nó desde o DEC-033). Durante a execução, o andamento fica no nó: no `tmux` e no `runs.csv` do scratch. Se o job parar antes do fim, o mesmo
 comando continua de onde parou, no mesmo nó e no mesmo commit. O script fica detalhado no próprio cabeçalho; outros nós, a versão
 do código, as cópias e a execução dentro de um `salloc` estão em §4.6.
 
@@ -288,11 +288,20 @@ O que depende do nó é resolvido para ele, e o que não serve nele para a execu
   local do nó (§2.2 da página do PCAD).
   - **Durante a execução:** nada vai para o `/home`, para nenhuma E/S de rede ou de disco a mais disputar a máquina com as
     medições (decisão do usuário). Só o vigia do prazo roda em paralelo, nas CPUs de fundo.
-  - **No fim normal:** a cópia só começa com pelo menos 5 min de job pela frente (`STENCIL_FINAL_COPY_MIN_S`). Ela espera a
-    gravação de verdade (`sync`, que no `/home` vai até o disco do frontend, porque o export é `sync`), confere arquivo por
-    arquivo por checksum e grava o resultado em `<pasta de cópias>/COPIA_FINAL.txt` ("completa" ou "INCOMPLETA", com o motivo).
-    Falha no `sync` dos dados ou da marca retorna erro; a verificação por conteúdo detecta também arquivos corrompidos
-    com tamanho e data iguais aos da origem.
+  - **Um arquivo só (DEC-039):** no `/home`, cada arquivo criado custa uma gravação síncrona no disco do frontend. No smoke
+    da tupi5, foram cerca de 33 ms por arquivo: 294 s para 8.165 arquivos. As cerca de 260 mil de uma campanha completa
+    levariam horas, então os dados vão num tar único, montado no scratch.
+  - **No fim normal:** a cópia só começa com pelo menos 15 min de job pela frente (`STENCIL_FINAL_COPY_MIN_S`). Ela segue
+    estes passos:
+    - monta o tar no scratch;
+    - copia o arquivo para `raw.tar.new`;
+    - espera a gravação de verdade (`sync`, que no `/home` vai até o disco do frontend, porque o export é `sync`);
+    - confere o SHA-256 relido do destino;
+    - só então troca `raw.tar`, que fica com `raw.tar.sha256` ao lado.
+
+    A cópia anterior continua intacta se a nova falhar. O resultado vai para `<pasta de cópias>/COPIA_FINAL.txt` ("completa",
+    com o número de arquivos, o tamanho e o SHA-256, ou "INCOMPLETA", com o motivo). Falha no `sync` dos dados ou da marca
+    retorna erro.
   - **Se o Slurm estiver encerrando o job (TERM):** nenhuma cópia começa. Um job que termina com E/S em andamento deixa
     processos presos; o Slurm do PCAD dá 30 s entre o TERM e o KILL (`KillWait`) e tira de serviço o nó cujo processo não
     morre em 60 s (`UnkillableStepTimeout`, "Kill task failed").
@@ -300,8 +309,9 @@ O que depende do nó é resolvido para ele, e o que não serve nele para a execu
     `STENCIL_COMMIT=<commit>` continua a campanha e copia no fim, e `STENCIL_COPY_ONLY=1 STENCIL_COMMIT=<commit>` só copia.
     O scratch é apagado após 30 dias sem acesso, ou quando o disco do nó fica com menos de 200 GB livres, então copie logo.
 
-  Antes de usar os dados do `/home`, confira o `COPIA_FINAL.txt`. Se você mesmo copiar algo grande no fim de um `salloc`,
-  rode `sync` e espere terminar antes do `scancel`.
+  Antes de usar os dados do `/home`, confira o `COPIA_FINAL.txt`; para extraí-los, `sha256sum -c raw.tar.sha256` e depois
+  `tar -xf raw.tar -C data/raw`. Se você mesmo copiar algo grande no fim de um `salloc`, rode `sync` e espere terminar antes
+  do `scancel`.
 
 Logo que o nó sair, ainda sem alterar nada (de 1 a 2 min):
 ```bash

@@ -1121,7 +1121,25 @@ controle convencional equivalente e repetições com incerteza. Ganhos publicado
   - 164 validações `ok`; o critério de erro reprovou as estratégias de poucos bits, o que é resultado, não falha;
   - 128 perfis `ncu_unavailable`, porque o Nsight Compute não está na imagem.
 - **Cópia final:** completa e conferida, mas levou 294 s para 401 MB em 8.165 arquivos. O custo é por arquivo, cerca de 33 ms cada, porque o `/home` é NFS exportado com `sync` sobre HDD.
-- **Risco para o conjunto completo:** cerca de 260 mil arquivos levariam mais de 2 h de cópia no fim do job, que não cabem na margem antes do fim. Isso exige trocar a forma da cópia final antes da execução completa.
+- **Risco para o conjunto completo:** cerca de 260 mil arquivos levariam mais de 2 h de cópia no fim do job, que não cabem na margem antes do fim. Corrigido a seguir.
+
+**Cópia final num arquivo único (decisão técnica; mantém a decisão do usuário de copiar só no fim, DEC-033):**
+- **Como funciona:** `copy_raw.sh final` monta no scratch um tar dos mesmos arquivos de antes (texto e amostras de campo, sem estados binários nem vídeos, com os links `states` preservados). Depois:
+  - copia esse arquivo único para `raw.tar.new`, com `sync`;
+  - confere o SHA-256 relido do destino;
+  - só então o troca por `raw.tar`, com `raw.tar.sha256` ao lado.
+
+  A cópia anterior fica intacta se a nova falhar.
+- **Tempo mínimo:** para a cópia começar, o job precisa ter pelo menos 15 min pela frente, e não mais 5 (`STENCIL_FINAL_COPY_MIN_S`), pelo tamanho esperado da campanha completa.
+- **Restauração:** quando o scratch perdeu a campanha, ela vem do `raw.tar`, conferido pelo SHA-256; a pasta `raw/` das cópias anteriores continua aceita.
+- **Pasta de cópias de outro nó:** a verificação prévia bloqueia uma pasta que já tem a cópia final de outro nó, que seria substituída. Isso só acontece com um `STENCIL_BACKUP` comum aos dois.
+- **Testes:**
+  - conteúdo e links do tar;
+  - SHA-256 conferível com `sha256sum -c`;
+  - uma cópia corrompida no destino, que deixa a anterior intacta;
+  - `sync` dos dados e da marca com falha;
+  - arquivo ilegível na origem;
+  - pasta de outro nó.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
