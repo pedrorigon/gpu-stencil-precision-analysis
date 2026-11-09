@@ -125,8 +125,6 @@ NvmlSample NvmlSampler::sample_now() {
     if (api_->clock_info && api_->clock_info(dev, NVML_CLOCK_SM, &v) == NVML_SUCCESS) s.sm_clock_mhz = static_cast<int>(v);
     if (api_->clock_info && api_->clock_info(dev, NVML_CLOCK_MEM, &v) == NVML_SUCCESS) s.mem_clock_mhz = static_cast<int>(v);
     if (api_->power_usage && api_->power_usage(dev, &v) == NVML_SUCCESS) s.power_mw = static_cast<long long>(v);
-    unsigned long long energy = 0;
-    if (api_->total_energy && api_->total_energy(dev, &energy) == NVML_SUCCESS) s.energy_mj = static_cast<long long>(energy);
     unsigned long long reasons = 0;
     if (api_->event_reasons && api_->event_reasons(dev, &reasons) == NVML_SUCCESS)
         s.clock_event_reasons = static_cast<long long>(reasons);
@@ -145,9 +143,18 @@ NvmlSample NvmlSampler::sample_now() {
     return s;
 }
 
+long long NvmlSampler::read_energy_mj() {
+    unsigned long long energy = 0;
+    if (available_ && api_->total_energy && api_->total_energy(static_cast<nvmlDevice_t>(device_), &energy) == NVML_SUCCESS)
+        return static_cast<long long>(energy);
+    return -1;
+}
+
 void NvmlSampler::start(double interval_s) {
     if (!available_ || running_) return;
     interval_s_ = interval_s;
+    energy_start_mj_ = read_energy_mj();
+    energy_start_t_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - origin_).count();
     running_ = true;
     thread_ = std::thread([this] {
         auto next = std::chrono::steady_clock::now();
@@ -166,6 +173,8 @@ void NvmlSampler::stop() {
     running_ = false;
     if (thread_.joinable()) thread_.join();
     samples_.push_back(sample_now());  // amostra final após o término da região
+    energy_stop_mj_ = read_energy_mj();
+    energy_stop_t_s_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - origin_).count();
 }
 
 void NvmlSampler::write_static_json(JsonWriter& w, const char* key) {
@@ -210,11 +219,11 @@ bool NvmlSampler::write_samples_csv(const std::string& path) const {
     std::FILE* f = std::fopen(path.c_str(), "w");
     if (!f) return false;
     std::fprintf(f, "t_s,cost_s,mem_used_bytes,proc_mem_bytes,n_compute_procs,util_gpu_pct,util_mem_pct,temp_c,"
-                    "sm_clock_mhz,mem_clock_mhz,power_mw,clock_event_reasons,energy_mj\n");
+                    "sm_clock_mhz,mem_clock_mhz,power_mw,clock_event_reasons\n");
     for (const auto& s : samples_)
-        std::fprintf(f, "%.9f,%.9f,%lld,%lld,%d,%d,%d,%d,%d,%d,%lld,%lld,%lld\n", s.t_s, s.cost_s, s.mem_used_bytes,
+        std::fprintf(f, "%.9f,%.9f,%lld,%lld,%d,%d,%d,%d,%d,%d,%lld,%lld\n", s.t_s, s.cost_s, s.mem_used_bytes,
                      s.proc_mem_bytes, s.n_compute_procs, s.util_gpu_pct, s.util_mem_pct, s.temp_c, s.sm_clock_mhz,
-                     s.mem_clock_mhz, s.power_mw, s.clock_event_reasons, s.energy_mj);
+                     s.mem_clock_mhz, s.power_mw, s.clock_event_reasons);
     return std::fclose(f) == 0;
 }
 

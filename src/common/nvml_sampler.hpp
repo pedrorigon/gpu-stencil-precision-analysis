@@ -29,7 +29,6 @@ struct NvmlSample {
     int sm_clock_mhz = -1;
     int mem_clock_mhz = -1;
     long long power_mw = -1;
-    long long energy_mj = -1;        // energia acumulada do dispositivo desde a carga do driver (-1 = sem suporte)
     long long clock_event_reasons = -1;  // bitmask nvmlClocksEventReasons
 };
 
@@ -49,6 +48,10 @@ public:
     void start(double interval_s);  // inicia a thread de amostragem
     void stop();                    // encerra a thread (idempotente)
     const std::vector<NvmlSample>& samples() const { return samples_; }
+    // Contador de energia da NVML entre start() e stop(), lido só nesses dois pontos, fora da região medida: a leitura leva mais
+    // de 1 ms, com picos de dezenas de ms, e na amostragem ela atrasava alocações e cópias (DEC-031). -1 = sem suporte.
+    long long energy_window_mj() const { return energy_start_mj_ >= 0 && energy_stop_mj_ >= 0 ? energy_stop_mj_ - energy_start_mj_ : -1; }
+    double energy_window_s() const { return energy_stop_t_s_ - energy_start_t_s_; }
     double interval_s() const { return interval_s_; }
 
     // Informações estáticas/estado do dispositivo segundo NVML (driver, limites, modos, clocks).
@@ -65,6 +68,9 @@ private:
     std::thread thread_;
     std::atomic<bool> running_{false};
     double interval_s_ = 0;
+    long long energy_start_mj_ = -1, energy_stop_mj_ = -1;
+    double energy_start_t_s_ = 0, energy_stop_t_s_ = 0;
+    long long read_energy_mj();
     struct Api;
     Api* api_ = nullptr;
 };

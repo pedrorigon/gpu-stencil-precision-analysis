@@ -65,7 +65,7 @@ RESULT_COLUMNS = [
     ("nvml", "mem_used_peak_bytes"), ("nvml", "proc_mem_peak_bytes"), ("nvml", "compute_procs_max_in_region"),
     ("nvml", "util_gpu_mean_pct"), ("nvml", "util_gpu_max_pct"), ("nvml", "temp_min_c"), ("nvml", "temp_max_c"),
     ("nvml", "sm_clock_min_mhz"), ("nvml", "sm_clock_max_mhz"), ("nvml", "power_max_mw"), ("nvml", "power_mean_mw"),
-    ("nvml", "energy_counter_region_mj"), ("nvml", "energy_integrated_region_mj"), ("nvml", "util_mem_mean_pct"),
+    ("nvml", "energy_integrated_region_mj"), ("nvml", "energy_counter_window_mj"), ("nvml", "energy_window_s"), ("nvml", "util_mem_mean_pct"),
     ("nvml", "util_mem_max_pct"), ("nvml", "temp_mean_c"), ("nvml", "mem_clock_min_mhz"), ("nvml", "mem_clock_max_mhz"),
     ("host_usage", "user_s"), ("host_usage", "sys_s"), ("host_usage", "minor_faults"), ("host_usage", "major_faults"),
     ("host_usage", "voluntary_ctx_switches"), ("host_usage", "involuntary_ctx_switches"),

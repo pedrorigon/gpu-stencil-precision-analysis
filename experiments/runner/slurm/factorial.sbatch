@@ -135,6 +135,7 @@ backup() {
   "${low[@]}" rsync -a --include='**/fields/***' --exclude='*.bin' --exclude='*.mp4' data/raw/ "$BACKUP/raw/" 2>&1 | tail -1
   status
 }
+status
 (
   sleeper=""
   trap '[[ -n "$sleeper" ]] && kill "$sleeper" 2>/dev/null; exit 0' TERM

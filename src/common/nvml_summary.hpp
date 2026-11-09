@@ -25,9 +25,9 @@ inline void write_nvml_summary(JsonWriter& w, const NvmlSampler& nvml, bool requ
         long long mem_max = -1, proc_max = -1, reasons = 0, power_max = -1;
         int temp_max = -1, temp_min = 1 << 30, sm_min = 1 << 30, sm_max = -1, util_max = -1, procs_max = -1;
         double util_sum = 0, cost_max = 0;
-        // Métricas derivadas das mesmas amostras: nenhuma chamada a mais dentro da região medida, além do contador de energia.
+        // Métricas derivadas das mesmas amostras: nenhuma chamada a mais à NVML dentro da região medida.
         double power_sum = 0, temp_sum = 0, util_mem_sum = 0, energy_integrated_mj = 0, prev_t = -1, prev_power = -1;
-        long long n_power = 0, n_temp = 0, n_util_mem = 0, energy_first = -1, energy_last = -1;
+        long long n_power = 0, n_temp = 0, n_util_mem = 0;
         int util_mem_max = -1, mem_clock_min = 1 << 30, mem_clock_max = -1;
         NeumaierSum cost_sum;
         long long in_window = 0;
@@ -54,7 +54,6 @@ inline void write_nvml_summary(JsonWriter& w, const NvmlSampler& nvml, bool requ
                 prev_power = static_cast<double>(s.power_mw);
                 prev_t = s.t_s;
             }
-            if (s.energy_mj >= 0) { if (energy_first < 0) energy_first = s.energy_mj; energy_last = s.energy_mj; }
         }
         const auto& all = nvml.samples();
         w.kv("n_samples", static_cast<long long>(all.size()));
@@ -63,6 +62,9 @@ inline void write_nvml_summary(JsonWriter& w, const NvmlSampler& nvml, bool requ
         w.kv("sample_cost_max_s", cost_max);
         if (!all.empty()) w.kv("mem_used_first_sample_bytes", all.front().mem_used_bytes);
         w.kv("mem_used_peak_bytes", mem_max);
+        // Contador da NVML na janela da amostragem, para conferir a integral da potência.
+        w.kv("energy_counter_window_mj", nvml.energy_window_mj());
+        w.kv("energy_window_s", nvml.energy_window_s());
         w.kv("proc_mem_peak_bytes", proc_max);  // -1: não disponível neste driver/ambiente
         if (in_window > 0) {
             // > 1: outro processo de computação usou a GPU durante a região medida (contaminação).
@@ -75,8 +77,7 @@ inline void write_nvml_summary(JsonWriter& w, const NvmlSampler& nvml, bool requ
             w.kv("sm_clock_max_mhz", sm_max);
             w.kv("power_max_mw", power_max);
             w.kv("power_mean_mw", n_power > 0 ? power_sum / static_cast<double>(n_power) : NAN);
-            // Entre a primeira e a última amostra da região. O contador da NVML tem resolução própria, e a integral vale para regiões longas.
-            w.kv("energy_counter_region_mj", energy_first >= 0 ? energy_last - energy_first : -1LL);
+            // Integral da potência amostrada na região. A leitura de potência é filtrada pelo driver: a integral vale para regiões longas.
             w.kv("energy_integrated_region_mj", energy_integrated_mj);
             w.kv("util_mem_mean_pct", n_util_mem > 0 ? util_mem_sum / static_cast<double>(n_util_mem) : NAN);
             w.kv("util_mem_max_pct", util_mem_max);
