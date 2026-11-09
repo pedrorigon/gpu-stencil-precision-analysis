@@ -62,6 +62,18 @@ def active_precisions(application):
 
 def strategy_info(application, precision):
     return next(r for r in strategy_registry()[application] if r["id"] == precision)
+
+
+UNIFIED_SCHEMA = "unified_stencil_experiment/1"
+
+
+def design_runner(design):
+    """Executor de um desenho (DEC-039): um desenho unificado (DEC-038; "schema" no .meta.json ao lado do CSV) só roda
+    em run_experiment.py, que aplica a semente de arredondamento de cada réplica e as fases de evidência; os demais, em
+    run_campaign.py. Caminho relativo à raiz do repositório."""
+    sidecar = os.path.splitext(design)[0] + ".meta.json"
+    schema = load_json(sidecar).get("schema") if os.path.exists(sidecar) else None
+    return os.path.join("experiments", "runner", "run_experiment.py" if schema == UNIFIED_SCHEMA else "run_campaign.py")
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.
 STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}
 # Saídas das campanhas e da análise: não contam para o estado "limpo" da árvore (DEC-026).
@@ -567,6 +579,7 @@ if __name__ == "__main__":
     #   common.py session-platform BASE.json SAÍDA.json CPUS TRAVA   -> plataforma da sessão do PCAD
     #   common.py check-controls PLATAFORMA.json           -> diferenças entre o estado e controls.expect; código 1 se
     #                                                         a política for require e houver alguma
+    #   common.py design-runner DESENHO.csv                -> executor do desenho (run_experiment.py ou run_campaign.py)
     import argparse
     import sys
 
@@ -592,6 +605,7 @@ if __name__ == "__main__":
     for a in ("base", "out", "cpus", "lock"):
         s.add_argument(a)
     sub.add_parser("check-controls").add_argument("platform")
+    sub.add_parser("design-runner").add_argument("design")
     a = ap.parse_args()
 
     if a.cmd == "resolve-cpus":
@@ -629,3 +643,5 @@ if __name__ == "__main__":
         for m in mismatches:
             print(f"{m['key']} = {m['actual']!r}, esperado {m['expected']!r}")
         sys.exit(1 if mismatches and c.get("policy") == "require" else 0)
+    elif a.cmd == "design-runner":
+        print(design_runner(a.design))

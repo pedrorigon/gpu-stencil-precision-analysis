@@ -9,7 +9,7 @@
 # Experimento fatorial completo, de ponta a ponta, com um único comando (docs/06, DEC-031). Da raiz do repositório no PCAD:
 #
 #   sbatch -p <partição> -w <nó> experiments/runner/slurm/factorial.sbatch
-# Conjunto full: 15 réplicas de 892 combinações = 13.380 execuções de desempenho por nó (DEC-037).
+# Conjunto full: 15 réplicas de 1.408 tratamentos = 21.120 execuções de desempenho por nó, CUDA Graphs desligado (DEC-038).
 #
 # Para repetir o teste curto da automação: STENCIL_SET=smoke sbatch -p <partição> -w <nó> --time=01:00:00 <este arquivo>.
 # Num nó já alocado por salloc (a partição é exclusiva: um sbatch para o mesmo nó esperaria o fim do salloc), no nó, num tmux,
@@ -18,8 +18,10 @@
 # Etapas: (1) confere nó, GPU, disco e imagem antes de alterar qualquer coisa, inclusive pela verificação prévia
 # (experiments/runner/preflight.py; DEC-033); (2) cria uma cópia de trabalho no disco local do nó, no commit desta execução;
 # (3) por environment/pcad_session.sh: controles de CPU e GPU, build, suíte de testes e trava de clock verificada em cada
-# execução; (4) medições de acurácia (accuracy_stage.py); (5) campanha de desempenho em blocos por réplica; (6) restaura os
-# controles, e os dados em texto vão para a área do usuário somente na cópia final.
+# execução; (4) acurácia: no desenho unificado (DEC-038), as fases de evidência de run_experiment.py, na própria campanha
+# (referências FP64, validação com diagnósticos e amostras do campo, perfis do Nsight Compute, controles de passo de tempo e
+# de passos fixos); nos desenhos antigos, accuracy_stage.py antes dela (DEC-039); (5) campanha de desempenho em blocos por
+# réplica; (6) restaura os controles, e os dados em texto vão para a área do usuário somente na cópia final.
 #
 # Versão do código (decisão do usuário, DEC-033): cada execução usa a mais recente, o commit atual da cópia do repositório no
 # PCAD (git pull antes de rodar; só o que tem commit entra). Cada commit tem cópia de trabalho, pasta de cópias e campanha
@@ -80,6 +82,10 @@ case "$SLURM_JOB_PARTITION" in
   *) PLATFORM="${STENCIL_PLATFORM:-experiments/platforms/pcad-tupi-factorial.json}" ;;
 esac
 [[ -f "$SRC/$PLATFORM" && -f "$SRC/$DESIGN" ]] || die "plataforma ou desenho inexistente em $SRC: $PLATFORM, $DESIGN"
+# Executor do desenho (DEC-039): run_experiment.py no unificado (DEC-038), com a acurácia dentro da campanha. É conferido
+# de novo na cópia de trabalho, que pode ser de outro commit (STENCIL_COMMIT).
+RUNNER="$(python3 "$SRC/experiments/runner/common.py" design-runner "$SRC/$DESIGN")" || die "executor do desenho indefinido"
+RUNNER="${RUNNER##*/}"
 DEVICE="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("device", 0))' "$SRC/$PLATFORM")"
 GPU_MODEL="$(nvidia-smi -i "$DEVICE" --query-gpu=name --format=csv,noheader 2>/dev/null | head -n 1)"
 site() {  # site.<chave> para este nó (escalar, ou mapa por nó, modelo de GPU e arquitetura), com variáveis e ~ expandidas
@@ -100,7 +106,7 @@ MIN_FREE_GIB="$(site min_free_gib)"
 MIN_FREE_GIB="${MIN_FREE_GIB:-150}"
 [[ -n "$SCRATCH" ]] || die "a plataforma $PLATFORM não define site.scratch para $NODE"
 WORK="${STENCIL_WORK:-$SCRATCH/stencil-factorial-$SET-$C7}"
-# Uma pasta de cópias por commit e por nó: a acurácia (accuracy_stage/, accuracy_<etapa>_a<n>/), o commit e a situação de
+# Uma pasta de cópias por commit e por nó: a campanha (com a acurácia, no desenho unificado), o commit e a situação de
 # uma execução não se misturam com os de outro nó nem com os de outra versão do código (DEC-033).
 BACKUP="${STENCIL_BACKUP:-$HOME/stencil-factorial-$SET/$C7/$NODE}"
 CAMPAIGN="factorial_${SET}_${NODE}_$C7"
@@ -118,7 +124,7 @@ case "$LOCK_MODE" in
   verify) lock_note="$LOCK MHz, comum ao modelo ${GPU_MODEL:-?}, verificada sob carga nesta placa antes de medir" ;;
   *) lock_note="pela sonda (maior clock aceito e estável nesta GPU)" ;;
 esac
-log "job $SLURM_JOB_ID em $NODE ($ARCH, ${GPU_MODEL:-GPU não identificada}, partição ${SLURM_JOB_PARTITION:-?}); conjunto $SET; plataforma $PLATFORM"
+log "job $SLURM_JOB_ID em $NODE ($ARCH, ${GPU_MODEL:-GPU não identificada}, partição ${SLURM_JOB_PARTITION:-?}); conjunto $SET; plataforma $PLATFORM; executor $RUNNER"
 log "commit $C7${STENCIL_COMMIT:+ (STENCIL_COMMIT)}; trabalho $WORK; cópias em $BACKUP; trava $lock_note; CPUs de fundo ${BG_CPUS:-nenhuma}"
 preflight=(python3 "$SRC/experiments/runner/preflight.py" --src "$SRC" --platform "$PLATFORM" --set "$SET" --node "$NODE"
            --commit "$RUN_COMMIT" --gpu-model "$GPU_MODEL" --scratch "$SCRATCH" --container "$CONTAINER" --archive "$ARCHIVE"
@@ -168,6 +174,9 @@ if [[ -z "${STENCIL_COPY_ONLY:-}" && -d "$SRC/$rodinia" ]]; then
   rsync -a "$SRC/$rodinia/" "$WORK/$rodinia/" || die "cópia dos dados do Rodinia falhou"
 fi
 cd "$WORK" || die "$WORK inacessível"
+# O executor do commit desta execução; um commit anterior ao DEC-039 só tinha run_campaign.py.
+RUNNER="$(python3 experiments/runner/common.py design-runner "$DESIGN" 2>/dev/null)" || RUNNER=run_campaign.py
+RUNNER="${RUNNER##*/}"
 mkdir -p data/raw
 if [[ -z "${STENCIL_COPY_ONLY:-}" ]]; then
   rm -f "$STOP"
@@ -204,13 +213,19 @@ for x in r:
     last[x["run_order"]] = x
 by = collections.Counter(x["status"] for x in last.values())
 reps = collections.Counter(x["replicate"] for x in d)
-done = collections.Counter(x["replicate"] for x in last.values() if x["status"] in ("ok", "resource_unavailable"))
+finished = ("ok", "resource_unavailable", "domain_unsupported")  # resultados da linha, não falhas (DEC-028/038)
+done = collections.Counter(x["replicate"] for x in last.values() if x["status"] in finished)
 full = sum(done[k] == n for k, n in reps.items())
 print(f"atualizado em {time.strftime('%F %T')}; job {job}; commit {commit}")
-print(f"linhas: {len(last)} de {len(d)}; ok {by['ok']}; falhas {len(last) - by['ok'] - by['resource_unavailable']}")
+print(f"linhas: {len(last)} de {len(d)}; ok {by['ok']}; falhas {len(last) - sum(by[s] for s in finished)}")
 print(f"réplicas completas: {full} de {len(reps)}; contaminadas {sum(x['contaminated'] == 'True' for x in r)}; clock fora da trava {sum(x.get('sm_clock_as_expected') == 'False' for x in r)}")
 if r:
     print(f"última linha: {r[-1]['precision']} {r[-1]['workload_id']} réplica {r[-1]['replicate']}: {r[-1]['status']}")
+for name in ("validation.csv", "profiles.csv"):  # fases de evidência do desenho unificado (DEC-038)
+    path = os.path.join(os.path.dirname(runs), name)
+    if os.path.exists(path):
+        c = collections.Counter(x["status"] for x in csv.DictReader(open(path)))
+        print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in sorted(c.items())))
 PY
   [[ -f data/raw/accuracy_stage/report.csv ]] && { echo "acurácia:"; cat data/raw/accuracy_stage/report.csv; } >>"$BACKUP/STATUS.txt"
 }
@@ -267,8 +282,15 @@ trap finish EXIT
 
 # ---------------- (3)-(5) sessão: controles, build, testes, acurácia e campanha ----------------
 session=(environment/pcad_session.sh --design "$DESIGN" --platform "$PLATFORM" --full --no-error-limits
-         --before-campaign "python3 experiments/runner/accuracy_stage.py --set $SET --design $DESIGN --stop-file $STOP"
          --runner-arg --campaign-id --runner-arg "$CAMPAIGN" --runner-arg --stop-file --runner-arg "$STOP")
+# Acurácia (DEC-039): o desenho unificado a mede dentro da campanha (run_experiment.py); os antigos, antes dela.
+[[ "$RUNNER" == run_experiment.py ]] \
+  || session+=(--before-campaign "python3 experiments/runner/accuracy_stage.py --set $SET --design $DESIGN --stop-file $STOP")
+# Fim do job para o executor unificado, que não começa uma fase que não termine antes dele (DEC-039); o vigia do prazo
+# também pede a parada. Se o job for prorrogado depois daqui, a parada vem antes do necessário, nunca depois.
+if left_s="$(bash "$SRC/experiments/runner/slurm/job_time_left.sh" "$SLURM_JOB_ID" 2>/dev/null)"; then
+  export STENCIL_JOB_END_EPOCH=$(( $(date +%s) + left_s ))
+fi
 case "$LOCK_MODE" in
   fixed) session+=(--clock-mhz "$LOCK") ;;
   verify) session+=(--clock-verify-mhz "$LOCK") ;;

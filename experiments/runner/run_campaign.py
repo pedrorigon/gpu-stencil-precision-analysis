@@ -476,7 +476,11 @@ def argument_parser():
 
 
 def main():
-    camp = Campaign(argument_parser().parse_args())
+    args = argument_parser().parse_args()
+    if os.path.basename(C.design_runner(args.design)) != "run_campaign.py":
+        # Por aqui, as réplicas SR repetiriam a mesma semente e faltariam as fases de evidência (DEC-038/039).
+        raise SystemExit(f"{args.design} é um desenho unificado (DEC-038): execute-o com experiments/runner/run_experiment.py")
+    camp = Campaign(args)
     if camp.args.dry_run:
         for r in camp.rows:
             print(" ".join(camp.command(r["workload_id"], r["precision"], "<run_dir>", "<run_id>")))

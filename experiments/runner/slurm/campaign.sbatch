@@ -18,6 +18,10 @@
 #   (environment/isolated_session.sh roda a suíte antes de pôr a GPU em modo exclusivo).
 #   STENCIL_IMAGE_ARCHIVE=<arquivo.tar[.gz]>: com podman, carrega a imagem se ela ainda não estiver no nó (o
 #   armazenamento do Podman é local a cada nó), conferindo antes o SHA-256 de <arquivo>.sha256, se existir.
+#   STENCIL_JOB_END_EPOCH=<segundos>: fim do job, repassado ao contêiner; o executor unificado não começa uma fase que
+#   não termine antes dele (factorial.sbatch a define; DEC-039).
+# O executor vem do desenho (common.py design-runner; DEC-039): um desenho unificado (DEC-038) roda em run_experiment.py,
+# com a semente de cada réplica e as fases de evidência; os demais, em run_campaign.py.
 #
 # Etapas: (0) no nó, fora de qualquer contêiner, aplica os controles de controls.apply da plataforma
 # (environment/hpc_controls.sh, backend pcad: cpufreq-set, boost, gpu_control/gpu_powerlimit, que exigem o job
@@ -63,9 +67,11 @@ print(" ".join(c.get("apply") or []))' "$platform")
         gzip -dcf "$archive" | podman load  # descomprimido antes: o podman 4.3 do PCAD recusa o .tar.gz (DIFF-26)
       fi
       podman run --rm --device nvidia.com/gpu=all --hostname "$(hostname -s)" -v "$PWD:/work" -w /work \
-        -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST -e STENCIL_LIMITS_WORKLOADS "$image" "${inner[@]}" ;;
+        -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST -e STENCIL_LIMITS_WORKLOADS -e STENCIL_JOB_END_EPOCH \
+        "$image" "${inner[@]}" ;;
     apptainer:*)
-      apptainer exec --cleanenv --nv --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-}" \
+      apptainer exec --cleanenv --nv \
+        --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-},STENCIL_JOB_END_EPOCH=${STENCIL_JOB_END_EPOCH:-}" \
         "${STENCIL_CONTAINER#apptainer:}" stencil-env "${inner[@]}" ;;
     "")
       if command -v nix >/dev/null 2>&1; then nix develop .#node --command "${inner[@]}"; else "${inner[@]}"; fi ;;
@@ -96,7 +102,9 @@ done
 # Falhas de linhas do desenho ficam registradas em runs.csv e não impedem os limites de erro; o código de saída
 # final é o da campanha (ou o dos limites, se só eles falharem).
 rc=0
-python3 experiments/runner/run_campaign.py --design "$design" --platform "$platform" --build-dir "$build_dir" "$@" || rc=$?
+runner="$(python3 experiments/runner/common.py design-runner "$design")"
+echo "executor: $runner"
+python3 "$runner" --design "$design" --platform "$platform" --build-dir "$build_dir" "$@" || rc=$?
 if [[ "$limits" == 1 ]]; then
   if [[ -n "${STENCIL_LIMITS_WORKLOADS:-}" ]]; then
     IFS=, read -r -a workloads <<<"$STENCIL_LIMITS_WORKLOADS"

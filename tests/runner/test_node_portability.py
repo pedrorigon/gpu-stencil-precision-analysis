@@ -7,9 +7,9 @@ Conferem: a resolução de site.* por nó, modelo de GPU e arquitetura (a tupi5 
 plano de trava (comum ao mesmo modelo de GPU, verificada nas placas ainda não verificadas; sonda para outro hardware);
 as CPUs de fundo em três topologias; a plataforma da sessão, igual byte a byte à do código anterior para a tupi5; os
 controles ausentes, documentados e não exigidos, e os equivalentes do ARM (nominal ACPI CPPC) numa árvore sysfs falsa; a
-parada pelo relógio do job, com um squeue falso; a verificação prévia; e a parte de factorial.sbatch que roda antes de
-alterar o nó (STENCIL_DRY_RUN), com o nome do nó e o modelo da GPU falsos. Só leem o estado desta máquina (nvidia-smi,
-sysfs); nada é alterado nela.
+parada pelo relógio do job, com um squeue falso; a verificação prévia; o executor de cada desenho (DEC-039); e a parte
+de factorial.sbatch que roda antes de alterar o nó (STENCIL_DRY_RUN), com o nome do nó e o modelo da GPU falsos. Só leem
+o estado desta máquina (nvidia-smi, sysfs); nada é alterado nela.
 """
 import argparse
 import copy
@@ -608,6 +608,49 @@ class PreflightUnits(unittest.TestCase):
         no_perf = levels({"governors": "schedutil powersave"})
         self.assertEqual(no_perf["CPU"], "AVISO")
 
+    def test_full_set_time_note_does_not_reuse_the_old_estimate(self):
+        def line(left_h, set_name="full"):
+            r = P.Report()
+            P.check_time(r, {"left_s": left_h * 3600}, set_name)
+            return r.lines[0]
+        short, long_ = line(10), line(40)
+        self.assertTrue(short.startswith("AVISO"), short)  # nem as execuções de desempenho caberiam
+        self.assertTrue(long_.startswith("INFO"), long_)
+        self.assertIn("ainda não foi medida", short)
+        self.assertTrue(line(1, "smoke").startswith("OK"))
+
+
+class UnifiedRunnerChoice(unittest.TestCase):
+    """O executor vem do desenho (DEC-039): o unificado (DEC-038) só roda em run_experiment.py, que aplica a semente de
+    cada réplica e as fases de evidência; run_campaign.py o recusa."""
+    FULL = os.path.join(ROOT, "experiments", "design", "precision_factorial.csv")
+    SMOKE = os.path.join(ROOT, "experiments", "design", "precision_factorial_smoke.csv")
+
+    def test_unified_designs_use_the_evidence_runner(self):
+        for design in (self.FULL, self.SMOKE):
+            self.assertEqual(C.design_runner(design), "experiments/runner/run_experiment.py")
+        p = subprocess.run([sys.executable, os.path.join(RUNNER, "common.py"), "design-runner", self.SMOKE],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.stdout.strip(), "experiments/runner/run_experiment.py", p.stderr)
+
+    def test_other_designs_keep_the_campaign_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            design = os.path.join(tmp, "antigo.csv")
+            with open(design, "w") as f:
+                f.write("run_order\n1\n")
+            self.assertEqual(C.design_runner(design), "experiments/runner/run_campaign.py")  # sem metadados
+            with open(os.path.join(tmp, "antigo.meta.json"), "w") as f:
+                json.dump({"schema": "outro"}, f)
+            self.assertEqual(C.design_runner(design), "experiments/runner/run_campaign.py")
+
+    def test_campaign_runner_refuses_a_unified_design(self):
+        with tempfile.TemporaryDirectory() as build:
+            p = subprocess.run([sys.executable, os.path.join(RUNNER, "run_campaign.py"), "--design", self.SMOKE,
+                                "--platform", TUPI, "--build-dir", build, "--dry-run"],
+                               capture_output=True, text=True, timeout=120, cwd=ROOT)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("execute-o com experiments/runner/run_experiment.py", p.stderr)
+
 
 class PreflightEndToEnd(unittest.TestCase):
     def test_runs_to_the_end_outside_a_job_and_blocks(self):
@@ -640,7 +683,7 @@ class FactorialDryRun(unittest.TestCase):
     def test_tupi5_keeps_its_lock_and_cpus_and_uses_the_latest_commit(self):
         out, home, code = self.run_as("tupi5", "tupi", RTX4090)
         c7 = git("rev-parse", "HEAD", cwd=ROOT)[:7]
-        self.assertIn("plataforma experiments/platforms/pcad-tupi-factorial.json", out)
+        self.assertIn("plataforma experiments/platforms/pcad-tupi-factorial.json; executor run_experiment.py", out)
         self.assertIn(f"commit {c7}; trabalho ", out)
         self.assertIn(f"/stencil-factorial-full-{c7}; cópias em {home}/stencil-factorial-full/{c7}/tupi5", out)
         self.assertIn("trava 2535 MHz, aplicada direto (já sustentada neste nó); CPUs de fundo 16-31", out)

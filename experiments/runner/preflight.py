@@ -32,9 +32,10 @@ ARCH_OCI = {"x86_64": "amd64", "aarch64": "arm64"}
 PLATFORMS = {"grace": "experiments/platforms/pcad-grace-factorial.json"}
 DEFAULT_PLATFORM = "experiments/platforms/pcad-tupi-factorial.json"
 DESIGNS = {"full": "experiments/design/precision_factorial.csv", "smoke": "experiments/design/precision_factorial_smoke.csv"}
-# Estimativa baseada no piloto tupi5 (DEC-031): 45 a 50 min por réplica.
-# DEC-037: 15 réplicas, até cerca de 12,5 h de desempenho, mais a acurácia; não é medição desta campanha.
-FULL_HOURS = 12.5
+# O desenho unificado (DEC-038) ainda não tem duração medida. Piso: as 21.120 execuções de desempenho no ritmo do catálogo
+# antigo no tupi5 (DEC-031: 45 a 50 min por réplica de 892 tratamentos, cerca de 3,4 s por execução) somam cerca de 20 h,
+# sem validação, perfis e controles (DEC-039). Não é medição desta campanha.
+FULL_PERF_HOURS = 20
 TOOLS = ("git", "rsync", "taskset", "flock", "nice", "df", "gzip", "sha256sum", "squeue", "nvidia-smi", "podman",
          "gpu_control", "cpufreq-set")
 CPU = "/sys/devices/system/cpu"
@@ -465,10 +466,11 @@ def check_time(r, job, set_name):
     left = job.get("left_s")
     if left is None:
         r.add("INFO", "tempo", "tempo restante do job desconhecido")
-    elif set_name == "full" and left < FULL_HOURS * 3600:
-        r.add("AVISO", "tempo", f"restam {left / 3600:.1f} h; o conjunto full é estimado em cerca de {FULL_HOURS} h de desempenho "
-                                "a partir do piloto tupi5, mais a acurácia (DEC-031/037): a campanha para antes do fim (arquivo de parada) e "
-                                "continua noutro job neste mesmo nó")
+    elif set_name == "full":
+        note = (f"a duração do conjunto full unificado (DEC-038) ainda não foi medida; só as execuções de desempenho, no ritmo "
+                f"do catálogo antigo, levariam cerca de {FULL_PERF_HOURS} h, sem validação, perfis e controles. A campanha para "
+                "antes do fim (arquivo de parada) e continua noutro job neste mesmo nó")
+        r.add("AVISO" if left < FULL_PERF_HOURS * 3600 else "INFO", "tempo", f"restam {left / 3600:.1f} h; {note}")
     else:
         r.add("OK", "tempo", f"restam {left / 3600:.1f} h")
 
