@@ -40,7 +40,7 @@ def main():
     ap.add_argument("--checkpoint-every", type=int, required=True)
     ap.add_argument("--steps", type=int, help="sobrescreve o número de passos do workload")
     ap.add_argument("--device", default="0")
-    ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
+    ap.add_argument("--output-root", default=C.RAW_ROOT)
     ap.add_argument("--campaign-id")
     ap.add_argument("--rounding-seed", type=int, default=0,
                     help="semente do arredondamento estocástico das candidatas (a referência FP64 não a usa)")
@@ -66,7 +66,7 @@ def main():
     # Pico de disco: todos os checkpoints da referência e de uma estratégia candidata coexistem.
     need = cells * n_ck * (8 + max(C.STATE_BYTES.get(p, 2) for p in precisions)) + cells * 8
     host = socket.gethostname()
-    camp_id = args.campaign_id or f"accuracy_{args.workload_id}_{host}_{C.utcnow().replace(':', '').replace('-', '')[:15]}Z"
+    camp_id = args.campaign_id or C.raw_id(f"accuracy-evolution-{args.workload_id}")
     camp = os.path.join(os.path.abspath(args.output_root), camp_id)
     if os.path.exists(camp):
         raise SystemExit(f"campanha já existe: {camp}")

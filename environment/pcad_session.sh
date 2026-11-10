@@ -17,8 +17,10 @@
 # --select replicate=1; --full: o desenho inteiro) e limites de erro. A plataforma da sessão (common.py
 # session_platform) exige os controles (política require), a trava (expect_sm_clock_mhz, o valor observado) e fixa as
 # CPUs de medição; com controls.unsupported = "record" na plataforma, um controle que o nó não tem só é registrado.
-# Registro em data/raw/session_<nó>_<UTC>Z/: session.json, session.log, estado antes e depois, sonda, verificação e
-# plataforma.
+# Registro em <raiz>/<commit7>-session-<nó>-<UTC>/ (raiz em STENCIL_RAW_ROOT, que factorial.sbatch define como results/raw
+# nos desenhos v2; sem ela, data/raw/session_<nó>_<UTC>Z/ como antes): session.json, session.log, estado antes e depois,
+# sonda, verificação e plataforma. A imagem do contêiner tem o arquivo conferido pelo SHA-256 (obrigatório) e o ID
+# registrado; os contêineres levam o rótulo stencil.job=<job>, para o fim do job parar só os desta sessão (DEC-041).
 #
 # Opções:
 #   --design CSV          desenho (padrão experiments/design/precision_study.csv)
@@ -80,8 +82,9 @@ node="$(hostname -s)"
 [[ "${STENCIL_CONTAINER:-}" == podman:* ]] || die "defina STENCIL_CONTAINER=podman:<imagem> (environment/README.md §4.5)"
 image="${STENCIL_CONTAINER#podman:}"
 # Uma sessão por vez. O descritor 9 é fechado para o podman, cujo processo de pausa continua vivo depois da sessão
-# e manteria a trava.
-exec 9>"${TMPDIR:-/tmp}/stencil-pcad-session-$(id -u).lock" || die "não foi possível abrir a trava da sessão"
+# e manteria a trava. Caminho fixo do nó (DEC-041, achado R6): o TMPDIR de um job pode ser só dele, e duas sessões (um
+# salloc e um sbatch, por exemplo) não se veriam.
+exec 9>"/tmp/stencil-pcad-session-$(id -u).lock" || die "não foi possível abrir a trava da sessão"
 flock -n 9 || die "outra sessão já está em andamento neste nó"
 changes="$(git status --porcelain --untracked-files=all -- . ':(exclude)data' ':(exclude)results')"
 [[ -z "$changes" ]] || die "árvore com alterações não registradas (a campanha exige árvore limpa):
@@ -91,13 +94,18 @@ apps="$(nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2
 export SLURM_JOB_PARTITION="${SLURM_JOB_PARTITION:-$(squeue -h -j "$SLURM_JOB_ID" -o %P 2>/dev/null)}"
 
 stamp="$(date -u +%Y%m%dT%H%M%S)"
-session="data/raw/session_${node}_${stamp}Z"
+raw_root="${STENCIL_RAW_ROOT:-data/raw}"
+if [[ "$raw_root" == data/raw ]]; then
+  session="$raw_root/session_${node}_${stamp}Z"
+else
+  session="$raw_root/$(git rev-parse --short=7 HEAD)-session-${node}-${stamp}Z"
+fi
 mkdir -p "$session" || die "não foi possível criar $session"
 # O tee ignora HUP, INT e TERM: o registro segue até o fim da restauração mesmo se a conexão cair.
 exec > >(trap '' HUP INT TERM; exec tee -a "$session/session.log") 2>&1
 log "sessão em $node, job $SLURM_JOB_ID, imagem $image; registro em $session"
 log "desenho $design, plataforma base $platform, seleção: ${selects[*]:-desenho inteiro}"
-before_dirs="$(ls -1 data/raw)"
+before_dirs="$(ls -1 "$raw_root")"
 environment/hpc_controls.sh status >"$session/controls_before.txt"
 
 # ---------------- restauração (sempre, em ordem inversa) ----------------
@@ -116,27 +124,31 @@ trap 'log "interrompido"; exit 130' INT TERM
 trap 'log "interrompido: a conexão desta sessão caiu (SIGHUP)"; exit 129' HUP
 
 in_container() {
-  podman run --rm --device nvidia.com/gpu=all --hostname "$node" -v "$PWD:/work" -w /work \
-    -e SLURM_JOB_ID -e SLURM_JOB_PARTITION "$image" "$@" 9>&-
+  podman run --rm --label "stencil.job=${SLURM_JOB_ID:-none}" --device nvidia.com/gpu=all --hostname "$node" \
+    -v "$PWD:/work" -w /work -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e STENCIL_IMAGE_ID "$image" "$@" 9>&-
 }
 json_get() { python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get(sys.argv[2]); print("" if v is None else (",".join(map(str, v)) if isinstance(v, list) else v))' "$1" "$2"; }
 
 # ---------------- imagem (antes de qualquer controle: uma imagem de outra arquitetura para a sessão aqui) ----------------
 if ! podman image exists "$image"; then
   archive="${STENCIL_IMAGE_ARCHIVE:?imagem $image ausente neste nó: defina STENCIL_IMAGE_ARCHIVE}"
-  if [[ -f "$archive.sha256" ]]; then
-    (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256") || die "imagem corrompida: $archive"
-  fi
+  # Conferência obrigatória (DEC-041, achado P2): sem o SHA-256 ao lado, não há como saber se o arquivo está inteiro.
+  [[ -f "$archive.sha256" ]] || die "imagem sem $archive.sha256: a conferência do arquivo é obrigatória (environment/build_image.sh o grava)"
+  (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256") || die "imagem corrompida: $archive"
   log "carregando a imagem de $archive"
   # Descomprimido antes: o podman 4.3 do PCAD recusa ler este .tar.gz diretamente (DIFF-26).
   gzip -dcf "$archive" | podman load 9>&- || die "podman load falhou"
 fi
 image_arch="$(podman image inspect --format '{{.Architecture}}' "$image" 2>/dev/null)"
+# ID da imagem (achado P2): registrado na sessão e na campanha, que recusa retomar com outra imagem.
+STENCIL_IMAGE_ID="$(podman image inspect --format '{{.Id}}' "$image" 2>/dev/null)"
+export STENCIL_IMAGE_ID
+[[ -n "$STENCIL_IMAGE_ID" ]] || die "ID da imagem $image indisponível (podman image inspect)"
 case "$(uname -m)" in x86_64) node_arch=amd64 ;; aarch64) node_arch=arm64 ;; *) node_arch="$(uname -m)" ;; esac
 [[ -z "$image_arch" || "$image_arch" == "$node_arch" ]] || die "a imagem $image é $image_arch, e este nó é $(uname -m)" \
   "($node_arch): carregue a imagem desta arquitetura (environment/README.md §4.6)"
 in_container nvidia-smi -L >/dev/null 2>&1 || die "GPU inacessível no contêiner (CDI: --device nvidia.com/gpu=all)"
-log "imagem $image (${image_arch:-arquitetura não informada}), GPU visível no contêiner"
+log "imagem $image (${image_arch:-arquitetura não informada}; ID ${STENCIL_IMAGE_ID:0:19}), GPU visível no contêiner"
 
 # ---------------- CPU ----------------
 mapfile -t cpu_extra < <(python3 experiments/runner/common.py session-apply "$platform" | grep -v '^$')
@@ -256,11 +268,16 @@ STENCIL_ERROR_LIMITS=$limits STENCIL_SKIP_TESTS=1 bash experiments/runner/slurm/
 campaign_rc=$?
 log "campanha: código $campaign_rc"
 
-created="$(comm -13 <(echo "$before_dirs" | sort) <(ls -1 data/raw | sort) | grep -v "^session_" | paste -sd, -)"
+created="$(comm -13 <(echo "$before_dirs" | sort) <(ls -1 "$raw_root" | sort) | grep -v -e "^session_" -e "-session-" | paste -sd, -)"
+# Orquestração desta sessão (achado P3): o SHA-256 dos scripts que ela executou.
+orchestration="$(sha256sum environment/pcad_session.sh environment/hpc_controls.sh experiments/runner/slurm/campaign.sbatch \
+                 experiments/runner/common.py experiments/runner/clock_probe.py 2>/dev/null | awk '{printf "%s\"%s\": \"%s\"", (NR > 1 ? ", " : ""), $2, $1}')"
 python3 - "$session/session.json" <<PY
 import json, sys
 json.dump({"host": "$node", "arch": "$(uname -m)", "image_arch": "$image_arch" or None,
            "slurm_job_id": "$SLURM_JOB_ID", "partition": "$SLURM_JOB_PARTITION", "image": "$image",
+           "image_id": "$STENCIL_IMAGE_ID" or None, "orchestration_sha256": {$orchestration},
+           "commit": "$(git rev-parse HEAD)",
            "started_utc": "$stamp", "ended_utc": "$(date -u +%Y%m%dT%H%M%S)", "design": "$design",
            "base_platform": "$platform", "selection": "${selects[*]}", "measured_cpus": "$cpus",
            "gpu_clock_lock_mhz": int("$observed") if "$observed" else None, "gpu_clock_note": "$lock_note",

@@ -80,6 +80,11 @@ def design_runner(design):
 STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}
 # Saídas das campanhas e da análise: não contam para o estado "limpo" da árvore (DEC-026).
 OUTPUT_PATHS = ("data", "results")
+# Layout dos dados (DEC-041, decisão do usuário): results/raw/<id>/ guarda os dados brutos de cada execução, imutáveis depois
+# que ela termina; results/processed/<id>/, o que a análise produz a partir deles. <id> = <commit7>-<experimento>-<nó>-<UTC>
+# (raw_id). data/ e as campanhas antigas ficam como estão.
+RAW_ROOT = os.path.join(ROOT, "results", "raw")
+PROCESSED_ROOT = os.path.join(ROOT, "results", "processed")
 
 # Ambiente fixado para os processos medidos: formato numérico independente de locale, índices CUDA na
 # mesma ordem do nvidia-smi/NVML (barramento PCI) e módulos CUDA carregados na inicialização do contexto,
@@ -98,6 +103,45 @@ def load_average_1m():
 
 def utcnow():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds")
+
+
+def utc_stamp():
+    """Instante em UTC no formato compacto dos identificadores (20261110T150203Z): ordem alfabética = cronológica."""
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def short_commit(root=None):
+    p = subprocess.run(["git", "-C", root or ROOT, "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else "nogit"
+
+
+def raw_id(experiment, node=None, commit=None, stamp=None):
+    """Identificador de uma pasta de dados brutos ou processados: <commit7>-<experimento>-<nó>-<UTC> (DEC-041). O nó
+    entra porque o mesmo commit e o mesmo experimento rodam em paralelo em nós diferentes."""
+    name = re.sub(r"[^A-Za-z0-9.]+", "-", str(experiment)).strip("-") or "experiment"
+    return f"{commit or short_commit()}-{name}-{node or node_name()}-{stamp or utc_stamp()}"
+
+
+def find_raw(root, commit, experiment, node):
+    """A pasta mais recente de root com o mesmo commit, experimento e nó (retomada), ou None."""
+    name = re.sub(r"[^A-Za-z0-9.]+", "-", str(experiment)).strip("-")
+    prefix = f"{commit}-{name}-{node}-"
+    if not os.path.isdir(root):
+        return None
+    found = sorted(d for d in os.listdir(root) if d.startswith(prefix) and re.fullmatch(r"\d{8}T\d{6}Z", d[len(prefix):])
+                   and os.path.isdir(os.path.join(root, d)))
+    return found[-1] if found else None
+
+
+def design_meta(design):
+    """Metadados do desenho (o .meta.json ao lado do CSV), ou {} se não houver."""
+    path = os.path.splitext(design)[0] + ".meta.json"
+    return load_json(path) if os.path.exists(path) else {}
+
+
+def design_experiment(design):
+    """Nome do experimento de um desenho: o declarado nos metadados (desenho v2) ou o nome do arquivo."""
+    return design_meta(design).get("experiment") or os.path.splitext(os.path.basename(design))[0]
 
 
 def sha256(path, chunk=1 << 22):
@@ -621,6 +665,8 @@ def environment_identity():
     """Identidade do ambiente de software (DEC-018): flake.lock (revisão do nixpkgs), shell Nix e contêiner."""
     ident = {"stencil_env_tag": os.environ.get("STENCIL_ENV_TAG"), "in_nix_shell": os.environ.get("IN_NIX_SHELL"),
              "stencil_image": os.environ.get("STENCIL_IMAGE"),
+             # ID da imagem do contêiner (podman image inspect), passado pela sessão do PCAD (DEC-041, achado P2).
+             "image_id": os.environ.get("STENCIL_IMAGE_ID") or None,
              "container": next((k for k in ("APPTAINER_CONTAINER", "SINGULARITY_CONTAINER", "container")
                                 if os.environ.get(k)), None)}
     for name in ("flake.nix", "flake.lock"):
@@ -648,6 +694,9 @@ if __name__ == "__main__":
     #   common.py check-controls PLATAFORMA.json           -> diferenças entre o estado e controls.expect; código 1 se
     #                                                         a política for require e houver alguma
     #   common.py design-runner DESENHO.csv                -> executor do desenho (run_experiment.py ou run_campaign.py)
+    #   common.py design-experiment DESENHO.csv            -> nome do experimento (metadados do desenho ou nome do arquivo)
+    #   common.py raw-id EXPERIMENTO [--node N] [--commit C] -> identificador novo <commit7>-<experimento>-<nó>-<UTC>
+    #   common.py find-raw RAIZ COMMIT EXPERIMENTO NÓ      -> a pasta existente mais recente desse commit, experimento e nó
     import argparse
     import sys
 
@@ -674,6 +723,14 @@ if __name__ == "__main__":
         s.add_argument(a)
     sub.add_parser("check-controls").add_argument("platform")
     sub.add_parser("design-runner").add_argument("design")
+    sub.add_parser("design-experiment").add_argument("design")
+    s = sub.add_parser("raw-id")
+    s.add_argument("experiment")
+    s.add_argument("--node")
+    s.add_argument("--commit")
+    s = sub.add_parser("find-raw")
+    for name in ("root", "commit", "experiment", "node"):
+        s.add_argument(name)
     a = ap.parse_args()
 
     if a.cmd == "resolve-cpus":
@@ -713,3 +770,9 @@ if __name__ == "__main__":
         sys.exit(1 if mismatches and c.get("policy") == "require" else 0)
     elif a.cmd == "design-runner":
         print(design_runner(a.design))
+    elif a.cmd == "design-experiment":
+        print(design_experiment(a.design))
+    elif a.cmd == "raw-id":
+        print(raw_id(a.experiment, a.node, a.commit))
+    elif a.cmd == "find-raw":
+        print(find_raw(a.root, a.commit, a.experiment, a.node) or "")

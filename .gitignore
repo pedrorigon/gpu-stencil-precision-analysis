@@ -18,6 +18,9 @@ __pycache__/
 # Dados brutos (DEC-015): a parte em texto das campanhas em data/raw/ é versionada; binários não
 # (estados finais, referências, checkpoints: reproduzíveis e identificados por SHA-256 no próprio registro).
 data/raw/**/*.bin
+# Layout novo (DEC-041): results/raw/<id>/ com a mesma regra (estados binários fora) e sem os tar de cópia.
+results/raw/**/*.bin
+results/raw/**/*.tar
 # Fase 2 (DEC-015): tabelas e figuras de results/ são versionadas; o HTML renderizado (regenerável a partir do
 # Rmd, com as figuras embutidas de novo e data de geração) não.
 results/**/*.html

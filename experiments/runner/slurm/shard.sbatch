@@ -17,7 +17,7 @@
 #   python3 experiments/runner/slurm/shards.py plan --costs custos.csv --output plano.json      (estimativa)
 #   python3 experiments/runner/slurm/shards.py submit --plan plano.json --node <nó> [--replicates A..B]
 #   python3 experiments/runner/slurm/shards.py status --node <nó>
-#   python3 experiments/runner/slurm/shards.py consolidate ~/stencil-factorial-full/<commit>/<nó>... --into data/raw/<nome>
+#   python3 experiments/runner/slurm/shards.py consolidate ~/stencil-factorial-full/<commit>/<nó>... --into results/processed/<id>
 #
 # O que muda em relação à execução completa, e só isto: (1) cada sessão roda um trecho contíguo da sequência de etapas, o
 # que cabe no tempo que resta ao job pelos custos medidos neste nó (shards.py limit, run_experiment.py --until), com as
@@ -33,5 +33,16 @@ set -uo pipefail
 export STENCIL_COPY_MODE="${STENCIL_COPY_MODE:-part}" STENCIL_KEEP_REFERENCES="${STENCIL_KEEP_REFERENCES:-1}"
 export STENCIL_RESUME_SKIP_TESTS="${STENCIL_RESUME_SKIP_TESTS:-1}" STENCIL_STOP_MARGIN_S="${STENCIL_STOP_MARGIN_S:-1200}"
 export STENCIL_FINAL_COPY_MIN_S="${STENCIL_FINAL_COPY_MIN_S:-600}"
-# O mesmo processo do job continua em factorial.sbatch, que recebe os avisos do Slurm (USR1, TERM).
-exec bash "${SLURM_SUBMIT_DIR:-$PWD}/experiments/runner/slurm/factorial.sbatch"
+# A orquestração é a do commit da cadeia (DEC-041, achado P3), extraída do repositório para o disco do nó: um git pull no
+# /home entre dois jobs da cadeia não troca os scripts, o desenho nem a plataforma que ela usa.
+src="${SLURM_SUBMIT_DIR:-$PWD}"
+commit="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"])' "$STENCIL_SHARD_LEDGER")" \
+  || { echo "commit da cadeia ilegível em $STENCIL_SHARD_LEDGER" >&2; exit 2; }
+orch="${TMPDIR:-/tmp}/stencil-orch-${SLURM_JOB_ID:-$$}"
+rm -rf "$orch" && mkdir -p "$orch" || { echo "pasta $orch indisponível" >&2; exit 2; }
+git -C "$src" archive "$commit" experiments environment | tar -x -C "$orch" \
+  || { echo "extração da orquestração do commit $commit falhou" >&2; exit 2; }
+export STENCIL_ORCH="$orch"
+# O mesmo processo do job continua em factorial.sbatch, que recebe os avisos do Slurm (USR1, TERM). Um commit anterior a
+# esta extração ignora STENCIL_ORCH e usa o repositório do /home, como antes.
+exec bash "$orch/experiments/runner/slurm/factorial.sbatch"

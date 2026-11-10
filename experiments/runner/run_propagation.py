@@ -27,7 +27,7 @@ def main():
     ap.add_argument("--every", type=int, required=True, help="passos entre amostras")
     ap.add_argument("--stride", type=int, default=2, help="espaçamento do volume, em pontos")
     ap.add_argument("--device", default="0")
-    ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
+    ap.add_argument("--output-root", default=C.RAW_ROOT)
     ap.add_argument("--campaign-id")
     args = ap.parse_args()
 
@@ -42,7 +42,7 @@ def main():
     precisions = [C.REFERENCE] + [p for p in precisions if p != C.REFERENCE]
     build = os.path.abspath(args.build_dir)
     host = socket.gethostname()
-    camp_id = args.campaign_id or f"propagation_{host}_{C.utcnow().replace(':', '').replace('-', '')[:15]}Z"
+    camp_id = args.campaign_id or C.raw_id("propagation")
     camp = os.path.join(os.path.abspath(args.output_root), camp_id)
     if os.path.exists(camp):
         raise SystemExit(f"campanha já existe: {camp}")

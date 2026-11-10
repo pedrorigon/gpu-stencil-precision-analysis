@@ -655,7 +655,20 @@ def cmd_limit(a):
 
 def cmd_record(a):
     """Fim de um job: registra o progresso da campanha (lido no disco do nó), encerra a cadeia se ela terminou ou parou
-    de progredir, e repõe a fila."""
+    de progredir, e repõe a fila. Com --killed (o Slurm encerrou o job antes da sessão; DEC-041, achado R6), só o estado
+    do job muda, e a fila é reposta: sem a campanha, o progresso não é lido nem conta como parado."""
+    if getattr(a, "killed", False):
+        with Ledger(a.ledger) as book:
+            ledger = book.data
+            for j in ledger["jobs"]:
+                if str(j["job_id"]) == str(a.job) and j.get("state") == "queued":
+                    j.update(state="killed", ended=now(), exit_code=a.rc)
+            notes = [f"job {a.job} encerrado pelo Slurm antes da sessão (código {a.rc})"] + submit_more(ledger, exclude_job=a.job)
+            book.save()
+        print("\n".join(notes))
+        return
+    if not getattr(a, "campaign", None):
+        sys.exit("record: --campaign é obrigatório (salvo com --killed)")
     with Ledger(a.ledger) as book:
         ledger = book.data
         design = ledger_design(ledger, a.campaign)
@@ -820,7 +833,16 @@ def check_manifest(campaign):
     return ok, absent, wrong
 
 
+def short_commit():
+    p = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else "nogit"
+
+
 def cmd_consolidate(a):
+    # Layout dos dados (DEC-041): uma consolidação junta campanhas de vários nós e é um produto processado, com
+    # identificador próprio (sem nó) e inputs.json com as origens.
+    a.into = a.into or os.path.join(ROOT, "results", "processed", f"{short_commit()}-consolidation-"
+                                    f"{datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}")
     report = {"created": now(), "nodes": {}, "problems": []}
     all_runs, all_validation, all_sentinels, all_evolution, fields = [], [], [], [], []
     identity = {}
@@ -877,7 +899,7 @@ def cmd_consolidate(a):
             if os.path.exists(path):
                 all_validation += [dict(v, node=node, campaign=name) for v in read_csv(path)]
         if not campaigns:
-            report["problems"].append(f"{node}: nenhuma campanha factorial_* na cópia")
+            report["problems"].append(f"{node}: nenhuma campanha (pasta com campaign.json) na cópia")
         report["nodes"][node] = entry
     for key, values in identity.items():
         if len(values) > 1:
@@ -899,6 +921,15 @@ def cmd_consolidate(a):
                 w.writeheader()
                 w.writerows(rows_)
     write_json(os.path.join(a.into, "consolidation.json"), report)
+    write_json(os.path.join(a.into, "inputs.json"), {
+        "schema": "processed_inputs/1", "tool": "experiments/runner/slurm/shards.py consolidate", "tool_commit": short_commit(),
+        "created": report["created"],
+        "sources": [{"node": node, "backup": entry["backup"],
+                     "commit_file": (open(os.path.join(entry["backup"], "COMMIT")).read().strip()
+                                     if os.path.exists(os.path.join(entry["backup"], "COMMIT")) else None),
+                     "campaigns": {name: {k: info[k] for k in ("commit", "design_sha256", "sessions", "manifest")}
+                                   for name, info in entry["campaigns"].items()}}
+                    for node, entry in report["nodes"].items()]})
     for node, entry in report["nodes"].items():
         for name, info in entry["campaigns"].items():
             print(f"{node} {name}: {info['rows_valid']} linhas válidas ({info['attempts']} tentativas), blocos completos "
@@ -951,7 +982,8 @@ def main(argv=None):
     s.add_argument("--ledger", required=True)
     s.add_argument("--job", required=True)
     s.add_argument("--rc", type=int, required=True)
-    s.add_argument("--campaign", required=True)
+    s.add_argument("--campaign")
+    s.add_argument("--killed", action="store_true", help="job encerrado pelo Slurm antes da sessão: só o estado dele")
     s = sub.add_parser("status")
     s.add_argument("--ledger")
     s.add_argument("--node")
@@ -971,7 +1003,7 @@ def main(argv=None):
     s.add_argument("dest")
     s = sub.add_parser("consolidate")
     s.add_argument("backups", nargs="+")
-    s.add_argument("--into", required=True)
+    s.add_argument("--into", help="pasta da consolidação (padrão: results/processed/<commit7>-consolidation-<UTC>)")
     s.add_argument("--force", action="store_true")
     a = ap.parse_args(argv)
     {"costs": cmd_costs, "plan": cmd_plan, "submit": cmd_submit, "job-env": cmd_job_env, "record": cmd_record,

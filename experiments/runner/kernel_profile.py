@@ -97,7 +97,7 @@ def main():
     ap.add_argument("--ncu", help="caminho do ncu (padrão: PATH ou ao lado do nvcc)")
     ap.add_argument("--device", default="0")
     ap.add_argument("--timeout-s", type=float, default=1800)
-    ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
+    ap.add_argument("--output-root", default=C.RAW_ROOT)
     ap.add_argument("--campaign-id")
     args = ap.parse_args()
 
@@ -118,7 +118,7 @@ def main():
             raise SystemExit(f"estratégias inexistentes em {app}: {bad}")
         runs += [(wid, p) for p in precs]
     host = socket.gethostname()
-    camp_id = args.campaign_id or f"kernel_profile_{host}_{C.utcnow().replace(':', '').replace('-', '')[:15]}Z"
+    camp_id = args.campaign_id or C.raw_id("kernel-profile")
     camp = os.path.join(os.path.abspath(args.output_root), camp_id)
     if os.path.exists(camp):
         raise SystemExit(f"campanha já existe: {camp}")

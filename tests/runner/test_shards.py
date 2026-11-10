@@ -319,6 +319,17 @@ class Chain(unittest.TestCase):
         self.assertEqual([j["state"] for j in self.ledger["jobs"]], ["finished", "cancelled", "cancelled"])
         self.assertEqual(S.submit_more(self.ledger), ["campanha completa: nada a submeter"])
 
+    def test_a_job_killed_before_its_session_is_recorded_and_the_queue_refilled(self):
+        # Achado R6 (DEC-041): um job encerrado pelo Slurm ficava "queued" no livro e ocupava a vaga na fila.
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.submit_more(self.ledger)                       # jobs 1001-1003
+        S.write_json(self.ledger["path"], self.ledger)
+        S.cmd_record(type("A", (), {"ledger": self.ledger["path"], "job": "1001", "rc": 143, "killed": True}))
+        self.ledger = S.load_json(self.ledger["path"])
+        self.assertEqual([j["state"] for j in self.ledger["jobs"]][:1], ["killed"])
+        self.assertEqual(len(self.ledger["jobs"]), 4)    # a fila foi reposta
+        self.assertNotIn("stalled_jobs", self.ledger.get("progress", {}))  # sem a campanha, nada conta como parado
+
 
 ASSOC_MGR = """Current Association Manager state
 

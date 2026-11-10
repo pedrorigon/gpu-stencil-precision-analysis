@@ -63,11 +63,14 @@ print(" ".join(c.get("apply") or []))' "$platform")
       image="${STENCIL_CONTAINER#podman:}"
       if ! podman image exists "$image"; then
         archive="${STENCIL_IMAGE_ARCHIVE:?imagem $image ausente neste nó: defina STENCIL_IMAGE_ARCHIVE ou use podman load}"
-        if [[ -f "$archive.sha256" ]]; then
-          (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")
-        fi
+        # Conferência obrigatória do arquivo da imagem (DEC-041, achado P2).
+        [[ -f "$archive.sha256" ]] || { echo "imagem sem $archive.sha256: conferência obrigatória" >&2; exit 2; }
+        (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256") || { echo "imagem corrompida: $archive" >&2; exit 2; }
         gzip -dcf "$archive" | podman load  # descomprimido antes: o podman 4.3 do PCAD recusa o .tar.gz (DIFF-26)
       fi
+      # ID da imagem para a campanha, que recusa retomar com outra (achado P2); rótulo do job para o fim dele (R6).
+      STENCIL_IMAGE_ID="$(podman image inspect --format '{{.Id}}' "$image" 2>/dev/null)"
+      export STENCIL_IMAGE_ID
       # Nsight Compute do nó (STENCIL_NCU_HOST=<pasta de um CUDA do nó, com bin/ncu>): a imagem não o traz, e sem ele os
       # perfis de kernel ficam ncu_unavailable. Montado só para leitura, no mesmo caminho; o executor o recebe em STENCIL_NCU.
       ncu_mount=()
@@ -75,9 +78,10 @@ print(" ".join(c.get("apply") or []))' "$platform")
         [[ -x "$STENCIL_NCU_HOST/bin/ncu" ]] || { echo "STENCIL_NCU_HOST sem bin/ncu executável: $STENCIL_NCU_HOST" >&2; exit 2; }
         ncu_mount=(-v "$STENCIL_NCU_HOST:$STENCIL_NCU_HOST:ro" -e "STENCIL_NCU=$STENCIL_NCU_HOST/bin/ncu")
       fi
-      podman run --rm --device nvidia.com/gpu=all --hostname "$(hostname -s)" -v "$PWD:/work" -w /work "${ncu_mount[@]}" \
+      podman run --rm --label "stencil.job=${SLURM_JOB_ID:-none}" --device nvidia.com/gpu=all --hostname "$(hostname -s)" \
+        -v "$PWD:/work" -w /work "${ncu_mount[@]}" \
         -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST -e STENCIL_LIMITS_WORKLOADS -e STENCIL_JOB_END_EPOCH \
-        -e STENCIL_STOP_MARGIN_S \
+        -e STENCIL_STOP_MARGIN_S -e STENCIL_IMAGE_ID \
         "$image" "${inner[@]}" ;;
     apptainer:*)
       apptainer exec --cleanenv --nv \

@@ -13,7 +13,10 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-out="$HOME/gpu-stencil-images" nix_image="docker.io/nixos/nix:latest" force=0
+# Imagem construtora fixada (DEC-041, achado P2): nixos/nix 2.35.4 (22/10/2026), pelo digest da lista de manifestos
+# (amd64 e arm64), e não a "latest", que muda. O digest e a versão do Nix usados vão para <arquivo>.builder.
+out="$HOME/gpu-stencil-images" force=0
+nix_image="docker.io/nixos/nix@sha256:f159a58f390677f41e8e900a74b6e2f9c7f27b364122ae6acf7a652ce6c551c0"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) out="$2"; shift 2 ;;
@@ -53,9 +56,13 @@ else
                   --option build-users-group "" build --no-link --print-out-paths "path:/src#container")"
         "$script" | gzip' >"$partial" \
     || die "build no Podman falhou (internet no nó? espaço no armazenamento do Podman?)"
+  builder="nix_image=$nix_image
+nix_version=$(podman run --rm "$nix_image" nix --version 2>/dev/null)"
 fi
 [[ -s "$partial" ]] || die "imagem vazia"
 mv "$partial" "$out/$name"
 (cd "$out" && sha256sum "$name" >"$name.sha256")
+printf '%s\nflake_lock_sha256=%s\ncommit=%s\n' "${builder:-nix_local=$(nix --version 2>/dev/null)}" \
+  "$(sha256sum "$repo/flake.lock" | cut -d' ' -f1)" "$(git -C "$repo" rev-parse HEAD)" >"$out/$name.builder"
 log "imagem em $out/$name ($(du -h "$out/$name" | cut -f1)); SHA-256 em $name.sha256"
 log "factorial.sbatch e pcad_session.sh a carregam sozinhos (gzip -dc ... | podman load) e conferem a arquitetura"

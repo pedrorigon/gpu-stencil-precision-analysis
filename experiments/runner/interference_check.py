@@ -39,7 +39,7 @@ def main():
     ap.add_argument("--repetitions", type=int, default=3)
     ap.add_argument("--sleep-s", type=float, default=2.0, help="pausa entre execuções")
     ap.add_argument("--device", default="0")
-    ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
+    ap.add_argument("--output-root", default=C.RAW_ROOT)
     ap.add_argument("--campaign-id")
     args = ap.parse_args()
 
@@ -54,7 +54,7 @@ def main():
     cpus = C.resolve_cpus(spec, args.device)
     exe = os.path.join(os.path.abspath(args.build_dir), "hotspot3d")
     host = socket.gethostname()
-    camp_id = args.campaign_id or f"interference_{host}_{C.utcnow().replace(':', '').replace('-', '')[:15]}Z"
+    camp_id = args.campaign_id or C.raw_id("interference")
     camp = os.path.join(os.path.abspath(args.output_root), camp_id)
     if os.path.exists(camp):
         raise SystemExit(f"campanha já existe: {camp}")

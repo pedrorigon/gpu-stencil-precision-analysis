@@ -84,6 +84,10 @@ class V2Consolidate(unittest.TestCase):
             evolution = S.read_csv(os.path.join(into, "evolution_all.csv"))
             self.assertEqual([e["step"] for e in evolution], ["500", "1000"])
             self.assertEqual(evolution[0]["run_dir"], os.path.join("runs", "0001_a1_fp32_w1"))
+            # Produto processado (DEC-041): inputs.json com as origens de cada nó.
+            inputs = S.load_json(os.path.join(into, "inputs.json"))
+            self.assertEqual(sorted(x["node"] for x in inputs["sources"]), ["n1", "n2"])
+            self.assertTrue(all(x["campaigns"] for x in inputs["sources"]))
 
 
 if __name__ == "__main__":

@@ -146,7 +146,7 @@ def main():
                     help="região de kernels mínima: o binário repete a simulação até ela, e a leitura só vale acima dela")
     ap.add_argument("--expect-clock", type=int, help="verifica a trava aplicada (MHz) em vez de sugerir uma")
     ap.add_argument("--tolerance-mhz", type=int, default=15, help="diferença aceita entre a trava pedida e a observada")
-    ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
+    ap.add_argument("--output-root", default=C.RAW_ROOT)
     ap.add_argument("--campaign-id")
     args = ap.parse_args()
 
@@ -176,7 +176,7 @@ def main():
     pairs = supported_clocks(device)
     host = socket.gethostname()
     kind = "verify" if args.expect_clock else "probe"
-    camp_id = args.campaign_id or f"clock_{kind}_{host}_{C.utcnow().replace(':', '').replace('-', '')[:15]}Z"
+    camp_id = args.campaign_id or C.raw_id(f"clock-{kind}")
     camp = os.path.join(os.path.abspath(args.output_root), camp_id)
     if os.path.exists(camp):
         raise SystemExit(f"campanha já existe: {camp}")

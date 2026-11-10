@@ -33,14 +33,14 @@
   },
   "extra_env": {},
   "site": {
-    "_doc": "Como em pcad-tupi-factorial.json (common.py site). Hardware diferente, trava própria (decisão do usuário, DEC-033): sem trava definida para a L40S, a sessão roda a sonda, que escolhe o maior clock aceito (390 a 2520 MHz, pela página do PCAD) e estável sob a carga real, e o verifica. Imagem por arquitetura: a de aarch64 sai de environment/build_image.sh no nó. Disco de trabalho (DEC-039): na grace1, o /ssd (NVMe de 3,5 TB, com pasta por usuário criada no início do job); o disco do sistema, onde fica o /scratch, tinha só 107 GB livres em 10/11/2026.",
+    "_doc": "Como em pcad-tupi-factorial.json (common.py site). Hardware diferente, trava própria (decisão do usuário, DEC-033). A L40S tem limite de potência fixo (350 W) e, com a trava mais alta, limitava em algumas estratégias: a trava de 1275 MHz, escolhida pela regra da sonda na grace1 e usada desde 10/11 (STENCIL_CLOCK_MHZ=1275), fica gravada aqui (DEC-041, achado P3), sem gpu_lock_verified: no primeiro job de uma campanha, a sessão a verifica sob carga com todas as estratégias ativas (clock_probe.py --expect-clock) e para se ela não se sustentar; nos seguintes, a verificação curta. STENCIL_CLOCK_MHZ=0 volta à sonda. Imagem por arquitetura: a de aarch64 sai de environment/build_image.sh no nó. Disco de trabalho (DEC-039): na grace1, o /ssd (NVMe de 3,5 TB, com pasta por usuário criada no início do job); o disco do sistema, onde fica o /scratch, tinha só 107 GB livres em 10/11/2026.",
     "scratch": {"grace1": "/ssd/$USER", "default": "/scratch/$USER"},
     "container": "podman:gpu-stencil-env:nixpkgs-6f06d20",
     "image_archive": {
       "aarch64": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz",
       "x86_64": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
     },
-    "gpu_lock_mhz": null,
+    "gpu_lock_mhz": {"grace1": 1275, "NVIDIA L40S": 1275, "default": null},
     "background_cpus": "auto",
     "min_free_gib": 150
   }

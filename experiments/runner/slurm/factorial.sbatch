@@ -73,10 +73,20 @@ die() { log "ERRO: $*"; exit 1; }
 JOB_START_EPOCH="$(date +%s)"
 
 SRC="${SLURM_SUBMIT_DIR:-$PWD}"
+# Avisos do Slurm antes da sessão (DEC-041, achado R6): um TERM encerra o job sem medir, registrando-o no livro da
+# cadeia (com no máximo 20 s, dentro dos 30 s até o KILL); um USR1 fica guardado e vira o pedido de parada quando a
+# sessão começar. Os avisos durante a sessão são tratados mais abaixo.
+terminating=0 early_usr1=0 finish_armed=0
+trap 'terminating=1; log "aviso TERM antes da sessão: o job termina sem medir"
+      (( finish_armed )) || [[ -z "${STENCIL_SHARD_LEDGER:-}" ]] || timeout -s KILL 20 python3 "${STENCIL_ORCH:-$SRC}/experiments/runner/slurm/shards.py" \
+        record --killed --ledger "$STENCIL_SHARD_LEDGER" --job "$SLURM_JOB_ID" --rc 143 >/dev/null 2>&1
+      exit 143' TERM
+trap 'early_usr1=1' USR1
 # Job de uma cadeia de fragmentos (shard.sbatch, DEC-040): o limite, os custos e as réplicas vêm do livro da cadeia; se
-# ela foi interrompida ou a campanha já terminou, o job acaba aqui, sem tocar em nada.
+# ela foi interrompida ou a campanha já terminou, o job acaba aqui, sem tocar em nada. shard.sbatch extrai a orquestração
+# do commit da cadeia (STENCIL_ORCH): o repositório do /home pode ter avançado desde a submissão.
 if [[ -n "${STENCIL_SHARD_LEDGER:-}" ]]; then
-  shard_env="$(python3 "$SRC/experiments/runner/slurm/shards.py" job-env --ledger "$STENCIL_SHARD_LEDGER")"
+  shard_env="$(python3 "${STENCIL_ORCH:-$SRC}/experiments/runner/slurm/shards.py" job-env --ledger "$STENCIL_SHARD_LEDGER")"
   shard_rc=$?
   eval "$shard_env"
   (( shard_rc == 3 )) && exit 0
@@ -97,6 +107,18 @@ git -C "$SRC" rev-parse --git-dir >/dev/null 2>&1 || die "submeta da raiz do rep
 RUN_COMMIT="$(git -C "$SRC" rev-parse --verify --quiet "${STENCIL_COMMIT:-HEAD}^{commit}")" \
   || die "commit ${STENCIL_COMMIT:-HEAD} inexistente em $SRC"
 C7="${RUN_COMMIT:0:7}"
+# Orquestração (DEC-041, achado P3): os scripts, o desenho e a plataforma do commit desta execução, e não os do repositório
+# do /home, que pode ter avançado (git pull) desde a submissão. shard.sbatch já os extrai (STENCIL_ORCH); numa execução
+# direta, vale o próprio repositório se ele estiver nesse commit sem alterações, senão uma extração do commit em /tmp.
+if [[ -n "${STENCIL_ORCH:-}" ]]; then
+  ORCH="$STENCIL_ORCH"
+elif [[ "$(git -C "$SRC" rev-parse HEAD)" == "$RUN_COMMIT" && -z "$(git -C "$SRC" status --porcelain -- experiments environment)" ]]; then
+  ORCH="$SRC"
+else
+  ORCH="$(mktemp -d "${TMPDIR:-/tmp}/stencil-orch-$C7.XXXXXX")" || die "pasta temporária da orquestração"
+  git -C "$SRC" archive "$RUN_COMMIT" experiments environment | tar -x -C "$ORCH" \
+    || die "extração da orquestração do commit $C7 falhou"
+fi
 NODE="$(hostname -s)"
 ARCH="$(uname -m)"
 export SLURM_JOB_PARTITION="${SLURM_JOB_PARTITION:-$(squeue -h -j "$SLURM_JOB_ID" -o %P 2>/dev/null)}"
@@ -105,15 +127,15 @@ case "$SLURM_JOB_PARTITION" in
   grace) PLATFORM="${STENCIL_PLATFORM:-experiments/platforms/pcad-grace-factorial.json}" ;;
   *) PLATFORM="${STENCIL_PLATFORM:-experiments/platforms/pcad-tupi-factorial.json}" ;;
 esac
-[[ -f "$SRC/$PLATFORM" && -f "$SRC/$DESIGN" ]] || die "plataforma ou desenho inexistente em $SRC: $PLATFORM, $DESIGN"
+[[ -f "$ORCH/$PLATFORM" && -f "$ORCH/$DESIGN" ]] || die "plataforma ou desenho inexistente no commit $C7: $PLATFORM, $DESIGN"
 # Executor do desenho (DEC-039): run_experiment.py no unificado (DEC-038), com a acurácia dentro da campanha. É conferido
 # de novo na cópia de trabalho, que pode ser de outro commit (STENCIL_COMMIT).
-RUNNER="$(python3 "$SRC/experiments/runner/common.py" design-runner "$SRC/$DESIGN")" || die "executor do desenho indefinido"
+RUNNER="$(python3 "$ORCH/experiments/runner/common.py" design-runner "$ORCH/$DESIGN")" || die "executor do desenho indefinido"
 RUNNER="${RUNNER##*/}"
-DEVICE="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("device", 0))' "$SRC/$PLATFORM")"
+DEVICE="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("device", 0))' "$ORCH/$PLATFORM")"
 GPU_MODEL="$(nvidia-smi -i "$DEVICE" --query-gpu=name --format=csv,noheader 2>/dev/null | head -n 1)"
 site() {  # site.<chave> para este nó (escalar, ou mapa por nó, modelo de GPU e arquitetura), com variáveis e ~ expandidas
-  python3 "$SRC/experiments/runner/common.py" site "$SRC/$PLATFORM" "$1" --node "$NODE" --arch "$ARCH" --gpu "$GPU_MODEL"
+  python3 "$ORCH/experiments/runner/common.py" site "$ORCH/$PLATFORM" "$1" --node "$NODE" --arch "$ARCH" --gpu "$GPU_MODEL"
 }
 SCRATCH="$(site scratch)"
 CONTAINER="${STENCIL_CONTAINER:-$(site container)}"
@@ -121,7 +143,7 @@ ARCHIVE="${STENCIL_IMAGE_ARCHIVE:-$(site image_archive)}"
 # Trava da GPU (DEC-033), comum para o mesmo modelo de GPU: "fixed" = aplicada direto (já sustentada neste nó, ou dada
 # em STENCIL_CLOCK_MHZ); "verify" = a do modelo, verificada sob carga nesta placa antes de medir; "probe" = a sonda
 # escolhe o maior clock aceito e estável nesta GPU (modelo sem trava, ou STENCIL_CLOCK_MHZ=0).
-read -r LOCK_MODE LOCK < <(python3 "$SRC/experiments/runner/common.py" lock-plan "$SRC/$PLATFORM" --node "$NODE" \
+read -r LOCK_MODE LOCK < <(python3 "$ORCH/experiments/runner/common.py" lock-plan "$ORCH/$PLATFORM" --node "$NODE" \
                              --arch "$ARCH" --gpu "$GPU_MODEL")
 [[ -n "${LOCK_MODE:-}" ]] || die "trava da GPU indefinida (STENCIL_CLOCK_MHZ=${STENCIL_CLOCK_MHZ:-} inválido?)"
 LOCK="${LOCK:-}"
@@ -133,7 +155,18 @@ WORK="${STENCIL_WORK:-$SCRATCH/stencil-factorial-$SET-$C7}"
 # Uma pasta de cópias por commit e por nó: a campanha (com a acurácia, no desenho unificado), o commit e a situação de
 # uma execução não se misturam com os de outro nó nem com os de outra versão do código (DEC-033).
 BACKUP="${STENCIL_BACKUP:-$HOME/stencil-factorial-$SET/$C7/$NODE}"
-CAMPAIGN="factorial_${SET}_${NODE}_$C7"
+# Layout dos dados (DEC-041, decisão do usuário): results/raw/<commit7>-<experimento>-<nó>-<UTC>, com o experimento declarado
+# no desenho (factorial-full, factorial-smoke); um desenho sem esse nome usa o layout antigo (data/raw/factorial_...).
+EXPERIMENT="$(python3 -c 'import json, os, sys
+p = os.path.splitext(sys.argv[1])[0] + ".meta.json"
+print(json.load(open(p)).get("experiment", "") if os.path.exists(p) else "")' "$ORCH/$DESIGN")"
+if [[ -n "$EXPERIMENT" ]]; then
+  RAW_ROOT=results/raw
+  CAMPAIGN=""  # decidido na cópia de trabalho: a pasta existente deste commit, experimento e nó, ou uma nova
+else
+  RAW_ROOT=data/raw
+  CAMPAIGN="factorial_${SET}_${NODE}_$C7"
+fi
 STOP=data/STOP
 export STENCIL_CONTAINER="$CONTAINER" STENCIL_IMAGE_ARCHIVE="$ARCHIVE"
 # Num job em lote pode não haver sessão de login: o Podman sem root precisa do diretório do usuário.
@@ -150,7 +183,7 @@ case "$LOCK_MODE" in
 esac
 log "job $SLURM_JOB_ID em $NODE ($ARCH, ${GPU_MODEL:-GPU não identificada}, partição ${SLURM_JOB_PARTITION:-?}); conjunto $SET; plataforma $PLATFORM; executor $RUNNER"
 log "commit $C7${STENCIL_COMMIT:+ (STENCIL_COMMIT)}; trabalho $WORK; cópias em $BACKUP; trava $lock_note; CPUs de fundo ${BG_CPUS:-nenhuma}"
-preflight=(python3 "$SRC/experiments/runner/preflight.py" --src "$SRC" --platform "$PLATFORM" --set "$SET" --node "$NODE"
+preflight=(python3 "$ORCH/experiments/runner/preflight.py" --src "$SRC" --platform "$ORCH/$PLATFORM" --set "$SET" --node "$NODE"
            --commit "$RUN_COMMIT" --gpu-model "$GPU_MODEL" --scratch "$SCRATCH" --container "$CONTAINER" --archive "$ARCHIVE"
            --lock "$LOCK" --lock-mode "$LOCK_MODE" --background "$BG_CPUS" --min-free-gib "$MIN_FREE_GIB" --work "$WORK"
            --backup "$BACKUP")
@@ -160,7 +193,7 @@ if [[ -n "${STENCIL_DRY_RUN:-}" ]]; then
 fi
 if [[ -n "${STENCIL_COPY_ONLY:-}" ]]; then
   # Só a cópia final de uma execução que ficou no disco do nó (job encerrado antes da cópia): nem GPU nem medição.
-  [[ -d "$WORK/data/raw" ]] || die "nada a copiar: $WORK/data/raw não existe neste nó"
+  [[ -d "$WORK/$RAW_ROOT" ]] || die "nada a copiar: $WORK/$RAW_ROOT não existe neste nó"
   mkdir -p "$BACKUP" || die "não foi possível criar $BACKUP"
 else
   command -v gpu_control >/dev/null 2>&1 || die "gpu_control ausente: este nó não tem os controles do PCAD"
@@ -201,6 +234,12 @@ work_commit="$(git -C "$WORK" rev-parse HEAD)"
 [[ "$work_commit" == "$RUN_COMMIT" ]] \
   || die "a cópia de trabalho $WORK está no commit $work_commit, e esta execução é do $RUN_COMMIT: use outro STENCIL_WORK"
 echo "$work_commit" >"$BACKUP/COMMIT"
+# Orquestração deste job (achado P3): o SHA-256 dos scripts que ele executa, ao lado dos registros de cada job.
+(cd "$ORCH" && sha256sum experiments/runner/slurm/factorial.sbatch experiments/runner/slurm/shard.sbatch \
+   experiments/runner/slurm/shards.py experiments/runner/slurm/copy_raw.sh experiments/runner/slurm/stop_at_deadline.sh \
+   environment/pcad_session.sh environment/hpc_controls.sh experiments/runner/preflight.py experiments/runner/common.py \
+   2>/dev/null) >"$BACKUP/orchestration-$SLURM_JOB_ID.sha256"
+log "orquestração do commit $C7 em $ORCH; SHA-256 em $BACKUP/orchestration-$SLURM_JOB_ID.sha256"
 [[ "$work_commit" == "$head_commit" ]] \
   || log "aviso: execução do commit $work_commit (STENCIL_COMMIT); o repositório está em $head_commit"
 rodinia=third_party/rodinia_3.1/data/hotspot3D
@@ -210,37 +249,52 @@ fi
 cd "$WORK" || die "$WORK inacessível"
 # Daqui em diante, as ferramentas são as da cópia de trabalho, no commit desta execução: um git pull no repositório do
 # /home durante uma execução de dias não troca os scripts que ela ainda vai chamar (vigia do prazo, cópia final).
-TOOLS="$SRC/experiments/runner"
+TOOLS="$ORCH/experiments/runner"
 [[ -f experiments/runner/slurm/copy_raw.sh && -f experiments/runner/slurm/stop_at_deadline.sh ]] && TOOLS="$WORK/experiments/runner"
 # O executor do commit desta execução; um commit anterior ao DEC-039 só tinha run_campaign.py.
 RUNNER="$(python3 experiments/runner/common.py design-runner "$DESIGN" 2>/dev/null)" || RUNNER=run_campaign.py
 RUNNER="${RUNNER##*/}"
-mkdir -p data/raw
+mkdir -p "$RAW_ROOT"
+# A campanha deste commit, experimento e nó, se já existe neste disco (retomada).
+find_campaign() {
+  [[ -n "$EXPERIMENT" ]] || { [[ -d "$RAW_ROOT/$CAMPAIGN" ]] && echo "$CAMPAIGN"; return; }
+  python3 experiments/runner/common.py find-raw "$RAW_ROOT" "$C7" "$EXPERIMENT" "$NODE"
+}
+in_tar() {  # a campanha deste commit, experimento e nó dentro de um arquivo tar da área de cópia
+  if [[ -n "$EXPERIMENT" ]]; then tar -tf "$1" 2>/dev/null | grep -qE "^\./$C7-$EXPERIMENT-$NODE-[0-9]{8}T[0-9]{6}Z/runs\.csv$"
+  else tar -tf "$1" "./$CAMPAIGN/runs.csv" >/dev/null 2>&1; fi
+}
 if [[ -z "${STENCIL_COPY_ONLY:-}" ]]; then
   rm -f "$STOP"
-  if [[ ! -d "data/raw/$CAMPAIGN" ]] && compgen -G "$BACKUP/parts/part-[0-9][0-9][0-9][0-9].tar" >/dev/null; then
+  local_campaign="$(find_campaign)"
+  if [[ -z "$local_campaign" ]] && compgen -G "$BACKUP/parts/part-[0-9][0-9][0-9][0-9].tar" >/dev/null; then
     # Coleta fragmentada (DEC-040): o raw.tar, se houver, e as partes, na ordem em que foram gravados, cada um conferido.
     log "disco local sem a campanha: restaurando os dados em texto de $BACKUP (raw.tar e parts/)"
-    python3 "$SRC/experiments/runner/slurm/shards.py" restore "$BACKUP" data/raw || die "restauração falhou"
-  elif [[ ! -d "data/raw/$CAMPAIGN" && -f "$BACKUP/raw.tar" ]] && tar -tf "$BACKUP/raw.tar" "./$CAMPAIGN/runs.csv" >/dev/null 2>&1; then
+    python3 "$ORCH/experiments/runner/slurm/shards.py" restore "$BACKUP" "$RAW_ROOT" || die "restauração falhou"
+  elif [[ -z "$local_campaign" && -f "$BACKUP/raw.tar" ]] && in_tar "$BACKUP/raw.tar"; then
     log "disco local sem a campanha: restaurando os dados em texto de $BACKUP/raw.tar"
     (cd "$BACKUP" && sha256sum --quiet -c raw.tar.sha256) || die "$BACKUP/raw.tar não confere com raw.tar.sha256"
-    tar -xf "$BACKUP/raw.tar" -C data/raw || die "restauração falhou"
-  elif [[ ! -d "data/raw/$CAMPAIGN" && -f "$BACKUP/raw/$CAMPAIGN/runs.csv" ]]; then  # cópia arquivo por arquivo (antes do DEC-039)
+    tar -xf "$BACKUP/raw.tar" -C "$RAW_ROOT" || die "restauração falhou"
+  elif [[ -z "$local_campaign" && -n "$CAMPAIGN" && -f "$BACKUP/raw/$CAMPAIGN/runs.csv" ]]; then  # arquivo por arquivo (antes do DEC-039)
     log "disco local sem a campanha: restaurando os dados em texto de $BACKUP/raw"
-    rsync -a "$BACKUP/raw/" data/raw/ || die "restauração falhou"
+    rsync -a "$BACKUP/raw/" "$RAW_ROOT/" || die "restauração falhou"
   fi
+fi
+if [[ -n "$EXPERIMENT" ]]; then  # a pasta da campanha: a existente (retomada) ou uma nova, com o instante de agora
+  CAMPAIGN="$(find_campaign)"
+  [[ -n "$CAMPAIGN" ]] || CAMPAIGN="$(python3 experiments/runner/common.py raw-id "$EXPERIMENT" --node "$NODE" --commit "$C7")"
+  [[ -n "$CAMPAIGN" ]] || die "identificador da campanha indefinido"
 fi
 export SLURM_SUBMIT_DIR="$WORK"   # campaign.sbatch trabalha a partir daqui
 resume=0
-[[ -d "data/raw/$CAMPAIGN" ]] && resume=1
+[[ -d "$RAW_ROOT/$CAMPAIGN" ]] && resume=1
 (( resume )) && { export STENCIL_SKIP_DIAGNOSTIC=1; log "retomada da campanha $CAMPAIGN"; }
 # Numa retomada, a trava é a que a campanha registrou na primeira sessão (inputs/platform.json): o executor recusa outra, e
 # só depois do build e dos testes; uma nova sonda poderia escolher outro clock, e a verificação sob carga já foi feita.
-if (( resume )) && [[ -f "data/raw/$CAMPAIGN/inputs/platform.json" ]]; then
+if (( resume )) && [[ -f "$RAW_ROOT/$CAMPAIGN/inputs/platform.json" ]]; then
   recorded="$(python3 -c 'import json, sys
 v = (json.load(open(sys.argv[1])).get("controls") or {}).get("expect_sm_clock_mhz")
-print("none" if v is None else int(v))' "data/raw/$CAMPAIGN/inputs/platform.json")" || die "trava registrada da campanha ilegível"
+print("none" if v is None else int(v))' "$RAW_ROOT/$CAMPAIGN/inputs/platform.json")" || die "trava registrada da campanha ilegível"
   if [[ -n "${STENCIL_CLOCK_MHZ:-}" && "${STENCIL_CLOCK_MHZ}" != 0 && "$STENCIL_CLOCK_MHZ" != "$recorded" ]]; then
     die "a campanha $CAMPAIGN foi medida com a trava $recorded MHz, e STENCIL_CLOCK_MHZ pede $STENCIL_CLOCK_MHZ: nada foi alterado"
   fi
@@ -281,7 +335,7 @@ else
   log "aviso: tarefas de fundo sem CPUs fixas (${BG_CPUS:-nenhuma disponível}), só com nice 19"
 fi
 status() {
-  "${low[@]}" python3 - "$DESIGN" "data/raw/$CAMPAIGN/runs.csv" "$SLURM_JOB_ID" "$work_commit" <<'PY' >"$BACKUP/STATUS.txt" 2>&1
+  "${low[@]}" python3 - "$DESIGN" "$RAW_ROOT/$CAMPAIGN/runs.csv" "$SLURM_JOB_ID" "$work_commit" <<'PY' >"$BACKUP/STATUS.txt" 2>&1
 import collections, csv, os, sys, time
 design, runs, job, commit = sys.argv[1:]
 d = list(csv.DictReader(open(design)))
@@ -322,24 +376,24 @@ final_copy() {  # a única cópia para o /home (copy_raw.sh): com tempo de sobra
     return 0
   fi
   # O tempo que a cópia leva entra na conta (copy_raw.sh can-copy): dezenas de GiB não cabem nos 15 min mínimos.
-  skip="$(copy_raw can-copy "$SLURM_JOB_ID" "${STENCIL_FINAL_COPY_MIN_S:-900}" data/raw "$([[ "$COPY_MODE" == part ]] && echo part)")"
+  skip="$(copy_raw can-copy "$SLURM_JOB_ID" "${STENCIL_FINAL_COPY_MIN_S:-900}" "$RAW_ROOT" "$([[ "$COPY_MODE" == part ]] && echo part)")"
   if [[ -n "$skip" ]]; then
     log "$skip: sem a cópia final; os dados estão só em $WORK, no disco deste nó" \
         "(para copiar depois, neste nó: STENCIL_COPY_ONLY=1 STENCIL_COMMIT=$work_commit)"
     return 1
   fi
-  latest="$(ls -1dt data/raw/session_* 2>/dev/null | head -1)"
+  latest="$(ls -1dt "$RAW_ROOT"/session_* "$RAW_ROOT/$C7-session-$NODE-"* 2>/dev/null | head -1)"
   [[ -f "$latest/session.log" ]] && cp -f "$latest/session.log" "$BACKUP/" 2>/dev/null
   [[ -n "$JOB_LOG" ]] && cp -f "$JOB_LOG" "$BACKUP/job-$SLURM_JOB_ID.out" 2>/dev/null
   status
   # tar único no scratch, cópia, sync no /home e no scratch, conferência pelo SHA-256 e o resultado em COPIA_FINAL.txt.
   if [[ "$COPY_MODE" == part ]]; then
     # Coleta fragmentada (DEC-040): só o que mudou desde a última parte conferida.
-    copy_raw part data/raw "$BACKUP/parts" "$BACKUP/COPIA_FINAL.txt" "job $SLURM_JOB_ID, nó $NODE, commit $work_commit" "$WORK" \
+    copy_raw part "$RAW_ROOT" "$BACKUP/parts" "$BACKUP/COPIA_FINAL.txt" "job $SLURM_JOB_ID, nó $NODE, commit $work_commit" "$WORK" \
       | while IFS= read -r line; do log "$line"; done
     rc=${PIPESTATUS[0]}
   else
-    copy_raw final data/raw "$BACKUP/raw.tar" "$BACKUP/COPIA_FINAL.txt" "job $SLURM_JOB_ID, nó $NODE, commit $work_commit" "$WORK" \
+    copy_raw final "$RAW_ROOT" "$BACKUP/raw.tar" "$BACKUP/COPIA_FINAL.txt" "job $SLURM_JOB_ID, nó $NODE, commit $work_commit" "$WORK" \
       | while IFS= read -r line; do log "$line"; done
     rc=${PIPESTATUS[0]}
   fi
@@ -348,15 +402,15 @@ final_copy() {  # a única cópia para o /home (copy_raw.sh): com tempo de sobra
   return "$rc"
 }
 if [[ -n "${STENCIL_COPY_ONLY:-}" ]]; then
-  log "só a cópia final (STENCIL_COPY_ONLY): $WORK/data/raw -> $BACKUP ($COPY_MODE)"
+  log "só a cópia final (STENCIL_COPY_ONLY): $WORK/$RAW_ROOT -> $BACKUP ($COPY_MODE)"
   final_copy
   exit $?
 fi
 status  # a situação no início; durante a execução, ela fica no próprio nó (tmux, runs.csv)
 # A parada tem de deixar tempo para a cópia: a do que já está no disco é estimada agora, antes de qualquer medição
 # (durante a execução, nada lê o disco), e a margem cresce com ela. O que a sessão ainda vai gravar não entra na conta.
-if [[ "$COPY_MODE" != none && -d "data/raw/$CAMPAIGN" ]]; then
-  copy_s="$(copy_raw estimate data/raw "$([[ "$COPY_MODE" == part ]] && echo part)" 2>/dev/null)"
+if [[ "$COPY_MODE" != none && -d "$RAW_ROOT/$CAMPAIGN" ]]; then
+  copy_s="$(copy_raw estimate "$RAW_ROOT" "$([[ "$COPY_MODE" == part ]] && echo part)" 2>/dev/null)"
   if [[ "$copy_s" =~ ^[0-9]+$ ]] && (( copy_s + 600 > STOP_MARGIN_S )); then
     log "margem da parada: $(( copy_s + 600 )) s antes do fim do job, e não $STOP_MARGIN_S s (a cópia do que já existe leva cerca de $copy_s s)"
     STOP_MARGIN_S=$(( copy_s + 600 ))
@@ -371,29 +425,46 @@ deadline_pid=$!
 # já está na fila), e de novo no fim, com o progresso registrado.
 shard_tool() { "${low[@]}" python3 "$TOOLS/slurm/shards.py" "$@" 2>&1 | while IFS= read -r line; do log "cadeia: $line"; done; }
 [[ -z "${STENCIL_SHARD_LEDGER:-}" ]] || shard_tool submit --continue --ledger "$STENCIL_SHARD_LEDGER"
-terminating=0  # 1 quando o Slurm está encerrando o job (TERM): só 30 s até o KILL (KillWait)
+# terminating (definido no início) vira 1 quando o Slurm está encerrando o job (TERM): só 30 s até o KILL (KillWait).
 finished=0
+notify() {  # aviso opcional pelo ntfy (DEC-041): o tópico vem do ambiente de quem submete (NTFY_TOPIC), nunca do repositório
+  [[ -n "${NTFY_TOPIC:-}" ]] && command -v curl >/dev/null 2>&1 || return 0
+  timeout -s KILL 10 curl -s -m 8 -H "Title: stencil $NODE job $SLURM_JOB_ID" -d "$1" \
+    "${NTFY_SERVER:-https://ntfy.sh}/$NTFY_TOPIC" >/dev/null 2>&1 || true
+}
 finish() {
   (( finished )) && return
   finished=1
   kill "$deadline_pid" 2>/dev/null
-  # Contêineres do usuário não ficam na árvore de processos do job: nada pode sobrar na GPU depois dele.
-  podman ps -q 2>/dev/null | xargs -r podman stop -t $(( terminating ? 10 : 30 )) >/dev/null 2>&1
+  # Contêineres do usuário não ficam na árvore de processos do job: nada pode sobrar na GPU depois dele. Só os desta sessão
+  # (rótulo stencil.job, posto por pcad_session.sh e campaign.sbatch; DEC-041, achado R6), e não outros do usuário no nó.
+  podman ps -q --filter "label=stencil.job=$SLURM_JOB_ID" 2>/dev/null \
+    | xargs -r podman stop -t $(( terminating ? 10 : 30 )) >/dev/null 2>&1
   if (( terminating )); then
     log "o Slurm está encerrando o job (TERM): sem a cópia final, para o job não terminar com E/S em andamento no /home." \
         "Os dados estão só em $WORK, no disco deste nó: numa próxima alocação dele, STENCIL_COMMIT=$work_commit continua a" \
         "campanha e copia no fim, e STENCIL_COPY_ONLY=1 STENCIL_COMMIT=$work_commit só copia"
+    # O livro da cadeia registra o job assim mesmo (achado R6): um registro pequeno, com no máximo 20 s.
+    [[ -z "${STENCIL_SHARD_LEDGER:-}" ]] || timeout -s KILL 20 "${low[@]}" python3 "$TOOLS/slurm/shards.py" record \
+      --ledger "$STENCIL_SHARD_LEDGER" --job "$SLURM_JOB_ID" --rc 143 --campaign "$WORK/$RAW_ROOT/$CAMPAIGN" >/dev/null 2>&1
+    notify "encerrado pelo Slurm (TERM) durante a sessão; dados no disco do nó"
     return
   fi
   final_copy
   [[ -z "${STENCIL_SHARD_LEDGER:-}" ]] \
-    || shard_tool record --ledger "$STENCIL_SHARD_LEDGER" --job "$SLURM_JOB_ID" --rc "${rc:-1}" --campaign "$WORK/data/raw/$CAMPAIGN"
+    || shard_tool record --ledger "$STENCIL_SHARD_LEDGER" --job "$SLURM_JOB_ID" --rc "${rc:-1}" --campaign "$WORK/$RAW_ROOT/$CAMPAIGN"
+  notify "fim do job, código ${rc:-1}: $(head -3 "$BACKUP/STATUS.txt" 2>/dev/null | tail -2 | paste -sd ' ' -)"
+  [[ "${ORCH:-}" == */stencil-orch-* ]] && rm -rf "$ORCH"  # a extração da orquestração (o bloco já foi lido inteiro)
 }
 trap finish EXIT
+finish_armed=1  # daqui em diante, finish registra o job no livro da cadeia, também num TERM
 
 # ---------------- (3)-(5) sessão: controles, build, testes, acurácia e campanha ----------------
 session=(environment/pcad_session.sh --design "$DESIGN" --platform "$PLATFORM" --full --no-error-limits
-         --runner-arg --campaign-id --runner-arg "$CAMPAIGN" --runner-arg --stop-file --runner-arg "$STOP")
+         --runner-arg --campaign-id --runner-arg "$CAMPAIGN" --runner-arg --output-root --runner-arg "$RAW_ROOT"
+         --runner-arg --stop-file --runner-arg "$STOP")
+# A sessão grava o próprio registro (session.log, controles, sonda) em $RAW_ROOT, com o mesmo formato de identificador.
+export STENCIL_RAW_ROOT="$RAW_ROOT"
 # Acurácia (DEC-039): o desenho unificado a mede dentro da campanha (run_experiment.py); os antigos, antes dela.
 [[ "$RUNNER" == run_experiment.py ]] \
   || session+=(--before-campaign "python3 experiments/runner/accuracy_stage.py --set $SET --design $DESIGN --stop-file $STOP")
@@ -417,7 +488,7 @@ if [[ -n "${STENCIL_SHARD_LEDGER:-}" ]]; then
   # Só a saída padrão é o limite; as mensagens vão para um arquivo e depois para o registro deste job.
   limit_notes="$(mktemp)"
   until_step="$("${low[@]}" python3 "$TOOLS/slurm/shards.py" limit --ledger "$STENCIL_SHARD_LEDGER" \
-                --campaign "data/raw/$CAMPAIGN" --left-s $(( STENCIL_JOB_END_EPOCH - $(date +%s) )) --margin-s "$STOP_MARGIN_S" \
+                --campaign "$RAW_ROOT/$CAMPAIGN" --left-s $(( STENCIL_JOB_END_EPOCH - $(date +%s) )) --margin-s "$STOP_MARGIN_S" \
                 2>"$limit_notes")"
   limit_rc=$?
   while IFS= read -r line; do log "cadeia: $line"; done <"$limit_notes"
@@ -438,7 +509,7 @@ case "$LOCK_MODE" in
          # Verificação curta da trava em cada job (DEC-041, achado C2): as de maior potência já medidas pela campanha.
          if grep -q -- '--clock-quick-verify' environment/pcad_session.sh; then
            strata=none
-           [[ -f "data/raw/$CAMPAIGN/runs.csv" ]] && strata="data/raw/$CAMPAIGN/runs.csv"
+           [[ -f "$RAW_ROOT/$CAMPAIGN/runs.csv" ]] && strata="$RAW_ROOT/$CAMPAIGN/runs.csv"
            session+=(--clock-quick-verify "$strata")
          fi ;;
   verify) session+=(--clock-verify-mhz "$LOCK") ;;
@@ -451,6 +522,7 @@ fi
 session+=("${fragment_args[@]}")
 
 ask_stop() { log "aviso $1: a campanha para entre duas linhas"; touch "$STOP"; }
+(( early_usr1 )) && ask_stop "USR1 (recebido antes da sessão)"
 "${session[@]}" &
 session_pid=$!
 trap 'ask_stop USR1' USR1

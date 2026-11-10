@@ -4,7 +4,8 @@
 Lê um desenho experimental (CSV gerado em R, experiments/design/) e executa cada linha NA ORDEM
 `run_order`, em processos independentes, no nó onde for invocado (máquina local ou nó alocado pelo
 Slurm). Aplicações: hotspot3d e fletcher (common.PRECISIONS), com as mesmas opções nomeadas de
-instrumentação e o mesmo result.json. Para cada campanha cria data/raw/<campaign_id>/ (nunca sobrescreve):
+instrumentação e o mesmo result.json. Para cada campanha cria results/raw/<campaign_id>/ (nunca sobrescreve; <campaign_id> =
+<commit7>-<experimento>-<nó>-<UTC>, DEC-041; as campanhas anteriores ficam em data/raw):
 
   inputs/            cópias do desenho (+ .meta.json), dos catálogos de workloads e da configuração de plataforma
   environment/       inventário do ambiente no início e no fim de cada sessão (environment/collect_env.sh)
@@ -193,10 +194,10 @@ class Campaign:
         self.host_memory = self.plat.get("host_memory")
         self.args = args
         self.host = socket.gethostname()
-        stamp = C.utcnow().replace(":", "").replace("-", "")[:15]
-        name = os.path.splitext(os.path.basename(args.design))[0]
-        self.id = args.campaign_id or f"{name}_{self.host}_{stamp}Z"
-        self.dir = os.path.join(os.path.abspath(args.output_root), self.id)
+        # Layout dos dados (DEC-041): results/raw/<commit7>-<experimento>-<nó>-<UTC>, salvo --output-root e --campaign-id.
+        self.experiment = C.design_experiment(args.design)
+        self.id = args.campaign_id or C.raw_id(self.experiment)
+        self.dir = os.path.join(os.path.abspath(args.output_root or C.RAW_ROOT), self.id)
         self.env = C.run_env(self.plat.get("extra_env"))
         self.device = str(self.plat.get("device", 0))
         self.timeout = float(self.plat.get("run_timeout_s", 1800))
@@ -297,7 +298,16 @@ class Campaign:
         if changed:
             raise SystemExit(f"--resume com binários diferentes dos da sessão original: {sorted(changed)}")
         meta["binary_sha256"] = {**binaries, **meta["binary_sha256"]}
+        # A mesma imagem do contêiner em todas as sessões (DEC-041, achado P2): o ID da primeira que o registrou.
+        image = os.environ.get("STENCIL_IMAGE_ID") or None
+        recorded = next((s.get("image_id") for s in meta["sessions"] if s.get("image_id")), None) \
+            or (meta.get("environment") or {}).get("image_id")
+        if recorded and image and recorded != image:
+            raise SystemExit(f"--resume com outra imagem do contêiner: {image[:19]} (a campanha usou {recorded[:19]})")
+        if recorded and not image:
+            log("aviso: ID da imagem do contêiner indisponível nesta sessão; a campanha usou " + recorded[:19])
         meta["sessions"].append({"start_utc": C.utcnow(), "resume": self.args.resume, "selection": self.selection,
+                                 "image_id": image,
                                  "argv": sys.argv, "git": tree, "environment": C.environment_identity()})
         C.write_json(self.meta_path, meta)
         self.session = len(meta["sessions"])
@@ -543,7 +553,8 @@ def argument_parser():
                     help="catálogo de workloads (repetível); padrão: experiments/workloads/<aplicação>/*.csv de todas")
     ap.add_argument("--platform", default=os.path.join(C.ROOT, "experiments", "platforms", "default.json"))
     ap.add_argument("--build-dir", required=True, help="diretório de build (saída de environment/build.sh)")
-    ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
+    ap.add_argument("--output-root", default=C.RAW_ROOT,
+                    help="raiz dos dados brutos (padrão results/raw; as campanhas antigas ficam em data/raw)")
     ap.add_argument("--campaign-id", help="padrão: <desenho>_<host>_<UTC>")
     ap.add_argument("--select", action="append", default=[], metavar="COL=VAL",
                     help="executa apenas linhas com COL=VAL, ou COL=A..B (faixa de inteiros); repetível; registrado em campaign.json")
