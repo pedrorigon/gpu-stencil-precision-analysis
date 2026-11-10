@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Análise do fatorial v2 (docs/09, analysis/factorial/) sobre dados sintéticos com efeitos conhecidos, sem GPU.
+
+  python3 -m pytest tests/analysis/test_factorial_analysis.py -q
+
+Os dados vêm de analysis/factorial/simulate_runs.R (efeitos multiplicativos, blocos e sessões conhecidos, mais
+tentativas inválidas, falhas, censuras, atípicos e não finitos). Os limites dos testes foram fixados antes de rodar:
+cobertura dos IC de 95% do modelo misto em pelo menos 85% dos contrastes (e de 34 em 40 intervalos independentes);
+para o bootstrap percentil de blocos, que com 10 blocos tem cobertura teórica perto de 90% (erro-padrão encolhido
+por sqrt((B-1)/B) e quantil normal no lugar do t), pelo menos 30 de 40.
+"""
+import csv
+import hashlib
+import json
+import math
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FACTORIAL = ROOT / "analysis" / "factorial"
+RSCRIPT = shutil.which("Rscript")
+CELL = ("node", "application", "workload_id")
+
+
+def rscript(*args, timeout=600):
+    return subprocess.run([RSCRIPT, *map(str, args)], capture_output=True, text=True, timeout=timeout, cwd=ROOT)
+
+
+def read_csv(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def write_csv(path, rows, fields):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+@unittest.skipUnless(RSCRIPT, "Rscript ausente")
+class FactorialAnalysis(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="fatorial_")
+        base = Path(cls.tmp.name)
+        cls.data = base / "dados"
+        p = rscript(FACTORIAL / "simulate_runs.R", "--output", cls.data, "--seed", "7", "--blocks", "6")
+        assert p.returncode == 0, p.stdout + p.stderr
+        cls.out = base / "saida"
+        cls.first = cls.analyse(cls.data, "primeira")
+        cls.dir = cls.out / "primeira"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    @classmethod
+    def analyse(cls, data, ident, *extra):
+        return rscript(FACTORIAL / "run_analysis.R", "--input", data, "--output", cls.out, "--id", ident, *extra)
+
+    def table(self, name, run="primeira"):
+        return read_csv(self.out / run / "tables" / f"{name}.csv")
+
+    # (a) a análise roda de ponta a ponta e grava as saídas esperadas
+    def test_end_to_end_writes_expected_outputs(self):
+        self.assertEqual(self.first.returncode, 0, self.first.stdout + self.first.stderr)
+        for name in ("t1_razoes_tempo", "t2_aprovacao", "t3_falhas_resultados", "qc_resumo_invariantes", "qc_violacoes",
+                     "qc_validade_motivos", "selecao_linhas_desenho", "linhas_usadas", "modelo_ajustes",
+                     "modelo_componentes_variancia", "regra_replicas", "sensibilidade_razoes", "exploratorios_bh",
+                     "acuracia_resumo", "evolucao_erro_inclinacoes", "pareto_custo_erro", "h3_interacao_carga",
+                     "h4_concordancia_nos", "contrastes_uma_dimensao", "lista_investigacao", "criterios_conclusao",
+                     "atipicos", "avisos", "figuras"):
+            self.assertTrue((self.dir / "tables" / f"{name}.csv").exists(), name)
+        for name in ("inputs.json", "outputs.sha256", "relatorio_qc.md", "execucao.json"):
+            self.assertTrue((self.dir / name).exists(), name)
+        figures = self.table("figuras")
+        self.assertTrue({f["figura"] for f in figures} >= {"F1", "F2", "F3", "F4", "F5", "F6", "F7"}, figures)
+        for f in figures:
+            for ext in ("pdf", "png"):
+                self.assertTrue((self.dir / "figures" / f"{f['arquivo']}.{ext}").stat().st_size > 0, f["arquivo"])
+        inputs = json.loads((self.dir / "inputs.json").read_text())
+        files = {f["name"]: f["sha256"] for f in inputs["files"]}
+        for name in ("runs_all.csv", "evolution_all.csv", "sentinels_all.csv"):
+            self.assertEqual(files[name], sha256(self.data / name))
+        self.assertEqual(inputs["plan"]["docs/09-plano-de-analise.md"], sha256(ROOT / "docs" / "09-plano-de-analise.md"))
+        self.assertEqual(inputs["plan"]["analysis/factorial/plan.json"], sha256(FACTORIAL / "plan.json"))
+        git = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+        if git.returncode == 0:
+            self.assertEqual(inputs["analysis"]["commit"], git.stdout.strip())
+        listed = dict(reversed(line.split("  ")) for line in (self.dir / "outputs.sha256").read_text().splitlines())
+        self.assertEqual(listed["tables/t1_razoes_tempo.csv"], sha256(self.dir / "tables" / "t1_razoes_tempo.csv"))
+        t3 = {r["resultado"] for r in self.table("t3_falhas_resultados")}
+        self.assertTrue({"failed_final", "censored", "resource_unavailable", "domain_unsupported", "nao_finito"} <= t3, t3)
+
+    # (b) as razões estimadas recuperam os efeitos verdadeiros dentro dos IC
+    def test_ratios_recover_true_effects(self):
+        truth = {(r["node"], r["application"], r["workload_id"], r["precision"], r["referencia"]): float(r["razao_verdadeira"])
+                 for r in read_csv(self.data / "verdade_razoes.csv")}
+        # Atípicos injetados de propósito (e não removidos, como manda o plano) desviam as razões da sua carga.
+        injected = {tuple(r[k] for k in CELL) for r in read_csv(self.data / "verdade_anomalias.csv") if r["kind"] == "atipica"}
+        t1 = self.table("t1_razoes_tempo")
+        self.assertGreater(len(t1), 150)
+        clean = [r for r in t1 if tuple(r[k] for k in CELL) not in injected]
+        covered = [float(r["ic95_inf"]) <= truth[(r["node"], r["application"], r["workload_id"], r["precision"], r["referencia"])]
+                   <= float(r["ic95_sup"]) for r in clean]
+        self.assertGreaterEqual(sum(covered) / len(covered), 0.85, f"{sum(covered)} de {len(covered)}")
+        errors = sorted(abs(float(r["log_razao"]) - math.log(
+            truth[(r["node"], r["application"], r["workload_id"], r["precision"], r["referencia"])])) for r in t1)
+        self.assertLess(errors[len(errors) // 2], 0.005)
+        # FP32 custa cerca de 0,55 do FP64 no HotSpot3D: o IC inteiro abaixo de 1 − SESOI.
+        fp32 = [r for r in t1 if r["application"] == "hotspot3d" and r["precision"] == "fp32" and r["referencia"] == "fp64"]
+        self.assertTrue(fp32 and all(r["classificacao"] == "mais_rapida" for r in fp32), fp32)
+
+    def test_ci_coverage_over_independent_simulations(self):
+        p = rscript(ROOT / "tests" / "analysis" / "factorial_coverage.R", ROOT, 40, 10)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        result = json.loads(p.stdout.strip().splitlines()[-1])
+        self.assertEqual(result["n"], 40)
+        self.assertGreaterEqual(result["modelo"], 34, result)
+        self.assertGreaterEqual(result["bootstrap"], 30, result)
+
+    # (c) o QC marca as violações de invariantes e nenhuma linha com valid diferente de true é usada
+    def test_qc_flags_violations_and_never_uses_invalid_rows(self):
+        rows = read_csv(self.data / "runs_all.csv")
+        fields = list(rows[0])
+        valid = [i for i, r in enumerate(rows) if r["valid"] == "True" and r["status"] == "ok"]
+        a, b, c = valid[10], valid[20], valid[30]
+        d = next(i for i in valid if rows[i]["acc_n_compared"] and i not in (a, b, c))
+        rows[a]["kernel_time_per_sim_s"] = str(2 * float(rows[a]["time_total_s"]))
+        rows[b]["repetitions"] = "0"
+        rows[c]["kernel_time_per_sim_s"] = "-1"
+        rows[d]["acc_n_compared"] = "0"
+        invalid = [i for i, r in enumerate(rows) if r["valid"] != "True"]
+        self.assertTrue(any(rows[i]["valid"] == "" for i in invalid) and any(rows[i]["valid"] == "False" for i in invalid))
+        for i in invalid:  # tempos absurdos: se alguma inválida entrasse, as razões mudariam muito
+            if rows[i]["kernel_time_per_sim_s"]:
+                rows[i]["kernel_time_per_sim_s"] = str(1000 * float(rows[i]["kernel_time_per_sim_s"]))
+        dropped = ("power_instant_max_mw", "retry_reason")  # colunas opcionais ausentes: NA e aviso
+        data = Path(self.tmp.name) / "dados_qc"
+        shutil.copytree(self.data, data)
+        write_csv(data / "runs_all.csv", [{k: v for k, v in r.items() if k not in dropped} for r in rows],
+                  [f for f in fields if f not in dropped])
+        p = self.analyse(data, "qc", "--no-figures")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        violations = {(int(v["row_id"]), v["verificacao"]) for v in self.table("qc_violacoes", "qc")}
+        for row, check in ((a, "kernel_ate_total"), (b, "repeticoes_minimas"), (c, "tempo_kernel_positivo"),
+                           (d, "n_comparado_positivo")):
+            self.assertIn((row + 1, check), violations)  # row_id = linha de dados, a partir de 1
+        used = self.table("linhas_usadas", "qc")
+        used_ids = {int(u["row_id"]) for u in used}
+        self.assertTrue(used_ids)
+        self.assertFalse({i + 1 for i in invalid} & used_ids)
+        self.assertTrue(all(rows[i - 1]["valid"] == "True" for i in used_ids))
+        time_ids = {int(u["row_id"]) for u in used if u["uso"].startswith("tempo")}
+        self.assertFalse({a + 1, b + 1, c + 1} & time_ids)
+        self.assertNotIn(d + 1, {int(u["row_id"]) for u in used if u["uso"] == "acuracia"})
+        # Nas cargas sem linha alterada, a razão das médias geométricas é a mesma da análise original.
+        touched = {tuple(rows[i][k] for k in CELL) for i in (a, b, c)}
+        key = lambda r: (r["node"], r["application"], r["workload_id"], r["precision"], r["referencia"])
+        before = {key(r): r["razao_mg"] for r in self.table("t1_razoes_tempo")}
+        after = {key(r): r["razao_mg"] for r in self.table("t1_razoes_tempo", "qc")}
+        same = [k for k in before if k[:3] not in touched]
+        self.assertGreater(len(same), 100)
+        self.assertEqual([before[k] for k in same], [after.get(k) for k in same])
+        warnings = " ".join(w["aviso"] for w in self.table("avisos", "qc"))
+        self.assertTrue(all(col in warnings for col in dropped), warnings)
+
+    def test_missing_required_column_is_an_error(self):
+        rows = read_csv(self.data / "runs_all.csv")
+        data = Path(self.tmp.name) / "dados_sem_valid"
+        data.mkdir()
+        fields = [f for f in rows[0] if f != "valid"]
+        write_csv(data / "runs_all.csv", [{k: r[k] for k in fields} for r in rows], fields)
+        p = self.analyse(data, "sem_valid", "--no-figures")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("colunas obrigatórias ausentes: valid", p.stderr)
+
+    # (d) duas execuções gravam tabelas idênticas
+    def test_two_runs_write_identical_tables(self):
+        p = self.analyse(self.data, "segunda")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        first = sorted((self.dir / "tables").glob("*.csv"))
+        second = sorted((self.out / "segunda" / "tables").glob("*.csv"))
+        self.assertEqual([f.name for f in first], [f.name for f in second])
+        for f, g in zip(first, second):
+            self.assertEqual(f.read_bytes(), g.read_bytes(), f.name)
+        self.assertEqual((self.dir / "outputs.sha256").read_text(), (self.out / "segunda" / "outputs.sha256").read_text())
+
+    # (e) o construtor dos contrastes de uma dimensão recusa pares que diferem em duas dimensões
+    def test_dimension_contrast_builder_refuses_multi_dimension_pairs(self):
+        code = r"""
+        source("analysis/factorial/modules.R"); load_factorial_modules(".")
+        source("analysis/factorial/simulate_runs.R")
+        plan <- load_plan("analysis/factorial/plan.json")
+        dims <- plan$dimensions
+        attrs <- SIM_STRATEGIES %>% select(application, precision, all_of(dims)) %>%
+          mutate(across(all_of(dims), ~ ifelse(is.na(.x), "NA", as.character(.x))))
+        auto <- dimension_pairs(attrs, dims)
+        diffs <- pair_differences(auto %>% select(application, a, b), attrs, dims)
+        refuse <- function(a, b, app) tryCatch({dimension_pairs(attrs, dims, tibble(application = app, a = a, b = b)); ""},
+                                               error = function(e) conditionMessage(e))
+        cat(jsonlite::toJSON(list(pairs = paste(auto$application, auto$a, auto$b), n_diff = diffs$n_dimensoes,
+                                  two = refuse("fp16s", "fp16d", "hotspot3d"), zero = refuse("fp32", "fp32mbf16", "fletcher"),
+                                  one = refuse("fp32", "fp16s", "hotspot3d")), auto_unbox = TRUE))
+        """
+        p = rscript("-e", code)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        r = json.loads(p.stdout.strip().splitlines()[-1])
+        self.assertTrue(r["pairs"] and all(n == 1 for n in r["n_diff"]))
+        self.assertNotIn("hotspot3d fp16d fp16s", r["pairs"])
+        self.assertNotIn("hotspot3d fp16s fp16d", r["pairs"])
+        self.assertIn("recusado", r["two"])
+        self.assertIn("2 dimensões", r["two"])
+        self.assertIn("0 dimensões", r["zero"])
+        self.assertEqual(r["one"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()
