@@ -129,6 +129,76 @@ template<int Primes=11,class A,class W> __device__ void crt(A a,W w,const int e0
 // The integer products and sums are exact, so any digit or residue representation of the same Q56 integers gives
 // the same exact integer and therefore the same reconstructed FP64 bits as expansion() and crt().
 
+// ---- FP64 epilogue with integer arithmetic ---------------------------------------------------------------------
+// reconstruct() returns ldexp(±to_double(m), e - 56) / divisor: the 128-bit magnitude rounded to 53 significant bits
+// (nearest even), an exact power-of-two scaling and the quotient rounded to nearest even. On GPUs whose FP64 rate is
+// 1/64 of FP32 that FP64 division and conversion dominate the integer strategies. quotient_rn reproduces the same
+// two roundings with integer arithmetic (an IEEE quotient is the exact rational rounded to nearest even) whenever
+// every intermediate is a normal double, and falls back to the FP64 expression otherwise, so the bits are the same.
+// tests/numerical/integer_tensor_check.cu compares the two over dense inputs.
+// Out of line: it is the rare path (and the test reference), and inlining it at every call would bloat the kernels.
+__device__ __noinline__ double reference_quotient(U128 m,bool neg,int exponent,int divisor) {
+    const double v=to_double(m);
+    return ldexp(neg?-v:v,exponent-56)/double(divisor);
+}
+__device__ __forceinline__ int top_bit(unsigned long long v){return 63-__clzll(v);}
+template<int Divisor> __device__ __forceinline__ double quotient_rn(U128 m,bool neg,int exponent) {
+    if(!m.hi&&!m.lo)return neg?-0.0:0.0;  // to_double(0) = +0, scaled and divided: a zero with the sign
+    // (1) to_double: 53 significant bits, nearest even; the double is sig·2^e2.
+    unsigned long long sig;int e2;
+    if(!m.hi&&m.lo<(1ULL<<53)){sig=m.lo;e2=0;}
+    else {
+        const int s=m.hi?top_bit(m.hi)+12:top_bit(m.lo)-52;  // 64 + top - 52 for a nonzero high word
+        if(s>63)return reference_quotient(m,neg,exponent,Divisor);
+        sig=m.hi?(m.hi<<(64-s))|(m.lo>>s):m.lo>>s;
+        const unsigned long long rem=m.lo&((1ULL<<s)-1),half=1ULL<<(s-1);
+        sig+=(rem>half||(rem==half&&(sig&1)));
+        e2=s;
+    }
+    // value = sig·2^E with 2^52 <= sig <= 2^53; the scaled double (ldexp) must be normal, or it would round again
+    int E=e2+exponent-56;
+    if(sig<(1ULL<<52)){const int z=52-top_bit(sig);sig<<=z;E-=z;}
+    if(E<-1000||E>900)return reference_quotient(m,neg,exponent,Divisor);
+    unsigned long long mant;int p2;  // the result is mant·2^p2 with 2^52 <= mant < 2^53
+    if constexpr(Divisor==1) {
+        mant=sig;p2=E;
+        if(mant==(1ULL<<53)){mant>>=1;++p2;}
+    } else {
+        // (2) floor(sig·2^64 / Divisor) and its remainder, by long division in 16-bit digits: each step divides a
+        // 32-bit number by the constant, which the compiler turns into multiplications (a 64-bit division would
+        // call the generic routine, which itself uses the FP64 unit).
+        static_assert(Divisor<(1<<16),"16-bit long division needs a divisor below 2^16");
+        unsigned long long qh=0,ql=0;unsigned r=0;
+        #pragma unroll
+        for(int digit=7;digit>=0;--digit) {  // the dividend sig·2^64 has 8 digits of 16 bits; the 4 low ones are 0
+            const unsigned cur=(r<<16)|(digit>=4?unsigned(sig>>(16*(digit-4)))&0xffffu:0u);
+            const unsigned q=cur/unsigned(Divisor);r=cur-q*unsigned(Divisor);
+            if(digit>=4)qh=(qh<<16)|q;else ql=(ql<<16)|q;
+        }
+        const bool remainder=r!=0;  // qh >= 2^52 / Divisor > 0
+        const int shift=top_bit(qh)+12;  // 64 + top - 52: keeps 53 bits
+        unsigned long long below;bool round;
+        if(shift<64) {
+            mant=(qh<<(64-shift))|(ql>>shift);
+            round=(ql>>(shift-1))&1;below=ql&((1ULL<<(shift-1))-1);
+        } else {
+            mant=qh>>(shift-64);
+            round=shift==64?(ql>>63)&1:(qh>>(shift-65))&1;
+            below=shift==64?ql&~(1ULL<<63):(ql|(qh&((1ULL<<(shift-65))-1)));
+        }
+        if(round&&(below||remainder||(mant&1)))++mant;
+        p2=E+shift-64;
+        if(mant==(1ULL<<53)){mant>>=1;++p2;}
+    }
+    const int field=p2+52+1023;
+    if(field<1||field>2046)return reference_quotient(m,neg,exponent,Divisor);
+    return __longlong_as_double(static_cast<long long>((neg?1ULL<<63:0ULL)|(static_cast<unsigned long long>(field)<<52)|(mant&((1ULL<<52)-1))));
+}
+// The divisor is a compile-time constant at every use (1, 840 or 5040).
+template<int Divisor> __device__ __forceinline__ double scaled_quotient(U128 m,bool neg,int exponent) {
+    return quotient_rn<Divisor>(m,neg,exponent);
+}
+
 // Common exponent of a line from the largest IEEE exponent field among its values (the same as the exponent field
 // of its largest magnitude). Balanced signed radix-128 requires |normalized| < 1/2: using +1 would permit a
 // leading +128, which wraps to -128 in an INT8 MMA.
@@ -171,7 +241,7 @@ template<bool DP4A,class W> __device__ __forceinline__ void expansion_weights(W 
 }
 // Four balanced radix-128 digits of rem[][] (most significant first, |rem| <= 2^27), their exact products with the
 // weights, and the Horner sum of the four slices in acc.
-template<bool DP4A> __device__ __forceinline__ void expansion_half(int (&rem)[2][4],const ExpansionWeights& w,int divisor,long long (&acc)[4]) {
+template<bool DP4A,int Divisor> __device__ __forceinline__ void expansion_half(int (&rem)[2][4],const ExpansionWeights& w,long long (&acc)[4]) {
     const int lane=threadIdx.x&31,g=lane/4;
     #pragma unroll 1
     for(int shift=21;shift>=0;shift-=7) {
@@ -190,7 +260,7 @@ template<bool DP4A> __device__ __forceinline__ void expansion_half(int (&rem)[2]
             const unsigned ar[4]={packed[0],packed[1],0,0};
             #pragma unroll
             for(int component=0;component<2;++component) {
-                if(divisor==1&&component==0)continue;
+                if(Divisor==1&&component==0)continue;
                 const unsigned br[2]={w.fragment[component],0};
                 stencil::tensor::mma_int8_fragments(ar,br,part[component]);
             }
@@ -200,7 +270,7 @@ template<bool DP4A> __device__ __forceinline__ void expansion_half(int (&rem)[2]
                 const int a0=int(__shfl_sync(0xffffffff,packed[0],g*4+chunk)),a1=int(__shfl_sync(0xffffffff,packed[1],g*4+chunk));
                 #pragma unroll
                 for(int component=0;component<2;++component) {
-                    if(divisor==1&&component==0)continue;
+                    if(Divisor==1&&component==0)continue;
                     #pragma unroll
                     for(int i=0;i<4;++i)part[component][i]=__dp4a(i>=2?a1:a0,int(w.dot[component][i&1][chunk]),part[component][i]);
                 }
@@ -212,8 +282,8 @@ template<bool DP4A> __device__ __forceinline__ void expansion_half(int (&rem)[2]
 }
 // v[0][j], v[1][j]: column 4t+j of rows g and g+8. Eight balanced radix-128 slices = 56 significant places after
 // normalization; INT8 products and INT32 partial sums are exact. FP64 reconstruction/epilogue are explicit.
-template<bool DP4A> __device__ __forceinline__ void expansion_line(const double (&v)[2][4],const ExpansionWeights& w,
-                                                                 int e0,int e1,int divisor,double (&out)[4]) {
+template<bool DP4A,int Divisor> __device__ __forceinline__ void expansion_line(const double (&v)[2][4],const ExpansionWeights& w,
+                                                                             int e0,int e1,double (&out)[4]) {
     // q = high·2^28 + low with |low| <= 2^27, so that the leading digit of each half fits in a signed byte.
     int low[2][4],high[2][4];
     #pragma unroll
@@ -228,10 +298,14 @@ template<bool DP4A> __device__ __forceinline__ void expansion_line(const double 
         high[r][j]=int(h);
     }
     long long upper[4]={},lower[4]={};
-    expansion_half<DP4A>(high,w,divisor,upper);
-    expansion_half<DP4A>(low,w,divisor,lower);
+    expansion_half<DP4A,Divisor>(high,w,upper);
+    expansion_half<DP4A,Divisor>(low,w,lower);
     #pragma unroll
-    for(int i=0;i<4;++i)out[i]=reconstruct(combine28(upper[i],lower[i]),i>=2?e1:e0,divisor);
+    for(int i=0;i<4;++i) {
+        const U128 x=combine28(upper[i],lower[i]);
+        const bool neg=x.hi>>63;
+        out[i]=scaled_quotient<Divisor>(neg?sub({0,0},x):x,neg,i>=2?e1:e0);  // = reconstruct(x, e, Divisor)
+    }
 }
 template<int Primes> struct CrtWeights {unsigned fragment[Primes];};
 template<int Primes,class W> __device__ __forceinline__ void crt_weights(W w,CrtWeights<Primes>& out) {
@@ -259,8 +333,8 @@ template<int Primes> struct CrtTable {
 };
 // v[0][j], v[1][j]: column 4t+j of rows g and g+8. One INT8 MMA per prime on the balanced residues of the Q56
 // integers; the exact integer result comes from the Chinese remainder theorem (Garner, mixed radix).
-template<int Primes> __device__ __forceinline__ void crt_line(const double (&v)[2][4],const CrtWeights<Primes>& w,
-                                                           int e0,int e1,int divisor,double (&out)[4]) {
+template<int Primes,int Divisor> __device__ __forceinline__ void crt_line(const double (&v)[2][4],const CrtWeights<Primes>& w,
+                                                                       int e0,int e1,double (&out)[4]) {
     static constexpr CrtTable<Primes> table{};
     // q = a2·2^40 + a1·2^20 + a0 with 0 <= a0,a1 < 2^20: a residue is then one 32-bit reduction.
     int a0[2][4],a1[2][4],a2[2][4];
@@ -310,8 +384,8 @@ template<int Primes> __device__ __forceinline__ void crt_line(const double (&v)[
         U128 x{};
         #pragma unroll
         for(int m=0;m<Primes;++m)x=add(x,mul_small(table.product[m],digit_of(i,m)));
-        const bool neg=greater(x,half);const double value=to_double(neg?sub(P,x):x);
-        out[i]=ldexp(neg?-value:value,(i>=2?e1:e0)-56)/double(divisor);
+        const bool neg=greater(x,half);
+        out[i]=scaled_quotient<Divisor>(neg?sub(P,x):x,neg,i>=2?e1:e0);
     }
 }
 } // namespace stencil::integer_tensor

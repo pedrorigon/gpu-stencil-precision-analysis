@@ -51,15 +51,24 @@ __device__ __forceinline__ float quant(float v) {
     if constexpr(Scalar)return v;
     else return stencil::tensor::rounded<K>(v);
 }
+// Stride between consecutive points of a line along Axis, in a cube of side W (full tile) or B (compact output).
+template<int Side,int Axis> inline constexpr int line_stride=Axis==0?1:Axis==1?Side:Side*Side;
 // One sweep: every line of the tile along Axis times the banded weight matrix. A pair of warps (one per field)
 // takes sixteen lines at a time; the pairs of the block share the groups of sixteen lines, so the block may have
 // any multiple of 64 threads. Each line is computed by the same lane arithmetic whatever the block size.
+// Addresses: the index of point k of a line is the line's offset plus k times the stride along Axis, so each lane
+// computes the offsets of its two lines once per group and reads its field directly (a Field2<float> is two floats).
+// Bounds checks are compiled only where a line or a column can fall outside the tile (16 lines per group, at most
+// 16 points per line): with B = 8 every group and every column is inside it.
 template<int B,int Axis,bool Wide,int Order,stencil::tensor::Kind K,bool Scalar,int Parts=1>
 __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
     namespace T=stencil::tensor;
-    constexpr int W=Layout<B>::W,E=Wide?W:B;
+    constexpr int W=Layout<B>::W,E=Wide?W:B,KS=line_stride<W,Axis>,KC=line_stride<B,Axis>;
+    constexpr bool all_lines=(E*E)%16==0,all_columns=W>=16,all_outputs=B>=8;
     constexpr float ws=(K==stencil::tensor::Kind::E4M3 || K==stencil::tensor::Kind::E5M2)?128.0f:1.0f;
     const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1,pairs=blockDim.x/64;
+    const float* in=reinterpret_cast<const float*>(input)+field;
+    float* out=reinterpret_cast<float*>(output)+field;
     float sum=0,moment=0;
     #pragma unroll
     for(int j=-4;j<=4;++j) {
@@ -76,19 +85,21 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
         } else T::fragment_b<K>(weights,br[0]);
     }
     for(int base=(warp/2)*16;base<E*E;base+=16*pairs) {
-        const auto get=[&](int row,int k) {
-            if(base+row>=E*E || k>=W)return 0.0f;
-            const auto v=input[full_index<B,Axis,Wide>(base+row,k)];
-            return field?v.y:v.x;
+        const bool line0=all_lines || base+g<E*E,line1=all_lines || base+g+8<E*E;
+        const int o0=line0?full_index<B,Axis,Wide>(base+g,0):0,o1=line1?full_index<B,Axis,Wide>(base+g+8,0):0;
+        const auto get=[&](int r,int k) {  // point k of line g (r = 0) or g + 8 (r = 1); 0 outside the tile
+            if(!(r?line1:line0) || !(all_columns || k<W))return 0.0f;
+            return in[2*((r?o1:o0)+k*KS)];
         };
-        const float anchor0=get(g,4),anchor1=get(g+8,4);
+        const float anchor0=get(0,4),anchor1=get(1,4);
         int e0=0,e1=0;
+        bool normal=true;
         float d[4]={};
         if constexpr(Scalar) {
             #pragma unroll
             for(int i=0;i<4;++i) {
-                const int row=g+(i>=2?8:0),col=2*t+(i&1);
-                if(col<B)for(int k=0;k<W;++k)d[i]+=(get(row,k)-(i>=2?anchor1:anchor0))*weight(k-4-col,Order);
+                const int col=2*t+(i&1);
+                if(all_outputs || col<B)for(int k=0;k<W;++k)d[i]+=(get(i>=2,k)-(i>=2?anchor1:anchor0))*weight(k-4-col,Order);
             }
         } else {
             // This lane's four points of lines g and g+8, relative to the line anchors. The line exponent is the
@@ -97,13 +108,21 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
             #pragma unroll
             for(int j=0;j<4;++j) {
                 const int k=T::line_column<K>(t,j);
-                v[0][j]=k<W?get(g,k)-anchor0:0.0f;v[1][j]=k<W?get(g+8,k)-anchor1:0.0f;
+                v[0][j]=(all_columns || k<W)?get(0,k)-anchor0:0.0f;v[1][j]=(all_columns || k<W)?get(1,k)-anchor1:0.0f;
                 m0=fmaxf(m0,fabsf(v[0][j]));m1=fmaxf(m1,fabsf(v[1][j]));
             }
             m0=T::group_max(m0);m1=T::group_max(m1);
-            e0=m0>0?ilogbf(m0)+1:0;e1=m1>0?ilogbf(m1)+1:0;
-            #pragma unroll
-            for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
+            e0=T::line_scale_exponent(m0);e1=T::line_scale_exponent(m1);
+            // Scaling by 2^-e here and by 2^e at the output: one range check per line instead of one per value.
+            normal=T::pow2_is_normal(-e0)&&T::pow2_is_normal(e0)&&T::pow2_is_normal(-e1)&&T::pow2_is_normal(e1);
+            if(normal) {
+                const float s0=T::pow2(-e0),s1=T::pow2(-e1);
+                #pragma unroll
+                for(int j=0;j<4;++j){v[0][j]=__fmul_rn(v[0][j],s0);v[1][j]=__fmul_rn(v[1][j],s1);}
+            } else {
+                #pragma unroll
+                for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
+            }
             if constexpr(Parts==3) {
                 float component[3][2][4];
                 #pragma unroll
@@ -123,16 +142,17 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
                 T::mma_fragments<K>(ar,br[0],d);
             }
         }
+        // Outputs: compact tile (non-wide sweeps) or the same full-tile line (wide sweeps), column 4 + col.
+        const int c0=Wide?o0:compact_index<B,Axis>(base+g,0),c1=Wide?o1:(line1?compact_index<B,Axis>(base+g+8,0):0);
         #pragma unroll
         for(int i=0;i<4;++i) {
-            const int row=g+(i>=2?8:0),col=2*t+(i&1);
-            if(col<B && base+row<E*E) {
-                float v=Scalar?d[i]:T::scale_pow2(d[i],i>=2?e1:e0)/ws;
+            const int r=i>=2,col=2*t+(i&1);
+            if((all_outputs || col<B) && (r?line1:line0)) {
+                float v=Scalar?d[i]:(normal?__fmul_rn(d[i],T::pow2(r?e1:e0)):T::scale_pow2(d[i],r?e1:e0))/ws;
                 // Quantized D2 weights must annihilate constants. Normalize the
                 // leading moment as well; this is an explicit numerical variant.
-                v=(v-sum*(get(row,4+col)-(i>=2?anchor1:anchor0)))/moment;
-                const int idx=Wide?full_index<B,Axis,true>(base+row,4+col):compact_index<B,Axis>(base+row,col);
-                if(field)output[idx].y=v;else output[idx].x=v;
+                v=(v-sum*(get(r,4+col)-(r?anchor1:anchor0)))/moment;
+                out[2*(Wide?(r?c1:c0)+(4+col)*KS:(r?c1:c0)+col*KC)]=v;
             }
         }
     }

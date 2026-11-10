@@ -30,9 +30,18 @@ template<Kind K> __device__ __forceinline__ float rounded(float x) {
 // result is subnormal (tests/numerical/tensor_scale_check.cu compares them); the library call remains for
 // exponents outside the range of a normal float. __fmul_rn keeps the product from being contracted into a later
 // sum, which the call it replaces could not be.
+__device__ __noinline__ float scale_pow2_wide(float x,int e){return ldexpf(x,e);}  // rare: kept out of line
+__device__ __forceinline__ bool pow2_is_normal(int e){return e>=-126 && e<=127;}
+__device__ __forceinline__ float pow2(int e){return __int_as_float((e+127)<<23);}  // 2^e for a normal exponent
 __device__ __forceinline__ float scale_pow2(float x,int e) {
-    if(e<-126 || e>127)return ldexpf(x,e);
-    return __fmul_rn(x,__int_as_float((e+127)<<23));
+    if(!pow2_is_normal(e))return scale_pow2_wide(x,e);
+    return __fmul_rn(x,pow2(e));
+}
+// The exponent of a line, ilogbf(m) + 1 for m > 0 and 0 for m = 0, read from the bits of a normal m (the same value).
+__device__ __forceinline__ int line_scale_exponent(float m) {
+    const int bits=__float_as_int(m),field=(bits>>23)&0xff;
+    if(bits>0 && field && field<255)return field-127+1;  // positive and normal
+    return m>0?ilogbf(m)+1:0;  // zero, negative, subnormal, infinite or NaN: the original expression
 }
 // The largest of a per-lane value over the four lanes that hold one pair of rows (lanes 4g..4g+3).
 __device__ __forceinline__ float group_max(float v) {

@@ -26,7 +26,13 @@ __device__ void sweep_integer(const Field2<double>* input,Field2<double>* output
     I::CrtWeights<11> residues;I::ExpansionWeights slices;
     if constexpr(CRT)I::crt_weights<11>(weights,residues);
     else I::expansion_weights<DP4A>(weights,divisor,slices);
+    // As in sweep(): line offsets once per group, the field read directly, bounds checked only where needed.
+    constexpr int KS=line_stride<W,Axis>,KC=line_stride<B,Axis>;
+    const double* in=reinterpret_cast<const double*>(input)+field;
+    double* out=reinterpret_cast<double*>(output)+field;
     for(int base=(warp/2)*16;base<E*E;base+=16*pairs) {
+        const bool line0=base+g<E*E,line1=base+g+8<E*E;
+        const int o0=line0?full_index<B,Axis,Wide>(base+g,0):0,o1=line1?full_index<B,Axis,Wide>(base+g+8,0):0;
         // This lane's four points of lines g and g+8; the line exponent comes from the largest exponent field of
         // the line, reduced over the four lanes that hold it.
         double v[2][4];int f0=0,f1=0;
@@ -34,23 +40,20 @@ __device__ void sweep_integer(const Field2<double>* input,Field2<double>* output
         for(int r=0;r<2;++r)
         #pragma unroll
         for(int j=0;j<4;++j) {
-            const int row=base+g+8*r,k=4*t+j;
-            double value=0.0;
-            if(row<E*E&&k<W){const auto point=input[full_index<B,Axis,Wide>(row,k)];value=field?point.y:point.x;}
+            const int k=4*t+j;
+            const double value=(r?line1:line0)&&k<W?in[2*((r?o1:o0)+k*KS)]:0.0;
             v[r][j]=value;
             if(r)f1=max(f1,I::exponent_field(value));else f0=max(f0,I::exponent_field(value));
         }
         const int e0=I::line_exponent(stencil::tensor::group_max(f0)),e1=I::line_exponent(stencil::tensor::group_max(f1));
         double d[4]={};
-        if constexpr(CRT)I::crt_line<11>(v,residues,e0,e1,divisor,d);
-        else I::expansion_line<DP4A>(v,slices,e0,e1,divisor,d);
+        if constexpr(CRT)I::crt_line<11,divisor>(v,residues,e0,e1,d);
+        else I::expansion_line<DP4A,divisor>(v,slices,e0,e1,d);
+        const int c0=Wide?o0:compact_index<B,Axis>(base+g,0),c1=Wide?o1:(line1?compact_index<B,Axis>(base+g+8,0):0);
         #pragma unroll
         for(int i=0;i<4;++i) {
-            const int row=g+(i>=2?8:0),col=2*t+(i&1);
-            if(col<B&&base+row<E*E) {
-                const int idx=Wide?full_index<B,Axis,true>(base+row,4+col):compact_index<B,Axis>(base+row,col);
-                if(field)output[idx].y=d[i];else output[idx].x=d[i];
-            }
+            const int r=i>=2,col=2*t+(i&1);
+            if(col<B&&(r?line1:line0))out[2*(Wide?(r?c1:c0)+(4+col)*KS:(r?c1:c0)+col*KC)]=d[i];
         }
     }
     __syncthreads();

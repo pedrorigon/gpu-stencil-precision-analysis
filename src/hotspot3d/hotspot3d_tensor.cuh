@@ -85,9 +85,16 @@ __device__ void tensor_axis(const float* in,float* delta,float coeff) {
         m0=fmaxf(m0,fabsf(v[0][j]));m1=fmaxf(m1,fabsf(v[1][j]));
     }
     m0=T::group_max(m0);m1=T::group_max(m1);
-    const int e0=m0>0?ilogbf(m0)+1:0,e1=m1>0?ilogbf(m1)+1:0;
-    #pragma unroll
-    for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
+    const int e0=T::line_scale_exponent(m0),e1=T::line_scale_exponent(m1);
+    const bool normal=T::pow2_is_normal(-e0)&&T::pow2_is_normal(e0)&&T::pow2_is_normal(-e1)&&T::pow2_is_normal(e1);
+    if(normal) {
+        const float s0=T::pow2(-e0),s1=T::pow2(-e1);
+        #pragma unroll
+        for(int j=0;j<4;++j){v[0][j]=__fmul_rn(v[0][j],s0);v[1][j]=__fmul_rn(v[1][j],s1);}
+    } else {
+        #pragma unroll
+        for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
+    }
     const auto b=[](int k,int col){const int j=k-col-1;return j==0?-2.0f:(j==1||j==-1)?1.0f:0.0f;};
     unsigned br[2];T::fragment_b<K>(b,br);
     float d[4]={};
@@ -110,7 +117,7 @@ __device__ void tensor_axis(const float* in,float* delta,float coeff) {
         T::mma_fragments<K>(ar,br,d);
     }
     #pragma unroll
-    for(int i=0;i<4;++i)delta[tensor_compact<Axis>(base+g+(i>=2?8:0),2*t+(i&1))]+=coeff*T::scale_pow2(d[i],i>=2?e1:e0);
+    for(int i=0;i<4;++i)delta[tensor_compact<Axis>(base+g+(i>=2?8:0),2*t+(i&1))]+=coeff*(normal?__fmul_rn(d[i],T::pow2(i>=2?e1:e0)):T::scale_pow2(d[i],i>=2?e1:e0));
     __syncthreads();
 }
 // Dedicated 3D tensor path: one 8³ tile, halo 1, three directional banded MMAs.
@@ -158,10 +165,10 @@ __device__ void tensor_axis_integer(const double* in,double* delta,double coeff)
     double d[4]={};
     if constexpr(TensorInfo<Cod>::crt) {
         I::CrtWeights<9> residues;I::crt_weights<9>(w,residues);
-        I::crt_line<9>(v,residues,e0,e1,1,d);
+        I::crt_line<9,1>(v,residues,e0,e1,d);
     } else {
         I::ExpansionWeights slices;I::expansion_weights<TensorInfo<Cod>::dp4a>(w,1,slices);
-        I::expansion_line<TensorInfo<Cod>::dp4a>(v,slices,e0,e1,1,d);
+        I::expansion_line<TensorInfo<Cod>::dp4a,1>(v,slices,e0,e1,d);
     }
     #pragma unroll
     for(int i=0;i<4;++i)delta[tensor_compact<Axis>(base+g+(i>=2?8:0),2*t+(i&1))]+=coeff*d[i];

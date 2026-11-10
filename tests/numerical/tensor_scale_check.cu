@@ -18,6 +18,13 @@ __global__ void compare(const float* in,int n,unsigned* mismatches,int* first) {
     }
     if(bad)atomicAdd(mismatches,bad);
 }
+// line_scale_exponent (bits) against m > 0 ? ilogbf(m) + 1 : 0, over every float bit pattern of a dense sample.
+__global__ void exponents(unsigned* mismatches) {
+    const unsigned bits=(blockIdx.x*blockDim.x+threadIdx.x)*65u+(threadIdx.x&7);
+    const float m=__uint_as_float(bits);
+    const int a=stencil::tensor::line_scale_exponent(m),b=m>0?ilogbf(m)+1:0;
+    if(a!=b && !isnan(m))atomicAdd(mismatches,1u);
+}
 int main() {
     cudaDeviceProp p{};if(cudaGetDeviceProperties(&p,0)!=cudaSuccess)return 77;
     const unsigned significands[]={0u,1u,2u,3u,0x7fffffu,0x7ffffeu,0x400000u,0x400001u,0x3fffffu,0x200000u,0x555555u,
@@ -41,6 +48,12 @@ int main() {
         unsigned bits;memcpy(&bits,&in[where/1000],sizeof bits);
         printf("first mismatch: x=0x%08x e=%d\n",bits,where%1000-160);
     }
+    cudaMemcpy(count,&zero,sizeof zero,cudaMemcpyHostToDevice);
+    exponents<<<(1u<<26)/256,256>>>(count);  // 67 million bit patterns spread over the 32-bit range, both signs
+    unsigned bad_exponents=0;
+    if(cudaMemcpy(&bad_exponents,count,sizeof bad_exponents,cudaMemcpyDeviceToHost)!=cudaSuccess)return 1;
+    if(bad_exponents)printf("line_scale_exponent: %u mismatches\n",bad_exponents);
+    errors+=bad_exponents;
     cudaFree(d);cudaFree(count);cudaFree(first);
     printf("tensor_scale_check: %lld comparisons, %u errors\n",321LL*n,errors);
     return errors?1:0;

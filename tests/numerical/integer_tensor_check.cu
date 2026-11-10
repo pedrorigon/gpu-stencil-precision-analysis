@@ -12,9 +12,9 @@ __global__ void run(double* out,int mode) {
     else {
         // Lane-local form used by the kernels (modes 3, 4, 5 = modes 0, 1, 2): same exact integers, same bits.
         double v[2][4];for(int r=0;r<2;++r)for(int j=0;j<4;++j)v[r][j]=a(g+8*r,4*t+j);
-        if(mode==4){stencil::integer_tensor::CrtWeights<11> cw;stencil::integer_tensor::crt_weights<11>(w,cw);stencil::integer_tensor::crt_line<11>(v,cw,g%5+1,(g+8)%5+1,5040,d);}
-        else if(mode==3){stencil::integer_tensor::ExpansionWeights ew;stencil::integer_tensor::expansion_weights<false>(w,5040,ew);stencil::integer_tensor::expansion_line<false>(v,ew,g%5+1,(g+8)%5+1,5040,d);}
-        else {stencil::integer_tensor::ExpansionWeights ew;stencil::integer_tensor::expansion_weights<true>(w,5040,ew);stencil::integer_tensor::expansion_line<true>(v,ew,g%5+1,(g+8)%5+1,5040,d);}
+        if(mode==4){stencil::integer_tensor::CrtWeights<11> cw;stencil::integer_tensor::crt_weights<11>(w,cw);stencil::integer_tensor::crt_line<11,5040>(v,cw,g%5+1,(g+8)%5+1,d);}
+        else if(mode==3){stencil::integer_tensor::ExpansionWeights ew;stencil::integer_tensor::expansion_weights<false>(w,5040,ew);stencil::integer_tensor::expansion_line<false,5040>(v,ew,g%5+1,(g+8)%5+1,d);}
+        else {stencil::integer_tensor::ExpansionWeights ew;stencil::integer_tensor::expansion_weights<true>(w,5040,ew);stencil::integer_tensor::expansion_line<true,5040>(v,ew,g%5+1,(g+8)%5+1,d);}
     }
     for(int i=0;i<4;++i)out[(g+(i>=2?8:0))*8+2*t+(i&1)]=d[i];
 }
@@ -25,6 +25,26 @@ __global__ void convert(double* out) {
 }
 __global__ void quant(long long* out,const double* in,const int* exponents,int n) {
     const int i=threadIdx.x+blockIdx.x*blockDim.x;if(i<n)out[i]=stencil::integer_tensor::quantize56(in[i],exponents[i]);
+}
+// scaled_quotient (integer arithmetic) against the FP64 expression it replaces, bit for bit: magnitudes of 0 to 120
+// bits with ties and boundary patterns, both signs, exponents across and beyond the normal range, divisors 1, 840, 5040.
+__device__ unsigned long long mix(unsigned long long z){z+=0x9e3779b97f4a7c15ULL;z=(z^(z>>30))*0xbf58476d1ce4e5b9ULL;z=(z^(z>>27))*0x94d049bb133111ebULL;return z^(z>>31);}
+__global__ void quotient(unsigned long long* bad,unsigned long long* first,int n) {
+    const unsigned long long id=blockIdx.x*blockDim.x+threadIdx.x;if(id>=static_cast<unsigned long long>(n))return;
+    const unsigned long long a=mix(id),b=mix(id^0x5555),c=mix(id^0xaaaa);
+    const int bits=int(a%121);  // magnitude length
+    stencil::integer_tensor::U128 m{b,c};
+    if(bits<64){m.hi=0;m.lo=bits?m.lo&(~0ULL>>(64-bits)):0;}else if(bits<128){m.hi&=(bits==64?0:~0ULL>>(128-bits));}
+    if((a>>8)%5==0)m.lo=(m.lo&~0xffffULL)|0x8000ULL;           // rounding ties at many positions
+    if((a>>12)%7==0){m.lo|=(1ULL<<53)-1;}                        // carries through 53 bits
+    const int exponent=int((a>>20)%2400)-1200;
+    const int divisors[3]={1,840,5040},divisor=divisors[(a>>40)%3];
+    const bool neg=(a>>50)&1;
+    namespace I=stencil::integer_tensor;
+    const double x=divisor==1?I::scaled_quotient<1>(m,neg,exponent):divisor==840?I::scaled_quotient<840>(m,neg,exponent)
+                                                                                :I::scaled_quotient<5040>(m,neg,exponent),
+                 y=I::reference_quotient(m,neg,exponent,divisor);
+    if(__double_as_longlong(x)!=__double_as_longlong(y)&&!(isnan(x)&&isnan(y))){atomicAdd(bad,1ULL);atomicMin(first,id);}
 }
 int main() {
     cudaDeviceProp p{};if(cudaGetDeviceProperties(&p,0)!=cudaSuccess||p.major*10+p.minor<80)return 77;
@@ -58,5 +78,15 @@ int main() {
     quant<<<16,256>>>(dq,di,de,4096);if(cudaMemcpy(got,dq,sizeof got,cudaMemcpyDeviceToHost)!=cudaSuccess)return 1;
     for(int i=0;i<4096;++i){++checks;const auto ref=(long long)nearbyintl(ldexpl((long double)input[i],56-exponents[i]));if(got[i]!=ref)++errors;}
     cudaFree(di);cudaFree(de);cudaFree(dq);
+    {
+        const int n=1<<24;unsigned long long *db,*df,hb=0,hf=~0ULL;
+        if(cudaMalloc(&db,8)!=cudaSuccess||cudaMalloc(&df,8)!=cudaSuccess)return 1;
+        cudaMemcpy(db,&hb,8,cudaMemcpyHostToDevice);cudaMemcpy(df,&hf,8,cudaMemcpyHostToDevice);
+        quotient<<<n/256,256>>>(db,df,n);
+        if(cudaMemcpy(&hb,db,8,cudaMemcpyDeviceToHost)!=cudaSuccess||cudaMemcpy(&hf,df,8,cudaMemcpyDeviceToHost)!=cudaSuccess)return 1;
+        checks+=n;errors+=int(hb);
+        if(hb)printf("scaled_quotient: %llu of %d differ (first case %llu)\n",hb,n,hf);
+        cudaFree(db);cudaFree(df);
+    }
     cudaFree(d);printf("integer_tensor_check: %d checks, %d errors\n",checks,errors);return errors?1:0;
 }
