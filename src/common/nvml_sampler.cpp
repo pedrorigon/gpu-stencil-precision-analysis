@@ -33,6 +33,7 @@ struct NvmlSampler::Api {
     decltype(&nvmlDeviceGetDisplayActive) display_active = nullptr;
     decltype(&nvmlDeviceGetPerformanceState) pstate = nullptr;
     decltype(&nvmlDeviceGetEccMode) ecc_mode = nullptr;
+    decltype(&nvmlDeviceGetFieldValues) field_values = nullptr;
 };
 
 template <typename F>
@@ -79,6 +80,7 @@ bool NvmlSampler::init(int cuda_device) {
     load(lib_, api_->display_active, "nvmlDeviceGetDisplayActive");
     load(lib_, api_->pstate, "nvmlDeviceGetPerformanceState");
     load(lib_, api_->ecc_mode, "nvmlDeviceGetEccMode");
+    load(lib_, api_->field_values, "nvmlDeviceGetFieldValues");
     if (!api_->init || !api_->handle_by_pci || !api_->memory_info) {
         reason_ = "símbolos NVML essenciais ausentes";
         return false;
@@ -128,6 +130,23 @@ NvmlSample NvmlSampler::sample_now() {
     unsigned long long reasons = 0;
     if (api_->event_reasons && api_->event_reasons(dev, &reasons) == NVML_SUCCESS)
         s.clock_event_reasons = static_cast<long long>(reasons);
+#ifdef NVML_FI_DEV_POWER_INSTANT
+    if (api_->field_values) {
+        nvmlFieldValue_t f{};
+        f.fieldId = NVML_FI_DEV_POWER_INSTANT;
+        if (api_->field_values(dev, 1, &f) == NVML_SUCCESS && f.nvmlReturn == NVML_SUCCESS) {
+            switch (f.valueType) {
+                case NVML_VALUE_TYPE_UNSIGNED_INT: s.power_instant_mw = static_cast<long long>(f.value.uiVal); break;
+                case NVML_VALUE_TYPE_UNSIGNED_LONG: s.power_instant_mw = static_cast<long long>(f.value.ulVal); break;
+                case NVML_VALUE_TYPE_UNSIGNED_LONG_LONG: s.power_instant_mw = static_cast<long long>(f.value.ullVal); break;
+                case NVML_VALUE_TYPE_SIGNED_LONG_LONG: s.power_instant_mw = static_cast<long long>(f.value.sllVal); break;
+                case NVML_VALUE_TYPE_SIGNED_INT: s.power_instant_mw = static_cast<long long>(f.value.siVal); break;
+                case NVML_VALUE_TYPE_DOUBLE: s.power_instant_mw = static_cast<long long>(f.value.dVal); break;
+                default: break;
+            }
+        }
+    }
+#endif
     if (api_->compute_procs) {
         nvmlProcessInfo_t procs[64];
         unsigned int n = 64;
@@ -148,6 +167,29 @@ long long NvmlSampler::read_energy_mj() {
     if (available_ && api_->total_energy && api_->total_energy(static_cast<nvmlDevice_t>(device_), &energy) == NVML_SUCCESS)
         return static_cast<long long>(energy);
     return -1;
+}
+
+long long NvmlSampler::read_energy_mj_at(double& t_mid_s) {
+    const auto a = std::chrono::steady_clock::now();
+    const long long e = read_energy_mj();
+    const auto b = std::chrono::steady_clock::now();
+    t_mid_s = std::chrono::duration<double>(a - origin_).count() + 0.5 * std::chrono::duration<double>(b - a).count();
+    region_marks_cost_s_ += std::chrono::duration<double>(b - a).count();
+    return e;
+}
+
+void NvmlSampler::mark_region_begin() {
+    if (!available_) return;
+    region_marks_cost_s_ = 0;
+    region_start_mj_ = read_energy_mj_at(region_start_t_s_);
+    region_stop_mj_ = -1;
+    region_marked_ = false;
+}
+
+void NvmlSampler::mark_region_end() {
+    if (!available_) return;
+    region_stop_mj_ = read_energy_mj_at(region_stop_t_s_);
+    region_marked_ = true;
 }
 
 void NvmlSampler::start(double interval_s) {
@@ -219,11 +261,11 @@ bool NvmlSampler::write_samples_csv(const std::string& path) const {
     std::FILE* f = std::fopen(path.c_str(), "w");
     if (!f) return false;
     std::fprintf(f, "t_s,cost_s,mem_used_bytes,proc_mem_bytes,n_compute_procs,util_gpu_pct,util_mem_pct,temp_c,"
-                    "sm_clock_mhz,mem_clock_mhz,power_mw,clock_event_reasons\n");
+                    "sm_clock_mhz,mem_clock_mhz,power_mw,clock_event_reasons,power_instant_mw\n");
     for (const auto& s : samples_)
-        std::fprintf(f, "%.9f,%.9f,%lld,%lld,%d,%d,%d,%d,%d,%d,%lld,%lld\n", s.t_s, s.cost_s, s.mem_used_bytes,
+        std::fprintf(f, "%.9f,%.9f,%lld,%lld,%d,%d,%d,%d,%d,%d,%lld,%lld,%lld\n", s.t_s, s.cost_s, s.mem_used_bytes,
                      s.proc_mem_bytes, s.n_compute_procs, s.util_gpu_pct, s.util_mem_pct, s.temp_c, s.sm_clock_mhz,
-                     s.mem_clock_mhz, s.power_mw, s.clock_event_reasons);
+                     s.mem_clock_mhz, s.power_mw, s.clock_event_reasons, s.power_instant_mw);
     return std::fclose(f) == 0;
 }
 

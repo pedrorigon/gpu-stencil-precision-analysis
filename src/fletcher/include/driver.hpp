@@ -89,6 +89,10 @@ public:
     virtual void beginRegion() {}
     virtual double endRegion() { return NAN; }                                   // segundos entre eventos
     virtual double saveFinalState(const std::string& /*path*/,int /*component*/=0) { return NAN; }
+    // [DEC-041] Volta ao estado inicial (campos nulos, escalas iniciais, sorteio do passo 0), para repetir a simulação.
+    virtual void resetState() {}
+    // [DEC-041] Checksum (repetitions.hpp) dos bits do estado copiado pelo último saveFinalState(…, 0); vazio sem suporte.
+    virtual std::string finalChecksum() const { return ""; }
     virtual double readPoint(long long /*index*/) { return NAN; }               // p num ponto (receptores)
     virtual void saveFieldSample(const std::string& /*path*/, const FieldSampleSpec& /*spec*/) {}
     virtual DriverTimes times() const { return {}; }

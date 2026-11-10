@@ -10,12 +10,17 @@
 //   --nvml-interval-ms M     amostragem NVML; 0 desliga (padrão 20)
 //   --warmup-ms W            aquecimento por tempo antes da região medida (DEC-020; padrão 0)
 //   --no-save-final          não grava final_state.bin
+//   --save-q                 grava também o campo q (final_state_q.bin; amostras em states_q/), fora da região medida
 //   --snapshot-copies        copia o instantâneo para o host a cada 0,01 s simulado, como o laço original faz
 //                            mesmo com WRITE_DATA=0 (sem esta opção, só com WRITE_DATA=1; DEC-019)
 //   --medium vp,eps,delta,theta,phi   meio homogêneo (padrão: o do original; ângulos em radianos)
 //   --receivers x,y,z[;x,y,z...]      grava p nesses pontos a cada passo (validate; índices da malha completa)
 //   --state-every K          a cada K passos, grava em states/ os planos pela fonte e o volume interior (validate; DEC-029)
 //   --state-stride S         volume de states/ a cada S pontos (padrão 1)
+//   --min-region-s S         repete a simulação, do mesmo estado inicial, até S segundos de kernel (benchmark; DEC-041)
+//   --post-sample-every K    benchmark: depois da região medida, simulação extra com amostras em states/ (e states_q/ com
+//                            --save-q) a cada K passos; o checksum do estado final dela é conferido com o da medição
+//   --max-repetitions N      teto de repetições com --min-region-s (padrão 10000)
 
 #include <chrono>
 #include <string>
@@ -27,7 +32,10 @@ struct RunOptions {
     std::string output_dir, run_id, mode = "benchmark", medium, receivers;
     int device = 0;
     int state_every = 0, state_stride = 1;
+    int post_sample_every = 0;  // benchmark: simulação extra, sem medição, com amostras a cada K passos (DEC-041)
     double nvml_interval_ms = 20.0, warmup_ms = 0.0;
+    double min_region_s = 0.0;
+    int max_repetitions = 10000;
     bool save_final = true;
     bool snapshot_copies = false;
     bool save_q = false;

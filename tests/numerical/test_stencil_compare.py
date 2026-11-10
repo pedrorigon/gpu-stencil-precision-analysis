@@ -135,4 +135,11 @@ t.check(c["max_abs_error_rel_running_plane_max"] == 0.125 and c["max_abs_error_r
         "Fletcher: erro relativo ao máximo acumulado por plano (0,125, no 1º plano) e ao máximo global (0,0625)")
 c = compare_ext(p, "f64", q, "f64")
 t.check("max_abs_error_rel_running_plane_max" not in c, "sem --shape, o critério por plano não é calculado")
+
+# 8. nada comparado (todos os elementos não finitos): as métricas de erro são null, não 0 (DEC-041, M6)
+p = write("all_nan_ref.bin", [1.0, 2.0], "f")
+q = write("all_nan_cand.bin", [float("nan"), float("inf")], "f")
+c = t.compare(p, "f32", q, "f32")
+t.check(c["n_compared"] == 0 and c["max_abs_error"] is None and c["rmse"] is None and c["mean_abs_error"] is None,
+        "nada comparado: max_abs_error, rmse e mean_abs_error null")
 t.finish()

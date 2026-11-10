@@ -257,8 +257,9 @@ int compare(const Args& a, long long n) {
         }
         w.kv("max_abs_error_rel_running_plane_max", compared ? worst : std::numeric_limits<double>::quiet_NaN());
     }
-    w.kv("mean_abs_error", compared ? absdiff.value() / static_cast<double>(compared) : 0.0);
-    w.kv("rmse", compared ? std::sqrt(diff2.value() / static_cast<double>(compared)) : 0.0);
+    // Nada comparado (todos os elementos não finitos) não é erro zero: null, como max_abs_error (DEC-041, M6).
+    w.kv("mean_abs_error", compared ? absdiff.value() / static_cast<double>(compared) : std::numeric_limits<double>::quiet_NaN());
+    w.kv("rmse", compared ? std::sqrt(diff2.value() / static_cast<double>(compared)) : std::numeric_limits<double>::quiet_NaN());
     w.kv("ulp_format", a.cand.dtype);
     w.kv("ulp_n", static_cast<long long>(ulp.n));
     w.kv("ulp_zero_count", static_cast<long long>(ulp.exact[0]));

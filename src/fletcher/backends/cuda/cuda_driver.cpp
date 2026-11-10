@@ -5,6 +5,7 @@
 #include "kernels/kernel_propagate.hpp"
 #include "kernels/kernel_propagate_tensor.hpp"
 #include "kernels/kernel_propagate_integer_tensor.hpp"
+#include "repetitions.hpp"
 #include <chrono>
 #include <climits>
 #include <cstdio>
@@ -350,9 +351,19 @@ void CudaDriverT<Policy>::warmup(double ms, double& seconds, long long& launches
         if (since(tb) < 0.02) batch *= 2;
     }
     seconds = since(t0);
+    resetState();
+}
+
+// Estado inicial da simulação: campos nulos, escalas por bloco iniciais e o sorteio do passo 0. Usado ao fim do
+// aquecimento e entre as repetições da região medida (DEC-041), sempre fora dos eventos de tempo.
+template<class Policy>
+void CudaDriverT<Policy>::resetState()
+{
+    const size_t bytes = (size_t)sx * sy * sz * sizeof(Field2<Field>);
     CUDA_CALL(cudaMemset(dev_wc, 0, bytes));
     CUDA_CALL(cudaMemset(dev_wp, 0, bytes));
     if constexpr(Precision::block_scaled){const int ns=fletcher_bfp::count(sx,sy,sz,bord);fletcher_bfp::initialize<<<(ns+255)/256,256>>>(scales_wc_,scales_wp_,ns);}
+    CUDA_CALL(cudaGetLastError());
     CUDA_CALL(cudaDeviceSynchronize());
     step_ = 0;  // o sorteio da região medida não depende de quantos lançamentos o aquecimento fez
     if(diagnostics_){const stencil::NumericDiagnostics empty{};CUDA_CALL(cudaMemcpy(diagnostics_,&empty,sizeof empty,cudaMemcpyHostToDevice));}
@@ -391,6 +402,11 @@ double CudaDriverT<Policy>::saveFinalState(const std::string& path,int component
     const double s = elapsed(e0, e1);
     CUDA_CALL(cudaEventDestroy(e0));
     CUDA_CALL(cudaEventDestroy(e1));
+    if (component == 0) {  // bits de p e q (e das escalas por bloco), fora da janela de tempo da cópia
+        std::uint64_t c = stencil::state_checksum(host.data(), n * sizeof(Field2<Field>));
+        if constexpr(Precision::block_scaled) c = stencil::combine_checksums(c, stencil::state_checksum(scales.data(), scales.size() * sizeof(float2)));
+        final_checksum_ = stencil::checksum_hex(c);
+    }
     if (!path.empty()) {
         // Tipos da lowbit_field.hpp: gravados decodificados (FP32; FP64 no par de FP32), comparáveis com a referência.
         std::vector<OutputState> p(n);

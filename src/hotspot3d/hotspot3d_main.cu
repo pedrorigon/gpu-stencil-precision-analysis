@@ -19,6 +19,10 @@
 //   kernel_region_host_s host, do primeiro lançamento até a sincronização após o último (comparável ao
 //                        "Time" impresso pelo original, que usa gettimeofday).
 //   kernel_sum_s         soma das durações por passo (apenas com --per-step-events; acrescenta eventos).
+//   repetições (DEC-041) com --min-region-s S: a simulação é repetida, do mesmo estado inicial, até a soma dos tempos de
+//                        kernel chegar a S. kernel_region_s continua sendo a primeira repetição; kernel_time_per_sim_s é
+//                        a mediana; time_total_s exclui as repetições extras e as leituras do contador de energia, e
+//                        region_wall_s é a região inteira (repetitions.hpp).
 //   warmup_load_s        aquecimento por tempo (--warmup-ms), fora de time_total_s; warmup_load_launches.
 //   wall_process_s       do início de main() até a escrita de result.json.
 //
@@ -58,6 +62,7 @@
 #include "numeric_contract.hpp"
 #include "nvml_sampler.hpp"
 #include "nvml_summary.hpp"
+#include "repetitions.hpp"
 #include "timing.hpp"
 
 namespace {
@@ -79,6 +84,7 @@ struct Options {
     std::string mode = "benchmark";
     int checkpoint_every = 0;
     int state_every=0,state_stride=2;
+    int post_sample_every=0;  // benchmark: simulação extra, sem medição, com amostras a cada K passos (DEC-041)
     std::string output_dir;
     bool save_final = true;
     bool save_inputs = false;
@@ -92,6 +98,8 @@ struct Options {
     double dt_scale = 1.0;
     double storage_headroom = 0.25;
     double nvml_interval_ms = 20.0;
+    double min_region_s = 0.0;
+    int max_repetitions = 10000;
     bool per_step_events = false;
     bool cpu_check = false;
     bool allow_unstable = false;
@@ -183,6 +191,10 @@ void usage() {
         "  --storage-headroom H                FP8: maior desvio inicial ocupa H do maior finito (padrão 0,25)\n"
         "  --dt-scale K                        multiplica o passo de tempo (estimativa do erro de discretização; DEC-024)\n"
         "  --nvml-interval-ms M                período de amostragem NVML; 0 desliga (padrão 20)\n"
+        "  --min-region-s S                    repete a simulação até S segundos de kernel (benchmark; DEC-041)\n"
+        "  --post-sample-every K               benchmark: depois da região medida, simulação extra com amostras do campo\n"
+        "                                      a cada K passos em states/ (passo --state-stride; DEC-041)\n"
+        "  --max-repetitions N                 teto de repetições com --min-region-s (padrão 10000)\n"
         "  --per-step-events                   eventos CUDA por passo (kernel_sum_s)\n"
         "  --cpu-check                         compara com a referência CPU (apenas malhas pequenas)\n"
         "  --allow-unstable                    permite cc < 0 (esquema explícito não monótono)\n"
@@ -236,6 +248,7 @@ bool parse_options(int argc, char** argv, Options& o) {
         else if (k == "--checkpoint-every") ok = as_int(o.checkpoint_every);
         else if(k=="--state-every")ok=as_int(o.state_every);
         else if(k=="--state-stride")ok=as_int(o.state_stride);
+        else if(k=="--post-sample-every")ok=as_int(o.post_sample_every);
         else if (k == "--output-dir") ok = val(o.output_dir);
         else if (k == "--no-save-final") o.save_final = false;
         else if (k == "--save-inputs") o.save_inputs = true;
@@ -250,6 +263,8 @@ bool parse_options(int argc, char** argv, Options& o) {
         else if (k == "--storage-headroom") ok = as_double(o.storage_headroom);
         else if (k == "--dt-scale") ok = as_double(o.dt_scale);
         else if (k == "--nvml-interval-ms") ok = as_double(o.nvml_interval_ms);
+        else if (k == "--min-region-s") ok = as_double(o.min_region_s);
+        else if (k == "--max-repetitions") ok = as_int(o.max_repetitions);
         else if (k == "--per-step-events") o.per_step_events = true;
         else if (k == "--cpu-check") o.cpu_check = true;
         else if (k == "--allow-unstable") o.allow_unstable = true;
@@ -276,6 +291,7 @@ bool parse_options(int argc, char** argv, Options& o) {
     else if (o.input == "uniform" && (std::isnan(o.t0_value) || std::isnan(o.power_value))) err = "--input uniform exige --t0 e --power-value";
     else if (o.diagnostics&&o.mode!="validate")err="--diagnostics exige --mode validate";
     else if(o.state_every<0||o.state_stride<1||(o.state_every>0&&o.mode!="validate"))err="--state-every exige validate; stride >= 1";
+    else if(o.post_sample_every<0||(o.post_sample_every>0&&o.mode!="benchmark"))err="--post-sample-every exige --mode benchmark (no validate, --state-every)";
     else if(o.cuda_graph&&(o.checkpoint_every>0||o.state_every>0||o.per_step_events))err="--cuda-graph é incompatível com checkpoints ou eventos por passo";
     else if(o.per_step_events&&(o.precision=="fp32t2"||o.precision=="fp32t4"||o.precision=="fp32dt2"||o.precision=="fp32dt4"))err="eventos por passo não são definidos para fusão temporal";
     else if (o.block_x < 1 || o.block_y < 1 || static_cast<long long>(o.block_x) * o.block_y > 1024) err = "bloco inválido (1..1024 threads)";
@@ -283,7 +299,10 @@ bool parse_options(int argc, char** argv, Options& o) {
     else if ((o.precision == "fp32" || o.precision == "fp64") && static_cast<long long>(o.nx) * o.ny * o.nz >= (1ll << 31))
         err = "nx*ny*nz deve ser < 2^31 em fp32 e fp64 (índices int do kernel original)";
     else if (static_cast<long long>(o.nx) * o.ny * o.nz >= (1ll << 40)) err = "nx*ny*nz deve ser < 2^40";
-    else if (o.warmup_launches < 0 || o.warmup_ms < 0 || o.nvml_interval_ms < 0) err = "valores negativos inválidos";
+    else if (o.warmup_launches < 0 || o.warmup_ms < 0 || o.nvml_interval_ms < 0 || o.min_region_s < 0) err = "valores negativos inválidos";
+    else if (o.max_repetitions < 1) err = "--max-repetitions deve ser >= 1";
+    else if (o.min_region_s > 0 && (o.mode != "benchmark" || o.per_step_events))
+        err = "--min-region-s exige --mode benchmark, sem eventos por passo";
     if (!err.empty()) { std::fprintf(stderr, "%s\n", err.c_str()); return false; }
     return true;
 }
@@ -801,7 +820,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     };
     if (validate && o.checkpoint_every > 0) checkpoint(0);
     const std::string sample_dir=o.output_dir+"/states";std::vector<int> sample_steps;
-    if(o.state_every>0&&!make_dir(sample_dir))fail(o,"io_error","não foi possível criar states",EXIT_IO);
+    if((o.state_every>0||o.post_sample_every>0)&&!make_dir(sample_dir))fail(o,"io_error","não foi possível criar states",EXIT_IO);
     auto sample_state=[&](int step) {
         ckbuf.resize(n);CUDA_CHECK(cudaMemcpy(ckbuf.data(),tIn_d,bytes,cudaMemcpyDeviceToHost));
         const auto at=[&](int x,int y,int z){const auto v=ckbuf[(static_cast<std::size_t>(z)*ny+y)*nx+x];
@@ -825,6 +844,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         CUDA_CHECK(cudaStreamEndCapture(execution_stream,&graph));CUDA_CHECK(cudaGraphInstantiate(&graph_exec,graph,nullptr,nullptr,0));
         graph_setup_s=HostClock::seconds(tg,HostClock::now());
     }
+    DS* const in0 = o.cuda_graph ? nullptr : tIn_d;  // repetições sem grafo partem destes ponteiros
+    DS* const out0 = o.cuda_graph ? nullptr : tOut_d;
+    DS* const graph_in = o.cuda_graph ? (kernel_launches % 2 ? tOut_d : tIn_d) : nullptr;  // entrada do grafo capturado
+    if (nvml.available()) nvml.mark_region_begin();
     const auto tk0 = HostClock::now();
     ev_kernels.record_start(execution_stream);
     if (o.per_step_events) CUDA_CHECK(cudaEventRecord(step_ev[0]));
@@ -848,6 +871,33 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     CUDA_CHECK(cudaGetLastError());
     const double kernel_region_s = ev_kernels.seconds();  // sincroniza com o fim do último kernel
     const auto tk1 = HostClock::now();
+
+    // [DEC-041] Repetições extras: restaura o estado inicial (cópia do host, fora dos eventos) e repete os mesmos passos.
+    // O grafo capturado sempre lê a sua entrada original (graph_in) e termina no buffer de tIn_d.
+    stencil::Repetitions reps;
+    reps.min_region_s = o.min_region_s;
+    reps.max_repetitions = o.max_repetitions;
+    reps.kernel_s.push_back(kernel_region_s);
+    const auto tx0 = HostClock::now();
+    while (reps.want_more(steps)) {
+        const auto tr0 = HostClock::now();
+        if (!o.cuda_graph) { tIn_d = in0; tOut_d = out0; }
+        CUDA_CHECK(cudaMemcpy(o.cuda_graph ? graph_in : tIn_d, temp.data(), bytes, cudaMemcpyHostToDevice));
+        reps.restore_s += HostClock::seconds(tr0, HostClock::now());
+        ev_kernels.record_start(execution_stream);
+        if (o.cuda_graph) CUDA_CHECK(cudaGraphLaunch(graph_exec, execution_stream));
+        else for (int s = 0; s < steps;) {
+            const int batch = std::min(Temporal, steps - s);
+            launch(grid, block, p_d, tIn_d, tOut_d, nx, ny, nz, s, batch);
+            std::swap(tIn_d, tOut_d);
+            s += batch;
+        }
+        ev_kernels.record_stop(execution_stream);
+        CUDA_CHECK(cudaGetLastError());
+        reps.kernel_s.push_back(ev_kernels.seconds());
+    }
+    reps.extra_host_s = HostClock::seconds(tx0, HostClock::now());
+    if (nvml.available()) nvml.mark_region_end();
 
     // [CORREÇÃO DEC-003] Após a troca de ponteiros, o último estado calculado está em tIn_d.
     // O original copia tOut_d (opt1.cu:96), que contém o estado do passo anterior.
@@ -888,13 +938,40 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         for (auto& e : step_ev) cudaEventDestroy(e);
     }
 
+    // [DEC-041] Linhas de acurácia: depois da região medida e do NVML, uma simulação extra, sem medição, do mesmo estado
+    // inicial e com os mesmos passos, grava amostras do campo a cada K passos (as da referência FP64 vêm do modo validate,
+    // com o mesmo K e o mesmo stride). O checksum do estado final dela tem de ser igual ao da medição.
+    std::string post_checksum;
+    if (o.post_sample_every > 0) {
+        for (DS** d : {&p_d, &tIn_d, &tOut_d})
+            if (cudaMalloc(d, bytes) != cudaSuccess)
+                fail(o, "resource_unavailable", "cudaMalloc falhou na simulação das amostras", EXIT_RESOURCE);
+        CUDA_CHECK(cudaMemcpy(tIn_d, temp.data(), bytes, cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(p_d, power.data(), bytes, cudaMemcpyHostToDevice));
+        const int every = o.post_sample_every;
+        sample_state(0);
+        for (int s = 0; s < steps;) {
+            const int batch = std::min({Temporal, steps - s, every - s % every});
+            launch(grid, block, p_d, tIn_d, tOut_d, nx, ny, nz, s, batch);
+            std::swap(tIn_d, tOut_d);
+            CUDA_CHECK(cudaGetLastError());
+            s += batch;
+            if (s % every == 0 || s == steps) sample_state(s);
+        }
+        post_checksum = stencil::checksum_hex(stencil::state_checksum(ckbuf.data(), n * sizeof(HB)));  // a última amostra
+        CUDA_CHECK(cudaFree(p_d));
+        CUDA_CHECK(cudaFree(tIn_d));
+        CUDA_CHECK(cudaFree(tOut_d));
+    }
+
     // ---------------- pós-processamento (fora das janelas medidas) ----------------
-    if(o.state_every>0) {
+    if(o.state_every>0||o.post_sample_every>0) {
         JsonWriter m;m.begin_object();m.kv("schema","hotspot3d_field_samples/1");m.kv("dtype","f64");m.kv("field","temperature");m.kv("endianness","little");
         m.kv("layout","xy[ny][nx], xz[nz][nx], yz[nz][ny], volume[mz][my][mx]");
         m.kv("nx",nx);m.kv("ny",ny);m.kv("nz",nz);m.kv("stride",o.state_stride);
         m.kv("mx",(nx+o.state_stride-1)/o.state_stride);m.kv("my",(ny+o.state_stride-1)/o.state_stride);m.kv("mz",(nz+o.state_stride-1)/o.state_stride);
-        m.kv("plane_x",nx/2);m.kv("plane_y",ny/2);m.kv("plane_z",nz/2);m.kv("dx",double(P.dx));m.kv("dy",double(P.dy));m.kv("dz",double(P.dz));m.kv("dt",double(P.dt));m.kv("every",o.state_every);
+        m.kv("plane_x",nx/2);m.kv("plane_y",ny/2);m.kv("plane_z",nz/2);m.kv("dx",double(P.dx));m.kv("dy",double(P.dy));m.kv("dz",double(P.dz));m.kv("dt",double(P.dt));
+        m.kv("every",validate?o.state_every:o.post_sample_every);m.kv("sampled_in",validate?"validate_loop":"post_region_untimed_simulation");
         m.begin_array("steps");for(int s:sample_steps)m.value((long long)s);m.end_array();m.end_object();
         if(!m.write_file(sample_dir+"/manifest.json"))fail(o,"io_error","falha ao gravar manifesto de amostras",EXIT_IO);
     }
@@ -907,6 +984,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
             return state_stats(n, [&](std::size_t i) { return decode<S>(result[i], tcod); },
                                [&](std::size_t i) { return saturated<S>(result[i]); });
     }();
+    // [DEC-041] Checksum dos bits do estado final, para conferir igualdade com a execução de acurácia.
+    const std::uint64_t final_checksum = stencil::state_checksum(result.data(), n * sizeof(HB));
     if (o.save_final && !save_state(o.output_dir + "/final_state", result.data(), steps))
         fail(o, "io_error", "falha ao gravar final_state", EXIT_IO);
     if constexpr (!CODEC) {
@@ -1065,6 +1144,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("cuda_graph",o.cuda_graph);
     w.kv("checkpoint_every", o.checkpoint_every);w.kv("state_every",o.state_every);w.kv("state_stride",o.state_stride);
     w.kv("nvml_interval_ms", o.nvml_interval_ms);
+    w.kv("min_region_s", o.min_region_s);
+    w.kv("max_repetitions", o.max_repetitions);
     w.end_object();
 
     w.begin_object("params");
@@ -1117,8 +1198,13 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
 
     w.begin_object("timing");
     w.kv("graph_setup_s",graph_setup_s);
-    w.kv("time_total_s", HostClock::seconds(t0, t1));
-    w.kv("time_total_excluding_graph_setup_s",HostClock::seconds(t0,t1)-graph_setup_s);
+    // Uma simulação: a região inteira menos as repetições extras e as leituras do contador de energia (DEC-041).
+    const double excluded_s = reps.extra_host_s + (nvml.available() ? nvml.region_marks_cost_s() : 0.0);
+    w.kv("time_total_s", HostClock::seconds(t0, t1) - excluded_s);
+    w.kv("time_total_excluding_graph_setup_s",HostClock::seconds(t0,t1)-excluded_s-graph_setup_s);
+    w.kv("time_total_excluded_s", excluded_s);
+    w.kv("region_wall_s", HostClock::seconds(t0, t1));
+    reps.write_json(w);
     w.kv("alloc_s", HostClock::seconds(t0, t_alloc));
     w.kv("h2d_s", h2d_s);
     w.kv("kernel_region_s", kernel_region_s);
@@ -1165,6 +1251,14 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
 
     w.begin_object("output");
     w.kv("final_state_file", o.save_final ? "final_state.bin" : "");
+    w.kv("final_checksum", stencil::checksum_hex(final_checksum));
+    w.kv("checksum_algorithm", stencil::kChecksumAlgorithm);
+    w.kv("checksum_bytes", static_cast<unsigned long long>(n * sizeof(HB)));
+    w.kv("post_sample_every", o.post_sample_every);
+    if (o.post_sample_every > 0) {
+        w.kv("post_final_checksum", post_checksum);
+        w.kv("post_checksum_equal", post_checksum == stencil::checksum_hex(final_checksum));
+    }
     w.kv("dtype", CODEC ? "f64" : stencil::fmt_info(S).id);
     w.kv("min", st.min);
     w.kv("max", st.max);

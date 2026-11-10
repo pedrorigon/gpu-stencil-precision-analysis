@@ -178,7 +178,8 @@ foreach(t
     tests/correctness/test_precision_v2_sanitizer.py
     tests/correctness/test_precision_v2_isa.py
     tests/correctness/test_fletcher_modes.py
-    tests/correctness/test_fletcher_sanitizer.py)
+    tests/correctness/test_fletcher_sanitizer.py
+    tests/correctness/test_repetitions_and_samples.py)
   get_filename_component(_n ${t} NAME_WE)
   add_test(NAME ${_n} COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/${t} --build-dir ${CMAKE_BINARY_DIR})
   set_tests_properties(${_n} PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "CUDA_BIN_DIR=${CUDAToolkit_BIN_DIR}")

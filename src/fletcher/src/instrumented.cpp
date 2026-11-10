@@ -28,6 +28,7 @@
 #include "model_setup.hpp"
 #include "nvml_sampler.hpp"
 #include "nvml_summary.hpp"
+#include "repetitions.hpp"
 #include "source.hpp"
 #include "timing.hpp"
 
@@ -154,6 +155,9 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
     if (k == "--warmup-ms") return num(o.warmup_ms) && o.warmup_ms >= 0;
     if (k == "--state-every") { if (!num(d) || d < 1 || d>2147483647 || d!=std::floor(d)) return false; o.state_every = static_cast<int>(d); return true; }
     if (k == "--state-stride") { if (!num(d) || d < 1 || d>2147483647 || d!=std::floor(d)) return false; o.state_stride = static_cast<int>(d); return true; }
+    if (k == "--min-region-s") return num(o.min_region_s) && o.min_region_s >= 0;
+    if (k == "--post-sample-every") { if (!num(d) || d < 1 || d>2147483647 || d!=std::floor(d)) return false; o.post_sample_every = static_cast<int>(d); return true; }
+    if (k == "--max-repetitions") { if (!num(d) || d < 1 || d>2147483647 || d!=std::floor(d)) return false; o.max_repetitions = static_cast<int>(d); return true; }
     std::fprintf(stderr, "opção desconhecida ou inválida: %s\n", k.c_str());
     return false;
 }
@@ -201,11 +205,13 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     }
 
     if (o.state_every > 0 && !validate) fail(o, "usage_error", "--state-every exige --mode validate", 2);
-    if (o.save_q && !validate) fail(o,"usage_error","--save-q exige --mode validate",2);
+    if (o.post_sample_every > 0 && validate) fail(o, "usage_error", "--post-sample-every exige --mode benchmark (no validate, --state-every)", 2);
     if(o.diagnostics&&!validate)fail(o,"usage_error","--diagnostics exige --mode validate",2);
     if(o.cuda_graph&&(!receivers.empty()||o.state_every>0||write_data||o.snapshot_copies))fail(o,"usage_error","--cuda-graph exige execução sem receptores ou instantâneos dentro do laço",2);
-    if (o.state_every > 0 && !make_dir("states")) fail(o, "io_error", "falha ao criar states/", 4);
-    if (o.state_every>0 && o.save_q && !make_dir("states_q")) fail(o,"io_error","falha ao criar states_q/",4);
+    if(o.min_region_s>0&&(validate||!receivers.empty()||write_data||o.snapshot_copies))fail(o,"usage_error","--min-region-s exige --mode benchmark, sem receptores nem instantâneos",2);
+    const int sample_every = validate ? o.state_every : o.post_sample_every;
+    if (sample_every > 0 && !make_dir("states")) fail(o, "io_error", "falha ao criar states/", 4);
+    if (sample_every>0 && o.save_q && !make_dir("states_q")) fail(o,"io_error","falha ao criar states_q/",4);
     FieldSampleSpec sample;
     sample.first = bord + absorb;
     sample.nx = nx; sample.ny = ny; sample.nz = nz;
@@ -249,6 +255,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     double t_propagate = 0.0;  // como no original: tempo de host de propagate() (lançamento + sincronização)
     double t_snapshot = 0.0;   // tempo de host das cópias do instantâneo (extração + D2H síncrona)
     long long snapshots = 0;
+    if (nvml.available() && !o.cuda_graph) nvml.mark_region_begin();  // com grafo, depois da captura
     auto tk0 = HostClock::now();
     const auto graph_t0=tk0;double graph_setup_s=0;
     if(o.cuda_graph)driver->beginCapture();else driver->beginRegion();
@@ -282,17 +289,63 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
             tOut = (++nOut) * dtOutput;
         }
     }
-    if(o.cuda_graph){driver->endCapture();graph_setup_s=HostClock::seconds(graph_t0,HostClock::now());tk0=HostClock::now();driver->beginRegion();driver->launchCaptured();t_propagate=NAN;}
+    if(o.cuda_graph){driver->endCapture();graph_setup_s=HostClock::seconds(graph_t0,HostClock::now());if(nvml.available())nvml.mark_region_begin();tk0=HostClock::now();driver->beginRegion();driver->launchCaptured();t_propagate=NAN;}
     const double kernel_region_s = driver->endRegion();
     const auto tk1 = HostClock::now();
+
+    // [DEC-041] Repetições extras: o mesmo estado inicial (resetState, fora dos eventos) e os mesmos passos.
+    stencil::Repetitions reps;
+    reps.min_region_s = o.min_region_s;
+    reps.max_repetitions = o.max_repetitions;
+    reps.kernel_s.push_back(kernel_region_s);
+    while (reps.want_more(st)) {
+        const auto tr0 = HostClock::now();
+        driver->resetState();
+        reps.restore_s += HostClock::seconds(tr0, HostClock::now());
+        driver->beginRegion();
+        if (o.cuda_graph) driver->launchCaptured();
+        else for (int it = 1; it <= st; it++) {
+            driver->insertSource(iSource, Source(dt, it - 1));
+            driver->propagate();
+        }
+        reps.kernel_s.push_back(driver->endRegion());
+    }
+    const auto tk_end = HostClock::now();
+    reps.extra_host_s = HostClock::seconds(tk1, tk_end);
+    if (nvml.available()) nvml.mark_region_end();
+    nvml.stop();  // antes das cópias e da simulação das amostras: a janela do contador termina com a região
     // ---------------- fim da região medida ----------------
 
     const DriverInfo info = driver->info();
     double d2h_s = driver->saveFinalState(o.save_final ? "final_state.bin" : "");
     if(o.save_final && o.save_q)d2h_s+=driver->saveFinalState("final_state_q.bin",1);
     const auto diagnostic_stats=driver->numericalDiagnostics();
+    const std::string driver_checksum = driver->finalChecksum();
+    // [DEC-041] Linhas de acurácia: simulação extra, sem medição, do mesmo estado inicial e com os mesmos passos, com
+    // amostras do campo a cada K passos (as da referência FP64 vêm do modo validate, com o mesmo K e o mesmo stride).
+    std::string post_checksum;
+    if (o.post_sample_every > 0) {
+        driver->resetState();
+        for (int it = 1; it <= st; it++) {
+            driver->insertSource(iSource, Source(dt, it - 1));
+            driver->propagate();
+            if (it % o.post_sample_every == 0 || it == st) {
+                char name[64];
+                std::snprintf(name, sizeof name, "states/step_%08d.bin", it);
+                driver->saveFieldSample(name, sample);
+                if (o.save_q) {
+                    FieldSampleSpec qs = sample;
+                    qs.component = 1;
+                    std::snprintf(name, sizeof name, "states_q/step_%08d.bin", it);
+                    driver->saveFieldSample(name, qs);
+                }
+                state_steps.push_back(it);
+            }
+        }
+        driver->saveFinalState("", 0);  // só a cópia e o checksum
+        post_checksum = driver->finalChecksum();
+    }
     driver->finalize();
-    nvml.stop();
     const DriverTimes tm = driver->times();
     const std::size_t n = static_cast<std::size_t>(sx) * sy * sz;
     const long long updated = static_cast<long long>(sx - 2 * bord) * (sy - 2 * bord) * (sz - 2 * bord);
@@ -314,7 +367,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         d.end_object();
         if (!d.write_file(component?"final_state_q.json":"final_state.json")) fail(o, "io_error", "falha ao gravar final_state.json", 4);
     }
-    if (o.state_every > 0) for(int component=0;component<(o.save_q?2:1);++component) {
+    if (sample_every > 0) for(int component=0;component<(o.save_q?2:1);++component) {
         JsonWriter d;
         d.begin_object();
         d.kv("schema", "fletcher_field_samples/1");
@@ -337,7 +390,8 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         d.kv("dy", static_cast<double>(dy));
         d.kv("dz", static_cast<double>(dz));
         d.kv("dt", static_cast<double>(dt));
-        d.kv("every", o.state_every);
+        d.kv("every", sample_every);
+        d.kv("sampled_in", validate ? "validate_loop" : "post_region_untimed_simulation");
         d.begin_array("steps");
         for (const int s : state_steps) d.value(static_cast<long long>(s));
         d.end_array();
@@ -428,6 +482,8 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("cuda_graph",o.cuda_graph);
     w.kv("warmup_ms", o.warmup_ms);
     w.kv("nvml_interval_ms", o.nvml_interval_ms);
+    w.kv("min_region_s", o.min_region_s);
+    w.kv("max_repetitions", o.max_repetitions);
     w.end_object();
 
     stencil::write_cuda_device_json(w, "device", o.device);
@@ -459,6 +515,9 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("warmup_load_s", warmup_s);
     w.kv("warmup_load_launches", warmup_launches);
     w.kv("propagate_host_sum_s", t_propagate);
+    // Primeira repetição em kernel_region_s e time_total_s; a região inteira, com as repetições, em region_wall_s.
+    w.kv("region_wall_s", HostClock::seconds(tk0, tk_end));
+    reps.write_json(w);
     w.kv("h2d_bytes", tm.h2d_bytes);
     w.kv("d2h_bytes", (static_cast<double>(n) * 2.0 * info.field_value_bytes+info.scale_metadata_bytes/2)*(o.save_q&&o.save_final?2:1));
     w.kv("kernel_launches", 2LL * st + snapshots);
@@ -483,12 +542,20 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.end_object();
 
     stencil::write_nvml_summary(w, nvml, nvml_requested, std::chrono::duration<double>(tk0 - t_proc0).count(),
-                                std::chrono::duration<double>(tk1 - t_proc0).count());
+                                std::chrono::duration<double>(tk_end - t_proc0).count());
 
     stencil::write_host_usage(w);
 
     w.begin_object("output");
     w.kv("final_state_file", o.save_final ? "final_state.bin" : "");
+    // [DEC-041] Bits de p e q (e das escalas por bloco) no fim da última repetição.
+    w.kv("final_checksum", driver_checksum);
+    w.kv("checksum_algorithm", stencil::kChecksumAlgorithm);
+    w.kv("post_sample_every", o.post_sample_every);
+    if (o.post_sample_every > 0) {
+        w.kv("post_final_checksum", post_checksum);
+        w.kv("post_checksum_equal", !post_checksum.empty() && post_checksum == driver_checksum);
+    }
     w.kv("dtype", info.field_dtype);
     w.kv("field", "p");
     w.kv("min", stat.min);

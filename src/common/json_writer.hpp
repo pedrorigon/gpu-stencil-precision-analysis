@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <string>
 #include <type_traits>
+#include <unistd.h>
 #include <vector>
 
 namespace stencil {
@@ -41,12 +42,20 @@ public:
 
     const std::string& str() const { return out_; }
 
+    // Grava num arquivo temporário ao lado, sincroniza com o disco e renomeia: uma queda no meio da escrita deixa o
+    // arquivo anterior (ou nenhum), nunca um JSON pela metade com o nome final (DEC-041, R5).
     bool write_file(const std::string& path) const {
-        std::FILE* f = std::fopen(path.c_str(), "w");
+        const std::string tmp = path + ".tmp-" + std::to_string(static_cast<long long>(getpid()));
+        std::FILE* f = std::fopen(tmp.c_str(), "w");
         if (!f) return false;
         bool ok = std::fwrite(out_.data(), 1, out_.size(), f) == out_.size();
         ok = (std::fputc('\n', f) != EOF) && ok;
-        return (std::fclose(f) == 0) && ok;
+        ok = (std::fflush(f) == 0) && ok;
+        ok = (fsync(fileno(f)) == 0) && ok;
+        ok = (std::fclose(f) == 0) && ok;
+        if (ok && std::rename(tmp.c_str(), path.c_str()) == 0) return true;
+        std::remove(tmp.c_str());
+        return false;
     }
 
 private:

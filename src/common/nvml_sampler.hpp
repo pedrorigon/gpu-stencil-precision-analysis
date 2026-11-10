@@ -30,6 +30,8 @@ struct NvmlSample {
     int mem_clock_mhz = -1;
     long long power_mw = -1;
     long long clock_event_reasons = -1;  // bitmask nvmlClocksEventReasons
+    // Potência instantânea (campo NVML_FI_DEV_POWER_INSTANT); power_mw é a média de 1 s nas GPUs Ampere e posteriores.
+    long long power_instant_mw = -1;
 };
 
 class NvmlSampler {
@@ -54,6 +56,18 @@ public:
     double energy_window_s() const { return energy_stop_t_s_ - energy_start_t_s_; }
     double interval_s() const { return interval_s_; }
 
+    // Contador de energia nos limites do bloco de repetições (DEC-041): lido na thread principal, com a GPU ociosa, logo
+    // antes do primeiro lançamento e logo depois da sincronização do último, fora de todas as janelas de tempo. O tempo
+    // de cada marca é o ponto médio da chamada. A energia inclui as restaurações entre repetições (cópias curtas).
+    void mark_region_begin();
+    void mark_region_end();
+    bool region_marked() const { return region_marked_; }
+    long long energy_region_mj() const { return region_start_mj_ >= 0 && region_stop_mj_ >= 0 ? region_stop_mj_ - region_start_mj_ : -1; }
+    double energy_region_s() const { return region_stop_t_s_ - region_start_t_s_; }
+    double region_start_t_s() const { return region_start_t_s_; }
+    double region_stop_t_s() const { return region_stop_t_s_; }
+    double region_marks_cost_s() const { return region_marks_cost_s_; }  // duração das duas leituras
+
     // Informações estáticas/estado do dispositivo segundo NVML (driver, limites, modos, clocks).
     void write_static_json(JsonWriter& w, const char* key);
     bool write_samples_csv(const std::string& path) const;
@@ -70,7 +84,11 @@ private:
     double interval_s_ = 0;
     long long energy_start_mj_ = -1, energy_stop_mj_ = -1;
     double energy_start_t_s_ = 0, energy_stop_t_s_ = 0;
+    long long region_start_mj_ = -1, region_stop_mj_ = -1;
+    double region_start_t_s_ = 0, region_stop_t_s_ = 0, region_marks_cost_s_ = 0;
+    bool region_marked_ = false;
     long long read_energy_mj();
+    long long read_energy_mj_at(double& t_mid_s);
     struct Api;
     Api* api_ = nullptr;
 };

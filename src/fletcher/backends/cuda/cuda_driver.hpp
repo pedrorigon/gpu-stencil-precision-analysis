@@ -30,6 +30,8 @@ template<class Policy> class CudaDriverT : public Driver {
         void beginRegion() override;
         double endRegion() override;
         double saveFinalState(const std::string& path,int component=0) override;
+        void resetState() override;
+        std::string finalChecksum() const override { return final_checksum_; }
         double readPoint(long long index) override;
         void saveFieldSample(const std::string& path, const FieldSampleSpec& spec) override;
         DriverTimes times() const override { return times_; }
@@ -78,6 +80,7 @@ template<class Policy> class CudaDriverT : public Driver {
         float2 *scales_wc_=nullptr,*scales_wp_=nullptr;
         std::vector<float2> hostScales() const;
         cudaGraph_t graph_=nullptr;cudaGraphExec_t graph_exec_=nullptr;
+        std::string final_checksum_;
         cudaStream_t executionStream() const{return graph_enabled_?cudaStreamPerThread:nullptr;}
 };
 
