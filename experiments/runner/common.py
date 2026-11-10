@@ -75,6 +75,8 @@ def design_runner(design):
     run_campaign.py. Caminho relativo à raiz do repositório."""
     sidecar = os.path.splitext(design)[0] + ".meta.json"
     schema = load_json(sidecar).get("schema") if os.path.exists(sidecar) else None
+    if schema == "stencil_investigation/1":  # investigação dirigida (DEC-041): run_investigation.py
+        return os.path.join("experiments", "runner", "run_investigation.py")
     return os.path.join("experiments", "runner", "run_experiment.py" if schema in UNIFIED_SCHEMAS else "run_campaign.py")
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.
 STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}

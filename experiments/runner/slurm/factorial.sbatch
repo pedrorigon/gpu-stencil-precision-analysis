@@ -99,6 +99,9 @@ case "$SET" in
   smoke) DESIGN=experiments/design/precision_factorial_smoke.csv ;;
   *) die "STENCIL_SET deve ser full ou smoke: $SET" ;;
 esac
+# Outro desenho do mesmo fluxo (DEC-041): a investigação dirigida (investigation.sbatch), com pasta de trabalho, cópias e
+# campanha pelo nome do experimento do desenho.
+DESIGN="${STENCIL_DESIGN:-$DESIGN}"
 
 # ---------------- (1) verificações: nada foi alterado até aqui ----------------
 [[ -n "${SLURM_JOB_ID:-}" ]] || die "fora de um job do Slurm (num nó alocado por salloc: export SLURM_JOB_ID=<job>)"
@@ -153,15 +156,18 @@ BG_CPUS="$(site background_cpus)"
 MIN_FREE_GIB="$(site min_free_gib)"
 MIN_FREE_GIB="${MIN_FREE_GIB:-150}"
 [[ -n "$SCRATCH" ]] || die "a plataforma $PLATFORM não define site.scratch para $NODE"
-WORK="${STENCIL_WORK:-$SCRATCH/stencil-factorial-$SET-$C7}"
-# Uma pasta de cópias por commit e por nó: a campanha (com a acurácia, no desenho unificado), o commit e a situação de
-# uma execução não se misturam com os de outro nó nem com os de outra versão do código (DEC-033).
-BACKUP="${STENCIL_BACKUP:-$HOME/stencil-factorial-$SET/$C7/$NODE}"
 # Layout dos dados (DEC-041, decisão do usuário): results/raw/<commit7>-<experimento>-<nó>-<UTC>, com o experimento declarado
-# no desenho (factorial-full, factorial-smoke); um desenho sem esse nome usa o layout antigo (data/raw/factorial_...).
+# no desenho (factorial-full, factorial-smoke, investigation); um desenho sem esse nome usa o layout antigo
+# (data/raw/factorial_...).
 EXPERIMENT="$(python3 -c 'import json, os, sys
 p = os.path.splitext(sys.argv[1])[0] + ".meta.json"
 print(json.load(open(p)).get("experiment", "") if os.path.exists(p) else "")' "$ORCH/$DESIGN")"
+STEM="stencil-factorial-$SET"
+[[ -n "${STENCIL_DESIGN:-}" ]] && STEM="stencil-${EXPERIMENT:-$(basename "$DESIGN" .csv)}"
+WORK="${STENCIL_WORK:-$SCRATCH/$STEM-$C7}"
+# Uma pasta de cópias por commit e por nó: a campanha (com a acurácia, no desenho unificado), o commit e a situação de
+# uma execução não se misturam com os de outro nó nem com os de outra versão do código (DEC-033).
+BACKUP="${STENCIL_BACKUP:-$HOME/$STEM/$C7/$NODE}"
 if [[ -n "$EXPERIMENT" ]]; then
   RAW_ROOT=results/raw
   CAMPAIGN=""  # decidido na cópia de trabalho: a pasta existente deste commit, experimento e nó, ou uma nova
@@ -468,7 +474,7 @@ session=(environment/pcad_session.sh --design "$DESIGN" --platform "$PLATFORM" -
 # A sessão grava o próprio registro (session.log, controles, sonda) em $RAW_ROOT, com o mesmo formato de identificador.
 export STENCIL_RAW_ROOT="$RAW_ROOT"
 # Acurácia (DEC-039): o desenho unificado a mede dentro da campanha (run_experiment.py); os antigos, antes dela.
-[[ "$RUNNER" == run_experiment.py ]] \
+[[ "$RUNNER" != run_campaign.py ]] \
   || session+=(--before-campaign "python3 experiments/runner/accuracy_stage.py --set $SET --design $DESIGN --stop-file $STOP")
 # Fim do job para o executor unificado, que não começa uma fase que não termine antes dele (DEC-039); o vigia do prazo
 # também pede a parada. Se o job for prorrogado depois daqui, a parada vem antes do necessário, nunca depois.

@@ -555,7 +555,7 @@ def argument_parser():
     ap.add_argument("--build-dir", required=True, help="diretório de build (saída de environment/build.sh)")
     ap.add_argument("--output-root", default=C.RAW_ROOT,
                     help="raiz dos dados brutos (padrão results/raw; as campanhas antigas ficam em data/raw)")
-    ap.add_argument("--campaign-id", help="padrão: <desenho>_<host>_<UTC>")
+    ap.add_argument("--campaign-id", help="padrão: <commit7>-<experimento>-<nó>-<UTC> (DEC-041)")
     ap.add_argument("--select", action="append", default=[], metavar="COL=VAL",
                     help="executa apenas linhas com COL=VAL, ou COL=A..B (faixa de inteiros); repetível; registrado em campaign.json")
     ap.add_argument("--resume", action="store_true", help="continua campanha existente sem repetir execuções")
