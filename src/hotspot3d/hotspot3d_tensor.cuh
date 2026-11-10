@@ -46,42 +46,71 @@ template<int Axis> __device__ __forceinline__ int tensor_compact(int row,int k) 
 // The directional weights are exactly {-2,0,1} in BF16. Their second/third
 // components are identically zero: eliminate six zero MMAs from the general
 // nine-product decomposition while retaining the same ordered nonzero sums.
-template<class A,class B>__device__ void tensor_exact_weight_fp32(A a,B b,float (&out)[4]) {
+// ar[part]: fragments of the three BF16 components of the A operand; br: the weights.
+__device__ __forceinline__ void tensor_exact_weight_fragments(const unsigned (&ar)[3][4],const unsigned (&br)[2],float (&out)[4]) {
     float hi[4]={},lo[4]={};
     #pragma unroll
     for(int part=2;part>=0;--part) {
         float term[4]={};
-        stencil::tensor::mma<stencil::tensor::Kind::BF16>([&](int r,int k){return stencil::tensor::bf16_component(a(r,k),part);},b,term);
+        stencil::tensor::mma_fragments<stencil::tensor::Kind::BF16>(ar[part],br,term);
         #pragma unroll
         for(int i=0;i<4;++i) {
-            const float x=ldexpf(term[i],-8*part),s=hi[i]+x,z=s-hi[i];
+            const float x=stencil::tensor::scale_pow2(term[i],-8*part),s=hi[i]+x,z=s-hi[i];
             lo[i]+=(hi[i]-(s-z))+(x-z);hi[i]=s;
         }
     }
     #pragma unroll
     for(int i=0;i<4;++i)out[i]=hi[i]+lo[i];
 }
+template<class A,class B>__device__ void tensor_exact_weight_fp32(A a,B b,float (&out)[4]) {
+    unsigned ar[3][4],br[2];
+    #pragma unroll
+    for(int part=0;part<3;++part)
+        stencil::tensor::fragment_a<stencil::tensor::Kind::BF16>([&](int r,int k){return stencil::tensor::bf16_component(a(r,k),part);},ar[part]);
+    stencil::tensor::fragment_b<stencil::tensor::Kind::BF16>(b,br);
+    tensor_exact_weight_fragments(ar,br,out);
+}
 template<int Axis,stencil::tensor::Kind K,int Parts>
 __device__ void tensor_axis(const float* in,float* delta,float coeff) {
+    namespace T=stencil::tensor;
     const int lane=threadIdx.x&31,g=lane/4,t=lane&3,base=(threadIdx.x/32)*16;
     const float a0=in[tensor_index<Axis>(base+g,1)],a1=in[tensor_index<Axis>(base+g+8,1)];
-    int e0=0,e1=0;
-    if(t==0) {
-        float m0=0,m1=0;
-        #pragma unroll
-        for(int k=0;k<10;++k){m0=fmaxf(m0,fabsf(in[tensor_index<Axis>(base+g,k)]-a0));m1=fmaxf(m1,fabsf(in[tensor_index<Axis>(base+g+8,k)]-a1));}
-        e0=m0>0?ilogbf(m0)+1:0;e1=m1>0?ilogbf(m1)+1:0;
-    }
-    e0=__shfl_sync(0xffffffff,e0,g*4);e1=__shfl_sync(0xffffffff,e1,g*4);
-    float d[4]={};
-    const auto a=[&](int row,int k){
-        return k<10?ldexpf(in[tensor_index<Axis>(base+row,k)]-(row>=8?a1:a0),-(row>=8?e1:e0)):0.0f;
-    };
-    const auto b=[](int k,int col){const int j=k-col-1;return j==0?-2.0f:(j==1||j==-1)?1.0f:0.0f;};
-    if constexpr(Parts==3)tensor_exact_weight_fp32(a,b,d);
-    else stencil::tensor::dot<K,Parts>(a,b,d);
+    // This lane's four points of lines g and g+8 (ten points per line), relative to the line anchors. The line
+    // exponent is the one of the largest magnitude of the line, reduced over the four lanes that hold it.
+    float v[2][4],m0=0,m1=0;
     #pragma unroll
-    for(int i=0;i<4;++i)delta[tensor_compact<Axis>(base+g+(i>=2?8:0),2*t+(i&1))]+=coeff*ldexpf(d[i],i>=2?e1:e0);
+    for(int j=0;j<4;++j) {
+        const int k=T::line_column<K>(t,j);
+        v[0][j]=k<10?in[tensor_index<Axis>(base+g,k)]-a0:0.0f;v[1][j]=k<10?in[tensor_index<Axis>(base+g+8,k)]-a1:0.0f;
+        m0=fmaxf(m0,fabsf(v[0][j]));m1=fmaxf(m1,fabsf(v[1][j]));
+    }
+    m0=T::group_max(m0);m1=T::group_max(m1);
+    const int e0=m0>0?ilogbf(m0)+1:0,e1=m1>0?ilogbf(m1)+1:0;
+    #pragma unroll
+    for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
+    const auto b=[](int k,int col){const int j=k-col-1;return j==0?-2.0f:(j==1||j==-1)?1.0f:0.0f;};
+    unsigned br[2];T::fragment_b<K>(b,br);
+    float d[4]={};
+    if constexpr(Parts==3) {
+        float component[3][2][4];
+        #pragma unroll
+        for(int r=0;r<2;++r)
+        #pragma unroll
+        for(int j=0;j<4;++j) {
+            float c[3];T::bf16_components(v[r][j],c);
+            component[0][r][j]=c[0];component[1][r][j]=c[1];component[2][r][j]=c[2];
+        }
+        unsigned ar[3][4];
+        #pragma unroll
+        for(int part=0;part<3;++part)T::fragment_line<K>(component[part],ar[part]);
+        tensor_exact_weight_fragments(ar,br,d);
+    } else {
+        unsigned ar[4];
+        T::fragment_line<K>(v,ar);
+        T::mma_fragments<K>(ar,br,d);
+    }
+    #pragma unroll
+    for(int i=0;i<4;++i)delta[tensor_compact<Axis>(base+g+(i>=2?8:0),2*t+(i&1))]+=coeff*T::scale_pow2(d[i],i>=2?e1:e0);
     __syncthreads();
 }
 // Dedicated 3D tensor path: one 8³ tile, halo 1, three directional banded MMAs.
@@ -113,19 +142,28 @@ __global__ void hotspot_tensor_kernel(const typename Cod::U* power,const typenam
 }
 template<int Axis,class Cod>
 __device__ void tensor_axis_integer(const double* in,double* delta,double coeff) {
+    namespace I=stencil::integer_tensor;
     const int lane=threadIdx.x&31,g=lane/4,t=lane&3,base=(threadIdx.x/32)*16;
-    int e0=0,e1=0;
-    if(t==0) {
-        unsigned long long m0=0,m1=0;
-        for(int k=0;k<10;++k){m0=max(m0,static_cast<unsigned long long>(__double_as_longlong(in[tensor_index<Axis>(base+g,k)]))&0x7fffffffffffffffULL);m1=max(m1,static_cast<unsigned long long>(__double_as_longlong(in[tensor_index<Axis>(base+g+8,k)]))&0x7fffffffffffffffULL);}
-        e0=max(1,int(m0>>52))-1021;e1=max(1,int(m1>>52))-1021;
+    // This lane's four points of lines g and g+8 (ten points per line); the line exponent comes from the largest
+    // exponent field of the line, reduced over the four lanes that hold it.
+    double v[2][4];int f0=0,f1=0;
+    #pragma unroll
+    for(int j=0;j<4;++j) {
+        const int k=4*t+j;
+        v[0][j]=k<10?in[tensor_index<Axis>(base+g,k)]:0.0;v[1][j]=k<10?in[tensor_index<Axis>(base+g+8,k)]:0.0;
+        f0=max(f0,I::exponent_field(v[0][j]));f1=max(f1,I::exponent_field(v[1][j]));
     }
-    e0=__shfl_sync(0xffffffff,e0,g*4);e1=__shfl_sync(0xffffffff,e1,g*4);
-    const auto a=[&](int row,int k){return k<10?in[tensor_index<Axis>(base+row,k)]:0.0;};
+    const int e0=I::line_exponent(stencil::tensor::group_max(f0)),e1=I::line_exponent(stencil::tensor::group_max(f1));
     const auto w=[](int k,int col){const int j=k-col-1;return j==0?-2:(j==1||j==-1)?1:0;};
     double d[4]={};
-    if constexpr(TensorInfo<Cod>::crt)stencil::integer_tensor::crt<9>(a,w,e0,e1,1,d);
-    else stencil::integer_tensor::expansion(a,w,e0,e1,1,d,TensorInfo<Cod>::dp4a);
+    if constexpr(TensorInfo<Cod>::crt) {
+        I::CrtWeights<9> residues;I::crt_weights<9>(w,residues);
+        I::crt_line<9>(v,residues,e0,e1,1,d);
+    } else {
+        I::ExpansionWeights slices;I::expansion_weights<TensorInfo<Cod>::dp4a>(w,1,slices);
+        I::expansion_line<TensorInfo<Cod>::dp4a>(v,slices,e0,e1,1,d);
+    }
+    #pragma unroll
     for(int i=0;i<4;++i)delta[tensor_compact<Axis>(base+g+(i>=2?8:0),2*t+(i&1))]+=coeff*d[i];
     __syncthreads();
 }

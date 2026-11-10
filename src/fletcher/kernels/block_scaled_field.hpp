@@ -15,10 +15,10 @@ template<class F>__device__ __forceinline__ float scale(float a) {
 template<class F>__device__ float2 reduce_scales(float px,float qx) {
     const int lane=threadIdx.x&31,warp=threadIdx.x/32;
     for(int s=16;s;s/=2){px=fmaxf(px,__shfl_down_sync(0xffffffff,px,s));qx=fmaxf(qx,__shfl_down_sync(0xffffffff,qx,s));}
-    __shared__ float maxima[8];
+    __shared__ float maxima[64];  // two per warp, for blocks of up to 1024 threads
     if(lane==0){maxima[2*warp]=px;maxima[2*warp+1]=qx;}
     __syncthreads();
-    if(threadIdx.x==0){float p=0,q=0;for(int w=0;w<4;++w){p=fmaxf(p,maxima[2*w]);q=fmaxf(q,maxima[2*w+1]);}maxima[0]=scale<F>(p);maxima[1]=scale<F>(q);}
+    if(threadIdx.x==0){float p=0,q=0;for(int w=0;w<int(blockDim.x)/32;++w){p=fmaxf(p,maxima[2*w]);q=fmaxf(q,maxima[2*w+1]);}maxima[0]=scale<F>(p);maxima[1]=scale<F>(q);}
     __syncthreads();return make_float2(maxima[0],maxima[1]);
 }
 template<class F>__device__ Field2<float> load(const Field2<F>* field,const float2* scales,int x,int y,int z,int sx,int sy,int sz,int b) {

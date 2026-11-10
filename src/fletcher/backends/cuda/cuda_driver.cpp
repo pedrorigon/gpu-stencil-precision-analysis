@@ -43,6 +43,7 @@ template<class P> auto tensorKernel() {
     else return fletcher_tensor::kernel_propagate_tensor<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
 }
 template<class P> constexpr size_t tensorSharedBytes(){if constexpr(P::tensor_integer)return fletcher_tensor::IntegerLayout<6>::bytes;else return fletcher_tensor::Layout<8>::bytes;}
+template<class P> constexpr int tensorThreads(){if constexpr(P::tensor_integer)return fletcher_tensor::IntegerLayout<6>::threads;else return fletcher_tensor::Layout<8>::threads;}
 
 // Host data of a model array in precision M: float goes up as built, any other
 // M is converted into `converted` first.
@@ -125,6 +126,15 @@ void CudaDriverT<Policy>::initialize(
             fprintf(stderr,"resource_unavailable: %s requires sm_%d and %zu bytes shared memory per block\n",Precision::id,Precision::minimum_cc,tensorSharedBytes<Precision>());exit(5);
         }
         CUDA_CALL(cudaFuncSetAttribute(tensorKernel<Precision>(),cudaFuncAttributeMaxDynamicSharedMemorySize,int(tensorSharedBytes<Precision>())));
+        // Registers, shared memory and threads of one block must fit in an SM of this GPU, or every launch fails ("too
+        // many resources requested for launch"): the occupancy calculator says so before any work, with the numbers.
+        int resident=0;
+        CUDA_CALL(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&resident,tensorKernel<Precision>(),tensorThreads<Precision>(),tensorSharedBytes<Precision>()));
+        if(resident<1) {
+            cudaFuncAttributes attributes{};CUDA_CALL(cudaFuncGetAttributes(&attributes,tensorKernel<Precision>()));
+            fprintf(stderr,"resource_unavailable: %s needs %d threads per block with %d registers each and %zu bytes of shared memory, more than an SM of this GPU holds\n",
+                    Precision::id,tensorThreads<Precision>(),attributes.numRegs,tensorSharedBytes<Precision>());exit(5);
+        }
     }
 
     const size_t n = (size_t)sx * sy * sz;
@@ -249,10 +259,10 @@ void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>
         constexpr int b=Precision::tensor_tile;
         const dim3 grid((sx-2*bord+b-1)/b,(sy-2*bord+b-1)/b,(sz-2*bord+b-1)/b);
         if constexpr(Precision::tensor_integer)
-            fletcher_tensor::kernel_propagate_integer_tensor<Field,Model,Precision::integer_crt,Precision::integer_dp4a><<<grid,128,tensorSharedBytes<Precision>(),executionStream()>>>(
+            fletcher_tensor::kernel_propagate_integer_tensor<Field,Model,Precision::integer_crt,Precision::integer_dp4a><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                 bord,double(dt),sx,sy,sz,double(dxxinv),double(dyyinv),double(dzzinv),double(dxyinv),double(dxzinv),double(dyzinv),
                 dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,wc,wp,0u,diagnostics_);
-        else fletcher_tensor::kernel_propagate_tensor<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,128,tensorSharedBytes<Precision>(),executionStream()>>>(
+        else fletcher_tensor::kernel_propagate_tensor<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
             bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
             dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
             wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_,scales_wc_,scales_wp_);
@@ -464,7 +474,7 @@ DriverInfo CudaDriverT<Policy>::info() const
     d.field_dtype = dtypeOf<OutputState>();
     d.field_value_bytes = sizeof(Field);
     d.contract.logical=d.compute=="dw32"?"paired_fp32_approx48":d.compute;
-    d.launch_block[0]=Precision::tensor?128:block_x;d.launch_block[1]=Precision::tensor?1:block_y;
+    d.launch_block[0]=Precision::tensor?tensorThreads<Precision>():block_x;d.launch_block[1]=Precision::tensor?1:block_y;
     d.launch_grid[0]=Precision::tensor?(sx-2*bord+Precision::tensor_tile-1)/Precision::tensor_tile:(sx+block_x-1)/block_x;
     d.launch_grid[1]=Precision::tensor?(sy-2*bord+Precision::tensor_tile-1)/Precision::tensor_tile:(sy+block_y-1)/block_y;
     d.launch_grid[2]=Precision::tensor?(sz-2*bord+Precision::tensor_tile-1)/Precision::tensor_tile:1;

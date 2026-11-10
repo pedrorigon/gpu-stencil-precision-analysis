@@ -1,13 +1,21 @@
 #include "integer_tensor.cuh"
 #include <cstdio>
 #include <cmath>
+#include <cstring>
 __host__ __device__ double value(int r,int k){return ldexp(double((r*13+k*7)%251-125),(r%5)-8)+ldexp(double(k%3-1),-30);}
 __host__ __device__ int coeff(int k,int c){const int j=k-c-4,a=j<0?-j:j;return c>=4?0:a==0?-14350:a==1?8064:a==2?-1008:a==3?128:a==4?-9:0;}
 __global__ void run(double* out,int mode) {
     const int g=(threadIdx.x&31)/4,t=threadIdx.x&3;double d[4]={};
     auto a=[](int r,int k){return k<12?value(r,k):0.0;};auto w=[](int k,int c){return coeff(k,c);};
     if(mode==1)stencil::integer_tensor::crt(a,w,g%5+1,(g+8)%5+1,5040,d);
-    else stencil::integer_tensor::expansion(a,w,g%5+1,(g+8)%5+1,5040,d,mode==2);
+    else if(mode<3)stencil::integer_tensor::expansion(a,w,g%5+1,(g+8)%5+1,5040,d,mode==2);
+    else {
+        // Lane-local form used by the kernels (modes 3, 4, 5 = modes 0, 1, 2): same exact integers, same bits.
+        double v[2][4];for(int r=0;r<2;++r)for(int j=0;j<4;++j)v[r][j]=a(g+8*r,4*t+j);
+        if(mode==4){stencil::integer_tensor::CrtWeights<11> cw;stencil::integer_tensor::crt_weights<11>(w,cw);stencil::integer_tensor::crt_line<11>(v,cw,g%5+1,(g+8)%5+1,5040,d);}
+        else if(mode==3){stencil::integer_tensor::ExpansionWeights ew;stencil::integer_tensor::expansion_weights<false>(w,5040,ew);stencil::integer_tensor::expansion_line<false>(v,ew,g%5+1,(g+8)%5+1,5040,d);}
+        else {stencil::integer_tensor::ExpansionWeights ew;stencil::integer_tensor::expansion_weights<true>(w,5040,ew);stencil::integer_tensor::expansion_line<true>(v,ew,g%5+1,(g+8)%5+1,5040,d);}
+    }
     for(int i=0;i<4;++i)out[(g+(i>=2?8:0))*8+2*t+(i&1)]=d[i];
 }
 __global__ void convert(double* out) {
@@ -22,8 +30,11 @@ int main() {
     cudaDeviceProp p{};if(cudaGetDeviceProperties(&p,0)!=cudaSuccess||p.major*10+p.minor<80)return 77;
     double *d,h[1024];if(cudaMalloc(&d,sizeof h)!=cudaSuccess)return 1;
     int errors=0,checks=0;
-    for(int mode=0;mode<3;++mode) {
+    double callback[3][128];
+    for(int mode=0;mode<6;++mode) {
         run<<<1,32>>>(d,mode);if(cudaMemcpy(h,d,128*sizeof(double),cudaMemcpyDeviceToHost)!=cudaSuccess)return 1;
+        if(mode<3)memcpy(callback[mode],h,sizeof callback[mode]);
+        else {++checks;if(memcmp(callback[mode-3],h,sizeof callback[mode-3])){printf("mode%d differs bitwise from mode%d\n",mode,mode-3);++errors;}}
         for(int r=0;r<16;++r)for(int c=0;c<8;++c){
             long double ref=0;for(int k=0;k<12;++k)ref+=(long double)value(r,k)*coeff(k,c);ref/=5040;
             ++checks;if(fabsl((long double)h[r*8+c]-ref)>2e-15L*(1+fabsl(ref))) {

@@ -5,6 +5,10 @@ namespace fletcher_tensor {
 template<int B> struct IntegerLayout {
     static constexpr int W=B+8,N=B*B*B,V=W*W*W;
     static constexpr size_t bytes=(2*V+N)*sizeof(Field2<double>)+4*N*sizeof(double);
+    // As Layout::threads. One value for the three integer strategies, which then differ only in the arithmetic: the
+    // CRT kernel needs 196 registers per thread, so 256 threads is the largest block that all three can launch.
+    // Measured on an RTX 4090 (120^3, 50 steps): tci8fp64 1.11 s with 128 threads, 0.83 s with 256, 0.76 s with 512.
+    static constexpr int threads=256;
 };
 __device__ __forceinline__ int integer_weight(int j,int order) {
     const int a=j<0?-j:j;
@@ -14,28 +18,32 @@ __device__ __forceinline__ int integer_weight(int j,int order) {
 }
 template<int B,int Axis,bool Wide,int Order,bool CRT,bool DP4A>
 __device__ void sweep_integer(const Field2<double>* input,Field2<double>* output) {
-    constexpr int W=IntegerLayout<B>::W,E=Wide?W:B;
-    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1;
-    for(int base=(warp/2)*16;base<E*E;base+=32) {
-        const auto get=[&](int row,int k) {
-            if(base+row>=E*E||k>=W)return 0.0;
-            const auto v=input[full_index<B,Axis,Wide>(base+row,k)];return field?v.y:v.x;
-        };
-        int e0=0,e1=0;
-        if(t==0) {
-            unsigned long long m0=0,m1=0;
-            #pragma unroll
-            for(int k=0;k<W;++k){m0=max(m0,static_cast<unsigned long long>(__double_as_longlong(get(g,k)))&0x7fffffffffffffffULL);m1=max(m1,static_cast<unsigned long long>(__double_as_longlong(get(g+8,k)))&0x7fffffffffffffffULL);}
-            // Balanced signed radix-128 requires |normalized| < 1/2. Using
-            // +1 permits a leading +128, which wraps to -128 in an INT8 MMA.
-            e0=max(1,int(m0>>52))-1021;e1=max(1,int(m1>>52))-1021;
+    namespace I=stencil::integer_tensor;
+    constexpr int W=IntegerLayout<B>::W,E=Wide?W:B,divisor=Order==2?5040:840;
+    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1,pairs=blockDim.x/64;
+    // The weights are the same for every group of lines: their operands are built once per sweep.
+    const auto weights=[](int k,int col){return col<B?integer_weight(k-4-col,Order):0;};
+    I::CrtWeights<11> residues;I::ExpansionWeights slices;
+    if constexpr(CRT)I::crt_weights<11>(weights,residues);
+    else I::expansion_weights<DP4A>(weights,divisor,slices);
+    for(int base=(warp/2)*16;base<E*E;base+=16*pairs) {
+        // This lane's four points of lines g and g+8; the line exponent comes from the largest exponent field of
+        // the line, reduced over the four lanes that hold it.
+        double v[2][4];int f0=0,f1=0;
+        #pragma unroll
+        for(int r=0;r<2;++r)
+        #pragma unroll
+        for(int j=0;j<4;++j) {
+            const int row=base+g+8*r,k=4*t+j;
+            double value=0.0;
+            if(row<E*E&&k<W){const auto point=input[full_index<B,Axis,Wide>(row,k)];value=field?point.y:point.x;}
+            v[r][j]=value;
+            if(r)f1=max(f1,I::exponent_field(value));else f0=max(f0,I::exponent_field(value));
         }
-        e0=__shfl_sync(0xffffffff,e0,g*4);e1=__shfl_sync(0xffffffff,e1,g*4);
-        const auto values=[&](int row,int k){return k<W?get(row,k):0.0;};
-        const auto weights=[](int k,int col){return col<B?integer_weight(k-4-col,Order):0;};
+        const int e0=I::line_exponent(stencil::tensor::group_max(f0)),e1=I::line_exponent(stencil::tensor::group_max(f1));
         double d[4]={};
-        if constexpr(CRT)stencil::integer_tensor::crt(values,weights,e0,e1,Order==2?5040:840,d);
-        else stencil::integer_tensor::expansion(values,weights,e0,e1,Order==2?5040:840,d,DP4A);
+        if constexpr(CRT)I::crt_line<11>(v,residues,e0,e1,divisor,d);
+        else I::expansion_line<DP4A>(v,slices,e0,e1,divisor,d);
         #pragma unroll
         for(int i=0;i<4;++i) {
             const int row=g+(i>=2?8:0),col=2*t+(i&1);

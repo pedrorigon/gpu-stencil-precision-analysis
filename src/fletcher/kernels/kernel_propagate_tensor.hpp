@@ -10,6 +10,12 @@ namespace fletcher_tensor {
 template<int B> struct Layout {
     static constexpr int W=B+8,N=B*B*B,V=W*W*W;
     static constexpr size_t bytes=(2*V+N)*sizeof(Field2<float>)+4*N*sizeof(float);
+    // Threads per block. The shared tile leaves room for one block per SM, so the warps of the block are all that
+    // the SM runs: with the 128 threads of the first version, four warps. A pair of warps takes sixteen lines of a
+    // sweep (sweep() below); the widest sweeps have 256 lines per field. Measured on an RTX 4090 (120^3, 500 steps,
+    // tc16): 1.24 s with 128 threads, 0.77 s with 256, 0.64 s with 512, 0.67 s with 768; 1024 threads times the
+    // registers of these kernels (up to 101) exceed the 65536 registers of a block. Results do not depend on it.
+    static constexpr int threads=512;
 };
 __device__ __forceinline__ float weight(int j,int order) {
     const int a=j<0?-j:j;
@@ -45,18 +51,31 @@ __device__ __forceinline__ float quant(float v) {
     if constexpr(Scalar)return v;
     else return stencil::tensor::rounded<K>(v);
 }
+// One sweep: every line of the tile along Axis times the banded weight matrix. A pair of warps (one per field)
+// takes sixteen lines at a time; the pairs of the block share the groups of sixteen lines, so the block may have
+// any multiple of 64 threads. Each line is computed by the same lane arithmetic whatever the block size.
 template<int B,int Axis,bool Wide,int Order,stencil::tensor::Kind K,bool Scalar,int Parts=1>
 __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
+    namespace T=stencil::tensor;
     constexpr int W=Layout<B>::W,E=Wide?W:B;
     constexpr float ws=(K==stencil::tensor::Kind::E4M3 || K==stencil::tensor::Kind::E5M2)?128.0f:1.0f;
-    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1;
+    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1,pairs=blockDim.x/64;
     float sum=0,moment=0;
     #pragma unroll
     for(int j=-4;j<=4;++j) {
         const float w=quant<K,Scalar || Parts==3>(weight(j,Order)*ws)/ws;
         sum+=w;moment+=w*(Order==2?0.5f*j*j:float(j));
     }
-    for(int base=(warp/2)*16;base<E*E;base+=32) {
+    // The weights are the same for every group of lines: their fragments are built once per sweep.
+    unsigned br[3][2]={};
+    if constexpr(!Scalar) {
+        const auto weights=[&](int k,int col){return col<B?weight(k-4-col,Order)*ws:0.0f;};
+        if constexpr(Parts==3) {
+            #pragma unroll
+            for(int part=0;part<3;++part)T::fragment_b<K>([&](int k,int col){return T::bf16_component(weights(k,col),part);},br[part]);
+        } else T::fragment_b<K>(weights,br[0]);
+    }
+    for(int base=(warp/2)*16;base<E*E;base+=16*pairs) {
         const auto get=[&](int row,int k) {
             if(base+row>=E*E || k>=W)return 0.0f;
             const auto v=input[full_index<B,Axis,Wide>(base+row,k)];
@@ -64,13 +83,6 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
         };
         const float anchor0=get(g,4),anchor1=get(g+8,4);
         int e0=0,e1=0;
-        if(t==0) {
-            float a0=0,a1=0;
-            #pragma unroll
-            for(int k=0;k<W;++k) {a0=fmaxf(a0,fabsf(get(g,k)-anchor0));a1=fmaxf(a1,fabsf(get(g+8,k)-anchor1));}
-            e0=a0>0?ilogbf(a0)+1:0;e1=a1>0?ilogbf(a1)+1:0;
-        }
-        e0=__shfl_sync(0xffffffff,e0,g*4);e1=__shfl_sync(0xffffffff,e1,g*4);
         float d[4]={};
         if constexpr(Scalar) {
             #pragma unroll
@@ -79,15 +91,43 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
                 if(col<B)for(int k=0;k<W;++k)d[i]+=(get(row,k)-(i>=2?anchor1:anchor0))*weight(k-4-col,Order);
             }
         } else {
-            stencil::tensor::dot<K,Parts>([&](int row,int k) {
-                return k<W?ldexpf(get(row,k)-(row>=8?anchor1:anchor0),-(row>=8?e1:e0)):0.0f;
-            },[&](int k,int col){return col<B?weight(k-4-col,Order)*ws:0.0f;},d);
+            // This lane's four points of lines g and g+8, relative to the line anchors. The line exponent is the
+            // one of the largest magnitude of the line, reduced over the four lanes that hold it.
+            float v[2][4],m0=0,m1=0;
+            #pragma unroll
+            for(int j=0;j<4;++j) {
+                const int k=T::line_column<K>(t,j);
+                v[0][j]=k<W?get(g,k)-anchor0:0.0f;v[1][j]=k<W?get(g+8,k)-anchor1:0.0f;
+                m0=fmaxf(m0,fabsf(v[0][j]));m1=fmaxf(m1,fabsf(v[1][j]));
+            }
+            m0=T::group_max(m0);m1=T::group_max(m1);
+            e0=m0>0?ilogbf(m0)+1:0;e1=m1>0?ilogbf(m1)+1:0;
+            #pragma unroll
+            for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
+            if constexpr(Parts==3) {
+                float component[3][2][4];
+                #pragma unroll
+                for(int r=0;r<2;++r)
+                #pragma unroll
+                for(int j=0;j<4;++j) {
+                    float c[3];T::bf16_components(v[r][j],c);
+                    component[0][r][j]=c[0];component[1][r][j]=c[1];component[2][r][j]=c[2];
+                }
+                unsigned ar[3][4];
+                #pragma unroll
+                for(int part=0;part<3;++part)T::fragment_line<K>(component[part],ar[part]);
+                T::mma_bf16x9_fragments(ar,br,d);
+            } else {
+                unsigned ar[4];
+                T::fragment_line<K>(v,ar);
+                T::mma_fragments<K>(ar,br[0],d);
+            }
         }
         #pragma unroll
         for(int i=0;i<4;++i) {
             const int row=g+(i>=2?8:0),col=2*t+(i&1);
             if(col<B && base+row<E*E) {
-                float v=Scalar?d[i]:ldexpf(d[i],i>=2?e1:e0)/ws;
+                float v=Scalar?d[i]:T::scale_pow2(d[i],i>=2?e1:e0)/ws;
                 // Quantized D2 weights must annihilate constants. Normalize the
                 // leading moment as well; this is an explicit numerical variant.
                 v=(v-sum*(get(row,4+col)-(i>=2?anchor1:anchor0)))/moment;

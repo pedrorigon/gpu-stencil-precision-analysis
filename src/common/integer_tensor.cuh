@@ -53,6 +53,9 @@ __device__ __forceinline__ double reconstruct(U128 x,int exponent,int divisor) {
     const bool neg=x.hi>>63;const double v=to_double(neg?sub({0,0},x):x);
     return ldexp(neg?-v:v,exponent-56)/double(divisor);
 }
+// expansion() and crt() take element callbacks and rebuild every operand for every MMA: they are the reference form,
+// kept for tests/numerical/integer_tensor_check.cu. The kernels use the lane-local form further below (expansion_line,
+// crt_line), which the same test compares with these bit for bit.
 template<class A,class W> __device__ void expansion(A a,W w,const int e0,const int e1,int divisor,double (&out)[4],bool dp4a=false) {
     // Eight balanced radix-128 slices = 56 significant places after normalization.
     // INT8 products/INT32 partial sums are exact. FP64 reconstruction/epilogue are explicit.
@@ -117,5 +120,198 @@ template<int Primes=11,class A,class W> __device__ void crt(A a,W w,const int e0
     constexpr U128 P=prefix(Primes),half{(P.lo>>1)|(P.hi<<63),P.hi>>1};
     #pragma unroll
     for(int i=0;i<4;++i){const bool neg=greater(x[i],half);const double value=to_double(neg?sub(P,x[i]):x[i]);out[i]=ldexp(neg?-value:value,(i>=2?e1:e0)-56)/double(divisor);}
+}
+// ---- Lane-local form -------------------------------------------------------------------------------------------
+// The functions above take element callbacks and rebuild every operand for every MMA. A stencil line has at most
+// 16 points, so only reduction columns 0..15 of the m16n8k32 shape can be nonzero: lane t of a group holds columns
+// 4t..4t+3 of rows g and g+8, and the upper half of the A fragment is zero (its products vanish whatever the weights
+// are). The *_line functions below take those eight values, quantized once, and weights prepared once per sweep.
+// The integer products and sums are exact, so any digit or residue representation of the same Q56 integers gives
+// the same exact integer and therefore the same reconstructed FP64 bits as expansion() and crt().
+
+// Common exponent of a line from the largest IEEE exponent field among its values (the same as the exponent field
+// of its largest magnitude). Balanced signed radix-128 requires |normalized| < 1/2: using +1 would permit a
+// leading +128, which wraps to -128 in an INT8 MMA.
+__device__ __forceinline__ int exponent_field(double v){return int((static_cast<unsigned long long>(__double_as_longlong(v))>>52)&0x7ff);}
+__device__ __forceinline__ int line_exponent(int largest_field){return max(1,largest_field)-1021;}
+
+// high·2^28 + low as a 128-bit two's-complement integer.
+__device__ __forceinline__ U128 combine28(long long high,long long low) {
+    const U128 h{static_cast<unsigned long long>(high)<<28,static_cast<unsigned long long>(high>>36)};
+    const U128 l{static_cast<unsigned long long>(low),low<0?~0ULL:0ULL};
+    return add(h,l);
+}
+struct ExpansionWeights {
+    unsigned fragment[2];   // MMA: B fragment (rows 4t..4t+3, column g) of the two radix-128 weight components
+    unsigned dot[2][2][4];  // dp4a: [component][output column 2t or 2t+1][chunk of four reduction columns]
+};
+template<bool DP4A,class W> __device__ __forceinline__ void expansion_weights(W w,int divisor,ExpansionWeights& out) {
+    const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+    #pragma unroll
+    for(int component=0;component<2;++component) {
+        if(divisor==1&&component==0)continue;  // weights below 128 in magnitude: the high component is zero
+        const auto coeff=[&](int k,int col){const int v=w(k,col),hi=v/128;return component?v-hi*128:hi;};
+        if constexpr(!DP4A) {
+            unsigned b=0;
+            #pragma unroll
+            for(int j=0;j<4;++j)b|=(unsigned(coeff(4*t+j,g))&255u)<<(8*j);
+            out.fragment[component]=b;
+        } else {
+            #pragma unroll
+            for(int c=0;c<2;++c)
+            #pragma unroll
+            for(int chunk=0;chunk<4;++chunk) {
+                unsigned b=0;
+                #pragma unroll
+                for(int j=0;j<4;++j)b|=(unsigned(coeff(4*chunk+j,2*t+c))&255u)<<(8*j);
+                out.dot[component][c][chunk]=b;
+            }
+        }
+    }
+}
+// Four balanced radix-128 digits of rem[][] (most significant first, |rem| <= 2^27), their exact products with the
+// weights, and the Horner sum of the four slices in acc.
+template<bool DP4A> __device__ __forceinline__ void expansion_half(int (&rem)[2][4],const ExpansionWeights& w,int divisor,long long (&acc)[4]) {
+    const int lane=threadIdx.x&31,g=lane/4;
+    #pragma unroll 1
+    for(int shift=21;shift>=0;shift-=7) {
+        unsigned packed[2]={0,0};
+        #pragma unroll
+        for(int r=0;r<2;++r)
+        #pragma unroll
+        for(int j=0;j<4;++j) {
+            const int digit=shift?(rem[r][j]+(1<<(shift-1)))>>shift:rem[r][j];
+            if(digit<-127||digit>127)__trap();
+            rem[r][j]-=digit*(1<<shift);
+            packed[r]|=(unsigned(digit)&255u)<<(8*j);
+        }
+        int part[2][4]={{},{}};
+        if constexpr(!DP4A) {
+            const unsigned ar[4]={packed[0],packed[1],0,0};
+            #pragma unroll
+            for(int component=0;component<2;++component) {
+                if(divisor==1&&component==0)continue;
+                const unsigned br[2]={w.fragment[component],0};
+                stencil::tensor::mma_int8_fragments(ar,br,part[component]);
+            }
+        } else {
+            #pragma unroll
+            for(int chunk=0;chunk<4;++chunk) {
+                const int a0=int(__shfl_sync(0xffffffff,packed[0],g*4+chunk)),a1=int(__shfl_sync(0xffffffff,packed[1],g*4+chunk));
+                #pragma unroll
+                for(int component=0;component<2;++component) {
+                    if(divisor==1&&component==0)continue;
+                    #pragma unroll
+                    for(int i=0;i<4;++i)part[component][i]=__dp4a(i>=2?a1:a0,int(w.dot[component][i&1][chunk]),part[component][i]);
+                }
+            }
+        }
+        #pragma unroll
+        for(int i=0;i<4;++i)acc[i]=acc[i]*128+(part[0][i]*128+part[1][i]);
+    }
+}
+// v[0][j], v[1][j]: column 4t+j of rows g and g+8. Eight balanced radix-128 slices = 56 significant places after
+// normalization; INT8 products and INT32 partial sums are exact. FP64 reconstruction/epilogue are explicit.
+template<bool DP4A> __device__ __forceinline__ void expansion_line(const double (&v)[2][4],const ExpansionWeights& w,
+                                                                 int e0,int e1,int divisor,double (&out)[4]) {
+    // q = high·2^28 + low with |low| <= 2^27, so that the leading digit of each half fits in a signed byte.
+    int low[2][4],high[2][4];
+    #pragma unroll
+    for(int r=0;r<2;++r)
+    #pragma unroll
+    for(int j=0;j<4;++j) {
+        const long long q=quantize56(v[r][j],r?e1:e0);
+        const int l=int(q&0xfffffff),carry=l>>27;
+        low[r][j]=l-(carry<<28);
+        const long long h=(q>>28)+carry;
+        if(h<-(1LL<<27)||h>(1LL<<27))__trap();  // |q| < 2^55 is the domain of the eight slices
+        high[r][j]=int(h);
+    }
+    long long upper[4]={},lower[4]={};
+    expansion_half<DP4A>(high,w,divisor,upper);
+    expansion_half<DP4A>(low,w,divisor,lower);
+    #pragma unroll
+    for(int i=0;i<4;++i)out[i]=reconstruct(combine28(upper[i],lower[i]),i>=2?e1:e0,divisor);
+}
+template<int Primes> struct CrtWeights {unsigned fragment[Primes];};
+template<int Primes,class W> __device__ __forceinline__ void crt_weights(W w,CrtWeights<Primes>& out) {
+    const int lane=threadIdx.x&31,g=lane/4,t=lane&3;
+    #pragma unroll
+    for(int n=0;n<Primes;++n) {
+        unsigned b=0;
+        #pragma unroll
+        for(int j=0;j<4;++j)b|=(unsigned(balanced(w(4*t+j,g),prime(n)))&255u)<<(8*j);
+        out.fragment[n]=b;
+    }
+}
+// Constants of the Garner reconstruction, evaluated by the compiler: inverse[n] = prefix(n)^-1 mod prime(n) and
+// residue[m][n] = prefix(m) mod prime(n) for m < n.
+template<int Primes> struct CrtTable {
+    unsigned inverse[Primes]{},residue[Primes][Primes]{};
+    U128 product[Primes+1]{};
+    constexpr CrtTable() {
+        for(int n=0;n<=Primes;++n)product[n]=prefix(n);
+        for(int n=0;n<Primes;++n) {
+            inverse[n]=crt_inverse(n);
+            for(int m=0;m<n;++m)residue[m][n]=mod(product[m],prime(n));
+        }
+    }
+};
+// v[0][j], v[1][j]: column 4t+j of rows g and g+8. One INT8 MMA per prime on the balanced residues of the Q56
+// integers; the exact integer result comes from the Chinese remainder theorem (Garner, mixed radix).
+template<int Primes> __device__ __forceinline__ void crt_line(const double (&v)[2][4],const CrtWeights<Primes>& w,
+                                                           int e0,int e1,int divisor,double (&out)[4]) {
+    static constexpr CrtTable<Primes> table{};
+    // q = a2·2^40 + a1·2^20 + a0 with 0 <= a0,a1 < 2^20: a residue is then one 32-bit reduction.
+    int a0[2][4],a1[2][4],a2[2][4];
+    #pragma unroll
+    for(int r=0;r<2;++r)
+    #pragma unroll
+    for(int j=0;j<4;++j) {
+        const long long q=quantize56(v[r][j],r?e1:e0);
+        a0[r][j]=int(q&0xfffff);a1[r][j]=int((q>>20)&0xfffff);
+        const long long top=q>>40;
+        if(top<-32768||top>32767)__trap();  // |q| < 2^55: the range the prime product covers
+        a2[r][j]=int(top);
+    }
+    // Mixed-radix digits of each output, one byte each: x = sum of digit[m]·prefix(m).
+    unsigned long long digits_low[4]={},digits_high[4]={};
+    const auto digit_of=[&](int i,int m){return unsigned((m<8?digits_low[i]>>(8*m):digits_high[i]>>(8*(m-8)))&127u);};
+    #pragma unroll
+    for(int n=0;n<Primes;++n) {
+        const unsigned p=prime(n),c1=(1u<<20)%p,c2=unsigned((1ULL<<40)%p);
+        unsigned ar[4]={0,0,0,0};
+        #pragma unroll
+        for(int r=0;r<2;++r)
+        #pragma unroll
+        for(int j=0;j<4;++j) {
+            // Adding p·2^16 > 2^15·c2 keeps the sum nonnegative without changing its residue.
+            const unsigned s=unsigned(a2[r][j]*int(c2)+int(p<<16))+unsigned(a1[r][j])*c1+unsigned(a0[r][j]);
+            int residue=int(s%p);if(residue>int(p/2))residue-=int(p);
+            ar[r]|=(unsigned(residue)&255u)<<(8*j);
+        }
+        int acc[4]={};
+        const unsigned br[2]={w.fragment[n],0};
+        stencil::tensor::mma_int8_fragments(ar,br,acc);
+        #pragma unroll
+        for(int i=0;i<4;++i) {
+            int residue=acc[i]%int(p);if(residue<0)residue+=int(p);
+            unsigned known=0;  // x mod p from the digits found so far
+            #pragma unroll
+            for(int m=0;m<n;++m)known+=digit_of(i,m)*table.residue[m][n];
+            const unsigned delta=(unsigned(residue)+p-known%p)%p;
+            const unsigned long long digit=(delta*table.inverse[n])%p;
+            if(n<8)digits_low[i]|=digit<<(8*n);else digits_high[i]|=digit<<(8*(n-8));
+        }
+    }
+    constexpr U128 P=prefix(Primes),half{(P.lo>>1)|(P.hi<<63),P.hi>>1};
+    #pragma unroll
+    for(int i=0;i<4;++i) {
+        U128 x{};
+        #pragma unroll
+        for(int m=0;m<Primes;++m)x=add(x,mul_small(table.product[m],digit_of(i,m)));
+        const bool neg=greater(x,half);const double value=to_double(neg?sub(P,x):x);
+        out[i]=ldexp(neg?-value:value,(i>=2?e1:e0)-56)/double(divisor);
+    }
 }
 } // namespace stencil::integer_tensor
