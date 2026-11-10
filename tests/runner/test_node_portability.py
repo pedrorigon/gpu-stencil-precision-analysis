@@ -128,6 +128,9 @@ class SiteValue(unittest.TestCase):
                          "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz")
         self.assertIsNone(C.site_value(plat, "gpu_lock_mhz", "grace1", "aarch64", L40S))
         self.assertEqual(C.site_value(plat, "background_cpus", "grace1", "aarch64", L40S), "auto")
+        # Na grace1, o trabalho fica no NVMe /ssd; o disco do sistema (/scratch) estava quase cheio (DEC-039).
+        self.assertEqual(C.site_value(plat, "scratch", "grace1", "aarch64", L40S), "/ssd/$USER")
+        self.assertEqual(C.site_value(plat, "scratch", "grace2", "aarch64", L40S), "/scratch/$USER")
         tupi = C.load_json(TUPI)
         for k in ("warmup_ms", "warmup_runs", "nvml_interval_ms", "host_memory", "cpu_affinity", "sleep_between_runs_s",
                   "run_timeout_s", "max_attempts", "max_consecutive_failures", "require_clean_git"):

@@ -340,8 +340,8 @@ bash experiments/runner/slurm/factorial.sbatch 2>&1 | tee -a "$log"             
 Num nó novo, e a cada versão nova do código, o conjunto `smoke` vem primeiro (testes, fases de evidência, 256 linhas e duas
 réplicas completas); só então o completo.
 
-**Imagem aarch64 (grace).** Ainda não construída. Ela só depende de `flake.nix` e `flake.lock`, então sai com as mesmas versões
-da x86_64. Dois caminhos:
+**Imagem aarch64 (grace).** Construída na grace1 em 10/11/2026 pelo caminho (a), em cerca de 4 min (501 MB). Ela só depende
+de `flake.nix` e `flake.lock`, então sai com as mesmas versões da x86_64. Dois caminhos:
 ```bash
 # (a) no próprio nó grace, dentro do job, se ele tiver internet (item "internet" da verificação prévia):
 environment/build_image.sh              # Nix dentro do Podman (imagem nixos/nix); grava ~/gpu-stencil-images/gpu-stencil-env-<tag>-aarch64.tar.gz
@@ -352,6 +352,11 @@ $(nix build .#packages.aarch64-linux.container --print-out-paths --no-link) | gz
 sha256sum gpu-stencil-env-<tag>-aarch64.tar.gz > gpu-stencil-env-<tag>-aarch64.tar.gz.sha256
 rsync -a gpu-stencil-env-<tag>-aarch64.tar.gz* gppd-hpc:gpu-stencil-images/
 ```
-Na primeira sessão na grace, a validação é a mesma de qualquer nó novo: os 15 testes do CTest, o conjunto `smoke` e a
+Na primeira sessão na grace, a validação é a mesma de qualquer nó novo: os testes do CTest, o conjunto `smoke` e a
 comparação de `final_state_sha256` com as mesmas linhas da tupi5, que mostra se os estados finais coincidem bit a bit entre
 as duas placas.
+
+**Disco de trabalho na grace1.** O `/scratch` da grace1 fica no disco do sistema (878 GB), que em 10/11/2026 tinha só 107 GB
+livres: menos que o mínimo da campanha (150 GB) e abaixo dos 200 GB em que o PCAD apaga o scratch. O nó tem um segundo NVMe,
+`/ssd` (3,5 TB), com uma pasta por usuário criada no início do job, e a plataforma da grace usa `/ssd/$USER` na grace1
+(`site.scratch`). O armazenamento do Podman continua no `/scratch`, que comporta a imagem.
