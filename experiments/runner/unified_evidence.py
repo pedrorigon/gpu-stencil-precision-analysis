@@ -53,6 +53,64 @@ def drop_full_state(path, keep_max):
     return digest
 
 
+# Amostras do campo (DEC-041): diretório de cada campo; o q do Fletcher só existe com --save-q.
+SAMPLE_DIRS = {"hotspot3d": (("temperature", "states"),), "fletcher": (("p", "states"), ("q", "states_q"))}
+EVOLUTION_METRICS = ["n", "n_compared", "relative_l2_error", "max_abs_error", "rmse", "mean_abs_error",
+                     "reference_l2_norm", "diff_l2_norm", "reference_max_abs", "max_abs_error_rel_reference_max",
+                     "nonfinite_candidate", "nonfinite_reference", "bitwise_equal", "error"]
+
+
+def error_evolution(build, application, reference_dir, candidate_dir, compare=None):
+    """Erro de cada amostra do campo de uma execução contra a amostra da referência FP64 no mesmo passo (DEC-041).
+
+    As amostras são os três planos completos e o volume a cada `stride` pontos, em sequência (o mesmo vetor nas duas
+    execuções): as métricas valem para esse conjunto de pontos. Devolve (status, linhas); status: ok,
+    reference_missing (referência sem amostras), manifest_mismatch (forma, stride, intervalo ou passos diferentes) ou
+    compare_error."""
+    compare = compare or C.compare_flat
+    rows, status = [], "ok"
+    for field, name in SAMPLE_DIRS[application]:
+        cand_dir, ref_dir = Path(candidate_dir) / name, Path(reference_dir) / name
+        if not (cand_dir / "manifest.json").exists():
+            continue
+        if not (ref_dir / "manifest.json").exists():
+            return "reference_missing", rows
+        cman, rman = C.load_json(str(cand_dir / "manifest.json")), C.load_json(str(ref_dir / "manifest.json"))
+        if any(cman.get(k) != rman.get(k) for k in ("nx", "ny", "nz", "stride", "every")):
+            return "manifest_mismatch", rows
+        ref_steps = {int(s) for s in rman.get("steps") or []}
+        for step in (int(s) for s in cman.get("steps") or []):
+            if step not in ref_steps:
+                status = "manifest_mismatch"
+                continue
+            name_bin = f"step_{step:08d}.bin"
+            out = cand_dir / f"compare_{step:08d}.json"
+            metrics = compare(build, str(ref_dir / name_bin), rman["dtype"], str(cand_dir / name_bin), cman["dtype"], str(out))
+            if out.exists():
+                out.unlink()
+            if metrics.get("error") and status == "ok":
+                status = "compare_error"
+            row = {"field": field, "step": step, "time_s": float(cman.get("dt") or 0.0) * step}
+            row.update({k: metrics.get(k, "") for k in EVOLUTION_METRICS})
+            rows.append(row)
+    return status, rows
+
+
+def drop_samples(directory):
+    """Remove as amostras do campo de uma execução depois da comparação; ficam o manifesto e o SHA-256 de cada arquivo."""
+    for name in ("states", "states_q"):
+        d = Path(directory) / name
+        if not d.is_dir() or d.is_symlink():
+            continue
+        files = sorted(d.glob("step_*.bin"))
+        if files:
+            with (Path(directory) / f"{name}.sha256").open("w") as stream:
+                for f in files:
+                    stream.write(f"{C.sha256(str(f))}  {name}/{f.name}\n")
+            for f in files:
+                f.unlink()
+
+
 def fields_for(application):
     return ("p", "q") if application == "fletcher" else ("temperature",)
 
@@ -109,7 +167,20 @@ class Evidence:
                 src.rename(directory / "fields" / name)
                 src.symlink_to(Path("fields") / name, target_is_directory=True)
 
+    def sample_spec(self, workload):
+        """(intervalo, stride) das amostras do campo. Desenho v2 (DEC-041): a cada fração dos passos (1/10) em todas as
+        cargas, nas linhas de acurácia e na referência FP64; desenho v1: quadros só nas cargas representativas."""
+        stride = max(1, math.ceil(max(int(workload[k]) for k in ("nx", "ny", "nz")) / self.camp.args.evidence_grid))
+        if getattr(self.camp, "v2", False):
+            fraction = float((self.camp.design_meta.get("accuracy_evolution") or {}).get("fraction") or 0.1)
+            return max(1, int(round(C.workload_steps(workload) * fraction))), stride
+        return self.sample_options_v1(workload)[1], stride
+
     def sample_options(self, workload):
+        every, stride = self.sample_spec(workload)
+        return ["--state-every", every, "--state-stride", stride]
+
+    def sample_options_v1(self, workload):
         if workload["application"] == "hotspot3d":
             steps = int(workload["steps"])
         else:

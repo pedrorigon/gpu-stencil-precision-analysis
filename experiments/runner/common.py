@@ -8,10 +8,12 @@ import csv
 import datetime
 import hashlib
 import json
+import math
 import os
 import platform as _platform
 import re
 import socket
+import struct
 import subprocess
 import time
 
@@ -536,6 +538,26 @@ def run_process(cmd, run_dir, timeout_s, env, cpus=None):
 def state_descriptor(state_path):
     """Descritor stencil_state/1 gravado ao lado do estado (<base>.json): dtype, escala/deslocamento, forma."""
     return load_json(os.path.splitext(state_path)[0] + ".json")
+
+
+def workload_steps(w):
+    """Passos da simulação como o binário os calcula: no HotSpot3D, a coluna steps; no Fletcher, ceil(tmax/dt) em float
+    (main.cpp lê os dois com atof num float e divide em float), que pode diferir da divisão em double."""
+    if w["application"] == "hotspot3d":
+        return int(w["steps"])
+    def f32(x):
+        return struct.unpack("f", struct.pack("f", float(x)))[0]
+    return math.ceil(f32(f32(w["tmax"]) / f32(w["dt"])))
+
+
+def compare_flat(build_dir, ref, ref_dtype, cand, cand_dtype, out_json):
+    """Métricas do stencil_compare entre dois vetores (amostras do campo: planos e volume em sequência), sem forma."""
+    cmd = [os.path.join(build_dir, "stencil_compare"), "--reference", ref, "--reference-dtype", ref_dtype,
+           "--candidate", cand, "--candidate-dtype", cand_dtype, "--output", out_json]
+    p = subprocess.run(cmd, capture_output=True, text=True, env=run_env())
+    if p.returncode != 0:
+        return {"error": p.stderr.strip() or f"stencil_compare código {p.returncode}"}
+    return load_json(out_json)
 
 
 def compare_states(build_dir, ref, cand, out_json, reference_scale=None):

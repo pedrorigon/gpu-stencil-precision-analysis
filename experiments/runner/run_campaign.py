@@ -40,7 +40,8 @@ import rowstate as S  # noqa: E402
 # 5: energia, potência média, memória e uso de CPU por execução; parada entre linhas (--stop-file); nova tentativa de
 #    linhas com falha numa retomada (--retry-failed); parada depois de falhas seguidas, sem queimar o desenho (DEC-031)
 # 7: desenho v2 (DEC-041): regra única de validade (valid, invalid_reasons), taxonomia de falhas com teto, acurácia dos
-#    campos p e q, critério de aceitação por linha, tempo por simulação e escrita com fsync
+#    campos p e q, critério de aceitação por linha, tempo por simulação (repetições internas até a região mínima),
+#    energia da região, checksum do estado final, evolução do erro nas linhas de acurácia e escrita com fsync
 RUNNER_VERSION = "7"
 FINAL_STATE = "final_state.bin"
 DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workload_id", "replicate")
@@ -62,6 +63,10 @@ RESULT_COLUMNS = [
     ("timing", "snapshot_count"), ("timing", "snapshot_d2h_s"), ("timing", "snapshot_d2h_bytes"),
     ("timing", "repetitions"), ("timing", "kernel_time_per_sim_s"), ("timing", "kernel_time_per_sim_min_s"),
     ("timing", "kernel_time_per_sim_max_s"), ("output", "final_checksum"),
+    ("timing", "kernel_region_total_s"), ("timing", "region_wall_s"), ("timing", "repetitions_capped"),
+    ("timing", "repetition_restore_s"), ("timing", "time_total_excluded_s"), ("config", "min_region_s"),
+    ("output", "post_sample_every"), ("output", "post_final_checksum"),
+    ("nvml", "power_instant_mean_mw"), ("nvml", "energy_region_marks_cost_s"),
     ("nvml", "energy_region_mj"), ("nvml", "energy_region_s"), ("nvml", "power_instant_max_mw"),
     ("nvml_device", "enforced_power_limit_mw"), ("nvml_device", "persistence_mode"),
     ("memory", "app_device_bytes"), ("memory", "storage_bytes_per_cell"), ("memory", "min_bytes_per_update"),
@@ -427,9 +432,11 @@ class Campaign:
         clock_ok = "" if expect_clock is None else nv.get("sm_clock_min_mhz") == expect_clock == nv.get("sm_clock_max_mhz")
         if clock_ok is False:
             log(f"  clock SM na região {nv.get('sm_clock_min_mhz')}-{nv.get('sm_clock_max_mhz')} MHz, esperado {expect_clock}")
-        valid, reasons = S.validity(status, contaminated, concurrency_unknown, nv, expect_clock,
-                                    (res.get("timing") or {}).get("kernel_region_s"), self.min_region_s,
-                                    self.expect_power_limit_mw, self.nvml_expected)
+        timing = res.get("timing") or {}
+        # Região mínima (DEC-041): a soma das repetições; binários sem repetição têm uma só (kernel_region_s).
+        region = timing.get("kernel_region_total_s", timing.get("kernel_region_s"))
+        valid, reasons = S.validity(status, contaminated, concurrency_unknown, nv, expect_clock, region,
+                                    self.min_region_s, self.expect_power_limit_mw, self.nvml_expected)
         row = dict(r)
         row.update({
             "attempt": attempt, "run_id": run_id, "campaign_id": self.id, "hostname": self.host,

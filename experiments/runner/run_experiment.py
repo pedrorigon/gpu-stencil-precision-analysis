@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C
 import rowstate as S
 import run_campaign as R
-from unified_evidence import Evidence, truth
+from unified_evidence import Evidence, drop_samples, error_evolution, truth
 
 
 def source_snapshot():
@@ -115,6 +115,9 @@ class UnifiedCampaign(R.Campaign):
         row_options = []
         if self.current_row is not None and mode == "benchmark":
             row_options = ["--rounding-seed", self.current_row["rounding_seed"]]
+        if self.v2 and mode == "benchmark" and self.min_region_s:
+            # Desenho v2 (DEC-041): repetições internas até a região mínima, em toda medição (sentinela inclusive).
+            row_options += ["--min-region-s", f"{float(self.min_region_s):g}"]
         return super().command(wid, precision, outdir, run_id, mode, nvml, [*extra, *row_options])
 
     def prepare(self):
@@ -175,8 +178,37 @@ class UnifiedCampaign(R.Campaign):
             self.refs[wid] = str(Path(self.dir) / ref["run_dir"] / "final_state.bin") if ref["status"] == "ok" else None
 
     def accuracy_options(self, row):
-        """Desenho v2: as linhas com acurácia do Fletcher gravam também o campo q (fora da região medida)."""
-        return ("--save-q",) if self.v2 and row["application"] == "fletcher" else ()
+        """Desenho v2 (DEC-041): as linhas com acurácia gravam o estado final (p e q no Fletcher) e, depois da região
+        medida, fazem uma simulação extra com amostras do campo a cada 1/10 dos passos, com o mesmo intervalo e o mesmo
+        stride da referência FP64 (sample_spec). Nada disso entra nas janelas de tempo."""
+        if not self.v2:
+            return ()
+        every, stride = self.evidence.sample_spec(self.workloads[row["workload_id"]])
+        options = ["--post-sample-every", str(every), "--state-stride", str(stride)]
+        if row["application"] == "fletcher":
+            options.append("--save-q")
+        return tuple(options)
+
+    def evolution(self, row, result, directory, res):
+        """Evolução do erro de uma linha de acurácia (v2): evolution.csv na pasta da execução, a partir das amostras da
+        simulação extra e das da referência FP64; as amostras da execução são removidas depois (ficam os hashes)."""
+        fields = {"evolution_status": "", "evolution_rows": "",
+                  "acc_checksum_match": (res.get("output") or {}).get("post_checksum_equal", "")}
+        if not (self.v2 and self.wants_accuracy(row)) or result["status"] != "ok":
+            return fields
+        reference = self.evidence.refs.get(row["workload_id"]) or {}
+        if reference.get("status") != "ok":
+            drop_samples(directory)
+            return dict(fields, evolution_status="reference_missing", evolution_rows=0)
+        status, rows = error_evolution(self.build, row["application"], Path(self.dir) / reference["run_dir"], directory)
+        ident = {k: row[k] for k in ("run_order", "replicate", "application", "precision", "workload_id", "rounding_seed")}
+        path = directory / "evolution.csv"
+        if path.exists():
+            path.unlink()
+        for r in rows:
+            C.append_csv_row(str(path), {**ident, **r})
+        drop_samples(directory)
+        return dict(fields, evolution_status=status, evolution_rows=len(rows))
 
     def pending(self):
         """Linhas sem destino final (rowstate.row_done): válidas, resultados (memória, domínio) e falhas finais saem da
@@ -261,6 +293,7 @@ class UnifiedCampaign(R.Campaign):
                       graph_setup_s=res.get("timing", {}).get("graph_setup_s", ""),
                       graph_execution_s=res.get("timing", {}).get("graph_execution_s", ""),
                       per_problem_setup_s=sum(float(res.get("timing", {}).get(k) or 0) for k in ("model_build_s", "input_prep_s")))
+        result.update(self.evolution(row, result, directory, res))
         for field in ("p", "q", "temperature"):
             error = validation["errors"].get(field, {})
             result.update({f"validation_{field}_{k}": error.get(k, "") for k in
