@@ -131,6 +131,7 @@ class UnifiedCampaign(R.Campaign):
         frozen = Path(self.dir) / "binaries"
         original = Path(self.build)
         original_hashes = {key: C.sha256(exe) for key, exe in self.exes.items()}
+        tested = self.tested_binaries(original, original_hashes) if not frozen.exists() else None
         if not frozen.exists():
             frozen.mkdir(parents=True)
             for exe in set(self.exes.values()) | {str(original / "stencil_compare")}:
@@ -155,6 +156,7 @@ class UnifiedCampaign(R.Campaign):
                 for rel in snapshot:
                     archive.add(Path(C.ROOT) / rel, arcname=rel)
         meta = C.load_json(self.meta_path)
+        meta["sessions"][-1]["tested_binaries"] = tested or {"note": "binários congelados de uma sessão anterior"}
         meta.update(schema=self.design_meta["schema"], design_metadata=self.design_meta,
                     measurement_use=self.design_meta["measurement_use"], frozen_binaries="binaries/",
                     source_archive="sources.tar.gz", numerical_contract_version=2,
@@ -167,6 +169,33 @@ class UnifiedCampaign(R.Campaign):
                     retention="full-state hashes and metrics retained; fields/ samples retained; large final states removed after comparison")
         C.write_json(self.meta_path, meta)
         self.evidence = Evidence(self)
+
+    @staticmethod
+    def tested_binaries(original, hashes):
+        """Os binários que a campanha congela (e mede) são os que a suíte de testes desta sessão testou (DEC-041, achado
+        P1): STENCIL_TESTED_BINARIES aponta o SHA-256 de cada executável do build, gravado logo depois da suíte."""
+        path = os.environ.get("STENCIL_TESTED_BINARIES")
+        if not path or not os.path.exists(path):
+            return {"file": path or None, "checked": 0, "note": "sem registro dos binários testados nesta sessão"}
+        listed = {}
+        with open(path) as stream:
+            for line in stream:
+                digest, _, rel = line.strip().partition("  ")
+                if rel:
+                    listed[os.path.normpath(rel)] = digest
+        report = {"file": path, "checked": 0, "mismatched": [], "absent": []}
+        for key, digest in sorted(hashes.items()):
+            rel = os.path.normpath(os.path.relpath(C.executable(str(original), *key.split(":")), original))
+            if rel not in listed:
+                report["absent"].append(rel)
+            elif listed[rel] != digest:
+                report["mismatched"].append(rel)
+            else:
+                report["checked"] += 1
+        if report["mismatched"] or report["absent"]:
+            raise SystemExit("binários a medir diferentes dos testados nesta sessão (achado P1): "
+                             f"{report['mismatched'] + report['absent']}")
+        return report
 
     def make_references(self):
         for wid in sorted({r["workload_id"] for r in self.pending() if self.wants_accuracy(r)}):

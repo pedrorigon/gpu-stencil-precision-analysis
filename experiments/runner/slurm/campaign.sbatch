@@ -81,7 +81,7 @@ print(" ".join(c.get("apply") or []))' "$platform")
       podman run --rm --label "stencil.job=${SLURM_JOB_ID:-none}" --device nvidia.com/gpu=all --hostname "$(hostname -s)" \
         -v "$PWD:/work" -w /work "${ncu_mount[@]}" \
         -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST -e STENCIL_LIMITS_WORKLOADS -e STENCIL_JOB_END_EPOCH \
-        -e STENCIL_STOP_MARGIN_S -e STENCIL_IMAGE_ID \
+        -e STENCIL_STOP_MARGIN_S -e STENCIL_IMAGE_ID -e STENCIL_TESTED_BINARIES \
         "$image" "${inner[@]}" ;;
     apptainer:*)
       apptainer exec --cleanenv --nv \

@@ -156,5 +156,27 @@ class EvolutionFile(unittest.TestCase):
                              {"evolution_status": "", "evolution_rows": "", "acc_checksum_match": ""})
 
 
+class TestedBinaries(unittest.TestCase):
+    def test_measured_binaries_must_be_the_tested_ones(self):
+        # Achado P1 (DEC-041): o executor compara os binários que congela com o SHA-256 gravado logo depois da suíte.
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp, "build")
+            (build / "fletcher_fp16s").mkdir(parents=True)
+            (build / "hotspot3d").write_bytes(b"hs")
+            (build / "fletcher_fp16s" / "fletcher_CUDA").write_bytes(b"fl")
+            hashes = {"hotspot3d:fp32": C.sha256(str(build / "hotspot3d")),
+                      "fletcher:fp16s": C.sha256(str(build / "fletcher_fp16s" / "fletcher_CUDA"))}
+            listing = Path(tmp, "tested_binaries.sha256")
+            listing.write_text(f"{hashes['hotspot3d:fp32']}  ./hotspot3d\n{hashes['fletcher:fp16s']}  ./fletcher_fp16s/fletcher_CUDA\n")
+            with mock.patch.dict(os.environ, {"STENCIL_TESTED_BINARIES": str(listing)}):
+                self.assertEqual(E.UnifiedCampaign.tested_binaries(build, hashes)["checked"], 2)
+                listing.write_text(f"{'0' * 64}  ./hotspot3d\n")
+                with self.assertRaises(SystemExit):
+                    E.UnifiedCampaign.tested_binaries(build, hashes)
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("STENCIL_TESTED_BINARIES", None)
+                self.assertEqual(E.UnifiedCampaign.tested_binaries(build, hashes)["checked"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

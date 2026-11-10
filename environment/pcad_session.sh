@@ -164,6 +164,11 @@ build="${build#/work/}"
 [[ -d "$build" ]] || die "build falhou"
 if (( run_tests )); then
   in_container bash -c "cd $build && ctest --output-on-failure" || die "suíte de testes falhou"
+  # Binários testados (DEC-041, achado P1): o SHA-256 de cada executável deste build, logo depois da suíte; o executor o
+  # confere com os binários que congela para a campanha, que são os medidos.
+  (cd "$build" && find . -maxdepth 2 -type f \( -name hotspot3d -o -name fletcher_CUDA -o -name stencil_compare \) \
+     -exec sha256sum {} + | sort -k2) >"$session/tested_binaries.sha256" || die "SHA-256 dos binários testados"
+  export STENCIL_TESTED_BINARIES="$session/tested_binaries.sha256"
 else
   log "suíte de testes não repetida (--skip-tests): os binários congelados da campanha passaram por ela na primeira sessão"
 fi
