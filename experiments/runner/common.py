@@ -117,11 +117,56 @@ def load_json(path):
 
 
 def write_json(path, obj):
+    """Grava num temporário, força o disco e só então troca: uma queda no meio deixa o arquivo anterior inteiro."""
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(obj, f, indent=2, sort_keys=True)
         f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(tmp, path)
+
+
+def repair_csv_tail(path, log=print):
+    """Uma queda no meio de um acréscimo pode deixar a última linha pela metade. Na retomada, o trecho sem fim de linha
+    sai do arquivo e fica guardado ao lado (<arquivo>.truncated-<UTC>), para auditoria; nada é descartado em silêncio.
+    Devolve se havia trecho truncado."""
+    if not os.path.exists(path):
+        return False
+    with open(path, "rb") as f:
+        data = f.read()
+    if not data or data.endswith(b"\n"):
+        return False
+    cut = data.rfind(b"\n") + 1
+    keep = path + ".truncated-" + utcnow().replace(":", "").replace("-", "")
+    with open(keep, "wb") as f:
+        f.write(data[cut:])
+        f.flush()
+        os.fsync(f.fileno())
+    with open(path, "r+b") as f:
+        f.truncate(cut)
+        f.flush()
+        os.fsync(f.fileno())
+    log(f"linha incompleta no fim de {path} guardada em {keep}")
+    return True
+
+
+def append_csv_row(path, row):
+    """Acrescenta uma linha a um CSV, com o cabeçalho na primeira vez, e força o disco antes de voltar: a linha de uma
+    execução terminada não se perde numa queda do nó. Colunas que não existem no cabeçalho são ignoradas."""
+    exists = os.path.exists(path) and os.path.getsize(path) > 0
+    if exists:
+        with open(path, newline="") as f:
+            fieldnames = next(csv.reader(f))
+    else:
+        fieldnames = list(row.keys())
+    with open(path, "a", newline="") as f:
+        wr = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
+        if not exists:
+            wr.writeheader()
+        wr.writerow(row)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def run_env(extra=None):

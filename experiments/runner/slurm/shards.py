@@ -47,6 +47,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 PLAN_SCHEMA = "stencil_shard_plan/1"
 LEDGER_SCHEMA = "stencil_shard_ledger/1"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import rowstate as S  # noqa: E402  (regra única de validade e de linha concluída; só biblioteca padrão)
+
 DONE_ROW = ("resource_unavailable", "domain_unsupported")  # resultados da linha, não falhas (DEC-028/038)
 FINAL_VALIDATION = ("ok", "resource_unavailable", "domain_unsupported")
 FIXED_STEP_WORKLOADS = ("hs3d-c120", "hs3d-c248", "hs3d-c504", "hs3d-512x512x8-s20000")  # unified_evidence.fixed_steps
@@ -187,10 +190,11 @@ def evidence_key(row):
     return (row["application"], row["precision"], row["workload_id"], seed)
 
 
-def simulate(design, cost, first_capacity, capacity, setup_s, replicates=""):
+def simulate(design, cost, first_capacity, capacity, setup_s, replicates="", phases=None):
     """Os jobs que a cadeia faria se os custos fossem exatos: o mesmo cálculo de shards.py limit, job a job, a partir de
     nada feito. Só uma estimativa: os custos medidos no nó substituem os dados, job a job."""
-    progress = {"setup_done": False, "done": set(), "validated": set()}
+    progress = {"setup_done": False, "done": set(), "validated": set(),
+                "evidence": phases is None or "field_and_full_state_validation" in phases}
     jobs = []
     setup_left = float(setup_s)
     while True:
@@ -225,7 +229,7 @@ def cmd_plan(a):
     if min(first, later) <= 0:
         sys.exit("o job não tem tempo útil: reveja --job-time, --startup-s e --margin-s")
     cost = step_cost_function(load_costs(a.costs), default_cost=a.default_cost)
-    jobs = simulate(design, cost, first, later, a.setup_s, a.replicates)
+    jobs = simulate(design, cost, first, later, a.setup_s, a.replicates, design_phases(a.design))
     total = sum(j["estimated_s"] for j in jobs)
     plan = {"schema": PLAN_SCHEMA, "created": now(), "design": os.path.relpath(os.path.abspath(a.design), ROOT),
             "design_sha256": sha256(a.design), "costs": os.path.abspath(a.costs), "costs_sha256": sha256(a.costs),
@@ -238,16 +242,34 @@ def cmd_plan(a):
 
 
 # ---------------------------------------------------------------- progresso (no nó, sobre a campanha)
-def campaign_progress(design, campaign, replicates=""):
-    """O que da sequência já está feito, com as mesmas regras do executor (run_experiment.py pending e validate)."""
+def design_phases(design_csv):
+    """Fases do desenho (metadados ao lado do CSV, gerados por precision_factorial.R): None num desenho v1, em que todas
+    as fases rodam; no v2 (DEC-041), só as listadas."""
+    meta = os.path.splitext(design_csv)[0] + ".meta.json"
+    if not os.path.exists(meta):
+        return None
+    data = load_json(meta)
+    return set(data.get("phases") or []) if str(data.get("schema", "")).endswith("/2") else None
+
+
+def ledger_phases(ledger, campaign):
+    path = os.path.join(campaign, "inputs", os.path.basename(ledger["plan"]["design"]))
+    if not os.path.exists(path):
+        path = os.path.join(ledger["repo"], ledger["plan"]["design"])
+    return design_phases(path)
+
+
+def campaign_progress(design, campaign, replicates="", phases=None):
+    """O que da sequência já está feito, com as mesmas regras do executor (rowstate.row_done; run_experiment.py pending e
+    validate). phases: None (desenho v1, todas as fases) ou o conjunto de fases do desenho v2."""
     rows = [r for r in design if in_range(r["replicate"], replicates)]
     done = set()
     runs = os.path.join(campaign, "runs.csv")
     if os.path.exists(runs):
+        attempts = collections.defaultdict(list)
         for r in read_csv(runs):
-            if r["status"] in DONE_ROW or (r["status"] == "ok" and not truth(r["contaminated"])
-                                           and str(r.get("sm_clock_as_expected")).lower() != "false"):
-                done.add(r["run_order"])
+            attempts[r["run_order"]].append(r)
+        done = {k for k, a in attempts.items() if S.row_done(a, True, 3)}
     validated = set()
     validation = os.path.join(campaign, "validation.csv")
     if os.path.exists(validation):
@@ -260,12 +282,17 @@ def campaign_progress(design, campaign, replicates=""):
         return "ok" in receipts or len(receipts) >= MAX_SETUP_ATTEMPTS
 
     workloads = sorted({r["workload_id"] for r in rows})
-    setup = os.path.isdir(campaign) and all(settled(os.path.join(campaign, "validation", "temporal_limits", w)) for w in workloads)
-    setup = setup and all(settled(os.path.join(campaign, "validation", "full_temperature_evolution", w))
-                          for w in FIXED_STEP_WORKLOADS if w in workloads)
+    legacy = phases is None
+    setup = os.path.isdir(campaign)
+    if legacy or "temporal_discretization" in phases:
+        setup = setup and all(settled(os.path.join(campaign, "validation", "temporal_limits", w)) for w in workloads)
+    if legacy or "fixed_step_control" in phases:
+        setup = setup and all(settled(os.path.join(campaign, "validation", "full_temperature_evolution", w))
+                              for w in FIXED_STEP_WORKLOADS if w in workloads)
     pending = [r for r in rows if r["run_order"] not in done]
+    evidence = legacy or "field_and_full_state_validation" in phases
     return {"rows": len(rows), "timed_done": len(rows) - len(pending), "validations": len(validated), "setup_done": setup,
-            "complete": setup and not pending, "done": done, "validated": validated}
+            "complete": setup and not pending, "done": done, "validated": validated, "evidence": evidence}
 
 
 def step_cost_function(costs, measured=None, default_cost=None, step_s=5.0):
@@ -300,7 +327,7 @@ def pending_steps(design, progress, replicates=""):
     for block in blocks.values():
         for r in block:
             key = evidence_key(r)
-            if key not in validated:
+            if progress.get("evidence", True) and key not in validated:  # desenho v2: sem passada de evidências
                 steps.append(("evidence", r))
                 validated.add(key)
         steps += [("timed", r) for r in block]
@@ -600,7 +627,7 @@ def cmd_limit(a):
         ledger = book.data
         params = ledger["limits"]
         design = ledger_design(ledger, a.campaign)
-        progress = campaign_progress(design, a.campaign, ledger.get("replicates", ""))
+        progress = campaign_progress(design, a.campaign, ledger.get("replicates", ""), ledger_phases(ledger, a.campaign))
         measured = costs_from_campaign(a.campaign) if os.path.isdir(a.campaign) else {}
         cost = step_cost_function(load_costs(ledger["costs"]), measured, params.get("default_cost"))
         startup = params["resume_startup_s"] if os.path.isdir(a.campaign) else params["startup_s"]
@@ -632,7 +659,7 @@ def cmd_record(a):
     with Ledger(a.ledger) as book:
         ledger = book.data
         design = ledger_design(ledger, a.campaign)
-        prog = campaign_progress(design, a.campaign, ledger.get("replicates", ""))
+        prog = campaign_progress(design, a.campaign, ledger.get("replicates", ""), ledger_phases(ledger, a.campaign))
         before = ledger.get("progress", {})
         counters = {k: prog[k] for k in ("rows", "timed_done", "validations", "setup_done", "complete")}
         moved = any(counters[k] != before.get(k) for k in ("timed_done", "validations", "setup_done"))
@@ -779,13 +806,13 @@ def check_manifest(campaign):
     manifest = os.path.join(campaign, "MANIFEST.sha256")
     if not os.path.exists(manifest):
         return None
-    ok, absent, wrong = 0, 0, []
+    ok, absent, wrong = 0, [], []
     with open(manifest) as f:
         for line in f:
             digest, _, rel = line.rstrip("\n").partition("  ")
             path = os.path.join(campaign, rel)
             if not os.path.exists(path):
-                absent += 1  # estados binários e campos grandes ficam no nó (copy_raw.sh)
+                absent.append(rel)  # estados binários e campos grandes ficam no nó (copy_raw.sh): listados, não só contados
             elif sha256(path) == digest:
                 ok += 1
             else:
@@ -795,7 +822,7 @@ def check_manifest(campaign):
 
 def cmd_consolidate(a):
     report = {"created": now(), "nodes": {}, "problems": []}
-    all_runs, all_validation, fields = [], [], None
+    all_runs, all_validation, all_sentinels, all_evolution, fields = [], [], [], [], []
     identity = {}
     for backup in a.backups:
         backup = os.path.abspath(backup)
@@ -804,18 +831,18 @@ def cmd_consolidate(a):
         if os.path.exists(dest) and os.listdir(dest) and not a.force:
             sys.exit(f"{dest} já existe e não está vazio: nada é sobrescrito (outro --into, ou --force)")
         notes = restore(backup, dest)
-        campaigns = [d for d in sorted(glob.glob(os.path.join(dest, "factorial_*"))) if os.path.exists(os.path.join(d, "campaign.json"))]
+        campaigns = [d for d in sorted(glob.glob(os.path.join(dest, "*"))) if os.path.exists(os.path.join(d, "campaign.json"))]
         entry = {"backup": backup, "archives": notes, "campaigns": {}}
         for campaign in campaigns:
             meta = load_json(os.path.join(campaign, "campaign.json"))
             name = os.path.basename(campaign)
             runs = read_csv(os.path.join(campaign, "runs.csv")) if os.path.exists(os.path.join(campaign, "runs.csv")) else []
             design = read_csv(os.path.join(campaign, "inputs", os.path.basename(meta["design_file"])))
-            last = {}
+            last, attempts = {}, collections.defaultdict(list)
             for r in runs:
                 last[r["run_order"]] = r
-            valid = {k for k, r in last.items() if r["status"] in DONE_ROW or (r["status"] == "ok" and not truth(r["contaminated"])
-                     and str(r.get("sm_clock_as_expected")).lower() != "false")}
+                attempts[r["run_order"]].append(r)
+            valid = {k for k, a in attempts.items() if S.row_done(a, True, 3)}
             blocks = collections.Counter(r["replicate"] for r in design)
             done = collections.Counter(r["replicate"] for r in design if r["run_order"] in valid)
             manifest = check_manifest(campaign)
@@ -824,7 +851,8 @@ def cmd_consolidate(a):
                     "rows_recorded": len(last), "rows_valid": len(valid), "attempts": len(runs),
                     "complete_blocks": sorted((k for k in blocks if done[k] == blocks[k]), key=int),
                     "partial_blocks": {k: f"{done[k]}/{blocks[k]}" for k in sorted(blocks, key=int) if 0 < done[k] < blocks[k]},
-                    "manifest": None if manifest is None else {"checked": manifest[0], "left_on_node": manifest[1], "mismatched": manifest[2]}}
+                    "manifest": None if manifest is None else {"checked": manifest[0], "absent": len(manifest[1]),
+                                                               "absent_examples": manifest[1][:20], "mismatched": manifest[2]}}
             # Uma sessão encerrada pelo Slurm não chega a regravar o manifesto: ele vale para a sessão anterior.
             stale = bool(meta.get("sessions")) and "end_utc" not in meta["sessions"][-1]
             info["manifest_stale"] = stale
@@ -835,8 +863,16 @@ def cmd_consolidate(a):
             entry["campaigns"][name] = info
             for r in runs:
                 r = dict(r, node=node, final_attempt=str(last[r["run_order"]] is r), campaign=name)
-                fields = fields or list(r)
+                for k in r:  # P5 (DEC-041): união das colunas, na ordem em que aparecem; nada some em silêncio
+                    if k not in fields:
+                        fields.append(k)
                 all_runs.append(r)
+            path = os.path.join(campaign, "sentinels.csv")
+            if os.path.exists(path):
+                all_sentinels += [dict(v, node=node, campaign=name) for v in read_csv(path)]
+            for path in sorted(glob.glob(os.path.join(campaign, "runs", "*", "evolution.csv"))):
+                run_dir = os.path.relpath(os.path.dirname(path), campaign)
+                all_evolution += [dict(v, node=node, campaign=name, run_dir=run_dir) for v in read_csv(path)]
             path = os.path.join(campaign, "validation.csv")
             if os.path.exists(path):
                 all_validation += [dict(v, node=node, campaign=name) for v in read_csv(path)]
@@ -852,11 +888,16 @@ def cmd_consolidate(a):
             w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             w.writeheader()
             w.writerows(all_runs)
-    if all_validation:
-        with open(os.path.join(a.into, "validation_all.csv"), "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(all_validation[0]), extrasaction="ignore")
-            w.writeheader()
-            w.writerows(all_validation)
+    for name, rows_ in (("validation_all.csv", all_validation), ("sentinels_all.csv", all_sentinels),
+                        ("evolution_all.csv", all_evolution)):
+        if rows_:
+            columns = []
+            for r in rows_:
+                columns += [k for k in r if k not in columns]
+            with open(os.path.join(a.into, name), "w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=columns)
+                w.writeheader()
+                w.writerows(rows_)
     write_json(os.path.join(a.into, "consolidation.json"), report)
     for node, entry in report["nodes"].items():
         for name, info in entry["campaigns"].items():

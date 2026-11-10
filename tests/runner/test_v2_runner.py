@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Defeitos do executor apontados na auditoria de 10/11 e corrigidos no desenho v2 (DEC-041), sem GPU nem binários.
+
+  python3 -m pytest tests/runner -q
+
+R1: falhas sem teto; R2: resultados legítimos contados como falha; R3: recibo "ok" sem comparação; R4: referências
+refeitas em todo job; R5: escrita sem proteção contra queda; P5: recibos ordenados como texto; M5: critério do Fletcher.
+"""
+import csv
+import os
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+import common as C  # noqa: E402
+import rowstate as S  # noqa: E402
+import run_campaign as R  # noqa: E402
+import run_experiment as E  # noqa: E402
+import unified_evidence as U  # noqa: E402
+
+
+def row(order, replicate="1"):
+    return {"run_order": str(order), "replicate": replicate, "application": "hotspot3d", "precision": "fp32",
+            "workload_id": "w", "rounding_seed": "0", "cuda_graph": "0"}
+
+
+def unified(tmp, rows, results):
+    """Executor v2 sem __init__; cada tentativa devolve o próximo resultado da lista."""
+    camp = E.UnifiedCampaign.__new__(E.UnifiedCampaign)
+    camp.v2, camp.with_evidence = True, False
+    camp.rows = camp.design = rows
+    camp.plat = {"max_attempts": 3, "sleep_between_runs_s": 0, "max_consecutive_failures": 5}
+    camp.dir = tmp
+    camp.until = None
+    camp.args = types.SimpleNamespace(until=None, retry_failed=True)
+    camp.should_stop = lambda budget=0: False
+    camp.budget = lambda row, validation=None: 0
+    camp.block_evidence = {}
+    camp.run_dir = lambda r, a: os.path.join(tmp, "runs", f"{r['run_order']}_a{a}")
+    camp.appended = []
+    camp.append_row = camp.appended.append
+    feed = iter(results)
+    camp.attempt = lambda r, a: dict(next(feed), run_order=r["run_order"], attempt=a)
+    return camp
+
+
+class TimedRowRetries(unittest.TestCase):
+    def test_instrument_failure_is_retried_with_its_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = {"status": "ok", "valid": False, "invalid_reasons": "sm_clock"}
+            good = {"status": "ok", "valid": True, "invalid_reasons": ""}
+            camp = unified(tmp, [row(1)], [bad, good])
+            self.assertFalse(camp.timed_row(row(1)))
+            self.assertEqual([a["retry_reason"] for a in camp.appended], ["sm_clock", ""])
+
+    def test_treatment_failure_waits_for_the_next_session(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            camp = unified(tmp, [row(1)], [{"status": "timeout", "valid": False, "invalid_reasons": "status"}])
+            self.assertTrue(camp.timed_row(row(1)))
+            self.assertEqual(len(camp.appended), 1)
+
+    def test_outcomes_and_final_failures_do_not_count(self):
+        # R2: memória insuficiente sob a trava contava como falha e cinco seguidas encerravam a sessão.
+        with tempfile.TemporaryDirectory() as tmp:
+            results = [{"status": "resource_unavailable", "valid": False, "invalid_reasons": "status"}] * 6
+            camp = unified(tmp, [row(i) for i in range(1, 7)], results)
+            camp.pending = lambda: camp.rows
+            executed, failures = camp.run_design()
+            self.assertEqual((executed, failures), (6, 0))
+            self.assertFalse(S.new_failure("censored", False))
+
+
+class PendingRows(unittest.TestCase):
+    def campaign(self, tmp, attempts):
+        camp = E.UnifiedCampaign.__new__(E.UnifiedCampaign)
+        camp.rows = [row(1)]
+        camp.plat = {"max_attempts": 3}
+        camp.args = types.SimpleNamespace(retry_failed=True)
+        camp.runs_csv = os.path.join(tmp, "runs.csv")
+        for a in attempts:
+            C.append_csv_row(camp.runs_csv, dict(row(1), **a))
+        return camp
+
+    def test_failure_is_retried_once_then_final(self):
+        # R1: tempo-limite voltava à fila em toda sessão.
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(len(self.campaign(tmp, [{"status": "timeout", "valid": "False"}]).pending()), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            camp = self.campaign(tmp, [{"status": "timeout", "valid": "False"}, {"status": "censored", "valid": "False"}])
+            self.assertEqual(camp.pending(), [])
+
+
+class ReferencesKept(unittest.TestCase):
+    def test_keep_references_survives_the_base_finish(self):
+        # R4: o fim da campanha base apagava as referências mesmo com --keep-references.
+        with tempfile.TemporaryDirectory() as tmp:
+            ref_dir = Path(tmp, "references", "w", "a1")
+            ref_dir.mkdir(parents=True)
+            (ref_dir / "final_state.bin").write_bytes(b"x" * 16)
+            camp = R.Campaign.__new__(R.Campaign)
+            camp.dir, camp.build, camp.session, camp.keep_max = tmp, tmp, 1, 0
+            camp.refs = {"w": str(ref_dir / "final_state.bin")}
+            camp.meta_path = os.path.join(tmp, "campaign.json")
+            C.write_json(camp.meta_path, {"sessions": [{}]})
+            camp.stop_reason = ""
+            camp.pending = lambda: [row(1)]
+            camp.controls = lambda: ({}, [])
+            camp.record_controls = lambda *a: None
+            camp.drop_reference_states = False
+            with mock.patch.object(C, "collect_environment"):
+                camp.finish(0, 0)
+            self.assertTrue((ref_dir / "final_state.bin").exists())
+            camp.drop_reference_states = True
+            with mock.patch.object(C, "collect_environment"):
+                camp.finish(0, 0)
+            self.assertFalse((ref_dir / "final_state.bin").exists())
+
+
+class SafeWrites(unittest.TestCase):
+    def test_truncated_last_line_is_set_aside(self):
+        # R5: uma queda no meio do acréscimo deixava a última linha pela metade.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "runs.csv")
+            C.append_csv_row(path, {"run_order": "1", "status": "ok"})
+            with open(path, "a") as f:
+                f.write("2,o")
+            self.assertTrue(C.repair_csv_tail(path, log=lambda m: None))
+            with open(path, newline="") as f:
+                self.assertEqual(list(csv.DictReader(f)), [{"run_order": "1", "status": "ok"}])
+            kept = [n for n in os.listdir(tmp) if n.startswith("runs.csv.truncated-")]
+            self.assertEqual(len(kept), 1)
+            self.assertFalse(C.repair_csv_tail(path, log=lambda m: None))
+
+
+class Receipts(unittest.TestCase):
+    def test_numeric_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for n in (1, 2, 10):
+                Path(tmp, f"a{n}").mkdir()
+                Path(tmp, f"a{n}", "receipt.json").write_text("{}")
+            self.assertEqual([p.parent.name for p in U.receipts(tmp)], ["a1", "a2", "a10"])
+
+    def test_validation_without_comparison_is_not_final(self):
+        # R3: referência indisponível deixava o recibo "ok" para sempre.
+        with tempfile.TemporaryDirectory() as tmp:
+            ev = U.Evidence.__new__(U.Evidence)
+            ev.root = Path(tmp)
+            ev.camp = types.SimpleNamespace(workloads={"w": {"application": "hotspot3d", "workload_id": "w"}},
+                                            build=tmp, keep_max=0)
+            ev.reference = lambda workload: {"status": "failed", "run_dir": ""}
+            ev.sample_options = lambda workload: []
+
+            def execute(workload, precision, directory, extra=()):
+                Path(directory).mkdir(parents=True, exist_ok=True)
+                (Path(directory) / "final_state.bin").write_bytes(b"x")
+                return {"exit_code": 0}
+            ev.execute = execute
+            with mock.patch.object(C, "strategy_info", return_value={"stochastic": False}):
+                receipt = ev.validate(row(1))
+            self.assertEqual(receipt["status"], "compare_missing")
+            self.assertNotIn("compare_missing", U.Evidence.VALIDATION_FINAL)
+
+
+class Acceptance(unittest.TestCase):
+    def test_fletcher_uses_the_running_plane_metric(self):
+        # M5: o critério aplicado usava o máximo global, mais permissivo que o do comparador original.
+        metrics = {"n_compared": 10, "max_abs_error_rel_reference_max": 0.05, "max_abs_error_rel_running_plane_max": 0.2}
+        self.assertFalse(S.acceptance("fletcher", metrics))
+        self.assertTrue(S.acceptance("fletcher", dict(metrics, max_abs_error_rel_running_plane_max=0.09)))
+        self.assertFalse(S.acceptance("hotspot3d", {"n_compared": 0, "max_abs_error": 0.0}))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -14,6 +14,7 @@ import subprocess
 
 import common as C
 import kernel_profile as K
+import rowstate as S
 import run_campaign as R
 
 
@@ -37,6 +38,8 @@ def append_csv(path, row):
         if not exists:
             writer.writeheader()
         writer.writerow(row)
+        stream.flush()
+        os.fsync(stream.fileno())
 
 
 def drop_full_state(path, keep_max):
@@ -58,12 +61,13 @@ def state_name(field):
     return "final_state_q.bin" if field == "q" else "final_state.bin"
 
 
-def acceptance(application, metrics):
-    if metrics.get("error") or metrics.get("nonfinite_candidate") or metrics.get("nonfinite_reference"):
-        return False
-    key, limit = ("max_abs_error_rel_reference_max", .1) if application == "fletcher" else ("max_abs_error", .001)
-    value = metrics.get(key)
-    return isinstance(value, (float, int)) and math.isfinite(value) and value <= limit
+acceptance = S.acceptance  # critério único (DEC-041): Fletcher pelo máximo acumulado por plano, como o original
+
+
+def receipts(base):
+    """Recibos a*/receipt.json de uma etapa, na ordem numérica das tentativas (a2 antes de a10)."""
+    paths = Path(base).glob("a*/receipt.json")
+    return sorted(paths, key=lambda p: int(p.parent.name[1:]) if p.parent.name[1:].isdigit() else 0)
 
 
 class Evidence:
@@ -127,7 +131,7 @@ class Evidence:
 
     def reference_ready(self, workload):
         """Se a referência FP64 desta carga já existe (com os estados) ou é indisponível: nada a executar."""
-        for path in sorted((self.root / "references" / workload["workload_id"]).glob("a*/receipt.json")):
+        for path in receipts(self.root / "references" / workload["workload_id"]):
             receipt = C.load_json(str(path))
             if receipt["status"] == "resource_unavailable":
                 return True
@@ -143,7 +147,7 @@ class Evidence:
         base = self.root / "references" / wid
         fields = fields_for(workload["application"])
         previous_hashes = {}
-        for path in sorted(base.glob("a*/receipt.json")):
+        for path in receipts(base):
             receipt = C.load_json(str(path))
             if receipt["status"] == "resource_unavailable":
                 self.refs[wid] = receipt
@@ -181,7 +185,7 @@ class Evidence:
     @staticmethod
     def final_receipt(base, statuses):
         """The first receipt of a step (a*/receipt.json under base) with a final status, or None: the step is done."""
-        for path in sorted(Path(base).glob("a*/receipt.json")):
+        for path in receipts(base):
             receipt = C.load_json(str(path))
             if receipt["status"] in statuses:
                 return receipt
@@ -232,8 +236,12 @@ class Evidence:
                 else:
                     metrics[field] = {"error": "FP64 reference unavailable", "criterion_pass": False}
                 hashes[field] = drop_full_state(candidate, self.camp.keep_max)
+        # R3 (DEC-041): uma validação que rodou, mas não pôde ser comparada (referência indisponível, erro do comparador),
+        # não é final: o recibo fica com status próprio e a validação volta a ser pedida quando houver referência.
+        if status == "ok" and any(e.get("error") for e in metrics.values()):
+            status = "compare_missing"
         receipt = {"status": status, "application": app, "precision": precision, "workload_id": wid,
-                   "cuda_graph": truth(row["cuda_graph"]), "rounding_seed": int(row["rounding_seed"]),
+                   "cuda_graph": truth(row["cuda_graph"]), "rounding_seed": seed,
                    "run_dir": str(directory.relative_to(self.root)), "errors": metrics, "hashes": hashes,
                    "criterion_pass": bool(metrics) and all(e["criterion_pass"] for e in metrics.values()),
                    "timing_comparable": False}
@@ -352,11 +360,11 @@ class Evidence:
     def setup_step_pending(self, base, name):
         """Whether a phase before the blocks still has to run: not done yet, and not already failed MAX_SETUP_ATTEMPTS
         times (then every new session would repeat a failure that needs a correction; rerun_evidence.py redoes it)."""
-        receipts = [C.load_json(str(p)) for p in sorted(Path(base).glob("a*/receipt.json"))]
-        if any(r["status"] == "ok" for r in receipts):
+        found = [C.load_json(str(p)) for p in receipts(base)]
+        if any(r["status"] == "ok" for r in found):
             return False
-        if len(receipts) >= self.MAX_SETUP_ATTEMPTS and not getattr(self, "force_setup", False):
-            R.log(f"{name}: {len(receipts)} tentativas sem sucesso; não repetida (corrigir e usar rerun_evidence.py)")
+        if len(found) >= self.MAX_SETUP_ATTEMPTS and not getattr(self, "force_setup", False):
+            R.log(f"{name}: {len(found)} tentativas sem sucesso; não repetida (corrigir e usar rerun_evidence.py)")
             return False
         return True
 
@@ -365,8 +373,8 @@ class Evidence:
         failed = []
         for phase in ("temporal_limits", "full_temperature_evolution"):
             for base in sorted((self.root / "validation" / phase).glob("*")):
-                receipts = [C.load_json(str(p)) for p in sorted(base.glob("a*/receipt.json"))]
-                if receipts and not any(r["status"] == "ok" for r in receipts):
+                found = [C.load_json(str(p)) for p in receipts(base)]
+                if found and not any(r["status"] == "ok" for r in found):
                     failed.append(f"{phase}/{base.name}")
         return failed
 

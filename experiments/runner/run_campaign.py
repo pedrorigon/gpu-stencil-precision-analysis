@@ -31,6 +31,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
+import rowstate as S  # noqa: E402
 
 # 2: aquecimento por tempo (DEC-020), afinidade de CPU, controles (DEC-021)
 # 3: Fletcher e estratégias de 8/16 bits (DEC-004, DEC-019), acurácia pelo descritor do estado, árvore limpa
@@ -38,7 +39,9 @@ import common as C  # noqa: E402
 # 4: estratégias e malhas da varredura (DEC-028): coluna accuracy do desenho, "não coube" como resultado (não falha)
 # 5: energia, potência média, memória e uso de CPU por execução; parada entre linhas (--stop-file); nova tentativa de
 #    linhas com falha numa retomada (--retry-failed); parada depois de falhas seguidas, sem queimar o desenho (DEC-031)
-RUNNER_VERSION = "6"
+# 7: desenho v2 (DEC-041): regra única de validade (valid, invalid_reasons), taxonomia de falhas com teto, acurácia dos
+#    campos p e q, critério de aceitação por linha, tempo por simulação e escrita com fsync
+RUNNER_VERSION = "7"
 FINAL_STATE = "final_state.bin"
 DESIGN_REQUIRED = ("run_order", "design_row", "application", "precision", "workload_id", "replicate")
 
@@ -57,6 +60,10 @@ RESULT_COLUMNS = [
     ("timing", "warmup_load_launches"), ("timing", "input_prep_s"), ("timing", "model_build_s"),
     ("timing", "propagate_host_sum_s"), ("timing", "h2d_bytes"), ("timing", "d2h_bytes"),
     ("timing", "snapshot_count"), ("timing", "snapshot_d2h_s"), ("timing", "snapshot_d2h_bytes"),
+    ("timing", "repetitions"), ("timing", "kernel_time_per_sim_s"), ("timing", "kernel_time_per_sim_min_s"),
+    ("timing", "kernel_time_per_sim_max_s"), ("output", "final_checksum"),
+    ("nvml", "energy_region_mj"), ("nvml", "energy_region_s"), ("nvml", "power_instant_max_mw"),
+    ("nvml_device", "enforced_power_limit_mw"), ("nvml_device", "persistence_mode"),
     ("memory", "app_device_bytes"), ("memory", "storage_bytes_per_cell"), ("memory", "min_bytes_per_update"),
     ("memory", "host_buffer_bytes"), ("memory", "host_model_bytes"), ("memory", "host_pinned_bytes"),
     ("memory", "host_rss_peak_bytes"), ("memory", "cuda_free_before_alloc_bytes"),
@@ -79,10 +86,13 @@ RESULT_COLUMNS = [
 ]
 SECTION_PREFIX = {"config": "", "timing": "", "memory": "mem_", "nvml": "nvml_", "host_usage": "host_", "device": "gpu_",
                   "nvml_device": "gpu_nvml_", "build": "build_", "output": "output_"}
+# Colunas com o nome do contrato de dados da análise (docs/09, seção 11), sem o prefixo da seção.
+RENAMED_COLUMNS = {("output", "final_checksum"): "final_checksum", ("nvml", "energy_region_mj"): "energy_region_mj",
+                   ("nvml", "energy_region_s"): "energy_region_s", ("nvml", "power_instant_max_mw"): "power_instant_max_mw"}
 ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "mean_abs_error", "reference_max_abs",
                     "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max", "ulp_max", "ulp_mean",
                     "ulp_p50", "ulp_p95", "ulp_p99", "ulp_percentiles_exact", "ulp_zero_count", "bitwise_equal",
-                    "nonfinite_candidate", "error"]
+                    "nonfinite_candidate", "nonfinite_reference", "n_compared", "error"]
 
 
 def log(msg):
@@ -90,7 +100,17 @@ def log(msg):
 
 
 def flatten_result(res):
-    return {SECTION_PREFIX[s] + k: (res.get(s) or {}).get(k, "") for s, k in RESULT_COLUMNS}
+    return {RENAMED_COLUMNS.get((s, k), SECTION_PREFIX[s] + k): (res.get(s) or {}).get(k, "") for s, k in RESULT_COLUMNS}
+
+
+def per_simulation(row):
+    """Binários sem repetição interna (anteriores ao DEC-041) medem uma simulação por região: o tempo por simulação é
+    a própria região."""
+    region = row.get("kernel_region_s")
+    if row.get("repetitions") in ("", None) and region not in ("", None):
+        row.update(repetitions=1, kernel_time_per_sim_s=region, kernel_time_per_sim_min_s=region,
+                   kernel_time_per_sim_max_s=region)
+    return row
 
 
 def validate_design(design, workloads):
@@ -111,14 +131,14 @@ def validate_design(design, workloads):
             raise SystemExit(f"estratégia não implementada em {r['application']}: {r['precision']}")
 
 
-def keep_or_drop_state(run_dir, keep_max_bytes):
+def keep_or_drop_state(run_dir, keep_max_bytes, name=FINAL_STATE):
     """Registra o hash do estado final e o remove se exceder o limite (economia de disco)."""
-    path = os.path.join(run_dir, FINAL_STATE)
+    path = os.path.join(run_dir, name)
     if not os.path.exists(path):
         return "", False
     digest = C.sha256(path)
     with open(path + ".sha256", "w") as f:
-        f.write(f"{digest}  {FINAL_STATE}\n")
+        f.write(f"{digest}  {name}\n")
     if os.path.getsize(path) > keep_max_bytes:
         os.remove(path)
         return digest, False
@@ -137,6 +157,12 @@ def selected(value, wanted):
 
 
 class Campaign:
+    # Padrões da regra de validade (o __init__ os ajusta pela plataforma e o executor unificado pelo desenho).
+    min_region_s = None
+    expect_power_limit_mw = None
+    nvml_expected = True
+    drop_reference_states = True
+
     def __init__(self, args):
         self.design = C.read_csv(args.design)
         self.catalogs = args.workloads or C.workload_catalogs()
@@ -177,6 +203,14 @@ class Campaign:
         self.ref_sha = {}
         self.meta_path = os.path.join(self.dir, "campaign.json")
         self.runs_csv = os.path.join(self.dir, "runs.csv")
+        # Regra única de validade (DEC-041): o desenho v2 define a região mínima; a plataforma, a trava e o limite.
+        self.min_region_s = None
+        controls = self.plat.get("controls") or {}
+        limit_w = controls.get("expect_power_limit_w")
+        self.expect_power_limit_mw = None if limit_w in (None, "") else round(float(limit_w) * 1000)
+        self.nvml_expected = float(self.plat.get("nvml_interval_ms", 20) or 0) > 0
+        self.attempt_log = {}  # run_order -> tentativas registradas em runs.csv, na ordem
+        self.drop_reference_states = True
 
     def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True, extra=()):
         return C.command(self.build, self.workloads[wid], precision, outdir, run_id, self.device, mode,
@@ -227,6 +261,9 @@ class Campaign:
         if len(set(names)) != len(names):
             raise SystemExit(f"entradas com o mesmo nome: {names}")
         if os.path.exists(self.meta_path):
+            # Uma queda pode ter deixado uma linha pela metade: ela sai do arquivo e fica guardada ao lado.
+            for name in ("runs.csv", "warmup.csv", "sentinels.csv", "validation.csv", "profiles.csv"):
+                C.repair_csv_tail(os.path.join(self.dir, name), log)
             # Retomada: as entradas têm de ser as mesmas da sessão original (nada em inputs/ é sobrescrito).
             for src in sources:
                 copy = os.path.join(inputs, self.input_name(src))
@@ -330,11 +367,22 @@ class Campaign:
     def pending(self):
         """Linhas selecionadas ainda sem tentativa registrada em runs.csv. Falhas registradas só são refeitas com
         --retry-failed; o registro da falha continua em runs.csv, e a nova tentativa ganha outra numeração."""
-        recorded = C.read_csv(self.runs_csv) if os.path.exists(self.runs_csv) else []
-        if self.args.retry_failed:
-            recorded = [r for r in recorded if r["status"] in ("ok", "resource_unavailable")]
-        done = {r["run_order"] for r in recorded}
-        return [r for r in self.rows if r["run_order"] not in done]
+        self.attempt_log = self.load_attempts()
+        retry = bool(self.args.retry_failed)
+        attempts = int(self.plat.get("max_attempts", 1))
+        return [r for r in self.rows if not S.row_done(self.attempt_log.get(r["run_order"], []), retry, attempts)]
+
+    def load_attempts(self):
+        """Tentativas registradas em runs.csv, por linha do desenho (run_order), na ordem do arquivo."""
+        log_ = {}
+        if os.path.exists(self.runs_csv):
+            for a in C.read_csv(self.runs_csv):
+                log_.setdefault(a["run_order"], []).append(a)
+        return log_
+
+    def accuracy_options(self, r):
+        """Opções extras do binário nas linhas com acurácia (o desenho v2 grava também o campo q do Fletcher)."""
+        return ()
 
     def run_dir(self, r, attempt):
         return os.path.join(self.dir, "runs", f"{int(r['run_order']):04d}_a{attempt}_{r['precision']}_{r['workload_id']}")
@@ -349,33 +397,45 @@ class Campaign:
         start_temp, temp_wait = C.wait_for_temperature(self.uuid, self.plat.get("max_start_temp_c"),
                                                        float(self.plat.get("temp_wait_max_s", 600)),
                                                        float(self.plat.get("temp_poll_s", 5)), log)
-        extra = () if self.wants_accuracy(r) else ("--no-save-final",)
+        extra = tuple(self.accuracy_options(r)) if self.wants_accuracy(r) else ("--no-save-final",)
         load1 = C.load_average_1m()
         rec = C.run_process(self.command(r["workload_id"], r["precision"], rdir, run_id, extra=extra), rdir, self.timeout,
                             self.env, self.cpus)
         after = C.compute_apps(self.uuid)
         res_path = os.path.join(rdir, "result.json")
         res = C.load_json(res_path) if os.path.exists(res_path) else {}
-        status = "timeout" if rec["timed_out"] else res.get("status", "no_result")
-        if rec["exit_code"] == 5:  # o limite de memória é um resultado da varredura (DEC-028), não uma falha
-            status = "resource_unavailable"
+        # Taxonomia do desenho v2 (DEC-041): memória insuficiente (5) e domínio não suportado (6) são resultados; a
+        # segunda falha do tratamento de uma linha vira final (censored/failed_final) e não volta mais à fila.
+        status, failure_detail = S.normalize_status(res.get("status", "no_result"), rec["exit_code"], rec["timed_out"])
+        status = S.finalize_status(status, self.__dict__.get("attempt_log", {}).get(r["run_order"], []))
         procs = (res.get("nvml") or {}).get("compute_procs_max_in_region")
         contaminated = bool(before) or bool(after) or (isinstance(procs, int) and procs > 1)
+        concurrency_unknown = before is None or after is None  # nvidia-smi sem resposta: não dá para afirmar isolamento
         ref = self.refs.get(r["workload_id"])
-        acc = {}
+        acc, acc_q = {}, {}
         if status == "ok" and ref and os.path.exists(os.path.join(rdir, FINAL_STATE)):
             acc = C.compare_states(self.build, ref, os.path.join(rdir, FINAL_STATE), os.path.join(rdir, "accuracy.json"))
+            ref_q, cand_q = os.path.join(os.path.dirname(ref), "final_state_q.bin"), os.path.join(rdir, "final_state_q.bin")
+            if os.path.exists(cand_q) and os.path.exists(ref_q):
+                acc_q = C.compare_states(self.build, ref_q, cand_q, os.path.join(rdir, "accuracy_q.json"))
         digest, kept = keep_or_drop_state(rdir, self.keep_max)
+        keep_or_drop_state(rdir, self.keep_max, "final_state_q.bin")
         # Trava de clock (DEC-021): o driver descarta em silêncio pares não aceitos; confere-se o clock SM observado.
         expect_clock = (self.plat.get("controls") or {}).get("expect_sm_clock_mhz")
-        nv = res.get("nvml") or {}
+        nv = dict(res.get("nvml") or {})
+        nv["enforced_power_limit_mw"] = (res.get("nvml_device") or {}).get("enforced_power_limit_mw")
         clock_ok = "" if expect_clock is None else nv.get("sm_clock_min_mhz") == expect_clock == nv.get("sm_clock_max_mhz")
         if clock_ok is False:
             log(f"  clock SM na região {nv.get('sm_clock_min_mhz')}-{nv.get('sm_clock_max_mhz')} MHz, esperado {expect_clock}")
+        valid, reasons = S.validity(status, contaminated, concurrency_unknown, nv, expect_clock,
+                                    (res.get("timing") or {}).get("kernel_region_s"), self.min_region_s,
+                                    self.expect_power_limit_mw, self.nvml_expected)
         row = dict(r)
         row.update({
             "attempt": attempt, "run_id": run_id, "campaign_id": self.id, "hostname": self.host,
-            "status": status, "contaminated": contaminated, "exit_code": rec["exit_code"],
+            "status": status, "failure_detail": failure_detail, "valid": "" if valid is None else valid,
+            "invalid_reasons": ";".join(reasons), "retry_reason": "", "contaminated": contaminated,
+            "exit_code": rec["exit_code"],
             "timed_out": rec["timed_out"], "start_utc": rec["start_utc"], "end_utc": rec["end_utc"],
             "runner_wall_s": f"{rec['runner_wall_s']:.6f}",
             "concurrent_apps_before": "" if before is None else len(before),
@@ -389,7 +449,14 @@ class Campaign:
             "reference_sha256": self.ref_digest(r["workload_id"], ref) if ref else "",
         })
         row.update(flatten_result(res))
+        per_simulation(row)
         row.update({"acc_" + k: acc.get(k, "") for k in ACCURACY_COLUMNS})
+        row.update({"acc_q_" + k: acc_q.get(k, "") for k in ACCURACY_COLUMNS})
+        fields = [m for m in (acc, acc_q) if m]
+        app = r["application"]
+        row["acc_criterion_metric"] = S.ACCEPTANCE[app][0] if app in S.ACCEPTANCE else ""
+        row["acc_criterion_pass"] = (all(S.acceptance(app, m) for m in fields)
+                                     if fields and app in S.ACCEPTANCE else "")
         if acc.get("error"):
             log(f"  acurácia indisponível: {acc['error']}")
         log(f"#{r['run_order']} tentativa {attempt} {r['precision']} {r['workload_id']} rep {r['replicate']}: "
@@ -403,17 +470,9 @@ class Campaign:
         return self.ref_sha[wid]
 
     def append_row(self, row):
-        exists = os.path.exists(self.runs_csv)
-        if exists:
-            with open(self.runs_csv, newline="") as f:
-                fieldnames = next(csv.reader(f))
-        else:
-            fieldnames = list(row.keys())
-        with open(self.runs_csv, "a", newline="") as f:
-            wr = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
-            if not exists:
-                wr.writeheader()
-            wr.writerow(row)
+        C.append_csv_row(self.runs_csv, row)
+        self.__dict__.setdefault("attempt_log", {}).setdefault(str(row["run_order"]), []).append(
+            {k: str(v) for k, v in row.items()})
 
     def run_design(self):
         max_attempts = int(self.plat.get("max_attempts", 1))
@@ -435,10 +494,10 @@ class Campaign:
                 row = self.attempt(r, attempt)
                 self.append_row(row)
                 time.sleep(pause)
-                if row["status"] != "ok" or not row["contaminated"]:
+                if row["status"] != "ok" or S.attempt_valid({k: str(v) for k, v in row.items()}):
                     break
             executed += 1
-            failed = row["status"] not in ("ok", "resource_unavailable")
+            failed = row["status"] not in ("ok",) + S.OUTCOMES
             failures += failed
             in_a_row = in_a_row + 1 if failed else 0
             # Falhas seguidas indicam problema da máquina, e não da linha: parar preserva as linhas ainda não tentadas.
@@ -453,8 +512,10 @@ class Campaign:
         self.record_controls("end", *self.controls())
         # Referências grandes saem do disco ao final, com hash registrado: são reproduzíveis bit a bit
         # (mesmo binário e GPU; ver tests/correctness/test_hotspot3d_modes.py).
-        for ref_state in filter(None, self.refs.values()):
-            keep_or_drop_state(os.path.dirname(ref_state), self.keep_max)
+        # R4 (DEC-041): com --keep-references e linhas pendentes, as referências ficam para o job seguinte.
+        if self.drop_reference_states:
+            for ref_state in filter(None, self.refs.values()):
+                keep_or_drop_state(os.path.dirname(ref_state), self.keep_max)
         meta = C.load_json(self.meta_path)
         meta["sessions"][-1].update({"end_utc": C.utcnow(), "executed_rows": executed, "failed_rows": failures,
                                      "stop_reason": self.stop_reason, "pending_rows": len(self.pending())})
