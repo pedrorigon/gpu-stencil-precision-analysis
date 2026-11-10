@@ -1330,9 +1330,18 @@ O método numérico é o mesmo: os mesmos operandos, produtos, ordem de soma, co
 - restauração;
 - consolidação de dois nós.
 
+**Recomeço do bloco 1 no novo commit (DECISÃO DO USUÁRIO em 10/11/2026, cerca de 14:55):** "Recomeça agora na grace1 e tupi5 o bloco 1 e continua investigando na tupi1 e buscando melhorar".
+- **Commits:** as mudanças acima foram para a `main` (166a1f7, ecca7da, 4a4abd8 e 5e4cb1e).
+- **Campanhas de 58f44a5:** paradas entre duas linhas às 14:56, com os dados guardados e retomáveis com `STENCIL_COMMIT=58f44a5`.
+  - tupi5: 649 medições do bloco 1, 2 por tempo limite (`tci8crt` c376 e c504).
+  - grace1: 318 validações do bloco 1, 1 por tempo limite (`dp4afp64` c504); cópia final de 5 GB às 14:59.
+- **Campanhas novas, no commit 5e4cb1e:** às 15:02 na tupi5 (trava de 2535 MHz) e às 15:03 na grace1 (`STENCIL_CLOCK_MHZ=1275`).
+  - Rodam a partir de clones no disco de cada nó (`/scratch/phcrigon/src-5e4cb1e` e `/ssd/phcrigon/src-5e4cb1e`), porque a cópia final da campanha antiga da tupi5 ainda usava os scripts do clone do `/home`.
+  - As novas fazem o preparo e o bloco 1 até o fim dos jobs atuais. Depois continuam em cadeias de jobs de 4 h.
+
 **[PENDENTE]:**
-- commit, push e integração (pedido do usuário);
-- nova campanha no novo commit e cortes do desenho, à luz dos novos tempos (decisão do usuário);
+- nova rodada de otimização dos kernels na tupi1, em andamento (ramo local `perf/tensor-round2`, sem commit);
+- cortes do desenho, à luz dos novos tempos (decisão do usuário);
 - perfis de kernel nas campanhas com o Nsight Compute do nó (`STENCIL_NCU_HOST`), que alongam a passada de evidência (decisão do usuário);
 - na grace1, a fase 2 (passos fixos) falhou como na tupi5, pelo mesmo motivo (commit 58f44a5). Ela pode ser refeita com o `rerun_evidence.py` depois da parada das 23:43, sem interromper a campanha (decisão do usuário).
 
