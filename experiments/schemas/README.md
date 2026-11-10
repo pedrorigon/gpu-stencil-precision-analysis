@@ -128,6 +128,63 @@ afinidade herdada), `hpc_controls.txt` e `xrandr.txt`.
 sessão é registrada em `campaign.json` (`sessions`, com seleção e argumentos). Tentativas sem linha em `runs.csv`
 (interrompidas) são preservadas e a numeração continua (`_a2`, ...).
 
+## Desenho v2 (DEC-041): layout, repetições, energia, checksum, validade e evolução do erro
+
+**Layout.** Cada execução grava em `results/raw/<commit7>-<experimento>-<nó>-<UTC>/` (`common.raw_id`; experimento =
+`experiment` do `.meta.json` do desenho, como `factorial-full`, ou o nome da ferramenta: `interference`,
+`error-limits`, `clock-probe`, `investigation`, `session`), imutável depois que a execução termina; a retomada continua
+a pasta mais recente do mesmo commit, experimento e nó (`common.find_raw`). O que a análise produz vai para
+`results/processed/<id>/`, com `inputs.json` (origens e SHA-256): uma análise de vários nós tem identificador sem nó
+(`<commit7>-consolidation-<UTC>`, `<commit7>-factorial-analysis-<UTC>`). As campanhas anteriores ficam em `data/raw`.
+
+**`result.json`, campos novos (as duas aplicações).**
+
+| Campo | Significado |
+|---|---|
+| `config.min_region_s`, `config.max_repetitions` | `--min-region-s`: a simulação inteira se repete, do mesmo estado inicial, até a soma dos tempos de kernel chegar a esse valor (teto `--max-repetitions`) |
+| `timing.repetitions`, `kernel_region_repetitions_s` | número de repetições e o tempo de kernel (eventos CUDA) de cada uma |
+| `timing.kernel_region_s` | a **primeira** repetição: a mesma medição de antes do DEC-041 |
+| `timing.kernel_time_per_sim_s`, `_min_s`, `_max_s` | mediana, mínimo e máximo das repetições: a métrica primária da análise (docs/09) |
+| `timing.kernel_region_total_s` | soma das repetições: a região conferida contra `min_region_s` (motivo `region_short` abaixo de 95%) |
+| `timing.region_wall_s` | a região inteira no relógio do host, com as repetições e as restaurações do estado inicial |
+| `timing.repetition_restore_s`, `repetitions_extra_host_s`, `repetitions_capped` | tempo das restaurações (fora dos eventos), duração das repetições extras e se o teto foi atingido antes da região mínima |
+| `timing.time_total_s` | continua sendo **uma** simulação: no HotSpot3D, a região do host menos as repetições extras e as leituras do contador de energia (`time_total_excluded_s`); no Fletcher, a soma das janelas da primeira repetição |
+| `nvml.energy_region_mj`, `energy_region_s` | contador de energia da NVML lido logo antes do primeiro lançamento e logo depois da sincronização do último, fora de todas as janelas de tempo; `null` sem suporte. Inclui as restaurações entre repetições. Energia por simulação ≈ `energy_region_mj / repetitions`; a duração mínima confiável vem do experimento M1 |
+| `nvml.power_instant_max_mw`, `power_instant_mean_mw` | potência instantânea (`NVML_FI_DEV_POWER_INSTANT`), ao lado da média de 1 s de `power_mw`; −1 sem suporte. Coluna `power_instant_mw` em `nvml_samples.csv` |
+| `output.final_checksum` | 16 dígitos hexadecimais: soma, módulo 2^64, de splitmix64 de cada palavra de 8 bytes com a sua posição, sobre os bits do estado final (no Fletcher, p e q e as escalas por bloco), no host, sobre a cópia que a medição já faz (`src/common/repetitions.hpp`) |
+| `output.post_sample_every`, `post_final_checksum`, `post_checksum_equal` | `--post-sample-every K`: depois da região medida e do NVML, uma simulação extra, sem medição, grava amostras do campo a cada K passos em `states/` (e `states_q/` com `--save-q`), as mesmas do modo validate com `--state-every K`; `post_checksum_equal` confere que ela termina no estado medido |
+
+**`runs.csv`, colunas novas do executor v2.** `valid` (`True`, `False` ou vazio = desconhecido; a regra única de
+`experiments/runner/rowstate.py`), `invalid_reasons` (`status`, `contaminated`, `concurrency_unknown`, `no_samples`,
+`sm_clock`, `mem_clock`, `power_limit`, `region_short`, separados por `;`), `retry_reason`, `failure_detail` (o status
+original de uma falha); `status` na taxonomia do desenho v2 (`ok`, `failed`, `timeout`, `failed_final`, `censored`,
+`resource_unavailable`, `domain_unsupported`); `repetitions`, `kernel_time_per_sim_s` (`_min_s`, `_max_s`),
+`kernel_region_total_s`, `region_wall_s`, `repetitions_capped`, `final_checksum`, `energy_region_mj`,
+`energy_region_s`, `power_instant_max_mw`; acurácia dos campos p e q (`acc_*`, `acc_q_*`, com `acc_n_compared` e
+`acc_nonfinite_reference`), `acc_criterion_metric` e `acc_criterion_pass` (critério da aplicação); nas linhas de
+acurácia, `acc_checksum_match` (a simulação das amostras terminou no estado medido), `evolution_status` (`ok`,
+`reference_missing`, `manifest_mismatch`, `compare_error`) e `evolution_rows`; `session`, `slurm_job_id`, `run_until`.
+
+**`runs/<…>/evolution.csv`** (linhas de acurácia): identificação da linha (`run_order`, `replicate`, `application`,
+`precision`, `workload_id`, `rounding_seed`), `field` (`temperature`; `p` ou `q`), `step`, `time_s` e as métricas do
+`stencil_compare` da amostra contra a amostra da referência FP64 no mesmo passo (planos completos e volume a cada
+`stride` pontos, em sequência: as métricas valem para esse conjunto). As amostras são removidas depois da comparação;
+ficam `states/manifest.json` e `states.sha256`. Amostras a cada 1/10 dos passos (`accuracy_evolution.fraction` do
+desenho), stride = ⌈maior dimensão / 32⌉; a referência FP64 (modo validate) usa os mesmos.
+
+**`sentinels.csv`**: a execução sentinela fixa do desenho (`sentinel`), no início (`tag = start`) e no fim (`end`) de
+cada sessão, fora do desenho: `session`, `tag`, `application`, `workload_id`, `precision`, `status`, `valid`,
+`invalid_reasons` (a mesma regra), `contaminated`, as colunas de tempo e NVML de `runs.csv` e `run_dir`.
+
+**Consolidação** (`shards.py consolidate`): `runs_all.csv` (união das colunas, com `node`, `campaign` e
+`final_attempt`), `evolution_all.csv`, `sentinels_all.csv`, `validation_all.csv`, `consolidation.json` (manifestos
+conferidos, ausentes listados) e `inputs.json`. O contrato que a análise exige está em
+`analysis/factorial/contrato_colunas.csv`.
+
+**Investigação** (`run_investigation.py`, DEC-041): `investigation.csv` (uma linha por linha do desenho: modo,
+papel, gatilhos, status, pasta, critério, erro, evolução, lançamentos perfilados) e, por linha, os recibos em
+`investigation/`, `profiles/` e `validation/temporal_limits/`; nada é medição de desempenho.
+
 ## `warmup.csv`
 Aquecimento no início de **cada sessão** (fora do desenho), com a configuração da primeira linha pendente:
 `session`, `warmup`, `workload_id`, `precision`, `exit_code`, `start_utc`, `end_utc`, `runner_wall_s`; diretórios

@@ -31,6 +31,31 @@ Estabelecer a unidade experimental: `(application, gpu, strategy, workload, repl
 
 **Validar:** número de invocações, streams, sincronização, possíveis erros CUDA, repetição de eventos e overhead; verificar se a soma não foi presumida erroneamente igual a `T_total`.
 
+### 2.2.1 Tempo de kernels por simulação no desenho v2 — `kernel_time_per_sim_s` [LB] (DEC-041)
+**[IMPLEMENTADO, validação na tupi1 pendente de registro]:** com `--min-region-s S` (2 s no desenho completo), o binário
+repete a simulação inteira do mesmo estado inicial (restaurado fora dos eventos CUDA) até a soma dos tempos de kernel
+chegar a `S`; cada repetição tem o próprio par de eventos. `kernel_time_per_sim_s` é a **mediana** das repetições
+(`_min_s` e `_max_s` ao lado) e é a métrica primária da análise (docs/09); `kernel_region_s` continua sendo a primeira
+repetição (a medição de antes) e `kernel_region_total_s`, a soma. Motivo: regiões de décimos de segundo tinham poucas
+amostras NVML e energia ilegível. As repetições produzem o mesmo estado final bit a bit (conferido pelo checksum e por
+`tests/correctness/test_repetitions_and_samples.py`).
+
+### 2.2.2 Energia da região — `energy_region_mj` [LB] (DEC-041)
+**[IMPLEMENTADO]:** contador de energia da NVML lido logo antes do primeiro lançamento e logo depois da sincronização
+do último, na thread principal, com a GPU ociosa e fora das janelas de tempo (a leitura leva de 1 ms a dezenas de ms e,
+feita durante cópias e alocações, as atrasava; DEC-031). Por simulação: `energy_region_mj / repetitions`, incluindo as
+restaurações curtas entre repetições. **[PENDENTE]:** a duração mínima em que o contador é confiável (experimento M1,
+carga constante de 60 s ou mais); até lá, a análise trata a energia como descritiva.
+
+### 2.2.3 Validade de uma medição (DEC-041)
+Uma regra única (`experiments/runner/rowstate.py`), gravada em `runs.csv` (`valid`, `invalid_reasons`) e usada pelo
+executor, pela cadeia de jobs e pela análise: inválida com status diferente de `ok`, contaminação (outro processo de
+computação na GPU), clock SM fora da trava (mínimo ≠ máximo ≠ trava), clock de memória variável, limite de potência
+diferente do esperado ou região abaixo de 95% de `min_region_s`; **desconhecida** (conta como inválida) sem amostras
+NVML ou sem resposta do `nvidia-smi` sobre a concorrência. Falhas do instrumento repetem na sessão; falhas do
+tratamento voltam uma vez e depois ficam finais (`censored`, `failed_final`); memória insuficiente e domínio não
+suportado são resultados da combinação, não falhas.
+
 ### 2.3 Tempo de transferências — `copy_h2d_s`, `copy_d2h_s` etc. [LB]
 **[ETAPA 1]:** `T_copy = Σ_i t_copy,i`.
 
@@ -117,6 +142,12 @@ E(t_k)=\frac{\|x_p(t_k)-x_{ref}(t_k)\|_2}{\|x_{ref}(t_k)\|_2}
 \]
 
 **[PROPOSTA]:** comparar checkpoints sincronizados em timesteps idênticos; não medir apenas o último estado e chamá-lo de evolução. Registrar custo/overhead das cópias de checkpoints: perfis para **acurácia** podem ser executados separadamente dos perfis para **desempenho** quando a extração perturbar tempos.
+
+**[DEC-041, desenho v2]:** nas linhas de acurácia, depois da região medida e do NVML, o mesmo processo roda uma
+simulação extra, sem medição, que grava amostras do campo (três planos completos e o volume a cada ⌈maior dimensão/32⌉
+pontos) a cada 1/10 dos passos; a referência FP64 grava as mesmas amostras no modo validate. O executor compara cada
+amostra com a da referência no mesmo passo (`evolution.csv`, por campo: `temperature`; `p` e `q` no Fletcher) e confere
+que a simulação extra terminou no estado medido (`acc_checksum_match`). As métricas valem para o conjunto amostrado.
 
 ## 5. Validação científico-numérica
 

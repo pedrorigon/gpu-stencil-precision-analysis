@@ -212,7 +212,7 @@ for k, (a, b) in enumerate(pairs):
     y = 1.14 + k * 0.99
     e += [card(f"s15_{k}_a", 0.35, y, 2.15, 0.9, T_GRAY), text(f"s15_{k}_at", 0.42, y + 0.04, 2.01, 0.82, a, 13, True), card(f"s15_{k}_b", 2.6, y, 3.45, 0.9, T_BLUE), text(f"s15_{k}_bt", 2.67, y + 0.04, 3.31, 0.82, b, 12)]
 e += [card("s15_n_c", 6.25, 0.86, 3.4, 4.24, T_RED), text("s15_n_h", 6.35, 0.92, 3.2, 0.34, "Próximos passos", 15, True, RED),
-      dict(id="s15_n_b", type="text", x=6.35, y=1.28, w=3.2, h=3.76, text=f"Experimento único: 80 estratégias, {FACTORIAL['replicates']} réplicas, {milhar(FACTORIAL['n_runs'])} execuções, com a mesma trava e o mesmo aquecimento.\nUm comando sbatch, já testado no nó, com parada e retomada.\nErro no tempo e imagens do campo do HotSpot3D com todas as estratégias.\nContadores de hardware para medir o tráfego de DRAM.\nOutras arquiteturas de GPU.", size=12.5, color=INK, font=BODY, bullets=True, space_below=5)]
+      dict(id="s15_n_b", type="text", x=6.35, y=1.28, w=3.2, h=3.76, text=f"Experimento único: {sum(len(v) for v in FACTORIAL['factors']['strategy'].values())} estratégias, {FACTORIAL['replicates']} réplicas, {milhar(FACTORIAL['n_runs'])} execuções, com a mesma trava e o mesmo aquecimento.\nUm comando sbatch, já testado no nó, com parada e retomada.\nErro no tempo e imagens do campo do HotSpot3D com todas as estratégias.\nContadores de hardware para medir o tráfego de DRAM.\nOutras arquiteturas de GPU.", size=12.5, color=INK, font=BODY, bullets=True, space_below=5)]
 S["s15"] = e
 
 # ---- 16 a 19. comparações
