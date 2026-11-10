@@ -30,7 +30,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Item | Estado | Evidência |
 |---|---|---|
 | Ambiente local caracterizado | VERIFICADO | `environment/README.md` §1; inventário automático `environment/collect_env.sh` |
-| PCAD | **USADO em 08/11: desenho inteiro no tupi5, job alocado pelo usuário (DEC-021).** PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar). Em 09/11, a automação do experimento fatorial passou a resolver o que depende do nó (tupi1, grace; DEC-033). Na noite de 09/11, a cópia do repositório passou a ser um clone do GitHub, feito na tupi5 com uma chave própria do PCAD, e o repositório bare do home foi removido; o smoke do experimento único passou na tupi5 (DEC-039) | `environment/README.md` §2, §4.5 e §4.6 |
+| PCAD | **USADO em 08/11: desenho inteiro no tupi5, job alocado pelo usuário (DEC-021).** PREPARADO em 07/11 (pedido do usuário): código num remoto Git no home (o GitHub é privado), dados do Rodinia e imagem OCI no home, conferidos (`verify_sources.sh`, SHA-256); nenhum nó alocado ainda (consulta de 07/11, 22:10: tupi1, 2, 3, 5 e 6 ocupadas, tupi4 fora do ar). Em 09/11, a automação do experimento fatorial passou a resolver o que depende do nó (tupi1, grace; DEC-033). Na noite de 09/11, a cópia do repositório passou a ser um clone do GitHub, feito na tupi5 com uma chave própria do PCAD, e o repositório bare do home foi removido; os dois smokes do experimento único passaram na tupi5, e a execução completa começou nela (DEC-039) | `environment/README.md` §2, §4.5 e §4.6 |
 | HotSpot3D original (Rodinia 3.1 @ `366b283`) | INCORPORADO INTOCADO, COMPILADO E EXECUTADO NA RTX 3070 | `third_party/rodinia_3.1/`; CTest `third_party_pristine`, `test_rodinia_buffer_swap` |
 | DEC-003 (buffers) | **CONFIRMADO E CORRIGIDO**, com teste de regressão | ver DEC-003 |
 | HotSpot3D FP32/FP64 adaptado | IMPLEMENTADO E TESTADO (aprovação humana pendente) | `src/hotspot3d/`; suíte CTest (9 testes) aprovada nos dois toolchains, sistema (CUDA 12.6, GCC 11) e Nix (CUDA 12.9, GCC 14), com estados finais idênticos bit a bit entre eles |
@@ -1140,6 +1140,32 @@ controle convencional equivalente e repetições com incerteza. Ganhos publicado
   - `sync` dos dados e da marca com falha;
   - arquivo ilegível na origem;
   - pasta de outro nó.
+
+**[VALIDADO — tupi5, automação] Smoke de 09/11, commit 9e3ee36, com a ordem por bloco:**
+- **Execução:** sessão com código 0; 23 de 23 testes.
+- **Linhas:** 256 de 256 `ok`, nenhuma falha, contaminação ou clock fora da trava.
+- **Evidências:** 164 validações `ok`; 128 perfis `ncu_unavailable`.
+- **Ordem das fases, pelos horários de início:**
+  1. 128 validações;
+  2. as 128 medições da réplica 1;
+  3. as 36 validações SR da réplica 2;
+  4. as 128 medições da réplica 2.
+
+  No smoke anterior, validação e medição se alternavam uma a uma.
+
+**[VALIDADO — tupi5] Cópia num arquivo único, sobre os dados reais desse smoke** (`STENCIL_COPY_ONLY`, commit 457552a):
+- **Tempo:** 42 s para 8.414 arquivos e 390 MiB, com o SHA-256 conferido.
+- **Conteúdo:** o extraído é idêntico, arquivo por arquivo, ao da cópia antiga do mesmo smoke.
+- **Mudanças desde o smoke:** entre 9e3ee36 e 457552a, só a cópia, a verificação prévia, os testes e a documentação. O caminho da medição é o validado pelo smoke.
+
+**Execução completa:**
+- **Início:** na tupi5, na noite de 09/11, no commit que contém esta entrada, pela mesma automação (job 835860, até 19:35 de 10/11).
+- **Duração:** não medida.
+- **Parada e retomada:** a campanha para antes do fim do job e continua com o mesmo comando, no mesmo commit, numa próxima alocação da tupi5. Depois de um `git pull` no PCAD, só continua com `STENCIL_COMMIT`.
+
+**[PENDENTE]:**
+- acompanhar a execução completa (resultados sem validação não entram no Git);
+- tupi1 e grace no mesmo commit; na grace, a imagem aarch64.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
