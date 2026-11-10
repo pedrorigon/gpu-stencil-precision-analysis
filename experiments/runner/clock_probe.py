@@ -18,6 +18,15 @@ não passe do menor clock SM sustentado nas execuções menos uma margem. Ele fi
 potência ou temperatura observada. Com --expect-clock M, verifica uma trava já aplicada: clock SM constante e igual
 em todas as execuções (mínimo = máximo), a até --tolerance-mhz de M, e nenhum motivo de potência ou temperatura; o
 valor observado vai para result.json (observed_mhz). Código de saída 3 se a verificação falhar.
+
+Desenho v2 (DEC-041, achados C1 e C2 da auditoria): por padrão, todas as estratégias ativas do catálogo (as da segunda
+leva e os kernels Tensor Core refeitos também: a potência muda com a estratégia) e as cargas do desenho, inclusive a
+1024x1024x32, em que a L40S limitou por potência. Cada execução repete a simulação até --min-region-s (padrão 5 s; o
+binário repete do mesmo estado inicial), em vez de multiplicar os passos. O trecho inicial descartado é o da
+estabilização: a janela começa na primeira amostra a partir da qual o clock não sai de uma faixa de --band-mhz (pelo
+menos o primeiro meio segundo, pela leitura atrasada da NVML, e no máximo metade da região). Com --stratified, uma
+verificação curta para cada job: por aplicação, os kernels Tensor Core e DP4A e as --top-power estratégias de maior
+potência num CSV de execuções anteriores (runs.csv da campanha ou probe.csv), numa carga por aplicação.
 """
 import argparse
 import csv
@@ -31,9 +40,13 @@ import common as C  # noqa: E402
 # nvmlClocksEventReasons que indicam limitação por potência ou temperatura (a trava deve evitá-los).
 LIMITING = {0x4: "limite de potência (SW)", 0x8: "desaceleração de hardware", 0x20: "limite térmico (SW)",
             0x40: "limite térmico (HW)", 0x80: "freio de potência (HW)"}
-FIELDS = ["workload_id", "precision", "repetition", "exit_code", "status", "kernel_region_s", "n_samples_in_region",
-          "n_samples_used", "sm_clock_min_mhz", "sm_clock_max_mhz", "clock_event_reasons_union", "limiting_reasons", "temp_max_c",
-          "power_max_mw", "run_dir"]
+FIELDS = ["workload_id", "precision", "repetition", "exit_code", "status", "kernel_region_s", "kernel_region_total_s",
+          "repetitions", "n_samples_in_region", "n_samples_used", "settle_s", "stable", "sm_clock_min_mhz", "sm_clock_max_mhz",
+          "clock_event_reasons_union", "limiting_reasons", "temp_max_c", "power_max_mw", "power_instant_max_mw", "run_dir"]
+# Cargas padrão do desenho v2 (DEC-041): a 1024x1024x32, em que a L40S limitou por potência, e a maior de cada aplicação.
+DEFAULT_WORKLOADS = ["hs3d-1024x1024x32-s5000", "hs3d-1024x1024x256-s5000", "fl-tti-c536-a16-t0.5"]
+STRATIFIED_WORKLOADS = ["hs3d-1024x1024x32-s5000", "fl-tti-c376-a16-t0.5"]
+ALWAYS_FAMILIES = ("tensor", "dp4a")  # kernels refeitos no DEC-040: mais rápidos, potência ainda não sondada
 
 
 def supported_clocks(device):
@@ -48,37 +61,89 @@ def supported_clocks(device):
     return pairs
 
 
-def window_stats(run_dir, nv, settle_max_s=1.0):
-    """Clock SM mínimo e máximo e motivos de limitação nas amostras da região, sem o trecho inicial."""
+def settle_index(clocks, band_mhz):
+    """Primeira amostra a partir da qual o clock fica dentro de uma faixa de band_mhz até o fim da região, ou None."""
+    lo = hi = None
+    start = None
+    for i in range(len(clocks) - 1, -1, -1):  # do fim para o começo: a faixa do trecho final
+        c = clocks[i]
+        lo, hi = (c, c) if lo is None else (min(lo, c), max(hi, c))
+        if hi - lo > band_mhz:
+            break
+        start = i
+    return start
+
+
+def window_stats(run_dir, nv, band_mhz=30, stale_s=0.5):
+    """Clock SM mínimo e máximo e motivos de limitação nas amostras da região, sem o trecho de estabilização: a janela
+    começa na primeira amostra a partir da qual o clock não sai de uma faixa de band_mhz (pelo menos stale_s depois do
+    início, pela leitura atrasada da NVML; no máximo na metade da região). Sem estabilização até a metade, a janela é a
+    segunda metade e stable=False: o mínimo dela entra na decisão como está (lado seguro)."""
     a, b = nv.get("region_start_s"), nv.get("region_end_s")
     path = os.path.join(run_dir, "nvml_samples.csv")
     if a is None or b is None or not os.path.exists(path):
         return None
-    lo = a + min(settle_max_s, 0.5 * (b - a))
-    clocks, reasons = [], 0
+    samples = []
     for r in C.read_csv(path):
         t = float(r["t_s"])
-        if lo <= t <= b and int(r["sm_clock_mhz"]) >= 0:
-            clocks.append(int(r["sm_clock_mhz"]))
-            if int(r["clock_event_reasons"]) >= 0:
-                reasons |= int(r["clock_event_reasons"])
-    if not clocks:
+        if a + min(stale_s, 0.5 * (b - a)) <= t <= b and int(r["sm_clock_mhz"]) >= 0:
+            samples.append((t, int(r["sm_clock_mhz"]), int(r["clock_event_reasons"])))
+    if not samples:
         return {"n": 0}
-    return {"n": len(clocks), "min": min(clocks), "max": max(clocks), "reasons": reasons}
+    mid = a + 0.5 * (b - a)
+    half = next((i for i, s in enumerate(samples) if s[0] >= mid), len(samples) - 1)
+    k = settle_index([c for _, c, _ in samples], band_mhz)
+    stable = k is not None and k <= half
+    window = samples[k:] if stable else samples[half:]
+    reasons = 0
+    for _, _, r in window:
+        if r >= 0:
+            reasons |= r
+    clocks = [c for _, c, _ in window]
+    return {"n": len(clocks), "min": min(clocks), "max": max(clocks), "reasons": reasons, "stable": stable,
+            "settle_s": round(window[0][0] - a, 3)}
+
+
+def stratified_precisions(app, path, top):
+    """Amostra estratificada de uma aplicação para a verificação curta: os kernels Tensor Core e DP4A e as `top` de maior
+    potência média de 1 s (máximo por estratégia) num CSV de execuções (runs.csv: application, precision,
+    nvml_power_max_mw; probe.csv: workload_id, precision, power_max_mw)."""
+    active = C.active_precisions(app)
+    always = [p for p in active if C.strategy_info(app, p)["family"] in ALWAYS_FAMILIES]
+    power = {}
+    if path and os.path.exists(path):
+        for r in C.read_csv(path):
+            row_app = r.get("application") or ("hotspot3d" if r.get("workload_id", "").startswith("hs3d") else "fletcher")
+            if row_app != app or r.get("precision") not in active:
+                continue
+            try:
+                value = float(r.get("nvml_power_max_mw") or r.get("power_max_mw") or "")
+            except ValueError:
+                continue
+            power[r["precision"]] = max(power.get(r["precision"], value), value)
+    ranked = [p for p in sorted(power, key=lambda p: (-power[p], p)) if p not in always]
+    return always + ranked[:top]
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
-    ap.add_argument("--workload-id", action="append", help="repetível; padrão: o maior workload de cada aplicação")
+    ap.add_argument("--workload-id", action="append",
+                    help="repetível; padrão: as cargas do desenho v2 em DEFAULT_WORKLOADS (com --stratified, STRATIFIED_WORKLOADS)")
     ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de experiments/workloads/")
-    ap.add_argument("--precisions", default="all", help="lista separada por vírgula, ou all (todas da aplicação)")
-    ap.add_argument("--hotspot3d-steps-scale", type=int, default=4,
-                    help="multiplica os passos do HotSpot3D, para regiões de vários segundos em todas as estratégias")
+    ap.add_argument("--precisions", default="active",
+                    help="lista separada por vírgula; active (padrão: as ativas do catálogo) ou all (a lista histórica)")
+    ap.add_argument("--stratified", metavar="CSV", help="verificação curta: kernels Tensor Core e DP4A e as de maior potência "
+                                                        "nesse CSV (runs.csv ou probe.csv); 'none' para só os primeiros")
+    ap.add_argument("--top-power", type=int, default=4, help="com --stratified: quantas de maior potência por aplicação")
+    ap.add_argument("--band-mhz", type=int, default=30, help="faixa do clock que marca o regime estável")
+    ap.add_argument("--hotspot3d-steps-scale", type=int, default=1,
+                    help="multiplica os passos do HotSpot3D (antes da repetição interna, o padrão era 4)")
     ap.add_argument("--repetitions", type=int, default=2)
     ap.add_argument("--platform", default=os.path.join(C.ROOT, "experiments", "platforms", "default.json"))
     ap.add_argument("--margin-mhz", type=float, default=30.0, help="folga abaixo do menor clock sustentado")
-    ap.add_argument("--min-region-s", type=float, default=2.0, help="região de kernels mínima para a leitura valer")
+    ap.add_argument("--min-region-s", type=float, default=5.0,
+                    help="região de kernels mínima: o binário repete a simulação até ela, e a leitura só vale acima dela")
     ap.add_argument("--expect-clock", type=int, help="verifica a trava aplicada (MHz) em vez de sugerir uma")
     ap.add_argument("--tolerance-mhz", type=int, default=15, help="diferença aceita entre a trava pedida e a observada")
     ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
@@ -87,11 +152,20 @@ def main():
 
     catalogs = args.workloads or C.workload_catalogs()
     catalog = C.load_workloads(catalogs)
-    wids = args.workload_id or ["hs3d-1024x1024x32-s2000", "fl-tti-244-a16-t0.5"]
+    wids = args.workload_id or (STRATIFIED_WORKLOADS if args.stratified else DEFAULT_WORKLOADS)
     missing = [w for w in wids if w not in catalog]
     if missing:
         raise SystemExit(f"workloads desconhecidos: {missing}")
-    precisions = None if args.precisions == "all" else [p for p in args.precisions.split(",") if p]
+    if args.stratified:
+        strata = None if args.stratified == "none" else args.stratified
+        chosen = {app: stratified_precisions(app, strata, args.top_power) for app in ("hotspot3d", "fletcher")}
+    elif args.precisions == "active":
+        chosen = {app: list(C.active_precisions(app)) for app in ("hotspot3d", "fletcher")}
+    elif args.precisions == "all":
+        chosen = {app: list(C.PRECISIONS[app]) for app in ("hotspot3d", "fletcher")}
+    else:
+        listed = [p for p in args.precisions.split(",") if p]
+        chosen = {app: [p for p in listed if p in C.ALL_PRECISIONS[app]] for app in ("hotspot3d", "fletcher")}
     for w in wids:
         if catalog[w]["application"] == "hotspot3d" and args.hotspot3d_steps_scale != 1:
             catalog[w] = dict(catalog[w], steps=str(int(catalog[w]["steps"]) * args.hotspot3d_steps_scale))
@@ -113,7 +187,8 @@ def main():
         wr.writerows(pairs)
     C.write_json(os.path.join(camp, "campaign.json"), {
         "campaign_id": camp_id, "kind": f"clock_{kind}", "hostname": host, "created_utc": C.utcnow(),
-        "workloads": [catalog[w] for w in wids], "precisions": precisions or "all",
+        "workloads": [catalog[w] for w in wids], "precisions": chosen, "stratified": args.stratified,
+        "min_region_s": args.min_region_s, "band_mhz": args.band_mhz,
         "hotspot3d_steps_scale": args.hotspot3d_steps_scale, "repetitions": args.repetitions,
         "platform_config": plat, "margin_mhz": args.margin_mhz, "expect_clock_mhz": args.expect_clock,
         "cpu_affinity": cpus, "git": C.git_state(), "build_git": C.build_git_info(build),
@@ -124,33 +199,40 @@ def main():
     rows = []
     for rep in range(1, args.repetitions + 1):
         for wid in wids:
-            for prec in precisions or C.PRECISIONS[catalog[wid]["application"]]:
-                if prec not in C.PRECISIONS[catalog[wid]["application"]]:
-                    continue
+            for prec in chosen[catalog[wid]["application"]]:
                 d = os.path.join(camp, "runs", f"{wid}_{prec}_r{rep}")
                 cmd = C.command(build, catalog[wid], prec, d, f"{camp_id}-{wid}-{prec}-r{rep}", device, "benchmark",
                                 plat.get("nvml_interval_ms", 20) or 20, float(plat.get("warmup_ms", 1000)),
-                                plat.get("host_memory"), extra=["--no-save-final"])
+                                plat.get("host_memory"),
+                                extra=["--no-save-final", "--min-region-s", f"{args.min_region_s:g}"])
                 rec = C.run_process(cmd, d, float(plat.get("run_timeout_s", 1800)), env, cpus)
                 res = C.load_json(os.path.join(d, "result.json")) if os.path.exists(os.path.join(d, "result.json")) else {}
                 nv = res.get("nvml") or {}
-                ws = window_stats(d, nv) if res.get("status") == "ok" else None
+                ws = window_stats(d, nv, args.band_mhz) if res.get("status") == "ok" else None
                 if ws is None:  # sem limites da região ou sem amostras: o resumo do programa
                     ws = {"n": nv.get("n_samples_in_region") or 0, "min": nv.get("sm_clock_min_mhz", ""),
                           "max": nv.get("sm_clock_max_mhz", ""), "reasons": nv.get("clock_event_reasons_union")}
                 reasons = ws.get("reasons")
                 limiting = [name for bit, name in LIMITING.items() if isinstance(reasons, int) and reasons & bit]
                 status = res.get("status", "no_result")
-                region = (res.get("timing") or {}).get("kernel_region_s") or 0
-                if status == "ok" and (ws["n"] < 3 or region < args.min_region_s):
+                timing = res.get("timing") or {}
+                region = timing.get("kernel_region_total_s", timing.get("kernel_region_s")) or 0
+                # Memória insuficiente ou domínio não suportado são resultados da combinação, não falhas da sonda.
+                if rec["exit_code"] in (5, 6):
+                    status = "resource_unavailable" if rec["exit_code"] == 5 else "domain_unsupported"
+                if status == "ok" and (ws["n"] < 3 or region < 0.95 * args.min_region_s):
                     status = "short_region"
                 row = {"workload_id": wid, "precision": prec, "repetition": rep, "exit_code": rec["exit_code"],
-                       "status": status, "kernel_region_s": (res.get("timing") or {}).get("kernel_region_s", ""),
+                       "status": status, "kernel_region_s": timing.get("kernel_region_s", ""),
+                       "kernel_region_total_s": timing.get("kernel_region_total_s", ""),
+                       "repetitions": timing.get("repetitions", ""), "settle_s": ws.get("settle_s", ""),
+                       "stable": ws.get("stable", ""),
                        "n_samples_in_region": nv.get("n_samples_in_region", ""), "n_samples_used": ws["n"],
                        "sm_clock_min_mhz": ws.get("min", ""), "sm_clock_max_mhz": ws.get("max", ""),
                        "clock_event_reasons_union": reasons if reasons is not None else "",
                        "limiting_reasons": "; ".join(limiting), "temp_max_c": nv.get("temp_max_c", ""),
-                       "power_max_mw": nv.get("power_max_mw", ""), "run_dir": os.path.relpath(d, camp)}
+                       "power_max_mw": nv.get("power_max_mw", ""), "power_instant_max_mw": nv.get("power_instant_max_mw", ""),
+                       "run_dir": os.path.relpath(d, camp)}
                 rows.append(row)
                 print(f"{wid} {prec} r{rep}: {row['status']}, clock SM {row['sm_clock_min_mhz']}-{row['sm_clock_max_mhz']} MHz"
                       f"{', ' + row['limiting_reasons'] if limiting else ''}", flush=True)
@@ -160,7 +242,7 @@ def main():
         wr.writerows(rows)
 
     ok = [r for r in rows if r["status"] == "ok" and isinstance(r["sm_clock_min_mhz"], int) and r["sm_clock_min_mhz"] > 0]
-    failed = [r for r in rows if r["status"] not in ("ok", "short_region")]
+    failed = [r for r in rows if r["status"] not in ("ok", "short_region", "resource_unavailable", "domain_unsupported")]
     if failed or not ok:
         C.write_json(os.path.join(camp, "result.json"), {"ok": False, "reason": "execuções sem resultado ou sem NVML",
                                                           "failed": [r["run_dir"] for r in failed]})

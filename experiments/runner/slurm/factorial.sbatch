@@ -434,7 +434,13 @@ if [[ -n "${STENCIL_SHARD_LEDGER:-}" ]]; then
   esac
 fi
 case "$LOCK_MODE" in
-  fixed) session+=(--clock-mhz "$LOCK") ;;
+  fixed) session+=(--clock-mhz "$LOCK")
+         # Verificação curta da trava em cada job (DEC-041, achado C2): as de maior potência já medidas pela campanha.
+         if grep -q -- '--clock-quick-verify' environment/pcad_session.sh; then
+           strata=none
+           [[ -f "data/raw/$CAMPAIGN/runs.csv" ]] && strata="data/raw/$CAMPAIGN/runs.csv"
+           session+=(--clock-quick-verify "$strata")
+         fi ;;
   verify) session+=(--clock-verify-mhz "$LOCK") ;;
   none) session+=(--no-clock-lock) ;;
 esac

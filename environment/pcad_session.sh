@@ -31,6 +31,8 @@
 #                         já passaram pela suíte neste nó (coleta fragmentada, DEC-040); o build continua sendo conferido
 #   --clock-mhz M         trava já verificada nesta GPU (outra campanha a ser comparada com esta), sem nova sonda; o runner
 #                         confere o clock em cada execução
+#   --clock-quick-verify CSV  com --clock-mhz: verificação curta sob carga antes de medir (clock_probe.py --stratified:
+#                         kernels Tensor Core e DP4A e as estratégias de maior potência nesse CSV; DEC-041, achado C2)
 #   --clock-verify-mhz M  trava comum ao modelo de GPU (hardware comum, trava comum; DEC-033) ainda não sustentada nesta
 #                         placa: aplicada e verificada sob carga antes de medir; se não se sustentar, a sessão para
 #   --runner-arg ARG      repassado ao runner (repetível: um argumento por vez)
@@ -42,7 +44,7 @@ set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 design="experiments/design/precision_study.csv" platform=""
-selects=() full=0 limits=1 clock_lock=1 fixed_clock="" verify_clock="" runner_args=() before_campaign="" run_tests=1
+selects=() full=0 limits=1 clock_lock=1 fixed_clock="" verify_clock="" quick_verify="" runner_args=() before_campaign="" run_tests=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --design) design="$2"; shift 2 ;;
@@ -54,6 +56,7 @@ while [[ $# -gt 0 ]]; do
     --skip-tests) run_tests=0; shift ;;
     --clock-mhz) fixed_clock="$2"; shift 2 ;;
     --clock-verify-mhz) verify_clock="$2"; shift 2 ;;
+    --clock-quick-verify) quick_verify="$2"; shift 2 ;;
     --runner-arg) runner_args+=("$2"); shift 2 ;;
     --before-campaign) before_campaign="$2"; shift 2 ;;
     -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
@@ -179,6 +182,12 @@ if [[ -n "$fixed_clock" ]]; then
   else
     die "trava de $fixed_clock MHz recusada"
   fi
+  if [[ -n "$quick_verify" ]]; then
+    log "verificação curta da trava de $fixed_clock MHz sob carga: kernels Tensor Core e DP4A e as de maior potência ($quick_verify)"
+    probe --campaign-id clock_verify_quick --expect-clock "$fixed_clock" --stratified "$quick_verify" --repetitions 1 \
+      || die "a trava de $fixed_clock MHz não se sustentou na verificação curta ($session/clock_verify_quick/probe.csv)"
+    lock_note="$lock_note; verificação curta sob carga confirmada"
+  fi
 elif [[ -n "$verify_clock" ]]; then
   # Trava comum ao modelo de GPU (DEC-033): a mesma dos outros nós com esta placa, verificada nesta antes de medir.
   log "trava comum de $verify_clock MHz (mesmo modelo de GPU): verificação sob carga nesta placa antes de medir"
@@ -193,7 +202,7 @@ elif [[ -n "$verify_clock" ]]; then
   log "clock da GPU: $lock_note"
 elif (( clock_lock )); then
   lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
-  log "sonda de clock sem trava: todas as estratégias dos maiores workloads (HotSpot3D com 4x os passos)"
+  log "sonda de clock sem trava: todas as estratégias ativas nas cargas do desenho, com regiões de 5 s (repetição interna)"
   probe --campaign-id clock_probe --repetitions 1
   if [[ -f "$session/clock_probe/result.json" ]]; then
     suggested="$(json_get "$session/clock_probe/result.json" lock_mhz)"
