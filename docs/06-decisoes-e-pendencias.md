@@ -1187,6 +1187,155 @@ controle convencional equivalente e repetições com incerteza. Ganhos publicado
 - trazer os estados grandes do scratch da tupi5 para o computador do usuário ou para o `/home`, com nada medindo. O scratch é apagado após 30 dias sem acesso.
 - tupi1 e grace no mesmo commit; na grace, a imagem aarch64.
 
+### DEC-040 — Tensor Cores mais rápidos, com os mesmos resultados, e coleta fragmentada em jobs de até 4 h
+**Status:** pedido do usuário em 10/11/2026: com a tupi1 como nó de testes, sem tocar nas execuções da tupi5 e da grace1, (1) investigar, corrigir e validar as estratégias de Tensor Cores; (2) revisar a infraestrutura experimental; (3) dividir a coleta em jobs `sbatch` de até 4 h na QoS `short`, mantendo a execução completa. Implementado e validado na tupi1; **sem commit** até o pedido do usuário.
+
+**[VALIDADO — PCAD, 10/11/2026] QoS `short`, conferida no cluster** (`sacctmgr -P show qos` no frontend, `scontrol show assoc_mgr flags=qos` na tupi1 e `sbatch --test-only` na tupi1):
+
+| QoS | Prioridade | MaxWall | Jobs rodando por usuário | Jobs submetidos por usuário | Flags |
+|---|---|---|---|---|---|
+| short | 10000 | 04:00:00 | 10 | 25 | DenyOnLimit |
+| normal | 100 | 1-00:00:00 | 5 | 10 | DenyOnLimit |
+| medium | 500 | 12:00:00 | 8 | 15 | DenyOnLimit |
+
+- O usuário (conta `gppd`) pode usar `large,long,medium,normal,short`, sem QoS padrão.
+- `sbatch --test-only --qos=short --time=04:00:00` foi aceito para a tupi2 e a grace2. Com `--time=04:00:01`, foi recusado (`QOSMaxWallDurationPerJobLimit`). Nenhum job foi criado.
+- Partições tupi e grace: nó inteiro por job (`OverSubscribe=EXCLUSIVE`), `--time` obrigatório (padrão de 10 min), `JobRequeue=1`. O `sacctmgr` não responde nos nós; o `shards.py` lê os mesmos limites pelo `scontrol`.
+
+**[VALIDADO — dados da tupi5] Acurácia das estratégias de Tensor Cores: nenhum erro de implementação.** Nas validações do bloco 1 (58f44a5), os erros acompanham o formato de armazenamento, não o cálculo:
+- no Fletcher, `tc16` e `bfp16tc16` ficam no nível do `fp16s` (L2 relativo de 8,1e-3 e 7,8e-3 na c248), e `tcbf16` no do `bf16s` (6,6e-2 e 6,7e-2);
+- no HotSpot3D, `tc16`, `tcbf16` e `tce4m3` têm os mesmos erros de `fp16d`, `bf16d` e `fp8e4m3d` nas cargas c120 a c536;
+- `tcbf16x9` fica no nível do FP32, e `tci8fp64`, `dp4afp64` e `tci8crt` no do FP64 (L2 relativo de 1e-14 a 3e-14).
+
+As reprovações no critério de acurácia são, portanto, do formato de 16 ou 8 bits, como nas estratégias de armazenamento correspondentes.
+
+**[VALIDADO — tupi1] Kernels de Tensor Cores: causas da lentidão e correções.** Medido na tupi5 (58f44a5): o `tc32control`, que é a disposição em ladrilhos sem MMA, já era 7 a 9 vezes mais lento que o `fp32`. O custo vinha da organização do kernel, não dos Tensor Cores:
+- **Poucos warps.** O ladrilho de 8³ com halo usa 77,8 KB de memória compartilhada (98 KB nas estratégias inteiras): um bloco por SM, e os blocos de 128 threads deixavam só 4 warps por SM. Agora são 512 threads no Fletcher em ponto flutuante e 256 nas estratégias inteiras. O `tci8crt` usa 196 registradores por thread, e 512 threads não caberiam. Cada par de warps processa grupos de 16 linhas, qualquer que seja o tamanho do bloco.
+- **Operandos refeitos a cada MMA.** Os fragmentos dos pesos eram recalculados para cada grupo de linhas; agora são montados uma vez por varredura.
+  - No `tcbf16x9`, os três componentes BF16 de cada valor eram refeitos em cada um dos 9 produtos.
+  - No `tci8crt`, cada valor era requantizado para cada um dos 11 primos, com resto de 64 bits por um primo em variável. Agora a quantização é feita uma vez, cada resíduo sai de uma redução de 32 bits, e a reconstrução (Garner) usa tabelas calculadas pelo compilador.
+- **Trabalho escalar ocioso.** Um lane de cada quatro relia a linha inteira para achar o expoente; agora os quatro lanes reduzem por `shuffle` os valores que já têm. A metade nula do operando k32 não é mais montada, e o `dp4a` pula os blocos de colunas nulas.
+- **`ldexpf`** foi trocado pelo produto por uma potência de 2 exata, com o mesmo resultado bit a bit, inclusive em subnormais. Fora da faixa normal, o `ldexpf` continua sendo usado.
+- **Lançamento conferido:** a calculadora de ocupação do CUDA confere se o bloco cabe no SM antes de qualquer passo. Se não couber, a saída é o código 5 (`resource_unavailable`).
+
+O método numérico é o mesmo: os mesmos operandos, produtos, ordem de soma, correções e arredondamentos.
+
+**Validação dos kernels:**
+- **Estados finais idênticos bit a bit** aos da implementação anterior, na mesma sessão da tupi1:
+  - nas 12 estratégias de Tensor Cores do Fletcher e no `fp32`, em modo de validação (c184, 100 passos, campos p e q) e de medição (c120, 500 passos);
+  - nas 8 do HotSpot3D (c184, 200 passos; c248, 300 passos).
+- **CTest: 24 de 24** na tupi1 (CUDA 12.9, sm_89). Testes novos:
+  - `test_tensor_scale`: `scale_pow2` contra `ldexpf` em 67 milhões de pares, de expoentes -160 a 160, com todos os campos de expoente, subnormais incluídos;
+  - fragmentos por linha contra os por elemento, nos quatro formatos;
+  - expansão e CRT na forma local contra as funções anteriores, bit a bit.
+- **Tempos de kernel na tupi1:** implementação anterior e nova alternadas na mesma sessão, 5 repetições (c376: 3), clock SM em 2535 MHz em todas as execuções, variação abaixo de 0,1%; `fp32` e `fp64` sem mudança (1,00x).
+
+  | Estratégia | Fletcher c120, 500 passos | HotSpot3D c248, 300 passos |
+  |---|---|---|
+  | `tc32control` | 1,374 → 0,827 s (1,66x) | — |
+  | `tc16` | 1,742 → 0,638 s (2,73x) | 0,0639 → 0,0489 s (1,31x) |
+  | `tcbf16` | 1,760 → 0,635 s (2,77x) | 0,0658 → 0,0490 s (1,34x) |
+  | `tce4m3` | 1,943 → 0,706 s (2,75x) | 0,0592 → 0,0489 s (1,21x) |
+  | `tce5m2` | 1,939 → 0,701 s (2,77x) | 0,0685 → 0,0509 s (1,35x) |
+  | `tcbf16x9` | 8,143 → 1,188 s (6,85x) | 0,1349 → 0,0694 s (1,94x) |
+  | `bfp16tc16` | 1,867 → 0,664 s (2,81x) | — |
+  | `bfp8tc16` | 1,880 → 0,668 s (2,81x) | — |
+  | `bfp8tce4m3` | 2,072 → 0,785 s (2,64x) | — |
+  | `tci8fp64` (50 passos no Fletcher) | 2,513 → 0,832 s (3,02x) | 0,8095 → 0,2207 s (3,67x) |
+  | `dp4afp64` (50 passos no Fletcher) | 2,698 → 0,950 s (2,84x) | 0,8283 → 0,2243 s (3,69x) |
+  | `tci8crt` (50 passos no Fletcher) | 13,718 → 1,315 s (10,43x) | 3,2992 → 0,3448 s (9,57x) |
+
+  Referências: `fp32` do Fletcher em 0,241 s, `fp64` (50 passos) em 0,229 s; `fp32` do HotSpot3D em 0,0619 s. No HotSpot3D, `tc16` e `tce4m3` passam a ser mais rápidos que o `fp32` nesta carga; no Fletcher, o `tc16` ainda é 2,6 vezes mais lento que o `fp32` (antes, 7,2 vezes).
+
+  Fletcher c376 (3 repetições alternadas; 100 passos, e 10 nas estratégias inteiras): `tc32control` 1,72x, `tc16` 2,59x, `tce4m3` 2,69x, `tcbf16x9` 5,77x, `bfp8tc16` 2,66x, `tci8fp64` 3,03x, `dp4afp64` 2,86x, `tci8crt` 10,51x; `fp32` e `fp64` 1,00x.
+
+  Em todas as 344 execuções da rodada (34 combinações de estratégia e carga), o estado final de cada combinação teve um único SHA-256, o mesmo na implementação anterior e na nova.
+- **Projeção para a coleta** (tempos de kernel da tupi5 divididos pelos fatores medidos; o resto de cada execução sem mudança):
+  - a passada de validação do bloco 1 passa de 9,2 h para cerca de 4,6 h;
+  - o `tci8crt` do Fletcher deixa de estourar o tempo limite de 1.800 s. Na c536, o kernel estimado passa de cerca de 6.650 s para cerca de 630 s;
+  - num nó como a tupi5, com jobs de 4 h (192 min úteis), a coleta inteira levaria cerca de 38 jobs e 119 h de etapas. Dividida em três nós (réplicas 1-5, 6-10, 11-15), seriam cerca de 14 jobs por nó. Cada campanha faz a sua própria passada de validação completa no primeiro bloco dela, porque as evidências são por nó.
+
+  São estimativas (`shards.py plan` com custos projetados), não medições.
+
+**Consequência para a coleta:** kernels novos são um commit novo e, pela DEC-033, uma campanha nova. Os dados de 58f44a5 (tupi5 e grace1) medem os kernels anteriores. Continuar essas campanhas ou recomeçar no novo commit é decisão do usuário. **[PENDENTE]**
+- Com os kernels anteriores, a grace1 (1275 MHz) é cerca de duas vezes mais lenta que a tupi5. Em 10/11, às 13:35, o `dp4afp64` do Fletcher na c504 já tinha estourado o tempo limite de 1.800 s na validação.
+- Outros estouros são esperados nas estratégias inteiras de Tensor Cores a partir da c376.
+
+**[IMPLEMENTADO — testes locais] Revisão da infraestrutura**, com o fluxo completo preservado:
+- **Margem da parada:** o executor não para mais a 1500 s + 1800 s do fim do job (55 min, um quarto de um job de 4 h). A reserva antes da próxima etapa é a duração dela: a da validação do mesmo tratamento na campanha ou a de `--costs`, × 1,5 + 60 s, até o tempo limite da execução. A margem do job (`STENCIL_STOP_MARGIN_S`) vai até o contêiner.
+- **Repetições:** uma segunda tentativa de uma linha contaminada ou fora da trava também precisa caber no job.
+- **Fases de preparo:** uma fase que falha duas vezes (limites temporais, passos fixos) não se repete a cada sessão. A falha deixa o código de saída da sessão em 1, e o `rerun_evidence.py` a refaz depois da correção.
+- **Cópia final:** só começa se couber no tempo do job pelo tamanho do que vai (8 MiB/s, com folga). A margem da parada cresce com a cópia do que já existe.
+- **Scripts do fim da execução** (vigia do prazo, cópia final): vêm da cópia de trabalho, no commit da execução. Um `git pull` no `/home` durante uma execução de dias não troca mais o código que ela ainda vai chamar; o próprio `factorial.sbatch` é lido inteiro antes de começar.
+- **Retomada:** usa a trava registrada pela campanha (com recusa de outra) e pode pular a suíte de testes, já feita com os mesmos binários congelados (`--skip-tests`).
+- **`STATUS.txt`:** contaminadas e clock fora da trava contam só a última tentativa de cada linha; as tentativas refeitas aparecem à parte.
+- **`runs.csv`:** cada medição registra a sessão (`session`), o job (`slurm_job_id`) e a etapa-limite (`run_until`).
+- **Saída de um job em lote:** fica no disco do nó, com cópia na área de cópias no fim (`STENCIL_LOCAL_LOG`).
+- **Restauração:** se o disco do nó perdeu a campanha, os dados voltam de `raw.tar` e das partes, cada arquivo conferido pelo SHA-256.
+- **Perfis de kernel:**
+  - **Filtro:** o do HotSpot3D (`kernel_profile.py`) só reconhecia `hotspot_opt1_kernel` e `hotspot_mixed_kernel`. Com o Nsight Compute presente, as estratégias de incremento, temporais, Ozaki e de Tensor Cores sairiam `no_launches_profiled`. Agora todo kernel de passo de tempo é reconhecido, e um teste confere o filtro contra os `__global__` das fontes.
+  - **Nsight Compute:** os perfis da tupi5 saem todos `ncu_unavailable` porque a imagem não traz o Nsight Compute. A tupi1 o tem no host (`/usr/local/cuda-12.3`, `12.4`, `13.1`), com os contadores liberados a usuários (`RmProfilingAdminOnly: 0`). `STENCIL_NCU_HOST=<pasta do CUDA do nó>` o monta no contêiner só para leitura. A opção fica desligada por padrão, porque os perfis alongam a passada de evidência.
+- **`rerun_evidence.py`:** refaz uma fase de preparo mesmo depois do limite de tentativas automáticas.
+
+**[IMPLEMENTADO — testes locais] Coleta fragmentada** (`experiments/runner/slurm/shard.sbatch` e `shards.py`):
+- **Sequência:** a coleta de um nó é uma sequência fixa de etapas, a mesma da execução completa: as fases antes dos blocos e, em cada bloco de réplica, a passada de evidência e depois as medições, na ordem sorteada.
+- **Trecho de cada job:** um trecho contíguo dessa sequência, decidido no início do job (`shards.py limit`, passado como `run_experiment.py --until`): as etapas pendentes, a partir da primeira, até a última que cabe no tempo que resta ao job.
+  - Os custos são as durações já medidas naquele nó e naquela campanha, com a trava dele; o arquivo de custos só vale para o que ainda não foi medido.
+  - O trecho fica registrado no livro da cadeia (`shards.json`), na sessão da campanha e em cada medição (`run_until`).
+  - Primeira versão descartada (antes de rodar no cluster): um plano fixo de fragmentos, com custos de outro nó. Na grace1 a 1275 MHz, cada etapa leva cerca do dobro do tempo que leva na tupi5, e a cadeia acumularia atraso; com custos superestimados, desperdiçaria tempo de job.
+- **Estimativa** (`shards.py costs` e `plan`): quantos jobs a coleta leva, simulando o mesmo cálculo job a job com os custos de uma campanha já medida (pasta da campanha ou área de cópia, `raw.tar` e `parts/`). Padrões: 30 min de abertura no primeiro job (build, suíte de testes, diagnóstico, trava), 7 min nos seguintes, 20 min de fechamento, 90% do tempo útil.
+- **Cadeia por nó** (`submit`): `--qos=short --time=04:00:00 -w <nó>`, dependências `afterany` (a campanha fica no disco local do nó). Os limites da QoS são conferidos a cada submissão, e uma folga fica abaixo do limite de jobs submetidos. Cadeias de nós diferentes (por exemplo, réplicas 1 a 8 numa tupi e 9 a 15 noutra, com `--replicates`) rodam em paralelo, e o nó continua sendo fator.
+- **Automação:** cada job repõe a fila ao começar e ao terminar (`submit --continue`) e registra o progresso lido da campanha (`record`).
+- **Parada automática:** a cadeia para sozinha quando a campanha termina, depois de dois jobs sem progresso (fila cancelada; `resume` a libera) ou no máximo de jobs (o dobro da estimativa, mais 5; `resume --more-jobs` amplia).
+- **Ambiente:** cada job recebe o ambiente de quem submete sem `SLURM_*`, `STENCIL_*` e a pasta temporária do job anterior.
+- **Cópia:** incremental, em `parts/part-NNNN.tar`: só o que mudou desde a última parte conferida, pelo mesmo caminho da cópia final (tar local, `sync`, SHA-256 relido). Uma parte que falha vai inteira na seguinte. Se o disco do nó perder a campanha, ela volta das partes.
+- **Consolidação** (`consolidate`): reconstrói a campanha de cada nó, confere cada parte e o `MANIFEST.sha256`, informa os blocos completos e parciais e junta `runs_all.csv` e `validation_all.csv` com a coluna do nó. Nada é sobrescrito.
+- **Metodologia:** o desenho, a ordem sorteada, as sementes, os binários, a trava, o aquecimento de cada sessão e os critérios são os mesmos da execução completa. A diferença é que um bloco pode atravessar vários jobs. As sessões caem em pontos da ordem sorteada do bloco e ficam registradas em cada medição, para entrar na análise como fator de perturbação.
+- **Reservas de tempo do executor:**
+  - a referência FP64, o aquecimento e os limites temporais (a referência com dt, dt/2 e dt/4: 7 vezes a duração dela) usam a duração conhecida, não o tempo limite de 30 min por execução;
+  - uma fase de preparo sem trabalho pendente não reserva nada. Antes, a reserva dos passos fixos era avaliada sempre e, sem tempo, criava o arquivo de parada, e a sessão terminava sem trabalhar.
+
+**[VALIDADO — tupi1, 10/11/2026] Cadeia de jobs emulada dentro do `salloc` 835881** (conjunto smoke, `shard.sbatch` sem `sbatch`, livro com profundidade 0, sessões limitadas por `STENCIL_TIME_LIMIT_S` a 50 min na primeira e 30 min nas seguintes):
+- **Sessões:**
+  1. compilou, passou na suíte de testes (24 de 24), fez o preparo e decidiu ir até `timed:126` (custos do arquivo). Parou exatamente ali, com 126 medições e 128 validações;
+  2. decidiu, com as durações medidas na campanha, ir até `timed:230`. Reaplicou a trava registrada (2535 MHz), não repetiu a suíte de testes e aumentou a margem da parada pelo tamanho da cópia;
+  3. fez as 26 medições restantes. A campanha foi detectada completa, e a cadeia encerrada.
+- **Cópia:** três partes conferidas (311, 80 e 9 MiB).
+- **Situação final:** 256 de 256 medições ok, 164 validações ok, nenhuma contaminada, nenhuma fora da trava.
+- **Consolidação:** reconstruiu a campanha a partir das partes. Pelo `MANIFEST.sha256`, 8.308 arquivos conferidos e nenhum divergente; dois arquivos ficaram no nó por regra (estados binários).
+- **Mesmos resultados da execução completa:** nas 164 linhas com estado final registrado, o SHA-256 é idêntico ao do smoke da manhã, que rodou a execução completa no commit 58f44a5 (kernels anteriores, sem trava). Isso vale para todas as estratégias, incluídas as 12 de Tensor Cores.
+- **Tentativas anteriores:** três delas acharam os três defeitos listados acima, todos corrigidos e cobertos por testes. Nelas, a parada por TERM restaurou os controles sem deixar processos, e uma cadeia sem progresso parou sozinha depois de duas sessões vazias.
+- **Build final** (o da cópia de trabalho desse teste, com a suíte de testes aprovada): estados finais idênticos bit a bit aos da implementação anterior em 17 combinações (Fletcher e HotSpot3D; validação c184 e medição c120), com os mesmos tempos da rodada de 5 repetições.
+
+**[VALIDADO — tupi1] Perfis com o Nsight Compute do nó** (2025.4, montado no contêiner; um passo de tempo do Fletcher c120 por estratégia; não são medições de desempenho):
+
+| Estratégia | Tempo por passo, antes → depois | Warps ativos | Pipe de Tensor Cores (HMMA/IMMA) | Pipe de FP64 | ALU |
+|---|---|---|---|---|---|
+| `fp32` | 0,48 ms → 0,48 ms | 17% | — | — | 7% |
+| `tc16` | 3,54 → 1,36 ms | 8% → 33% | 0,3% → 0,7% | — | 12% → 24% |
+| `tcbf16x9` | 14,7 → 2,5 ms | 8% → 33% | 0,6% → 3,4% | — | 14% → 23% |
+| `tci8fp64` | 49,6 → 16,3 ms | 8% → 17% | 0,6% → 1,9% | 17% → 51% | 26% → 16% |
+| `tci8crt` | 273,6 → 26,0 ms | 8% → 17% | 0,1% → 0,8% | 3% → 32% | 11% → 23% |
+
+- Nesse stencil, os Tensor Cores ficam quase ociosos: o custo está no trabalho escalar em volta das MMAs (endereços, conversões, memória compartilhada).
+- Nas estratégias inteiras, o limite passou a ser o pipe de FP64 da reconstrução e do epílogo, que o método faz em FP64. Na RTX 4090, ele tem 1/64 da vazão de FP32. Por isso essas estratégias não alcançam o FP64 nativo nessa placa.
+
+**Testes:** 101 em `tests/runner`, sem GPU nem Slurm:
+- sequência por `--until` igual à da execução completa, cortada em qualquer etapa;
+- trecho de cada job pelo tempo que resta, com custos medidos ou do arquivo, e estimativa da cadeia;
+- reserva de tempo;
+- cadeia com programas de mentira no lugar de `sbatch`, `squeue`, `sacctmgr` e `scancel`;
+- limites lidos da saída real do `scontrol`;
+- partes incrementais com falha e retomada;
+- restauração;
+- consolidação de dois nós.
+
+**[PENDENTE]:**
+- commit, push e integração (pedido do usuário);
+- nova campanha no novo commit e cortes do desenho, à luz dos novos tempos (decisão do usuário);
+- perfis de kernel nas campanhas com o Nsight Compute do nó (`STENCIL_NCU_HOST`), que alongam a passada de evidência (decisão do usuário);
+- na grace1, a fase 2 (passos fixos) falhou como na tupi5, pelo mesmo motivo (commit 58f44a5). Ela pode ser refeita com o `rerun_evidence.py` depois da parada das 23:43, sem interromper a campanha (decisão do usuário).
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
