@@ -484,24 +484,52 @@ class EndOfRunCopy(unittest.TestCase):
             mark = os.path.join(d, "copia", "COPIA_FINAL.txt")
             p = self.sh(COPY, "final", src, archive, mark, "job 4242, nó tupi5, commit abc", d)
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-            self.assertIn("cópia final completa (raw.tar: 4 arquivos", p.stdout)
+            self.assertIn("cópia final completa (raw.tar: 5 arquivos", p.stdout)
             with open(mark) as f:
                 self.assertIn("job 4242, nó tupi5, commit abc: cópia final completa", f.read())
             with tarfile.open(archive) as t:
                 members = {m.name: m for m in t.getmembers()}
-            # Sem estados binários nem vídeos; as amostras de campo inteiras; o link states continua link.
-            self.assertEqual(sorted(members), ["./accuracy_evolution_a1/fields/s100.bin", "./camp/runs.csv",
-                                               "./camp/validation/a1/fields/states/s1.bin", "./camp/validation/a1/states"])
+            # Sem estados binários nem vídeos; as amostras de campo inteiras; o link states continua link; a lista dos
+            # estados grandes que ficam no nó, vazia aqui.
+            self.assertEqual(sorted(members), ["./LEFT_ON_NODE.sha256", "./accuracy_evolution_a1/fields/s100.bin",
+                                               "./camp/runs.csv", "./camp/validation/a1/fields/states/s1.bin",
+                                               "./camp/validation/a1/states"])
             self.assertTrue(members["./camp/validation/a1/states"].issym())
+            self.assertEqual(members["./LEFT_ON_NODE.sha256"].size, 0)
             check = subprocess.run(["sha256sum", "-c", "raw.tar.sha256"], cwd=os.path.dirname(archive),
                                    capture_output=True, text=True)
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
-            self.assertEqual(sorted(os.listdir(os.path.dirname(archive))), ["COPIA_FINAL.txt", "raw.tar", "raw.tar.sha256"])
+            self.assertEqual(sorted(os.listdir(os.path.dirname(archive))),
+                             ["COPIA_FINAL.txt", "LEFT_ON_NODE.sha256", "raw.tar", "raw.tar.sha256"])
             self.assertFalse(os.path.exists(os.path.join(d, ".raw.tar.local")), "o tar local tem de ser apagado")
 
     def test_no_periodic_copy_mode_is_left(self):
         p = self.sh(COPY, "periodic", "/a", "/b")  # a cópia durante a execução não existe mais (decisão do usuário)
         self.assertEqual(p.returncode, 2)
+
+    def test_large_field_states_stay_on_the_node_listed_with_their_hashes(self):
+        import tarfile
+        with tempfile.TemporaryDirectory() as d:
+            src, archive = self.make_raw(os.path.join(d, "raw")), os.path.join(d, "copia", "raw.tar")
+            mark = os.path.join(d, "copia", "COPIA_FINAL.txt")
+            big = os.path.join(src, "camp", "validation", "full_temperature_evolution", "a2", "fields", "fp32.bin")
+            os.makedirs(os.path.dirname(big))
+            with open(big, "wb") as f:
+                f.write(os.urandom(2 * 1048576))  # acima do limite de 1 MiB deste teste
+            env = {**os.environ, "STENCIL_COPY_MAX_FIELD_MIB": "1"}
+            p = self.sh(COPY, "final", src, archive, mark, "job 1, nó tupi5, commit abc", env=env)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertIn("no nó, fora da cópia: 1 estados de campo acima de 1 MiB", p.stdout)
+            with tarfile.open(archive) as t:
+                names = t.getnames()
+                listed = t.extractfile("./LEFT_ON_NODE.sha256").read().decode()
+            self.assertNotIn("./camp/validation/full_temperature_evolution/a2/fields/fp32.bin", names)
+            self.assertIn("./camp/validation/a1/fields/states/s1.bin", names)  # as amostras pequenas continuam
+            self.assertIn("./camp/validation/full_temperature_evolution/a2/fields/fp32.bin", listed)
+            with open(os.path.join(os.path.dirname(archive), "LEFT_ON_NODE.sha256")) as f:
+                self.assertEqual(f.read(), listed)
+            check = subprocess.run(["sha256sum", "-c", "LEFT_ON_NODE.sha256"], cwd=src, capture_output=True, text=True)
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)  # o que ficou no nó confere
 
     def test_a_copy_that_differs_from_the_source_keeps_the_previous_archive(self):
         with tempfile.TemporaryDirectory() as d:
