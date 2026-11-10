@@ -39,13 +39,14 @@ malhas cúbicas até encher a GPU, e vídeos e histogramas por estratégia (DEC-
 | [`tests/`](tests/) | Corretude (CPU bit a bit, casos analíticos, balanço, física do Fletcher, sanitizer), regressão dos originais, métricas e formatos |
 | [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes; shell `node` e imagem OCI para os nós de cálculo |
 | [`environment/`](environment/) | Build portátil, inventário do ambiente, controles de hardware (`hpc_controls.sh`), descrição dos ambientes e Slurm de descoberta |
-| [`workloads/`](workloads/) | Catálogos de workloads por aplicação (dados, não código) |
-| [`experiments/`](experiments/) | Desenho em R, runner (campanhas, limites de erro, evolução do erro, diagnóstico), plataformas (local e PCAD), Slurm, dicionário de dados |
-| [`analysis/`](analysis/) | Fase 2: R Markdown a partir dos dados brutos (compromisso desempenho × acurácia; piloto); estilo das figuras de artigo (`theme_article.R`) |
-| `data/raw/` | Dados brutos das campanhas, criados pelo runner (texto versionado após validação; binários fora do Git, só SHA-256; DEC-015, DEC-022) |
-| `results/` | Saídas da Fase 2 por campanha: tabelas e figuras (PDF/PNG) versionadas; HTML regenerável fora do Git |
+| [`experiments/`](experiments/) | Desenho em R e catálogos de cargas (`experiments/workloads/`), executores (campanha fatorial, investigação dirigida, sonda de clock, limites de erro, diagnóstico), plataformas (local e PCAD), Slurm (execução completa e cadeias de jobs de até 4 h na QoS `short`), dicionário de dados |
+| [`analysis/`](analysis/) | Fase 2: análise do fatorial v2 (`analysis/factorial/`, plano em `docs/09`), R Markdown das campanhas anteriores e estilo das figuras de artigo (`theme_article.R`) |
+| `results/raw/<id>/` | Dados brutos de cada execução, imutáveis depois que ela termina; `<id>` = `<commit7>-<experimento>-<nó>-<UTC>` (DEC-041) |
+| `results/processed/<id>/` | O que a análise produz a partir deles, com `inputs.json` (origens e SHA-256); uma análise de vários nós tem identificador próprio |
+| `data/raw/`, `results/` (antigos) | Campanhas e saídas anteriores ao DEC-041, onde estavam (texto versionado após validação; binários fora do Git, só SHA-256; DEC-015, DEC-022) |
 
-Reprodução (build, testes, desenho, campanha local ou no PCAD): [`environment/README.md`](environment/README.md) §4.
+Reprodução (build, testes, desenho, campanha local ou no PCAD, imagem do contêiner também para aarch64 nos nós grace):
+[`environment/README.md`](environment/README.md) §4.
 
 ## Arquivos de referência
 | Documento | Função |
@@ -58,6 +59,7 @@ Reprodução (build, testes, desenho, campanha local ou no PCAD): [`environment/
 | [`docs/04-plano-etapa-2.md`](docs/04-plano-etapa-2.md) | Marcos, dependências, critérios de aceite |
 | [`docs/05-metricas-e-validacao.md`](docs/05-metricas-e-validacao.md) | Métricas, instrumentação e validação |
 | [`docs/06-decisoes-e-pendencias.md`](docs/06-decisoes-e-pendencias.md) | Estado factual, decisões e questões abertas |
+| [`docs/09-plano-de-analise.md`](docs/09-plano-de-analise.md) | Plano de análise pré-registrado do fatorial v2 (DEC-041) |
 | [`references/oficiais/`](references/oficiais/) | Enunciado e slides **atualizados** da Etapa 1 |
 | [`references/aulas/`](references/aulas/) | PDFs originalmente compartilhados das aulas |
 
