@@ -1340,10 +1340,38 @@ O método numérico é o mesmo: os mesmos operandos, produtos, ordem de soma, co
   - As novas fazem o preparo e o bloco 1 até o fim dos jobs atuais. Depois continuam em cadeias de jobs de 4 h.
 
 **[PENDENTE]:**
-- nova rodada de otimização dos kernels na tupi1, em andamento (ramo local `perf/tensor-round2`, sem commit);
-- cortes do desenho, à luz dos novos tempos (decisão do usuário);
+- nova rodada de otimização dos kernels na tupi1: concluída e com commit em `854df4a` (ver DEC-041);
+- cortes do desenho, à luz dos novos tempos (decisão do usuário): substituídos pelo desenho v2 da DEC-041;
 - perfis de kernel nas campanhas com o Nsight Compute do nó (`STENCIL_NCU_HOST`), que alongam a passada de evidência (decisão do usuário);
 - na grace1, a fase 2 (passos fixos) falhou como na tupi5, pelo mesmo motivo (commit 58f44a5). Ela pode ser refeita com o `rerun_evidence.py` depois da parada das 23:43, sem interromper a campanha (decisão do usuário).
+
+### DEC-041 — Desenho v2: cargas do HotSpot3D no formato do Rodinia, 5.000 passos, só a fase de desempenho e correções da auditoria
+**Status:** DECISÃO DO USUÁRIO em 10/11/2026 (“Estou de acordo! Pode iniciar a implementação!”), sobre a proposta de correção apresentada no chat. Implementação na branch `perf/tensor-round2`, validada localmente, com smoke e jobs de teste na tupi1. As campanhas de `5e4cb1e` na tupi5 e na grace1 **continuam sem alteração**; o desenho v2 é uma campanha nova, com início a decidir.
+**Origem:** relatórios de 10/11 “Auditoria do fatorial stencil” (diagnóstico da L40S) e “Engenharia experimental do projeto stencil” (32 achados, plano em quatro etapas), publicados como artefatos privados.
+
+**Kernels:** a rodada 2 de otimização entrou em `854df4a`: estados finais idênticos bit a bit ao `5e4cb1e`, CTest 24/24 na tupi1; Fletcher 1,15 a 2,26 vezes mais rápido nas estratégias de Tensor Core e inteiras, HotSpot3D c248 de 0,98 a 1,15 vez (o `tci8crt` ficou 2% mais lento); FP32 e FP64 sem mudança.
+
+**Desenho v2 (`unified_stencil_experiment/2`):**
+- HotSpot3D: 8 cargas com o formato de chip do Rodinia, todas com **5.000 passos**: 512×512×8 e 1024×1024×{4, 8, 16, 32, 64, 128, 256}. O passo de tempo original vale em todas (o esquema explícito fica estável até cerca de 1.300 elementos no plano), então todas simulam o mesmo tempo, 0,73 ms. Entrada sintética, semente 1. O tamanho cresce por camadas, e a transição do regime de cache para o de memória fica dentro da faixa.
+- Fletcher: as 8 cargas cúbicas c120–c536, com 500 passos, sem mudança.
+- 1.024 tratamentos por bloco, 15 blocos, 15.360 medições por nó; acurácia no bloco 1 e em todas as linhas SR.
+
+**Fases:** a campanha passa a ser referências FP64 e desempenho aleatorizado. Limites temporais, passos fixos e passada de evidências saem da campanha; o código fica, ligado por opção. Os limites temporais rodam como experimento avulso. O perfil de kernels, as amostras de campo com diagnósticos e a entrada real do Rodinia viram investigação dirigida, com seleção pelos critérios do `docs/09` e controles sorteados.
+
+**Medição:** duração mínima de 2 s, por repetição interna da simulação (estado inicial recarregado fora da região medida). Checksum do estado final na GPU em toda medição. Linhas de acurácia gravam p e q no Fletcher e, depois da região medida, rodam uma simulação extra com amostras do campo a cada 1/10 dos passos, para a evolução do erro. Energia pelo contador da NVML nas fronteiras da região.
+
+**Validade e falhas:** uma regra única (`valid`, `invalid_reasons`) para o executor, a consolidação e a análise. Falha do instrumento (clock, contaminação) repete até 3 vezes na sessão; falha do tratamento (tempo-limite, erro) vira final, censurada, depois de 2 tentativas; memória insuficiente e domínio não suportado são resultados, não falhas. Sentinela fixa no início e no fim de cada sessão, fora do desenho.
+
+**Critério do Fletcher:** passa a ser o do comparador original, `max_abs_error_rel_running_plane_max ≤ 0,1` nos campos p e q (o anterior usava o máximo global da referência, mais permissivo). HotSpot3D mantém `max_abs_error ≤ 0,001 K`.
+
+**Réplicas e análise:** 15 blocos; a regra de precisão do `docs/09` (piloto de 3 blocos, meta de 0,5% na meia-largura) é avaliada no bloco 3. Plano de análise fixado em `docs/09-plano-de-analise.md` e `analysis/factorial/plan.json`.
+
+**Diretórios:** campanhas novas em `results/raw/<commit>-<experimento>-<nó>-<UTC>`; derivados em `results/processed/<mesmo id>` (um para um) ou `results/processed/<commit da análise>-<análise>-<UTC>` com `inputs.json`, quando a análise junta vários dados brutos. Os dados brutos são imutáveis depois do fim da campanha. Dados antigos em `data/` e `results/` ficam onde estão. Os catálogos de carga passam de `workloads/` para `experiments/workloads/`, junto com o restante da configuração experimental.
+
+**[PENDENTE]:**
+- implementação e validação (testes locais, smoke e jobs de teste na tupi1);
+- experimentos de validação na tupi1: energia em carga constante, efeito do observador (NVML ligada × desligada) e visibilidade da checagem de concorrência;
+- início da campanha v2 nos nós de medição (decisão do usuário).
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
