@@ -119,6 +119,8 @@ else
   git -C "$SRC" archive "$RUN_COMMIT" experiments environment | tar -x -C "$ORCH" \
     || die "extração da orquestração do commit $C7 falhou"
 fi
+# Uma saída antes de finish (verificação, erro) também remove a extração; depois, finish o faz.
+trap '[[ "${ORCH:-}" == */stencil-orch-* ]] && rm -rf "$ORCH"' EXIT
 NODE="$(hostname -s)"
 ARCH="$(uname -m)"
 export SLURM_JOB_PARTITION="${SLURM_JOB_PARTITION:-$(squeue -h -j "$SLURM_JOB_ID" -o %P 2>/dev/null)}"

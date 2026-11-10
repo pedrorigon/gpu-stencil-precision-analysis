@@ -126,7 +126,8 @@ class SiteValue(unittest.TestCase):
         plat = C.load_json(GRACE)
         self.assertEqual(C.site_value(plat, "image_archive", "grace1", "aarch64", L40S),
                          "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz")
-        self.assertIsNone(C.site_value(plat, "gpu_lock_mhz", "grace1", "aarch64", L40S))
+        # DEC-041 (achado P3): a trava de 1275 MHz da L40S fica gravada na plataforma, verificada sob carga.
+        self.assertEqual(C.site_value(plat, "gpu_lock_mhz", "grace1", "aarch64", L40S), 1275)
         self.assertEqual(C.site_value(plat, "background_cpus", "grace1", "aarch64", L40S), "auto")
         # Na grace1, o trabalho fica no NVMe /ssd; o disco do sistema (/scratch) estava quase cheio (DEC-039).
         self.assertEqual(C.site_value(plat, "scratch", "grace1", "aarch64", L40S), "/ssd/$USER")
@@ -159,7 +160,7 @@ class LockPlan(unittest.TestCase):
             self.assertEqual(C.lock_plan(tupi, node, "x86_64", RTX4090), (2535, "verify"), node)
 
     def test_other_hardware_is_probed(self):
-        self.assertEqual(C.lock_plan(C.load_json(GRACE), "grace1", "aarch64", L40S), (None, "probe"))
+        self.assertEqual(C.lock_plan(C.load_json(GRACE), "grace1", "aarch64", L40S), (1275, "verify"))
         self.assertEqual(C.lock_plan(C.load_json(TUPI), "tupi1", "x86_64", "NVIDIA GeForce RTX 3070"), (None, "probe"))
 
     def test_user_override(self):
@@ -173,7 +174,7 @@ class LockPlan(unittest.TestCase):
         self.assertEqual(common_cli("lock-plan", TUPI, "--node", "tupi5", env=env).stdout, "fixed 2535\n")
         self.assertEqual(common_cli("lock-plan", TUPI, "--node", "tupi1", "--gpu", RTX4090, env=env).stdout,
                          "verify 2535\n")
-        self.assertEqual(common_cli("lock-plan", GRACE, "--node", "grace1", "--gpu", L40S, env=env).stdout, "probe\n")
+        self.assertEqual(common_cli("lock-plan", GRACE, "--node", "grace1", "--gpu", L40S, env=env).stdout, "verify 1275\n")
         bad = common_cli("lock-plan", TUPI, "--node", "tupi1", env={**env, "STENCIL_CLOCK_MHZ": "rápido"})
         self.assertNotEqual(bad.returncode, 0)  # factorial.sbatch para com "trava da GPU indefinida"
 
@@ -772,11 +773,12 @@ class FactorialDryRun(unittest.TestCase):
         self.assertIn("trava da GPU indefinida", out)
         self.assertEqual(code, 1)
 
-    def test_grace_partition_selects_its_platform_and_probes(self):
+    def test_grace_partition_selects_its_platform_and_verifies_its_lock(self):
         out, _, _ = self.run_as("grace1", "grace", L40S)
         self.assertIn("plataforma experiments/platforms/pcad-grace-factorial.json", out)
         self.assertIn("NVIDIA L40S", out)
-        self.assertIn("trava pela sonda (maior clock aceito e estável nesta GPU); CPUs de fundo auto", out)
+        self.assertIn("trava 1275 MHz, comum ao modelo NVIDIA L40S, verificada sob carga nesta placa antes de medir; "
+                      "CPUs de fundo auto", out)
 
 
 if __name__ == "__main__":
