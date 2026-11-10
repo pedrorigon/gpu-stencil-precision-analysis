@@ -99,6 +99,14 @@ class UnifiedAccuracyEvolution(unittest.TestCase):
         self.assertEqual(compared, ["fp32", "q8dsr"])
         self.assertEqual(len(calls), 4)  # referência e as três candidatas
 
+    def test_reference_in_the_list_is_not_run_again(self):
+        """A lista do experimento unificado inclui fp64: rodá-lo como candidata apagava os checkpoints da referência."""
+        code, calls, outcomes, compared, _, fields, _ = run_main("fp64,fp32,q8dsr", {})
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(outcomes), ["fp32", "q8dsr"])
+        self.assertEqual([c[c.index("--precision") + 1] for c in calls], ["fp64", "fp32", "q8dsr"])
+        self.assertEqual(fields, ["fp32.bin", "fp64.bin", "q8dsr.bin"])
+
     def test_unknown_strategy_is_refused(self):
         with self.assertRaises(SystemExit):
             run_main("fp32,naoexiste", {})

@@ -52,7 +52,10 @@ def main():
     w = dict(C.load_workloads(catalogs)[args.workload_id])
     if args.steps is not None:
         w["steps"] = str(args.steps)
-    precisions = [p for p in C.PRECISIONS["hotspot3d"] if p != C.REFERENCE] if args.precisions == "all" else [p for p in args.precisions.split(",") if p]
+    # A referência FP64 nunca é candidata dela mesma: na lista do experimento unificado ela vem junto das outras, e
+    # rodá-la de novo no mesmo diretório apagaria os checkpoints da referência (DEC-039).
+    listed = C.PRECISIONS["hotspot3d"] if args.precisions == "all" else args.precisions.split(",")
+    precisions = [p for p in listed if p and p != C.REFERENCE]
     if w["application"] != "hotspot3d" or any(p not in C.ALL_PRECISIONS["hotspot3d"] for p in precisions):
         raise SystemExit(f"workload do HotSpot3D e estratégias em {C.ALL_PRECISIONS['hotspot3d']}")
     build = os.path.abspath(args.build_dir)
