@@ -291,12 +291,17 @@ O que depende do nó é resolvido para ele, e o que não serve nele para a execu
   - **Um arquivo só (DEC-039):** no `/home`, cada arquivo criado custa uma gravação síncrona no disco do frontend. No smoke
     da tupi5, foram cerca de 33 ms por arquivo: 294 s para 8.165 arquivos. As cerca de 260 mil de uma campanha completa
     levariam horas, então os dados vão num tar único, montado no scratch.
+  - **Vazão:** da tupi5 até o `/home`, cerca de 11 MB/s, medidos com 2 GB.
+  - **Estados grandes ficam no nó (decisão do usuário):** os arquivos de `fields/` acima de 256 MiB
+    (`STENCIL_COPY_MAX_FIELD_MIB`), como os estados finais completos da fase de passos fixos, não vão para o `/home`. Eles
+    ficam listados com o SHA-256 em `LEFT_ON_NODE.sha256`, dentro do tar e ao lado dele; `sha256sum -c`, no `data/raw` do
+    nó, confere os que ficaram. Traga-os quando nada estiver medindo.
   - **No fim normal:** a cópia só começa com pelo menos 15 min de job pela frente (`STENCIL_FINAL_COPY_MIN_S`). Ela segue
     estes passos:
     - monta o tar no scratch;
     - copia o arquivo para `raw.tar.new`;
     - espera a gravação de verdade (`sync`, que no `/home` vai até o disco do frontend, porque o export é `sync`);
-    - confere o SHA-256 relido do destino;
+    - confere o SHA-256 relido pelo cliente NFS, que pode vir do cache dele (quem garante o disco do frontend é o `sync`);
     - só então troca `raw.tar`, que fica com `raw.tar.sha256` ao lado.
 
     A cópia anterior continua intacta se a nova falhar. O resultado vai para `<pasta de cópias>/COPIA_FINAL.txt` ("completa",

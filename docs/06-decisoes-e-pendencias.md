@@ -1126,7 +1126,7 @@ controle convencional equivalente e repetições com incerteza. Ganhos publicado
 **Cópia final num arquivo único (decisão técnica; mantém a decisão do usuário de copiar só no fim, DEC-033):**
 - **Como funciona:** `copy_raw.sh final` monta no scratch um tar dos mesmos arquivos de antes (texto e amostras de campo, sem estados binários nem vídeos, com os links `states` preservados). Depois:
   - copia esse arquivo único para `raw.tar.new`, com `sync`;
-  - confere o SHA-256 relido do destino;
+  - confere o SHA-256 relido pelo cliente NFS, que pode vir do cache dele (quem garante o disco do frontend é o `sync`);
   - só então o troca por `raw.tar`, com `raw.tar.sha256` ao lado.
 
   A cópia anterior fica intacta se a nova falhar.
@@ -1163,8 +1163,28 @@ controle convencional equivalente e repetições com incerteza. Ganhos publicado
 - **Duração:** não medida.
 - **Parada e retomada:** a campanha para antes do fim do job e continua com o mesmo comando, no mesmo commit, numa próxima alocação da tupi5. Depois de um `git pull` no PCAD, só continua com `STENCIL_COMMIT`.
 
+**Fase 2 da execução completa refeita (DECISÃO DO USUÁRIO em 09/11/2026: parar, corrigir e refazer só o que falhou):**
+- **Falha:** às 22:02, os passos fixos falharam nas 4 cargas. O `unified_evidence.py` passava `--rounding-seed` e as 64 estratégias ao `accuracy_evolution.py`, que não aceitava nenhum dos dois. Essa fase só existe no conjunto full, e o smoke a pula. A fase 1 terminou com 22 de 22 cargas ok.
+- **Correção** (818b52e e e12d12e):
+  - o `accuracy_evolution.py` aceita o catálogo inteiro e a semente;
+  - registra o resultado de cada estratégia em `strategies.csv`;
+  - segue depois de um domínio não suportado ou de uma falha;
+  - não roda mais a referência FP64 de novo como candidata. Esse foi o erro da primeira tentativa corrigida, agora reproduzido por um teste.
+- **Reexecução:**
+  - a campanha parou pelo arquivo de parada às 22:09, com cópia final de 361 MiB;
+  - de 22:17 a 22:40, o `rerun_evidence.py` refez a fase dentro dela, com os binários congelados e o código de e12d12e;
+  - resultado: 4 recibos ok, 63 de 63 estratégias em cada carga, com a procedência em `evidence_reruns.json`;
+  - as tentativas que falharam continuam registradas: as a1, a a2 da c120 (falhou) e a a2 da c248 (interrompida).
+- **Retomada:** às 22:44, com `STENCIL_COMMIT=58f44a5`. A cópia de trabalho e o código das medições seguem no commit da campanha.
+
+**Estados grandes ficam no nó (DECISÃO DO USUÁRIO em 09/11/2026):**
+- **Volume:** a fase 2 guarda o estado final completo de cada estratégia (`--keep-final`): 54 GB na c504, 6,4 GB na c248, 0,7 GB na c120 e cerca de 0,8 GB na 512×512×8. Com eles, a cópia teria cerca de 68 GB.
+- **Medição:** da tupi5 até o `/home`, cerca de 11 MB/s, na gravação e na leitura diretas de 2 GB aleatórios. A releitura rápida do SHA-256 vinha do cache do cliente NFS.
+- **Regra:** os arquivos de `fields/` acima de 256 MiB (`STENCIL_COPY_MAX_FIELD_MIB`) ficam no scratch da tupi5. Eles são listados com o SHA-256 em `LEFT_ON_NODE.sha256`, que vai dentro do `raw.tar` e ao lado dele. São reproduzíveis bit a bit.
+
 **[PENDENTE]:**
 - acompanhar a execução completa (resultados sem validação não entram no Git);
+- trazer os estados grandes do scratch da tupi5 para o computador do usuário ou para o `/home`, com nada medindo. O scratch é apagado após 30 dias sem acesso.
 - tupi1 e grace no mesmo commit; na grace, a imagem aarch64.
 
 ## 4. Propostas operacionais ainda não aprovadas

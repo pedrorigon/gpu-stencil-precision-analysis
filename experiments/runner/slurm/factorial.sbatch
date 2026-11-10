@@ -41,8 +41,9 @@
 # Cópia para o /home (DEC-033; copy_raw.sh): só no fim, nunca durante a execução, para nenhuma E/S a mais disputar a máquina
 # com as medições (decisão do usuário). Vai num arquivo tar único, <área de cópia>/raw.tar (DEC-039): no /home, cada arquivo
 # criado custa uma gravação síncrona no disco do frontend. Ela só começa com pelo menos STENCIL_FINAL_COPY_MIN_S (900) s de
-# job pela frente, espera a gravação de verdade (sync) no /home (NFS) e no scratch, confere o SHA-256 relido do destino e
-# deixa o resultado em <área de cópia>/COPIA_FINAL.txt. Se o Slurm estiver encerrando o job (TERM), nenhuma cópia começa: o job não pode terminar
+# job pela frente, espera a gravação de verdade (sync) no /home (NFS) e no scratch, confere o SHA-256 relido pelo cliente
+# NFS e deixa o resultado em <área de cópia>/COPIA_FINAL.txt. Estados de campo acima de 256 MiB ficam no disco do nó, listados
+# em LEFT_ON_NODE.sha256 (decisão do usuário; copy_raw.sh). Se o Slurm estiver encerrando o job (TERM), nenhuma cópia começa: o job não pode terminar
 # com E/S em andamento, que deixa processos presos e tira o nó de serviço ("Kill task failed"). Nesse caso, os dados ficam
 # só no scratch do nó, e STENCIL_COPY_ONLY=1 (com STENCIL_COMMIT do commit da execução) só copia, numa próxima alocação dele.
 #
