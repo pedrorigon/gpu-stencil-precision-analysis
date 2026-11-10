@@ -1,0 +1,9 @@
+workload_id,application,nx,ny,nz,steps,input,seed,temp_file,power_file,dt_scale,description
+hs3d-512x512x8-s5000,hotspot3d,512,512,8,5000,synthetic,1,,,,"Chip no formato do Rodinia 512x512x8 (2.1 M células), 5000 passos, passo de tempo original (DEC-041)"
+hs3d-1024x1024x4-s5000,hotspot3d,1024,1024,4,5000,synthetic,1,,,,"Chip no formato do Rodinia 1024x1024x4 (4.2 M células), 5000 passos, passo de tempo original (DEC-041)"
+hs3d-1024x1024x8-s5000,hotspot3d,1024,1024,8,5000,synthetic,1,,,,"Chip no formato do Rodinia 1024x1024x8 (8.4 M células), 5000 passos, passo de tempo original (DEC-041)"
+hs3d-1024x1024x16-s5000,hotspot3d,1024,1024,16,5000,synthetic,1,,,,"Chip no formato do Rodinia 1024x1024x16 (16.8 M células), 5000 passos, passo de tempo original (DEC-041)"
+hs3d-1024x1024x32-s5000,hotspot3d,1024,1024,32,5000,synthetic,1,,,,"Chip no formato do Rodinia 1024x1024x32 (33.6 M células), 5000 passos, passo de tempo original (DEC-041)"
+hs3d-1024x1024x64-s5000,hotspot3d,1024,1024,64,5000,synthetic,1,,,,"Chip no formato do Rodinia 1024x1024x64 (67.1 M células), 5000 passos, passo de tempo original (DEC-041)"
+hs3d-1024x1024x128-s5000,hotspot3d,1024,1024,128,5000,synthetic,1,,,,"Chip no formato do Rodinia 1024x1024x128 (134.2 M células), 5000 passos, passo de tempo original (DEC-041)"
+hs3d-1024x1024x256-s5000,hotspot3d,1024,1024,256,5000,synthetic,1,,,,"Chip no formato do Rodinia 1024x1024x256 (268.4 M células), 5000 passos, passo de tempo original (DEC-041)"

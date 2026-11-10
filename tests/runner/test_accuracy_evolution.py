@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
 import accuracy_evolution as A  # noqa: E402
 import common as C  # noqa: E402
 
-CATALOG = os.path.join(ROOT, "workloads", "hotspot3d", "workloads_smoke.csv")  # hs3d-unified-smoke: 24³, 16 passos
+CATALOG = os.path.join(ROOT, "experiments", "workloads", "hotspot3d", "workloads_smoke.csv")  # hs3d-unified-smoke: 24³, 16 passos
 STEPS = [0, 8, 16]
 
 

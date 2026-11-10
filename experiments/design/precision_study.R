@@ -27,7 +27,7 @@ RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rej
 seed <- 20261101L
 set.seed(seed)
 
-# Estratégias: experiments/runner/common.py (PRECISIONS); workloads: workloads/<aplicação>/workloads.csv.
+# Estratégias: experiments/runner/common.py (PRECISIONS); workloads: experiments/workloads/<aplicação>/workloads.csv.
 fatores <- list(
   hotspot3d = list(
     precision = c("fp64", "fp32", "fp16s", "bf16s", "fp16", "fp16a32", "bf16", "bf16a32", "fp8e4m3s", "fp8e5m2s"),

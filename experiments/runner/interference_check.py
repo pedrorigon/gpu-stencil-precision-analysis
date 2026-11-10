@@ -29,7 +29,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", default="hs3d-512x512x8-s100")
-    ap.add_argument("--workloads", default=os.path.join(C.ROOT, "workloads", "hotspot3d", "workloads.csv"))
+    ap.add_argument("--workloads", default=os.path.join(C.ROOT, "experiments", "workloads", "hotspot3d", "workloads.csv"))
     ap.add_argument("--precisions", default="fp32,fp64")
     ap.add_argument("--warmup-ms-levels", default="0,1000", help="níveis do aquecimento por tempo, em ms")
     ap.add_argument("--nvml-intervals-ms", default="20", help="níveis do intervalo NVML em ms (0 = desligada)")

@@ -69,9 +69,9 @@ if (set_name == "fletcher-extended") {
   fl <- bind_rows(fl %>% filter(precision %in% c("fp64", "fp32", "fp16s")), fl_ext)
 }
 
-hs_w <- read_csv(file.path(root, "workloads/hotspot3d/workloads_cubic.csv"), show_col_types = FALSE) %>%
+hs_w <- read_csv(file.path(root, "experiments/workloads/hotspot3d/workloads_cubic.csv"), show_col_types = FALSE) %>%
   transmute(workload_id, n = nx, cells = as.numeric(nx)^3)
-fl_w <- read_csv(file.path(root, "workloads/fletcher/workloads_cubic.csv"), show_col_types = FALSE) %>%
+fl_w <- read_csv(file.path(root, "experiments/workloads/fletcher/workloads_cubic.csv"), show_col_types = FALSE) %>%
   transmute(workload_id, n = nx, cells = (as.numeric(nx) + 2 * (4 + absorb))^3)
 
 first_beyond <- function(d) {  # todas as malhas que cabem na memória total e a primeira que não cabe

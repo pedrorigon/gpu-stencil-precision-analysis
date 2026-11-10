@@ -1,11 +1,12 @@
 {
   "generator": "experiments/design/precision_factorial.R",
-  "generator_sha256": "91065599595a15e7541b6a5e4581bf37444157c5eaeecc56f3eca3bb342221fc",
+  "generator_sha256": "3dfdfcd2f1dc4195b12a30c8de67967be044eabab2281a15f2f0432b8e98f829",
   "output": "precision_factorial_smoke.csv",
   "output_sha256": "dc01dd533c34580b2d4b18c3920b488bc0431904b8de780d131f684093c078f4",
-  "schema": "unified_stencil_experiment/1",
-  "decision": "DEC-038",
-  "status": "single experiment: active historical and new strategies, CUDA Graphs fixed OFF",
+  "schema": "unified_stencil_experiment/2",
+  "decision": "DEC-041",
+  "status": "v2 design: chip-shaped HotSpot3D workloads with 5000 steps; references and randomized performance only",
+  "experiment": "factorial-smoke",
   "registry": "experiments/strategies.json",
   "registry_sha256": "cd0963da8cdf03cb49302974a0c1e288c0cd17834f2504ad447f62c4f55d41d0",
   "measurement_use": "automation_validation_only",
@@ -38,14 +39,23 @@
   "n_treatments_per_block": 128,
   "accuracy_policy": "first replicate for deterministic methods; every independent rounding seed for stochastic methods",
   "phases": [
-    "temporal_discretization",
-    "full_state_validation_and_diagnostics",
-    "field_evolution",
-    "fixed_step_control",
-    "kernel_profile",
+    "references",
     "randomized_performance"
   ],
+  "min_region_s": 0.05,
+  "sentinel": {
+    "workload_id": "hs3d-unified-smoke",
+    "precision": "fp32"
+  },
+  "accuracy_evolution": {
+    "fraction": 0.1,
+    "note": "accuracy rows sample the fields every 1/10 of the steps, after the timed region"
+  },
+  "layout": {
+    "raw": "results/raw/<commit>-<experiment>-<node>-<UTC>",
+    "processed": "results/processed/<id>"
+  },
   "blocking": "réplica: blocos completos em sequência",
   "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
-  "created_utc": "2026-11-09 23:05:32 UTC"
+  "created_utc": "2026-11-10 22:18:08 UTC"
 }

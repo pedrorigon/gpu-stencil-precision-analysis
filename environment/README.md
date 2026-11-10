@@ -57,7 +57,7 @@ python3 experiments/runner/interference_check.py --build-dir "$BUILD"   # picos 
 Rscript experiments/design/hotspot3d_pilot_v2.R                       # regenera o desenho (CSV idêntico para a mesma semente)
 python3 experiments/runner/run_campaign.py --design experiments/design/hotspot3d_pilot_v2.csv --build-dir "$BUILD"
 #   o runner aceita linhas de hotspot3d e fletcher e todas as estratégias (experiments/runner/common.py, PRECISIONS);
-#   catálogos padrão: workloads/hotspot3d/ e workloads/fletcher/; "require_clean_git" recusa árvore suja (DEC-026)
+#   catálogos padrão: experiments/workloads/hotspot3d/ e experiments/workloads/fletcher/; "require_clean_git" recusa árvore suja (DEC-026)
 python3 experiments/runner/error_limits.py --build-dir "$BUILD" --workload-id hs3d-512x512x8-s20000 \
         --workload-id fl-tti-244-a16-t0.5                              # FP64 com dt, dt/2 e dt/4 (DEC-024)
 python3 experiments/runner/accuracy_evolution.py --build-dir "$BUILD" --workload-id hs3d-512x512x8-s20000 \

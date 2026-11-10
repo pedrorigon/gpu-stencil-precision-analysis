@@ -64,7 +64,7 @@ def strategy_info(application, precision):
     return next(r for r in strategy_registry()[application] if r["id"] == precision)
 
 
-UNIFIED_SCHEMA = "unified_stencil_experiment/1"
+UNIFIED_SCHEMAS = ("unified_stencil_experiment/1", "unified_stencil_experiment/2")  # v2: DEC-041
 
 
 def design_runner(design):
@@ -73,7 +73,7 @@ def design_runner(design):
     run_campaign.py. Caminho relativo à raiz do repositório."""
     sidecar = os.path.splitext(design)[0] + ".meta.json"
     schema = load_json(sidecar).get("schema") if os.path.exists(sidecar) else None
-    return os.path.join("experiments", "runner", "run_experiment.py" if schema == UNIFIED_SCHEMA else "run_campaign.py")
+    return os.path.join("experiments", "runner", "run_experiment.py" if schema in UNIFIED_SCHEMAS else "run_campaign.py")
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.
 STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}
 # Saídas das campanhas e da análise: não contam para o estado "limpo" da árvore (DEC-026).
@@ -440,9 +440,10 @@ def check_controls(status, expect):
 
 
 def workload_catalogs():
-    """Catálogos de workloads padrão: workloads/<aplicação>/workloads.csv e as malhas cúbicas (DEC-028)."""
-    paths = [os.path.join(ROOT, "workloads", app, name) for app in PRECISIONS
-             for name in ("workloads.csv", "workloads_cubic.csv", "workloads_smoke.csv")]
+    """Catálogos de workloads padrão: experiments/workloads/<aplicação>/workloads.csv, as malhas cúbicas (DEC-028) e as
+    cargas no formato de chip do Rodinia do desenho v2 (DEC-041)."""
+    paths = [os.path.join(ROOT, "experiments", "workloads", app, name) for app in PRECISIONS
+             for name in ("workloads.csv", "workloads_cubic.csv", "workloads_chip.csv", "workloads_smoke.csv")]
     return [p for p in paths if os.path.exists(p)]
 
 

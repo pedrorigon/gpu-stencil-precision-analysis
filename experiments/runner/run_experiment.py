@@ -22,7 +22,7 @@ from unified_evidence import Evidence, truth
 
 def source_snapshot():
     files = [Path(C.ROOT) / name for name in ("CMakeLists.txt", "flake.nix", "flake.lock")]
-    for name in ("src", "cmake", "tests", "experiments", "workloads"):
+    for name in ("src", "cmake", "tests", "experiments"):
         files += [p for p in (Path(C.ROOT) / name).rglob("*") if p.is_file()
                   and "__pycache__" not in p.parts and p.suffix != ".pyc"]
     return {str(p.relative_to(C.ROOT)): C.sha256(str(p)) for p in sorted(set(files))}
@@ -152,7 +152,7 @@ class UnifiedCampaign(R.Campaign):
                 for rel in snapshot:
                     archive.add(Path(C.ROOT) / rel, arcname=rel)
         meta = C.load_json(self.meta_path)
-        meta.update(schema="unified_stencil_experiment/1", design_metadata=self.design_meta,
+        meta.update(schema=self.design_meta["schema"], design_metadata=self.design_meta,
                     measurement_use=self.design_meta["measurement_use"], frozen_binaries="binaries/",
                     source_archive="sources.tar.gz", numerical_contract_version=2,
                     phases=(["references", "randomized_performance"]
@@ -436,7 +436,10 @@ def main():
         parser.error("Invalid evidence/profiling limits")
     campaign = UnifiedCampaign(args)
     if args.dry_run:
-        print(f"{len(campaign.rows)} performance rows; validation, field evolution, discretization and profile phases share one campaign")
+        phases = ("references, randomized performance" + (", evidence pass" if campaign.with_evidence else "")
+                  + (", temporal limits" if campaign.with_temporal_limits else "")
+                  + (", fixed steps" if campaign.with_fixed_steps else ""))
+        print(f"{len(campaign.rows)} performance rows; phases: {phases}")
         for row in campaign.rows:
             campaign.current_row = row
             print(" ".join(campaign.command(row["workload_id"], row["precision"], "<run_dir>", "<run_id>")))

@@ -1,11 +1,12 @@
 {
   "generator": "experiments/design/precision_factorial.R",
-  "generator_sha256": "91065599595a15e7541b6a5e4581bf37444157c5eaeecc56f3eca3bb342221fc",
+  "generator_sha256": "3dfdfcd2f1dc4195b12a30c8de67967be044eabab2281a15f2f0432b8e98f829",
   "output": "precision_factorial.csv",
-  "output_sha256": "299fe5e30cd7f3000c49f7122c19d4056ef89ab4997117017cb542361cfb1e8c",
-  "schema": "unified_stencil_experiment/1",
-  "decision": "DEC-038",
-  "status": "single experiment: active historical and new strategies, CUDA Graphs fixed OFF",
+  "output_sha256": "dc6cab91102d1f100a7cca809f42a2135dbb486ab20f750a6ee0f7a207bf337a",
+  "schema": "unified_stencil_experiment/2",
+  "decision": "DEC-041",
+  "status": "v2 design: chip-shaped HotSpot3D workloads with 5000 steps; references and randomized performance only",
+  "experiment": "factorial-full",
   "registry": "experiments/strategies.json",
   "registry_sha256": "cd0963da8cdf03cb49302974a0c1e288c0cd17834f2504ad447f62c4f55d41d0",
   "measurement_use": "scientific_measurement",
@@ -29,23 +30,32 @@
       "fletcher": ["fp64", "fp32", "fp16s", "bf16s", "bf16", "fp8e4m3s", "fp8e5m2s", "fp32mbf16", "fp16smbf16", "bf16smbf16", "fp16ssr", "bf16ssr", "fp8e4m3z", "fp8e4m3zsr", "fp8e5m2z", "fp8e5m2zsr", "fp7e3m3z", "fp7e3m3zsr", "fp6e2m3z", "fp6e2m3zsr", "fp6e3m2z", "fp6e3m2zsr", "fp5e2m2z", "fp5e2m2zsr", "fp5e3m1z", "fp5e3m1zsr", "fp4e2m1z", "fp4e2m1zsr", "q32", "q16", "q16sr", "q12sr", "q8", "q8sr", "q6sr", "q5sr", "q4sr", "dw32", "fp32diff", "fp64diff", "bf16diff", "fp32nd", "fp16nd", "bf16nd", "fp16ndsr", "i16q12", "i32q24", "i16q12sr", "emue4m3", "emue5m2", "emufp6", "emufp4", "tc32control", "tc16", "tcbf16", "tce4m3", "tce5m2", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64", "bfp16tc16", "bfp8tc16", "bfp8tce4m3"]
     },
     "workload": {
-      "hotspot3d": ["hs3d-c120", "hs3d-c184", "hs3d-c248", "hs3d-c312", "hs3d-c376", "hs3d-c440", "hs3d-c504", "hs3d-c536", "hs3d-c632", "hs3d-c760", "hs3d-c888", "hs3d-c984", "hs3d-512x512x8-s20000", "hs3d-1024x1024x32-s2000"],
+      "hotspot3d": ["hs3d-512x512x8-s5000", "hs3d-1024x1024x4-s5000", "hs3d-1024x1024x8-s5000", "hs3d-1024x1024x16-s5000", "hs3d-1024x1024x32-s5000", "hs3d-1024x1024x64-s5000", "hs3d-1024x1024x128-s5000", "hs3d-1024x1024x256-s5000"],
       "fletcher": ["fl-tti-c120-a16-t0.5", "fl-tti-c184-a16-t0.5", "fl-tti-c248-a16-t0.5", "fl-tti-c312-a16-t0.5", "fl-tti-c376-a16-t0.5", "fl-tti-c440-a16-t0.5", "fl-tti-c504-a16-t0.5", "fl-tti-c536-a16-t0.5"]
     }
   },
-  "n_runs": 21120,
-  "n_accuracy_runs": 6952,
-  "n_treatments_per_block": 1408,
+  "n_runs": 15360,
+  "n_accuracy_runs": 5056,
+  "n_treatments_per_block": 1024,
   "accuracy_policy": "first replicate for deterministic methods; every independent rounding seed for stochastic methods",
   "phases": [
-    "temporal_discretization",
-    "full_state_validation_and_diagnostics",
-    "field_evolution",
-    "fixed_step_control",
-    "kernel_profile",
+    "references",
     "randomized_performance"
   ],
+  "min_region_s": 2,
+  "sentinel": {
+    "workload_id": "hs3d-1024x1024x32-s5000",
+    "precision": "fp32"
+  },
+  "accuracy_evolution": {
+    "fraction": 0.1,
+    "note": "accuracy rows sample the fields every 1/10 of the steps, after the timed region"
+  },
+  "layout": {
+    "raw": "results/raw/<commit>-<experiment>-<node>-<UTC>",
+    "processed": "results/processed/<id>"
+  },
   "blocking": "réplica: blocos completos em sequência",
   "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
-  "created_utc": "2026-11-09 23:05:31 UTC"
+  "created_utc": "2026-11-10 22:18:07 UTC"
 }

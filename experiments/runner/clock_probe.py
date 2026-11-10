@@ -71,7 +71,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", action="append", help="repetível; padrão: o maior workload de cada aplicação")
-    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de workloads/")
+    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de experiments/workloads/")
     ap.add_argument("--precisions", default="all", help="lista separada por vírgula, ou all (todas da aplicação)")
     ap.add_argument("--hotspot3d-steps-scale", type=int, default=4,
                     help="multiplica os passos do HotSpot3D, para regiões de vários segundos em todas as estratégias")

@@ -29,7 +29,7 @@ set.seed(seed)
 fatores <- list(
   application = "hotspot3d",
   precision   = c("fp64", "fp32"),
-  workload_id = c("hs3d-512x512x8-s100", "hs3d-1024x1024x32-s100")  # workloads/hotspot3d/workloads.csv
+  workload_id = c("hs3d-512x512x8-s100", "hs3d-1024x1024x32-s100")  # experiments/workloads/hotspot3d/workloads.csv
 )
 replicas <- 3L
 

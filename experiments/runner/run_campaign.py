@@ -533,7 +533,7 @@ def argument_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--design", required=True, help="CSV do desenho experimental (gerado em R)")
     ap.add_argument("--workloads", action="append",
-                    help="catálogo de workloads (repetível); padrão: workloads/<aplicação>/workloads.csv de todas")
+                    help="catálogo de workloads (repetível); padrão: experiments/workloads/<aplicação>/*.csv de todas")
     ap.add_argument("--platform", default=os.path.join(C.ROOT, "experiments", "platforms", "default.json"))
     ap.add_argument("--build-dir", required=True, help="diretório de build (saída de environment/build.sh)")
     ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
