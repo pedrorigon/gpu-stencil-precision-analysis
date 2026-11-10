@@ -8,6 +8,11 @@ data/raw/<campanha>/accuracy_evolution.csv. Os resultados numéricos são determ
 bit a bit entre execuções; tests/correctness/test_hotspot3d_modes.py), por isso uma execução por precisão
 basta — replicação é necessária para tempos, não para estes erros.
 Os checkpoints são apagados após a comparação (hashes preservados em checkpoints.sha256).
+
+Experimento unificado (DEC-038/039): aceita as estratégias do catálogo inteiro (common.ALL_PRECISIONS; "all" continua
+sendo a lista histórica, para os desenhos antigos) e --rounding-seed, a semente das estratégias com arredondamento
+estocástico, repassada a cada candidata. Cada estratégia tem seu resultado em strategies.csv: uma que falha, ou que não
+alcança o domínio (código 6) ou a memória (código 5), não interrompe as demais. Código de saída 1 se alguma falhou de fato.
 """
 import argparse
 import csv
@@ -37,15 +42,19 @@ def main():
     ap.add_argument("--device", default="0")
     ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
     ap.add_argument("--campaign-id")
+    ap.add_argument("--rounding-seed", type=int, default=0,
+                    help="semente do arredondamento estocástico das candidatas (a referência FP64 não a usa)")
     args = ap.parse_args()
+    if not 0 <= args.rounding_seed < 2 ** 64:
+        ap.error("--rounding-seed fora de [0, 2^64)")
 
     catalogs = args.workloads or C.workload_catalogs()
     w = dict(C.load_workloads(catalogs)[args.workload_id])
     if args.steps is not None:
         w["steps"] = str(args.steps)
     precisions = [p for p in C.PRECISIONS["hotspot3d"] if p != C.REFERENCE] if args.precisions == "all" else [p for p in args.precisions.split(",") if p]
-    if w["application"] != "hotspot3d" or any(p not in C.PRECISIONS["hotspot3d"] for p in precisions):
-        raise SystemExit(f"workload do HotSpot3D e estratégias em {C.PRECISIONS['hotspot3d']}")
+    if w["application"] != "hotspot3d" or any(p not in C.ALL_PRECISIONS["hotspot3d"] for p in precisions):
+        raise SystemExit(f"workload do HotSpot3D e estratégias em {C.ALL_PRECISIONS['hotspot3d']}")
     build = os.path.abspath(args.build_dir)
     exe = C.executable(build, "hotspot3d", C.REFERENCE)
     cells = int(w["nx"]) * int(w["ny"]) * int(w["nz"])
@@ -70,6 +79,7 @@ def main():
     C.write_json(os.path.join(camp, "campaign.json"), {
         "campaign_id": camp_id, "kind": "accuracy_evolution", "hostname": host, "created_utc": C.utcnow(),
         "workload": w, "precisions": precisions, "reference": "fp64", "checkpoint_every": args.checkpoint_every,
+        "rounding_seed": args.rounding_seed,
         "binary_sha256": C.sha256(exe), "git": C.git_state(), "build_git": C.build_git_info(build),
         "environment": C.environment_identity(), "device_index": args.device,
         "device_uuid": C.device_uuid(args.device), "fixed_env": C.BASE_ENV, "argv": sys.argv})
@@ -87,24 +97,39 @@ def main():
             shutil.copy2(descriptor, os.path.join(fields, f"{precision}.json"))
 
     def run(precision):
+        """Uma execução com checkpoints; devolve (diretório, código de saída, passos dos checkpoints ou None)."""
         d = os.path.join(camp, precision)
         cmd = [exe, "--precision", precision, *C.workload_args(w), "--mode", "validate", "--checkpoint-every",
                str(args.checkpoint_every), "--output-dir", d, "--run-id", f"{camp_id}-{precision}", "--device",
                args.device, "--nvml-interval-ms", "0", "--no-save-final"]
+        if precision != C.REFERENCE:
+            cmd += ["--rounding-seed", str(args.rounding_seed)]
         rec = C.run_process(cmd, d, None, env)
         if rec["exit_code"] != 0:
-            raise SystemExit(f"falha em {precision} (código {rec['exit_code']}); ver {d}/stderr.txt")
-        return d, C.load_json(os.path.join(d, "result.json"))["output"]["checkpoint_steps"]
+            return d, rec["exit_code"], None
+        return d, 0, C.load_json(os.path.join(d, "result.json"))["output"]["checkpoint_steps"]
 
-    ref_dir, ref_steps = run("fp64")
+    ref_dir, ref_code, ref_steps = run("fp64")
+    if ref_code != 0:
+        raise SystemExit(f"falha na referência fp64 (código {ref_code}); ver {ref_dir}/stderr.txt")
     out_csv = os.path.join(camp, "accuracy_evolution.csv")
+    outcomes = []
     with open(out_csv, "w", newline="") as f, open(os.path.join(camp, "checkpoints.sha256"), "w") as hashes:
         wr = csv.writer(f)
         wr.writerow(["workload_id", "precision", "step", *METRICS])
         for p in precisions:
-            cand_dir, cand_steps = run(p)
-            if cand_steps != ref_steps:
-                raise SystemExit("checkpoints não sincronizados entre referência e candidato")
+            cand_dir, code, cand_steps = run(p)
+            # Domínio ou memória fora do alcance são resultados da estratégia (DEC-028/038), não falhas.
+            status = {0: "ok", 5: "resource_unavailable", 6: "domain_unsupported"}.get(code, "failed")
+            if status == "ok" and cand_steps != ref_steps:
+                status = "checkpoints_mismatch"
+            outcomes.append({"precision": p, "status": status, "exit_code": code,
+                             "checkpoints": len(cand_steps or []), "run_dir": p})
+            if status != "ok":
+                # Checkpoints de uma execução que não terminou não entram na comparação nem ficam no disco.
+                shutil.rmtree(os.path.join(cand_dir, "checkpoints"), ignore_errors=True)
+                print(f"{p}: {status} (código {code}); ver {cand_dir}/stderr.txt", flush=True)
+                continue
             for s in cand_steps:
                 name = f"step_{s:08d}.bin"
                 cand = os.path.join(cand_dir, "checkpoints", name)
@@ -122,8 +147,13 @@ def main():
             if args.keep_final and s == ref_steps[-1]:
                 keep_field(os.path.join(ref_dir, "checkpoints", name), C.REFERENCE)
             os.remove(os.path.join(ref_dir, "checkpoints", name))
-    print(f"-> {out_csv}")
-    return 0
+    with open(os.path.join(camp, "strategies.csv"), "w", newline="") as f:
+        wr = csv.DictWriter(f, fieldnames=["precision", "status", "exit_code", "checkpoints", "run_dir"])
+        wr.writeheader()
+        wr.writerows(outcomes)
+    failed = [o["precision"] for o in outcomes if o["status"] in ("failed", "checkpoints_mismatch")]
+    print(f"-> {out_csv}; estratégias com falha: {', '.join(failed) or 'nenhuma'}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
