@@ -32,9 +32,9 @@ ARCH_OCI = {"x86_64": "amd64", "aarch64": "arm64"}
 PLATFORMS = {"grace": "experiments/platforms/pcad-grace-factorial.json"}
 DEFAULT_PLATFORM = "experiments/platforms/pcad-tupi-factorial.json"
 DESIGNS = {"full": "experiments/design/precision_factorial.csv", "smoke": "experiments/design/precision_factorial_smoke.csv"}
-# O desenho unificado (DEC-038) ainda não tem duração medida. Piso: as 21.120 execuções de desempenho no ritmo do catálogo
-# antigo no tupi5 (DEC-031: 45 a 50 min por réplica de 892 tratamentos, cerca de 3,4 s por execução) somam cerca de 20 h,
-# sem validação, perfis e controles (DEC-039). Não é medição desta campanha.
+# O desenho v2 (DEC-041) ainda não tem duração medida. Piso histórico: as 21.120 execuções do desenho unificado anterior
+# no ritmo do catálogo antigo no tupi5 (DEC-031: cerca de 3,4 s por execução) somavam cerca de 20 h; o v2 tem 15.360
+# execuções, cada uma com pelo menos 2 s de região medida. Não é medição desta campanha.
 FULL_PERF_HOURS = 20
 TOOLS = ("git", "rsync", "taskset", "flock", "nice", "df", "gzip", "sha256sum", "squeue", "nvidia-smi", "podman",
          "gpu_control", "cpufreq-set")

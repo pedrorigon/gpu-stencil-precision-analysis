@@ -9,7 +9,8 @@
 # Experimento fatorial completo, de ponta a ponta, com um único comando (docs/06, DEC-031). Da raiz do repositório no PCAD:
 #
 #   sbatch -p <partição> -w <nó> experiments/runner/slurm/factorial.sbatch
-# Conjunto full: 15 réplicas de 1.408 tratamentos = 21.120 execuções de desempenho por nó, CUDA Graphs desligado (DEC-038).
+# Conjunto full (desenho v2, DEC-041): 15 réplicas de 1.024 tratamentos = 15.360 execuções de desempenho por nó, CUDA Graphs
+# desligado; os números de cada desenho estão no .meta.json ao lado dele.
 #
 # Para repetir o teste curto da automação: STENCIL_SET=smoke sbatch -p <partição> -w <nó> --time=01:00:00 <este arquivo>.
 # Num nó já alocado por salloc (a partição é exclusiva: um sbatch para o mesmo nó esperaria o fim do salloc), no nó, num tmux,

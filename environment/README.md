@@ -217,15 +217,15 @@ dados do Rodinia na cópia do repositório:
 sbatch -p tupi -w tupi5 experiments/runner/slurm/factorial.sbatch            # o experimento inteiro
 STENCIL_SET=smoke sbatch -p tupi -w tupi5 --time=01:00:00 experiments/runner/slurm/factorial.sbatch   # teste curto da automação
 ```
-O conjunto completo é o experimento único da DEC-038: as 128 estratégias ativas de `experiments/strategies.json` (64 por
-aplicação), as 14 cargas do HotSpot3D e as 8 do Fletcher, **15 réplicas** e CUDA Graphs desligado. São 1.408 tratamentos por
-réplica, **21.120 execuções de desempenho por nó** (HotSpot3D: 13.440; Fletcher: 7.680). Ele roda em `run_experiment.py`,
-escolhido pelo próprio desenho (DEC-039). Na mesma campanha, esse executor faz:
-- as referências FP64;
-- a validação com diagnósticos e amostras do campo;
-- os perfis do Nsight Compute, ou o registro de que ele não está disponível;
-- os controles de passo de tempo e de passos fixos;
-- a semente de arredondamento de cada réplica.
+O conjunto completo é o desenho v2 (DEC-041): as 128 estratégias ativas de `experiments/strategies.json` (64 por
+aplicação), as 8 cargas do HotSpot3D no formato de chip do Rodinia (512×512×8 e 1024×1024×{4, …, 256}, 5.000 passos) e as 8
+cúbicas do Fletcher, **15 réplicas** e CUDA Graphs desligado. São 1.024 tratamentos por réplica, **15.360 execuções de
+desempenho por nó**. Ele roda em `run_experiment.py`, escolhido pelo próprio desenho (DEC-039). Na mesma campanha, esse
+executor faz só as referências FP64 e as medições aleatorizadas: cada medição repete a simulação até 2 s de região, e as
+linhas de acurácia gravam o estado final (p e q no Fletcher) e, depois da região, amostras do campo para a evolução do erro.
+Validação com diagnósticos, perfis e limites temporais viram investigação dirigida (`investigation.sbatch`); os controles
+de passo de tempo e de passos fixos ficam fora (opções `--with-*` do executor). Os dados vão para
+`results/raw/<commit7>-factorial-<conjunto>-<nó>-<UTC>/`.
 
 O `smoke` roda as 128 estratégias em domínios de 24³, com duas réplicas (256 execuções), só para validar a automação. A
 duração do conjunto completo ainda não foi medida. Os desenhos e dados das campanhas anteriores permanecem históricos.
