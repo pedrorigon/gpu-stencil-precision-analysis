@@ -125,6 +125,17 @@ class Evidence:
             number += 1
         return base / f"a{number}"
 
+    def reference_ready(self, workload):
+        """Se a referência FP64 desta carga já existe (com os estados) ou é indisponível: nada a executar."""
+        for path in sorted((self.root / "references" / workload["workload_id"]).glob("a*/receipt.json")):
+            receipt = C.load_json(str(path))
+            if receipt["status"] == "resource_unavailable":
+                return True
+            if receipt["status"] == "ok" and all((self.root / receipt["run_dir"] / state_name(f)).exists()
+                                                 for f in fields_for(workload["application"])):
+                return True
+        return False
+
     def reference(self, workload):
         wid = workload["workload_id"]
         if wid in self.refs:
@@ -163,16 +174,41 @@ class Evidence:
         self.refs[wid] = receipt
         return receipt
 
+    VALIDATION_FINAL = ("ok", "resource_unavailable", "domain_unsupported")
+    PROFILE_FINAL = ("ok", "ncu_unavailable", "counter_permission_denied", "resource_unavailable", "domain_unsupported")
+    MAX_SETUP_ATTEMPTS = 2  # of a phase before the blocks; a third automatic attempt of a failing phase is wasted time
+
+    @staticmethod
+    def final_receipt(base, statuses):
+        """The first receipt of a step (a*/receipt.json under base) with a final status, or None: the step is done."""
+        for path in sorted(Path(base).glob("a*/receipt.json")):
+            receipt = C.load_json(str(path))
+            if receipt["status"] in statuses:
+                return receipt
+        return None
+
+    def validation_base(self, row):
+        app, precision, wid = (row[k] for k in ("application", "precision", "workload_id"))
+        seed = int(row["rounding_seed"]) if C.strategy_info(app, precision)["stochastic"] else 0
+        key = f"g{row['cuda_graph']}_seed{seed}"
+        return self.root / "validation" / wid / precision / key, seed, key
+
+    def validation_needs_run(self, row):
+        return self.final_receipt(self.validation_base(row)[0], self.VALIDATION_FINAL) is None
+
+    def profile_needs_run(self, row, validation):
+        """Whether profile() would start a profiler run for this row (the only case that needs job budget)."""
+        if not self.ncu or validation["status"] in ("resource_unavailable", "domain_unsupported"):
+            return False
+        base = self.root / "profiles" / row["workload_id"] / row["precision"]
+        return self.final_receipt(base, self.PROFILE_FINAL) is None
+
     def validate(self, row):
         app, precision, wid = (row[k] for k in ("application", "precision", "workload_id"))
-        info = C.strategy_info(app, precision)
-        seed = int(row["rounding_seed"]) if info["stochastic"] else 0
-        key = f"g{row['cuda_graph']}_seed{seed}"
-        base = self.root / "validation" / wid / precision / key
-        for path in sorted(base.glob("a*/receipt.json")):
-            receipt = C.load_json(str(path))
-            if receipt["status"] in ("ok", "resource_unavailable", "domain_unsupported"):
-                return receipt
+        base, seed, key = self.validation_base(row)
+        receipt = self.final_receipt(base, self.VALIDATION_FINAL)
+        if receipt:
+            return receipt
         workload = self.camp.workloads[wid]
         reference = self.reference(workload)
         directory = self.next_attempt(base)
@@ -212,10 +248,9 @@ class Evidence:
         # Profiling follows the same fixed OFF launch mode; its times are not performance observations.
         app, precision, wid = (row[k] for k in ("application", "precision", "workload_id"))
         base = self.root / "profiles" / wid / precision
-        for path in sorted(base.glob("a*/receipt.json")):
-            receipt = C.load_json(str(path))
-            if receipt["status"] in ("ok", "ncu_unavailable", "counter_permission_denied", "resource_unavailable", "domain_unsupported"):
-                return receipt
+        receipt = self.final_receipt(base, self.PROFILE_FINAL)
+        if receipt:
+            return receipt
         directory = self.next_attempt(base)
         directory.mkdir(parents=True)
         receipt = {"status": "pending", "application": app, "precision": precision, "workload_id": wid,
@@ -264,11 +299,12 @@ class Evidence:
     def temporal_limits(self):
         """One deterministic refinement check per selected workload, within the same parent campaign."""
         for wid in sorted({r["workload_id"] for r in self.camp.rows}):
-            if self.stopped():
-                return
             base = self.root / "validation" / "temporal_limits" / wid
-            if any(C.load_json(str(p))["status"] == "ok" for p in base.glob("a*/receipt.json")):
+            if not self.setup_step_pending(base, "temporal_limits " + wid):
                 continue
+            # error_limits.py roda a referência com dt, dt/2 e dt/4: 1 + 2 + 4 vezes a duração dela.
+            if self.stopped() or self.camp.should_stop(self.camp.reference_budget(wid, 7)):
+                return
             directory = self.next_attempt(base)
             args = ["--build-dir", self.camp.build, "--workload-id", wid, "--device", self.camp.device,
                     "--output-root", str(directory.parent), "--campaign-id", directory.name]
@@ -290,13 +326,13 @@ class Evidence:
         import accuracy_evolution as A
         selected = {r["precision"] for r in self.camp.rows if r["application"] == "hotspot3d"}
         for wid in ("hs3d-c120", "hs3d-c248", "hs3d-c504", "hs3d-512x512x8-s20000"):
-            if self.stopped():
-                return
             if wid not in {r["workload_id"] for r in self.camp.rows}:
                 continue
             base = self.root / "validation" / "full_temperature_evolution" / wid
-            if any(C.load_json(str(p))["status"] == "ok" for p in base.glob("a*/receipt.json")):
+            if not self.setup_step_pending(base, "fixed_steps " + wid):
                 continue
+            if self.stopped() or self.camp.should_stop(self.camp.timeout):
+                return
             directory = self.next_attempt(base)
             args = ["--build-dir", self.camp.build, "--workload-id", wid, "--precisions", ",".join(sorted(selected)),
                     "--checkpoint-every", "1000" if "512x512" in wid else "200", "--keep-final",
@@ -312,6 +348,27 @@ class Evidence:
             C.write_json(str(directory / "receipt.json"), {"status": "ok" if rec["exit_code"] == 0 else "failed",
                          "rounding_seed": self.camp.rows[0]["rounding_seed"], "seed_scope": "representative_seed; SR ensemble in primary validation",
                          "timing_comparable": False, "workload_id": wid})
+
+    def setup_step_pending(self, base, name):
+        """Whether a phase before the blocks still has to run: not done yet, and not already failed MAX_SETUP_ATTEMPTS
+        times (then every new session would repeat a failure that needs a correction; rerun_evidence.py redoes it)."""
+        receipts = [C.load_json(str(p)) for p in sorted(Path(base).glob("a*/receipt.json"))]
+        if any(r["status"] == "ok" for r in receipts):
+            return False
+        if len(receipts) >= self.MAX_SETUP_ATTEMPTS and not getattr(self, "force_setup", False):
+            R.log(f"{name}: {len(receipts)} tentativas sem sucesso; não repetida (corrigir e usar rerun_evidence.py)")
+            return False
+        return True
+
+    def setup_failures(self):
+        """Phases before the blocks without a successful receipt among their attempts (never counted as timed rows)."""
+        failed = []
+        for phase in ("temporal_limits", "full_temperature_evolution"):
+            for base in sorted((self.root / "validation" / phase).glob("*")):
+                receipts = [C.load_json(str(p)) for p in sorted(base.glob("a*/receipt.json"))]
+                if receipts and not any(r["status"] == "ok" for r in receipts):
+                    failed.append(f"{phase}/{base.name}")
+        return failed
 
     def stopped(self):
         return bool(self.camp.args.stop_file and Path(self.camp.args.stop_file).exists())

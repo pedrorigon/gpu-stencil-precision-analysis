@@ -25,7 +25,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
 
-KERNEL = {"hotspot3d": "hotspot_(opt1|mixed)_kernel", "fletcher": "kernel_propagate"}
+# O kernel de passo de tempo de cada aplicação, de todas as estratégias (tests/runner/test_unified_runner.py confere com
+# os __global__ das fontes): no HotSpot3D, hotspot_<forma>_kernel (opt1, mixed, delta, temporal, ozaki, tensor e
+# integer_tensor); no Fletcher, kernel_propagate e suas variantes de Tensor Cores.
+KERNEL = {"hotspot3d": "hotspot_[a-z0-9_]+_kernel", "fletcher": "kernel_propagate"}
 METRICS = [
     "gpu__time_duration.sum",
     "dram__bytes_read.sum",

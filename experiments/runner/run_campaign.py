@@ -125,6 +125,17 @@ def keep_or_drop_state(run_dir, keep_max_bytes):
     return digest, True
 
 
+def selected(value, wanted):
+    """--select COL=VAL: o valor exato ou, com VAL = A..B, um inteiro de A a B (ex.: replicate=6..10, os blocos de
+    réplica que cabem a um nó na coleta fragmentada; DEC-040)."""
+    if ".." in wanted:
+        first, _, last = wanted.partition("..")
+        if not (first.isdigit() and last.isdigit()):
+            raise SystemExit(f"--select: faixa inválida ({wanted}); use A..B com inteiros")
+        return (value or "").isdigit() and int(first) <= int(value) <= int(last)
+    return value == wanted
+
+
 class Campaign:
     def __init__(self, args):
         self.design = C.read_csv(args.design)
@@ -138,7 +149,7 @@ class Campaign:
             if not sep:
                 raise SystemExit("--select espera COL=VAL")
             self.selection[key] = value
-        self.rows = [r for r in self.design if all(r.get(k) == v for k, v in self.selection.items())]
+        self.rows = [r for r in self.design if all(selected(r.get(k), v) for k, v in self.selection.items())]
         self.plat = C.load_json(args.platform)
         self.build = os.path.abspath(args.build_dir)
         # Binários usados: os das linhas selecionadas e o da referência FP64 de cada aplicação.
@@ -467,7 +478,7 @@ def argument_parser():
     ap.add_argument("--output-root", default=os.path.join(C.ROOT, "data", "raw"))
     ap.add_argument("--campaign-id", help="padrão: <desenho>_<host>_<UTC>")
     ap.add_argument("--select", action="append", default=[], metavar="COL=VAL",
-                    help="executa apenas linhas com COL=VAL (repetível); registrado em campaign.json")
+                    help="executa apenas linhas com COL=VAL, ou COL=A..B (faixa de inteiros); repetível; registrado em campaign.json")
     ap.add_argument("--resume", action="store_true", help="continua campanha existente sem repetir execuções")
     ap.add_argument("--retry-failed", action="store_true", help="na retomada, refaz linhas cuja última tentativa falhou")
     ap.add_argument("--stop-file", help="se este arquivo existir, a campanha termina entre duas linhas, sem erro")

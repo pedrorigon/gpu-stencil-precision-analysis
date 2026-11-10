@@ -66,6 +66,8 @@ def main():
     if C.compute_apps(C.device_uuid(camp.device)):
         raise SystemExit("há processos na GPU: a campanha tem de estar parada")
     camp.evidence = Evidence(camp)
+    # Refazer é a decisão de quem corrigiu a fase: o limite de tentativas das sessões automáticas não vale aqui.
+    camp.evidence.force_setup = True
     before = receipts(camp, args.phase)
     identity = code_identity()
     started = C.utcnow()

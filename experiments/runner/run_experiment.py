@@ -27,6 +27,37 @@ def source_snapshot():
     return {str(p.relative_to(C.ROOT)): C.sha256(str(p)) for p in sorted(set(files))}
 
 
+def parse_until(text, design):
+    """Step limit of a fragmented collection (DEC-040): None, ("setup", 0), ("evidence", N) or ("timed", N), N being a
+    run_order of the design. The collection is one fixed sequence of steps (the phases before the blocks; then, for each
+    replicate block, its evidence pass and its timed runs, in design order); a job runs the pending steps up to its
+    limit, so the order of the steps is the same as in a full run whatever the division into jobs."""
+    if not text:
+        return None
+    if text == "setup":
+        return ("setup", 0)
+    kind, _, number = text.partition(":")
+    if kind not in ("evidence", "timed") or not number.isdigit() or not 1 <= int(number) <= len(design):
+        raise SystemExit(f"--until inválido: {text} (setup, evidence:N ou timed:N, com N de 1 a {len(design)})")
+    return (kind, int(number))
+
+
+def load_costs(path):
+    """Measured duration of one run of each treatment (CSV application,precision,workload_id,seconds), or {}. Only used
+    to decide whether the next step still fits in the job: never an input of the measurements."""
+    if not path:
+        return {}
+    costs = {}
+    for row in C.read_csv(path):
+        try:
+            # A maior das durações conhecidas: a validação (com estados gravados) costuma ser a mais longa.
+            values = [float(row[k]) for k in ("seconds", "evidence_seconds") if (row.get(k) or "").strip()]
+            costs[(row["application"], row["precision"], row["workload_id"])] = max(values)
+        except (KeyError, ValueError) as error:
+            raise SystemExit(f"--costs inválido ({path}): {error}")
+    return costs
+
+
 class UnifiedCampaign(R.Campaign):
     def __init__(self, args):
         # Frozen binaries permit a resume even after an unrelated local rebuild.
@@ -58,6 +89,9 @@ class UnifiedCampaign(R.Campaign):
         self.current_row = None
         self.evidence = None
         self.block_evidence = {}  # run_order -> (validation, profile) of the current replicate block
+        self.until = parse_until(getattr(args, "until", None), self.design)
+        self.costs = load_costs(getattr(args, "costs", None))  # (application, precision, workload_id) -> seconds
+        self.stop_margin = float(os.environ.get("STENCIL_STOP_MARGIN_S", 1500))
 
     def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True, extra=()):
         row_options = []
@@ -111,7 +145,9 @@ class UnifiedCampaign(R.Campaign):
 
     def make_references(self):
         for wid in sorted({r["workload_id"] for r in self.pending() if self.wants_accuracy(r)}):
-            if self.should_stop(self.timeout):
+            # A reserva é a duração conhecida da referência (a validação FP64 dessa carga), não o tempo limite inteiro.
+            reference = {"application": self.workloads[wid]["application"], "precision": C.REFERENCE, "workload_id": wid}
+            if not self.evidence.reference_ready(self.workloads[wid]) and self.should_stop(self.budget(reference)):
                 return
             ref = self.evidence.reference(self.workloads[wid])
             self.refs[wid] = str(Path(self.dir) / ref["run_dir"] / "final_state.bin") if ref["status"] == "ok" else None
@@ -128,23 +164,44 @@ class UnifiedCampaign(R.Campaign):
         if self.args.stop_file and Path(self.args.stop_file).exists():
             return True
         deadline = os.environ.get("STENCIL_JOB_END_EPOCH")
-        if deadline and time.time() + budget + 1500 >= float(deadline):
+        if deadline and time.time() + budget + self.stop_margin >= float(deadline):
             self.stop_reason = "Insufficient remaining job budget for the next indivisible phase"
             if self.args.stop_file:
                 Path(self.args.stop_file).touch()
             return True
         return False
 
+    def budget(self, row, validation=None):
+        """Seconds reserved for the next run of this row's treatment before the job ends: the run timeout or, when the
+        duration of the treatment is known (its validation in this campaign, which also saves states, or --costs), that
+        duration with a margin. A stop 55 min before the end of every job would waste a quarter of a 4-hour job."""
+        key = (row["application"], row["precision"], row["workload_id"])
+        known = self.costs.get(key)
+        if validation and validation.get("status") == "ok":
+            record = Path(self.dir) / validation["run_dir"] / "execution.json"
+            if record.exists():
+                measured = C.load_json(str(record)).get("runner_wall_s")
+                if isinstance(measured, (int, float)):
+                    known = self.costs[key] = max(known or 0.0, float(measured))
+        if known is None:
+            return self.timeout
+        return min(self.timeout, 1.5 * known + 60)
+
+    def reference_budget(self, wid, runs=1):
+        """Reserva de uma fase feita de execuções da referência FP64 de uma carga (runs vezes a duração dela, que vem de
+        --costs); sem a duração, o tempo limite de uma execução, como antes."""
+        known = self.costs.get((self.workloads[wid]["application"], C.REFERENCE, wid))
+        return self.timeout if known is None else 1.5 * runs * known + 60
+
     def collect_evidence(self, row):
         """Validation and profile of one design row. Receipts are cached per deterministic treatment and per SR seed, so
         only the first row of each needs the GPU; the receipt kept for the row is the one its timed run reports."""
         validation = self.evidence.validate(row)
-        if self.should_stop(self.timeout):
+        # A profile that needs no GPU run (cached, or without profiler) needs no budget either.
+        if self.evidence.profile_needs_run(row, validation) and self.should_stop(self.budget(row, validation)):
             raise InterruptedError("Job budget exhausted after validation; phase retained for resume")
         profile = self.evidence.profile(row, validation)
         self.block_evidence[row["run_order"]] = (validation, profile)
-        if self.should_stop(self.timeout):
-            raise InterruptedError("Job budget exhausted after profiling; phase retained for resume")
 
     def attempt(self, row, attempt):
         # The block's evidence pass (run_design) already validated and profiled this row: the timed run never
@@ -163,6 +220,10 @@ class UnifiedCampaign(R.Campaign):
         contract = res.get("config", {}).get("numerical_contract", {})
         if result["exit_code"] == 6:
             result["status"] = "domain_unsupported"
+        # Sessão e job de cada medição: na coleta fragmentada (DEC-040) um bloco pode se estender por vários jobs, e a
+        # análise precisa poder tratar a sessão como fator de perturbação (ela cai em pontos sorteados da ordem do bloco).
+        result.update(session=self.session, slurm_job_id=os.environ.get("SLURM_JOB_ID", ""),
+                      run_until=getattr(self.args, "until", None) or "")
         result.update(phase="performance", measurement_use=self.design_meta["measurement_use"],
                       validation_status=validation["status"], validation_dir=validation["run_dir"],
                       validation_criterion_pass=validation["criterion_pass"], profile_status=profile["status"],
@@ -183,21 +244,32 @@ class UnifiedCampaign(R.Campaign):
     def run_design(self):
         """Each replicate block first runs its evidence pass (validation and profile of its rows), then its timed runs in
         the randomized design order (DEC-039, user decision): no timed run directly follows the validation of its own
-        treatment, in replicate 1 or in the SR seeds of any replicate."""
+        treatment, in replicate 1 or in the SR seeds of any replicate. With --until (DEC-040) the same sequence stops
+        after the given step; blocks before it that still have pending rows are completed first."""
         executed = failures = consecutive = 0
         self.stop_reason = getattr(self, "stop_reason", "")
-        if self.should_stop(self.timeout):
+        if self.should_stop():
             self.stop_reason = self.stop_reason or "Stop requested before performance"
             return 0, 0
         blocks = {}
         for row in self.pending():  # design order: blocks in sequence, randomized inside each one
             blocks.setdefault(row["replicate"], []).append(row)
         limit = int(self.plat.get("max_consecutive_failures", 5) or 0)
+        kind, last = self.until or ("timed", len(self.design))
         for rows in blocks.values():
-            if not self.evidence_pass(rows):
+            if int(rows[0]["run_order"]) > last:
+                break
+            # The evidence of the whole block precedes its first timed run; an evidence step stops inside the pass.
+            evidence_rows = rows if kind == "timed" else [r for r in rows if int(r["run_order"]) <= last]
+            if not self.evidence_pass(evidence_rows):
                 return executed, failures
+            if kind == "evidence" and int(rows[-1]["run_order"]) >= last:
+                break
             for row in rows:
-                if self.should_stop(self.timeout):
+                if int(row["run_order"]) > last:
+                    break
+                validation = self.block_evidence.get(row["run_order"], (None, None))[0]
+                if self.should_stop(self.budget(row, validation)):
                     self.stop_reason = self.stop_reason or "Stop file before next treatment"
                     return executed, failures
                 failed = self.timed_row(row)
@@ -209,13 +281,16 @@ class UnifiedCampaign(R.Campaign):
                 if limit and consecutive >= limit:
                     self.stop_reason = "Consecutive execution/measurement failures"
                     return executed, failures
+        if self.until and self.pending():
+            self.stop_reason = self.stop_reason or f"Step limit reached (--until {self.args.until})"
         return executed, failures
 
     def evidence_pass(self, rows):
         """Validation and profile of every row of one block, before its timed runs; False if the run must stop."""
         self.block_evidence = {}
         for row in rows:
-            if self.should_stop(self.timeout):
+            # A cached receipt needs no GPU run: only a validation still to be made is weighed against the job budget.
+            if self.should_stop(self.budget(row) if self.evidence.validation_needs_run(row) else 0):
                 self.stop_reason = self.stop_reason or "Stop file before next evidence phase"
                 return False
             try:
@@ -231,7 +306,13 @@ class UnifiedCampaign(R.Campaign):
         first = 1
         while Path(self.run_dir(row, first)).exists():
             first += 1
+        validation = self.block_evidence.get(row["run_order"], (None, None))[0]
         for attempt in range(first, first + int(self.plat.get("max_attempts", 1))):
+            # The budget was checked for the first attempt; a repetition must fit in the job as well. The row stays
+            # pending (its recorded attempts do not count as done) and the next session repeats it.
+            if attempt > first and self.should_stop(self.budget(row, validation)):
+                self.stop_reason = self.stop_reason or "Job budget exhausted before repeating a contaminated run"
+                return None
             try:
                 result = self.attempt(row, attempt)
             except InterruptedError as error:
@@ -245,7 +326,10 @@ class UnifiedCampaign(R.Campaign):
         return result["status"] not in ("ok", "resource_unavailable", "domain_unsupported") or not valid_conditions
 
     def finish(self, executed, failures):
-        self.evidence.release_references()
+        # Between the jobs of a fragmented collection the FP64 references may stay on the node (--keep-references):
+        # regenerating the 22 of them in every 4-hour job is redundant work; they leave when nothing is pending.
+        if not (getattr(self.args, "keep_references", False) and self.pending()):
+            self.evidence.release_references()
         end = source_snapshot()
         C.write_json(str(Path(self.dir) / "source_hashes_end.json"), end)
         if end != C.load_json(str(Path(self.dir) / "source_hashes.json")):
@@ -277,6 +361,14 @@ def main():
     parser.add_argument("--evidence-frames", type=int, default=21)
     parser.add_argument("--evidence-grid", type=int, default=32)
     parser.add_argument("--stage-timeout-s", type=float, default=12 * 3600)
+    parser.add_argument("--until", metavar="STEP",
+                        help="stop after this step of the collection sequence (fragmented collection, DEC-040): 'setup' (the "
+                             "phases before the blocks), 'evidence:N' or 'timed:N' (the evidence pass or the timed runs of the "
+                             "block that holds design row N, up to that row); pending earlier steps run first, in the same order")
+    parser.add_argument("--costs", help="CSV application,precision,workload_id,seconds with the measured duration of one run of "
+                                        "each treatment: only decides whether the next step still fits in the job")
+    parser.add_argument("--keep-references", action="store_true",
+                        help="leave the FP64 reference states on the node when the session ends with rows pending")
     args = parser.parse_args()
     if args.evidence_frames < 2 or min(args.evidence_grid, args.profile_launch_count, args.stage_timeout_s) <= 0:
         parser.error("Invalid evidence/profiling limits")
@@ -288,15 +380,25 @@ def main():
             print(" ".join(campaign.command(row["workload_id"], row["precision"], "<run_dir>", "<run_id>")))
         return 0
     campaign.prepare()
+    # Cada fase confere, antes de cada carga pendente, se ela cabe no que resta do job (nada a fazer, nada a reservar).
     campaign.evidence.temporal_limits()
-    if not campaign.should_stop(campaign.timeout):
-        campaign.evidence.fixed_steps()
+    campaign.evidence.fixed_steps()
     campaign.make_references()
-    if not campaign.should_stop(campaign.timeout):
-        campaign.warmup()
-    executed, failures = campaign.run_design()
+    executed = failures = 0
+    if campaign.until and campaign.until[0] == "setup":
+        campaign.stop_reason = getattr(campaign, "stop_reason", "") or "Step limit reached (--until setup)"
+    else:
+        # O aquecimento repete a configuração da primeira linha pendente: a reserva é a duração dela.
+        pending = campaign.pending()
+        if pending and not campaign.should_stop(campaign.budget(pending[0]) * int(campaign.plat.get("warmup_runs", 0))):
+            campaign.warmup()
+        executed, failures = campaign.run_design()
     campaign.finish(executed, failures)
-    return 1 if failures else 0
+    # A failed phase before the blocks is not a failed row, but the session must not end as if all were well.
+    setup_failed = campaign.evidence.setup_failures()
+    if setup_failed:
+        R.log("fases anteriores aos blocos sem sucesso: " + ", ".join(setup_failed))
+    return 1 if failures or setup_failed else 0
 
 
 if __name__ == "__main__":
