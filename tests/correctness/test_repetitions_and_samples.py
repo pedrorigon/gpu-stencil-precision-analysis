@@ -48,14 +48,16 @@ for precision in ("fp32", "fp64", "fp16dsr", "fp32t4", "tc16"):
         print(f"skip {precision}: {a.get('message')}")
         continue
     fa = os.path.join(a["_dir"], "final_state.bin")
-    r = t.hotspot(f"hs-reps-{precision}", *base, "--min-region-s", 0.05)
+    # Região mínima de pelo menos três simulações: com uma simulação já acima dela, uma repetição bastaria.
+    region = max(0.05, 3 * a["timing"]["kernel_region_s"])
+    r = t.hotspot(f"hs-reps-{precision}", *base, "--min-region-s", region)
     t.check(same_bytes(fa, os.path.join(r["_dir"], "final_state.bin")), f"repetições não mudam o estado final ({precision})")
     t.check(a["output"]["final_checksum"] == r["output"]["final_checksum"] and len(a["output"]["final_checksum"]) == 16,
             f"checksum igual com e sem repetições ({precision})")
     repetitions_ok(r, f"hotspot3d {precision}")
     t.check(a["timing"]["repetitions"] == 1 and a["timing"]["kernel_time_per_sim_s"] == a["timing"]["kernel_region_s"],
             f"sem --min-region-s, uma repetição ({precision})")
-    g = t.hotspot(f"hs-graph-{precision}", *base, "--cuda-graph", "--min-region-s", 0.05)
+    g = t.hotspot(f"hs-graph-{precision}", *base, "--cuda-graph", "--min-region-s", region)
     t.check(same_bytes(fa, os.path.join(g["_dir"], "final_state.bin")) and g["timing"]["repetitions"] > 1,
             f"repetições com grafo CUDA dão o mesmo estado ({precision})")
     v = t.hotspot(f"hs-validate-{precision}", *base, "--mode", "validate", "--state-every", 5, "--state-stride", 2)
@@ -100,19 +102,21 @@ for build in ("fletcher", "fletcher_fp64", "fletcher_fp16ssr", "fletcher_q16sr",
         print(f"skip {build}: recurso indisponível nesta GPU")
         continue
     fa, qa = (os.path.join(a["_dir"], n) for n in ("final_state.bin", "final_state_q.bin"))
-    r = fletcher(build, f"fl-reps-{build}", "--save-q", "--min-region-s", 0.05, *seed)
+    # Pelo menos três simulações (o FP64 leva 0,06 s por simulação nesta malha, na RTX 4090).
+    region = max(0.05, 3 * a["timing"]["kernel_region_s"])
+    r = fletcher(build, f"fl-reps-{build}", "--save-q", "--min-region-s", region, *seed)
     t.check(same_bytes(fa, os.path.join(r["_dir"], "final_state.bin")) and same_bytes(qa, os.path.join(r["_dir"], "final_state_q.bin")),
             f"repetições não mudam p nem q ({build})")
     t.check(a["output"]["final_checksum"] == r["output"]["final_checksum"] != "", f"checksum igual com e sem repetições ({build})")
     tm = r["timing"]
     reps = tm["kernel_region_repetitions_s"]
     t.check(tm["repetitions"] == len(reps) > 1 and tm["kernel_region_s"] == reps[0]
-            and tm["kernel_time_per_sim_s"] == statistics.median(reps) and tm["kernel_region_total_s"] >= 0.05
+            and tm["kernel_time_per_sim_s"] == statistics.median(reps) and tm["kernel_region_total_s"] >= region
             and tm["region_wall_s"] >= tm["kernel_region_total_s"], f"repetições até a região mínima ({tm['repetitions']}; {build})")
     parts = sum(r["timing"][k] for k in ("alloc_s", "h2d_s", "graph_setup_s", "kernel_region_host_s", "d2h_s", "free_s"))
     t.check(abs(r["timing"]["time_total_s"] - parts) <= 1e-9 * max(1.0, parts),
             f"time_total_s de uma simulação: soma das janelas da primeira repetição ({build})")
-    g = fletcher(build, f"fl-graph-{build}", "--cuda-graph", "--min-region-s", 0.05, *seed)
+    g = fletcher(build, f"fl-graph-{build}", "--cuda-graph", "--min-region-s", region, *seed)
     t.check(same_bytes(fa, os.path.join(g["_dir"], "final_state.bin")) and g["timing"]["repetitions"] > 1,
             f"repetições com grafo CUDA dão o mesmo estado ({build})")
     v = fletcher(build, f"fl-validate-{build}", "--mode", "validate", "--state-every", 10, "--state-stride", 2, "--save-q", *seed)
