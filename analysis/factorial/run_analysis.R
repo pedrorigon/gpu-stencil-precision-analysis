@@ -7,8 +7,9 @@
 #
 #   --input   pasta com runs_all.csv e, se houver, evolution_all.csv, sentinels_all.csv, validation_all.csv,
 #             consolidation.json e MANIFEST* (saída de experiments/runner/slurm/shards.py consolidate)
-#   --output  pasta-mãe das saídas (ex.: results/processed); a análise grava em <output>/<id>/
-#   --id      identificador da análise (ex.: <commit>-fatorial-<UTC>; docs/06, DEC-041)
+#   --output  pasta-mãe das saídas (padrão results/processed); a análise grava em <output>/<id>/
+#   --id      identificador da análise (padrão <commit7>-factorial-analysis-<UTC>; layout do DEC-041: uma análise junta
+#             campanhas de vários nós e tem identificador próprio, sem nó)
 #   --render  renderiza analise_fatorial.Rmd (HTML com pandoc; sem pandoc, Markdown pelo knitr)
 #   --no-figures           só tabelas (mais rápido)
 #   --replicate-rule-only  só QC, ajuste e regra de réplicas (§7), sem nenhuma estimativa de efeito gravada
@@ -42,7 +43,14 @@ parse_args <- function(args) {
       stop("argumento desconhecido ou sem valor: ", a, call. = FALSE)
     }
   }
-  for (k in c("input", "output", "id")) if (is.null(out[[k]])) stop("falta --", k, call. = FALSE)
+  if (is.null(out$input)) stop("falta --input", call. = FALSE)
+  if (is.null(out$output)) out$output <- "results/processed"
+  if (is.null(out$id)) {
+    commit <- tryCatch(system2("git", c("rev-parse", "--short=7", "HEAD"), stdout = TRUE, stderr = FALSE),
+                       error = function(e) character())
+    commit <- if (length(commit) == 1 && nzchar(commit)) commit else "nogit"
+    out$id <- sprintf("%s-factorial-analysis-%s", commit, format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"))
+  }
   out
 }
 

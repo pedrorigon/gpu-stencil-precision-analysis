@@ -144,7 +144,9 @@ fig_evolution <- function(evo, attrs, sizes, dir) {
   if (is.null(evo) || !nrow(evo)) return(tibble())
   out <- list()
   for (app in sort(unique(evo$application))) {
-    d <- evo %>% filter(application == app, is.finite(relative_l2_error), relative_l2_error > 0, step > 0) %>%
+    # O campo principal de cada aplicação (o q do Fletcher fica na tabela de inclinações).
+    d <- evo %>% filter(application == app, field == MAIN_FIELD[[app]], is.finite(relative_l2_error), relative_l2_error > 0,
+                        step > 0) %>%
       group_by(precision, workload_id, step) %>%
       summarise(mediana = median(relative_l2_error), minimo = min(relative_l2_error), maximo = max(relative_l2_error),
                 n = n(), .groups = "drop")

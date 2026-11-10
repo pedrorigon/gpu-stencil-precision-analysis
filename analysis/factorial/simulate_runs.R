@@ -193,7 +193,7 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
     for (s in seq_len(n_sess)) {
       for (pos in c("start", "end")) {
         sentinels[[length(sentinels) + 1]] <- tibble(
-          node = nd, campaign = sprintf("factorial_v2_%s", nd), session = as.character(s), position = pos,
+          node = nd, campaign = sprintf("factorial_v2_%s", nd), session = as.character(s), tag = pos,
           application = "hotspot3d", precision = "fp32", workload_id = small$workload_id[small$application == "hotspot3d"],
           kernel_time_per_sim_s = exp(mu$log_mu[mu$node == nd & mu$application == "hotspot3d" & mu$precision == "fp32" &
                                                   mu$workload_id == small$workload_id[small$application == "hotspot3d"]] +
@@ -239,15 +239,19 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
   # Evolução do erro: amostras a cada 1/10 dos passos nas linhas de acurácia (uma por linha do desenho e semente).
   evo_src <- runs %>% filter(acc_on, final_attempt) %>%
     distinct(application, precision, workload_id, rounding, rounding_seed, steps, e, nf = acc_nonfinite_candidate > 0)
-  evolution <- evo_src %>% crossing(frac = seq_len(10) / 10) %>%
+  # Um campo no HotSpot3D (temperature) e dois no Fletcher (p e q, o q com erro 30% maior), como em evolution.csv.
+  fields <- tibble(application = c("hotspot3d", "fletcher", "fletcher"), field = c("temperature", "p", "q"),
+                   field_factor = c(1, 1, 1.3))
+  evolution <- evo_src %>% inner_join(fields, by = "application", relationship = "many-to-many") %>%
+    crossing(frac = seq_len(10) / 10) %>%
     mutate(step = steps * frac,
            alpha = ifelse(rounding %in% "stochastic", 0.5, 1),
-           relative_l2_error = ifelse(nf & frac > 0.5, NaN, e * 1e-3 * frac^alpha * exp(rnorm(n(), 0, 0.05))),
+           relative_l2_error = ifelse(nf & frac > 0.5, NaN, field_factor * e * 1e-3 * frac^alpha * exp(rnorm(n(), 0, 0.05))),
            max_abs_error = relative_l2_error * 1000,
            rounding_seed = ifelse(rounding %in% "stochastic", rounding_seed, "")) %>%
-    distinct(application, precision, workload_id, rounding_seed, step, .keep_all = TRUE) %>%
-    select(application, precision, workload_id, rounding_seed, step, relative_l2_error, max_abs_error) %>%
-    arrange(application, precision, workload_id, rounding_seed, step)
+    distinct(application, precision, workload_id, rounding_seed, field, step, .keep_all = TRUE) %>%
+    select(application, precision, workload_id, rounding_seed, field, step, relative_l2_error, max_abs_error) %>%
+    arrange(application, precision, workload_id, rounding_seed, field, step)
   truth <- true_ratios(mu)
   list(runs = runs, evolution = evolution, sentinels = bind_rows(sentinels), truth = truth, mu = mu,
        params = list(seed = seed, blocks = blocks, nodes = nodes, rows_per_session = rows_per_session, clean = clean,
@@ -263,6 +267,8 @@ write_simulation <- function(sim, dir, contract_path) {
   # Como o csv do Python: booleanos True/False e texto vazio sem aspas.
   runs <- sim$runs %>% mutate(across(c(final_attempt, contaminated, valid, storage_scaled, acc_criterion_pass), py_bool),
                               across(where(is.character), ~ na_if(.x, "")))
+  # Colunas opcionais do contrato que a simulação não gera ficam vazias, como numa campanha sem elas.
+  for (col in setdiff(cols_runs, names(runs))) runs[[col]] <- NA
   write_csv(runs %>% select(all_of(cols_runs)), file.path(dir, "runs_all.csv"), na = "")
   write_csv(sim$evolution %>% mutate(rounding_seed = na_if(rounding_seed, "")), file.path(dir, "evolution_all.csv"), na = "")
   write_csv(sim$sentinels %>% mutate(valid = py_bool(valid)), file.path(dir, "sentinels_all.csv"), na = "")

@@ -400,10 +400,26 @@ class UnifiedCampaign(R.Campaign):
         wid, precision = spec["workload_id"], spec["precision"]
         sdir = os.path.join(self.dir, "sentinels", f"s{self.session}_{tag}")
         cmd = self.command(wid, precision, sdir, f"{self.id}-sentinel-s{self.session}-{tag}", extra=["--no-save-final"])
+        before = C.compute_apps(self.uuid)
         rec = C.run_process(cmd, sdir, self.timeout, self.env, self.cpus)
+        after = C.compute_apps(self.uuid)
         res_path = os.path.join(sdir, "result.json")
         res = C.load_json(res_path) if os.path.exists(res_path) else {}
-        row = R.per_simulation({"session": self.session, "tag": tag, "workload_id": wid, "precision": precision,
+        # A mesma regra de validade das medições do desenho (rowstate.validity), para a deriva usar só sentinelas válidas.
+        status, _ = S.normalize_status(res.get("status", "no_result"), rec["exit_code"], rec["timed_out"])
+        nv = dict(res.get("nvml") or {})
+        nv["enforced_power_limit_mw"] = (res.get("nvml_device") or {}).get("enforced_power_limit_mw")
+        procs = nv.get("compute_procs_max_in_region")
+        contaminated = bool(before) or bool(after) or (isinstance(procs, int) and procs > 1)
+        timing = res.get("timing") or {}
+        valid, reasons = S.validity(status, contaminated, before is None or after is None, nv,
+                                    (self.plat.get("controls") or {}).get("expect_sm_clock_mhz"),
+                                    timing.get("kernel_region_total_s", timing.get("kernel_region_s")), self.min_region_s,
+                                    self.expect_power_limit_mw, self.nvml_expected)
+        row = R.per_simulation({"session": self.session, "tag": tag, "application": self.workloads[wid]["application"],
+                                "workload_id": wid, "precision": precision, "status": status,
+                                "valid": "" if valid is None else valid, "invalid_reasons": ";".join(reasons),
+                                "contaminated": contaminated,
                                 "exit_code": rec["exit_code"], "start_utc": rec["start_utc"], "end_utc": rec["end_utc"],
                                 "runner_wall_s": f"{rec['runner_wall_s']:.6f}", "run_dir": os.path.relpath(sdir, self.dir),
                                 **R.flatten_result(res)})

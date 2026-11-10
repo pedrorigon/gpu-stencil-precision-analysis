@@ -85,25 +85,29 @@ accuracy_summary <- function(acc, plan) {
     arrange(application, precision, workload_id, campo, metrica)
 }
 
-# Evolução do erro (H2a): inclinação de log E(t_k) em log k por estratégia, carga e semente; zeros e não finitos ficam
-# fora do ajuste (contados). Linhas repetidas da mesma amostra (ex.: dois nós) são resumidas pela mediana.
+# Evolução do erro (H2a): inclinação de log E(t_k) em log k por estratégia, carga, semente e campo (p e q do Fletcher
+# nunca se misturam); zeros e não finitos ficam fora do ajuste (contados). Linhas repetidas da mesma amostra (ex.: dois
+# nós) são resumidas pela mediana.
+MAIN_FIELD <- c(hotspot3d = "temperature", fletcher = "p")
 evolution_prepare <- function(evo) {
-  evo %>% mutate(rounding_seed = ifelse(is.na(rounding_seed), "", rounding_seed)) %>%
-    group_by(application, precision, workload_id, rounding_seed, step) %>%
+  if (!"field" %in% names(evo)) evo$field <- NA_character_
+  evo %>% mutate(rounding_seed = ifelse(is.na(rounding_seed), "", rounding_seed),
+                 field = ifelse(is.na(field) | field == "", unname(MAIN_FIELD[application]), field)) %>%
+    group_by(application, precision, workload_id, rounding_seed, field, step) %>%
     summarise(n_linhas = n(), n_distintos = n_distinct(relative_l2_error),
               relative_l2_error = median(relative_l2_error), max_abs_error = median(max_abs_error), .groups = "drop") %>%
-    arrange(application, precision, workload_id, rounding_seed, step)
+    arrange(application, precision, workload_id, rounding_seed, field, step)
 }
 
 evolution_slopes <- function(evo) {
-  per_seed <- evo %>% group_by(application, precision, workload_id, rounding_seed) %>%
+  per_seed <- evo %>% group_by(application, precision, workload_id, field, rounding_seed) %>%
     summarise(n_amostras = n(),
               n_usadas = sum(is.finite(relative_l2_error) & relative_l2_error > 0 & step > 0),
               inclinacao = {
                 ok <- is.finite(relative_l2_error) & relative_l2_error > 0 & step > 0
                 if (sum(ok) >= 3 && length(unique(step[ok])) >= 3) unname(coef(lm(log(relative_l2_error[ok]) ~ log(step[ok])))[2]) else NA_real_
               }, .groups = "drop")
-  per_seed %>% group_by(application, precision, workload_id) %>%
+  per_seed %>% group_by(application, precision, workload_id, field) %>%
     summarise(n_sementes = n(), n_com_inclinacao = sum(!is.na(inclinacao)),
               inclinacao_mediana = if (all(is.na(inclinacao))) NA_real_ else median(inclinacao, na.rm = TRUE),
               inclinacao_min = if (all(is.na(inclinacao))) NA_real_ else min(inclinacao, na.rm = TRUE),
@@ -111,7 +115,7 @@ evolution_slopes <- function(evo) {
               fracao_positiva = if (all(is.na(inclinacao))) NA_real_ else mean(inclinacao > 0, na.rm = TRUE),
               .groups = "drop") %>%
     mutate(erro_cresce = ifelse(is.na(inclinacao_mediana), NA, inclinacao_mediana > 0)) %>%
-    arrange(application, precision, workload_id)
+    arrange(application, precision, workload_id, field)
 }
 
 # Fronteira de Pareto por nó, aplicação e carga: custo = razão da média geométrica do tempo contra FP64 (ou o tempo,
