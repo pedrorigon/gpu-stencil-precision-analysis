@@ -360,3 +360,32 @@ as duas placas.
 livres: menos que o mínimo da campanha (150 GB) e abaixo dos 200 GB em que o PCAD apaga o scratch. O nó tem um segundo NVMe,
 `/ssd` (3,5 TB), com uma pasta por usuário criada no início do job, e a plataforma da grace usa `/ssd/$USER` na grace1
 (`site.scratch`). O armazenamento do Podman continua no `/scratch`, que comporta a imagem.
+
+### 4.7 Coleta em jobs de até 4 h na QoS `short` (DEC-040)
+A QoS `short` do PCAD (conferida em 10/11/2026 com `sacctmgr show qos` e `scontrol show assoc_mgr`) aceita jobs de até 4 h,
+com prioridade 10000, até 10 jobs rodando e 25 submetidos por usuário. A execução completa (`factorial.sbatch`, acima)
+continua igual. Na coleta fragmentada, o mesmo experimento roda numa cadeia de jobs curtos por nó:
+- cada job continua a campanha do nó do ponto em que a anterior parou;
+- cada job roda o trecho da sequência que cabe no tempo dele, pelos custos já medidos nesse nó;
+- cada job copia para o `/home` só o que mudou;
+- cada job submete os seguintes.
+
+Os custos vêm de uma campanha já medida, lidos no nó onde ela está. Por exemplo, na tupi5, num job dela:
+```bash
+python3 experiments/runner/slurm/shards.py costs /scratch/$USER/stencil-factorial-full-58f44a5/data/raw/factorial_full_tupi5_58f44a5 --output ~/custos.csv
+```
+No frontend, só a submissão, da raiz do clone no `/home` e no commit a medir:
+```bash
+# estimativa: quantos jobs, quantas horas (só informa; os jobs decidem o trecho com os custos medidos no nó)
+python3 experiments/runner/slurm/shards.py plan --costs ~/custos.csv --output ~/plano.json [--replicates 1..5]
+# cadeia de um nó: confere a QoS, submete 3 jobs encadeados (afterany); cada job repõe a fila sozinho
+python3 experiments/runner/slurm/shards.py submit --plan ~/plano.json --node tupi2 [--env STENCIL_CLOCK_MHZ=2535]
+python3 experiments/runner/slurm/shards.py status --node tupi2          # situação da cadeia e da campanha
+python3 experiments/runner/slurm/shards.py halt --ledger <livro>        # interrompe (a fila é cancelada); resume libera
+# no fim, de todos os nós: reconstrói e confere cada campanha e junta as tabelas (nada é sobrescrito)
+python3 experiments/runner/slurm/shards.py consolidate ~/stencil-factorial-full/<c7>/tupi2 ~/stencil-factorial-full/<c7>/tupi3 --into data/raw/fatorial_<c7>
+```
+- **Vários nós:** cada nó tem a sua campanha e a sua cadeia, e o nó é fator da análise (DEC-033). Para dividir as réplicas, cada cadeia recebe uma faixa (`plan` e `submit --replicates 1..5`, `6..10`, `11..15`). Cada campanha faz a sua própria passada de validação no primeiro bloco dela.
+- **Arquivos:** livro da cadeia em `~/stencil-factorial-<conjunto>/<c7>/<nó>/shards.json`; partes da cópia em `parts/`; saída de cada job em `shard-<job>.out` e `job-<job>.out`.
+- **Parada da cadeia:** ela para sozinha quando a campanha termina, depois de dois jobs sem progresso ou no máximo de jobs (`resume --more-jobs N`).
+- **Teste dentro de um `salloc`:** `STENCIL_TIME_LIMIT_S` limita o tempo de cada sessão, e `STENCIL_SHARD_LEDGER` aponta para um livro com `--depth 0`, que não submete nada.

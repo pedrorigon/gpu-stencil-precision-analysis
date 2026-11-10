@@ -18,8 +18,10 @@
 #   (environment/isolated_session.sh roda a suíte antes de pôr a GPU em modo exclusivo).
 #   STENCIL_IMAGE_ARCHIVE=<arquivo.tar[.gz]>: com podman, carrega a imagem se ela ainda não estiver no nó (o
 #   armazenamento do Podman é local a cada nó), conferindo antes o SHA-256 de <arquivo>.sha256, se existir.
+#   STENCIL_NCU_HOST=<pasta>: um CUDA do nó com bin/ncu (ex.: /usr/local/cuda-13.1), montado no contêiner para os perfis
+#   de kernel do executor unificado (a imagem não traz o Nsight Compute).
 #   STENCIL_JOB_END_EPOCH=<segundos>: fim do job, repassado ao contêiner; o executor unificado não começa uma fase que
-#   não termine antes dele (factorial.sbatch a define; DEC-039).
+#   não termine antes dele (factorial.sbatch a define; DEC-039). STENCIL_STOP_MARGIN_S: a reserva antes desse fim.
 # O executor vem do desenho (common.py design-runner; DEC-039): um desenho unificado (DEC-038) roda em run_experiment.py,
 # com a semente de cada réplica e as fases de evidência; os demais, em run_campaign.py.
 #
@@ -66,12 +68,20 @@ print(" ".join(c.get("apply") or []))' "$platform")
         fi
         gzip -dcf "$archive" | podman load  # descomprimido antes: o podman 4.3 do PCAD recusa o .tar.gz (DIFF-26)
       fi
-      podman run --rm --device nvidia.com/gpu=all --hostname "$(hostname -s)" -v "$PWD:/work" -w /work \
+      # Nsight Compute do nó (STENCIL_NCU_HOST=<pasta de um CUDA do nó, com bin/ncu>): a imagem não o traz, e sem ele os
+      # perfis de kernel ficam ncu_unavailable. Montado só para leitura, no mesmo caminho; o executor o recebe em STENCIL_NCU.
+      ncu_mount=()
+      if [[ -n "${STENCIL_NCU_HOST:-}" ]]; then
+        [[ -x "$STENCIL_NCU_HOST/bin/ncu" ]] || { echo "STENCIL_NCU_HOST sem bin/ncu executável: $STENCIL_NCU_HOST" >&2; exit 2; }
+        ncu_mount=(-v "$STENCIL_NCU_HOST:$STENCIL_NCU_HOST:ro" -e "STENCIL_NCU=$STENCIL_NCU_HOST/bin/ncu")
+      fi
+      podman run --rm --device nvidia.com/gpu=all --hostname "$(hostname -s)" -v "$PWD:/work" -w /work "${ncu_mount[@]}" \
         -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST -e STENCIL_LIMITS_WORKLOADS -e STENCIL_JOB_END_EPOCH \
+        -e STENCIL_STOP_MARGIN_S \
         "$image" "${inner[@]}" ;;
     apptainer:*)
       apptainer exec --cleanenv --nv \
-        --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-},STENCIL_JOB_END_EPOCH=${STENCIL_JOB_END_EPOCH:-}" \
+        --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-},STENCIL_JOB_END_EPOCH=${STENCIL_JOB_END_EPOCH:-},STENCIL_STOP_MARGIN_S=${STENCIL_STOP_MARGIN_S:-1500}" \
         "${STENCIL_CONTAINER#apptainer:}" stencil-env "${inner[@]}" ;;
     "")
       if command -v nix >/dev/null 2>&1; then nix develop .#node --command "${inner[@]}"; else "${inner[@]}"; fi ;;

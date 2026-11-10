@@ -27,6 +27,8 @@
 #   --full                o desenho inteiro (sem --select)
 #   --no-error-limits     sem error_limits.py ao final
 #   --no-clock-lock       sem trava de clock da GPU
+#   --skip-tests          sem a suíte de testes: retomada de uma campanha cujos binários, congelados na primeira sessão,
+#                         já passaram pela suíte neste nó (coleta fragmentada, DEC-040); o build continua sendo conferido
 #   --clock-mhz M         trava já verificada nesta GPU (outra campanha a ser comparada com esta), sem nova sonda; o runner
 #                         confere o clock em cada execução
 #   --clock-verify-mhz M  trava comum ao modelo de GPU (hardware comum, trava comum; DEC-033) ainda não sustentada nesta
@@ -40,7 +42,7 @@ set -uo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 design="experiments/design/precision_study.csv" platform=""
-selects=() full=0 limits=1 clock_lock=1 fixed_clock="" verify_clock="" runner_args=() before_campaign=""
+selects=() full=0 limits=1 clock_lock=1 fixed_clock="" verify_clock="" runner_args=() before_campaign="" run_tests=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --design) design="$2"; shift 2 ;;
@@ -49,6 +51,7 @@ while [[ $# -gt 0 ]]; do
     --full) full=1; shift ;;
     --no-error-limits) limits=0; shift ;;
     --no-clock-lock) clock_lock=0; shift ;;
+    --skip-tests) run_tests=0; shift ;;
     --clock-mhz) fixed_clock="$2"; shift 2 ;;
     --clock-verify-mhz) verify_clock="$2"; shift 2 ;;
     --runner-arg) runner_args+=("$2"); shift 2 ;;
@@ -140,11 +143,15 @@ cpus="$(python3 experiments/runner/common.py resolve-cpus "$platform")"
 log "CPUs de medição: ${cpus:-sem fixação}"
 
 # ---------------- build e testes ----------------
-log "build e suíte de testes no contêiner"
+log "build$( (( run_tests )) && echo ' e suíte de testes') no contêiner"
 build="$(in_container bash -c 'environment/build.sh | tail -n 1' | tail -n 1)"
 build="${build#/work/}"
 [[ -d "$build" ]] || die "build falhou"
-in_container bash -c "cd $build && ctest --output-on-failure" || die "suíte de testes falhou"
+if (( run_tests )); then
+  in_container bash -c "cd $build && ctest --output-on-failure" || die "suíte de testes falhou"
+else
+  log "suíte de testes não repetida (--skip-tests): os binários congelados da campanha passaram por ela na primeira sessão"
+fi
 
 # ---------------- plataforma da sessão, sonda e trava de clock ----------------
 make_platform() {  # controles exigidos, CPUs de medição e trava observada (ou null): common.py session_platform
