@@ -179,7 +179,7 @@ make_platform() {  # controles exigidos, CPUs de medição e trava observada (ou
     || die "plataforma da sessão não gerada"
 }
 probe() {  # sonda de clock (sem trava, ou verificação com --expect-clock)
-  in_container python3 experiments/runner/clock_probe.py --build-dir "$build" \
+  in_container python3 experiments/runner/clock_probe.py --build-dir "$build" --design "$design" \
     --platform "$session/platform.json" --output-root "$session" "$@"
 }
 

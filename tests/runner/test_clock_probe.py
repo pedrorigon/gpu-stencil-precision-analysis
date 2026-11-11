@@ -109,6 +109,18 @@ class Stratified(unittest.TestCase):
                 self.assertIsNone(C.lock_cache_get(dict(fields, **{key: other}), tmp), key)
             self.assertIsNone(C.lock_cache_key(dict(fields, gpu_uuid=None)))  # sem identidade completa: sem cache
 
+    def test_calibration_uses_the_workloads_of_the_design_being_run(self):
+        catalog = C.load_workloads(C.workload_catalogs())
+        design = os.path.join(ROOT, "experiments", "design")
+        full = {r["workload_id"] for r in C.read_csv(os.path.join(design, "precision_factorial.csv"))}
+        smoke = {r["workload_id"] for r in C.read_csv(os.path.join(design, "precision_factorial_smoke.csv"))}
+        self.assertEqual(P.calibration_workloads(P.DEFAULT_WORKLOADS, full, catalog), P.DEFAULT_WORKLOADS)
+        self.assertEqual(P.calibration_workloads(P.STRATIFIED_WORKLOADS, smoke, catalog),
+                         ["hs3d-unified-smoke", "fl-tti-unified-smoke"])
+        self.assertEqual(P.calibration_workloads(P.DEFAULT_WORKLOADS, set(), catalog), P.DEFAULT_WORKLOADS)
+        only_hs = {"hs3d-512x512x8-s5000", "hs3d-1024x1024x256-s5000"}
+        self.assertEqual(P.calibration_workloads(P.DEFAULT_WORKLOADS, only_hs, catalog), ["hs3d-1024x1024x256-s5000"])
+
     def test_default_workloads_exist_in_the_catalogs(self):
         catalog = C.load_workloads(C.workload_catalogs())
         for wid in P.DEFAULT_WORKLOADS + P.STRATIFIED_WORKLOADS:
