@@ -199,6 +199,8 @@ class FactorialAnalysis(unittest.TestCase):
         code = r"""
         source("analysis/factorial/modules.R"); load_factorial_modules(".")
         source("analysis/factorial/simulate_runs.R")
+        # Como a análise (pipeline.R): no locale C do shell Nix, o R do macOS escaparia os acentos da mensagem (DIFF-49).
+        fix_locale()
         plan <- load_plan("analysis/factorial/plan.json")
         dims <- plan$dimensions
         attrs <- SIM_STRATEGIES %>% select(application, precision, all_of(dims)) %>%
