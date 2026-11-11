@@ -65,6 +65,50 @@ class Stratified(unittest.TestCase):
             self.assertEqual(chosen, tensor + ["fp64", "fp16s"])
             self.assertEqual(P.stratified_precisions("hotspot3d", None, 2), tensor)
 
+    def test_verification_pairs_follow_the_calibration_scan(self):
+        # DIFF-43: a verificação usa os pares carga x estratégia que limitaram ou chegaram perto do limite na varredura.
+        catalog = C.load_workloads(C.workload_catalogs())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "probe.csv")
+            with open(path, "w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=["workload_id", "precision", "power_max_mw", "power_limit_mw", "limiting_reasons"])
+                w.writeheader()
+                w.writerows([
+                    {"workload_id": "hs3d-1024x1024x32-s5000", "precision": "fp16s", "power_max_mw": 455000, "power_limit_mw": 450000,
+                     "limiting_reasons": "limite de potência (SW)"},
+                    {"workload_id": "hs3d-1024x1024x64-s5000", "precision": "fp16", "power_max_mw": 420000, "power_limit_mw": 450000,
+                     "limiting_reasons": ""},
+                    {"workload_id": "hs3d-512x512x8-s5000", "precision": "fp32", "power_max_mw": 200000, "power_limit_mw": 450000,
+                     "limiting_reasons": ""},
+                    {"workload_id": "fl-tti-c376-a16-t0.5", "precision": "fp64", "power_max_mw": 230000, "power_limit_mw": 450000,
+                     "limiting_reasons": ""}])
+            pairs = P.stratified_pairs(path, 1, P.STRATIFIED_WORKLOADS, catalog)
+            self.assertEqual(pairs[0], ("hs3d-1024x1024x32-s5000", "fp16s"))       # maior potência primeiro (aquecimento)
+            self.assertIn(("hs3d-1024x1024x64-s5000", "fp16"), pairs)              # acima de 90% do limite
+            self.assertIn(("fl-tti-c376-a16-t0.5", "fp64"), pairs)                  # a de maior potência do Fletcher
+            self.assertNotIn(("hs3d-512x512x8-s5000", "fp32"), pairs)               # abaixo do limite e fora do topo
+            self.assertIn(("hs3d-1024x1024x32-s5000", "tc16"), pairs)               # Tensor Core sempre
+            self.assertIn(("fl-tti-c120-a16-t0.5", "dp4afp64"), pairs)              # na carga rápida do Fletcher
+
+    def test_lock_cache_is_keyed_by_node_and_configuration(self):
+        # Pedido do usuário (10/11): a trava estável de um nó fica salva; no mesmo nó e na mesma configuração, não se
+        # recalibra. Qualquer mudança que altere a potência (GPU, driver, limite, kernels, imagem, catálogo) é outra chave.
+        fields = {"node": "tupi5", "gpu_uuid": "GPU-1", "gpu_model": "NVIDIA GeForce RTX 4090", "driver": "580.1",
+                  "power_limit_w": "450.00", "src_tree": "abc", "image_id": "sha256:1", "registry_sha256": "r",
+                  "recipe": C.CALIBRATION_RECIPE}
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = os.path.join(tmp, "probe.csv")
+            with open(probe, "w") as f:
+                f.write("workload_id,precision,power_max_mw\n")
+            self.assertIsNone(C.lock_cache_get(fields, tmp))
+            path = C.lock_cache_put(fields, 2175, "10501", probe, "results/raw/s", tmp)
+            entry = C.lock_cache_get(fields, tmp)
+            self.assertEqual((entry["lock_mhz"], entry["memory_clock_mhz"]), (2175, 10501))
+            self.assertTrue(os.path.exists(entry["probe_csv"]) and path.endswith(".json"))
+            for key, other in (("src_tree", "def"), ("power_limit_w", "495.00"), ("gpu_uuid", "GPU-2"), ("node", "tupi6")):
+                self.assertIsNone(C.lock_cache_get(dict(fields, **{key: other}), tmp), key)
+            self.assertIsNone(C.lock_cache_key(dict(fields, gpu_uuid=None)))  # sem identidade completa: sem cache
+
     def test_default_workloads_exist_in_the_catalogs(self):
         catalog = C.load_workloads(C.workload_catalogs())
         for wid in P.DEFAULT_WORKLOADS + P.STRATIFIED_WORKLOADS:

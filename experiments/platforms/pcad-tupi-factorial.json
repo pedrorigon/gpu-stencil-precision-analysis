@@ -35,8 +35,8 @@
     "scratch": "/scratch/$USER",
     "container": "podman:gpu-stencil-env:nixpkgs-6f06d20",
     "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
-    "gpu_lock_mhz": {"tupi5": 2535, "NVIDIA GeForce RTX 4090": 2535, "default": null},
-    "gpu_lock_verified": {"tupi5": true},
+    "_doc_gpu_lock": "DEC-041, DIFF-43: a trava de 2535 MHz da RTX 4090 (DEC-031, sonda antiga) não se sustenta nos kernels Tensor Core e DP4A do desenho v2 no limite de 450 W. Sem trava fixa aqui, o primeiro job de cada campanha a calibra (pcad_session.sh: varredura sem trava, verificação sob carga e degraus abaixo), e os jobs seguintes usam a da campanha, com a verificação curta. STENCIL_CLOCK_MHZ força um valor.",
+    "gpu_lock_mhz": null,
     "background_cpus": {"tupi5": "16-31", "default": "auto"},
     "min_free_gib": 150
   }

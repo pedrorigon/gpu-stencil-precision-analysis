@@ -244,6 +244,68 @@ def device_uuid(index):
     return None
 
 
+# Cache da trava calibrada (DEC-041, DIFF-43): a trava estável de um nó para uma configuração, para não recalibrar a cada
+# campanha no mesmo nó. A chave identifica tudo o que muda a potência dos kernels: nó, GPU (UUID, modelo, driver), limite
+# de potência, código dos kernels (árvore src/ do commit), imagem do contêiner, catálogo de estratégias e a receita da
+# calibração. Um acerto ainda passa pela verificação curta sob carga; se ela falhar, a sessão recalibra.
+LOCK_CACHE_DIR = "~/stencil-locks"
+CALIBRATION_RECIPE = ("calibração v1 (DIFF-43): varredura sem trava de todas as estratégias ativas em hs3d-1024x1024x32-s5000 e "
+                      "fl-tti-c120-a16-t0.5 com regiões de 2 s; trava = maior clock aceito abaixo do menor sustentado menos 30 MHz; "
+                      "verificação com aquecimento de 30 s e regiões de 5 s dos pares que limitaram ou passaram de 90% do limite, "
+                      "e dos kernels Tensor Core e DP4A; até quatro degraus de 15 MHz abaixo")
+
+
+def lock_cache_fields(node, device=0, root=None, image_id=None):
+    """Campos da chave do cache da trava, lidos do nó (nvidia-smi), do repositório e do ambiente."""
+    out, _ = nvidia_smi(["-i", str(device), "--query-gpu=uuid,name,driver_version,power.limit", "--format=csv,noheader,nounits"])
+    uuid = name = driver = limit = None
+    if out:
+        uuid, name, driver, limit = [x.strip() for x in out.strip().splitlines()[0].split(",")]
+    tree = subprocess.run(["git", "-C", root or ROOT, "rev-parse", "HEAD:src"], capture_output=True, text=True)
+    return {"node": node, "gpu_uuid": uuid, "gpu_model": name, "driver": driver, "power_limit_w": limit,
+            "src_tree": tree.stdout.strip() if tree.returncode == 0 else None,
+            "image_id": image_id if image_id is not None else (os.environ.get("STENCIL_IMAGE_ID") or None),
+            "registry_sha256": sha256(STRATEGY_REGISTRY), "recipe": CALIBRATION_RECIPE}
+
+
+def lock_cache_key(fields):
+    if any(fields.get(k) in (None, "") for k in ("node", "gpu_uuid", "driver", "power_limit_w", "src_tree")):
+        return None  # sem a identidade completa, não há cache: calibra
+    return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def lock_cache_path(fields, key, cache_dir=None):
+    return os.path.join(os.path.expanduser(cache_dir or LOCK_CACHE_DIR), f"{fields['node']}-{key}.json")
+
+
+def lock_cache_get(fields, cache_dir=None):
+    key = lock_cache_key(fields)
+    if not key:
+        return None
+    path = lock_cache_path(fields, key, cache_dir)
+    if not os.path.exists(path):
+        return None
+    entry = load_json(path)
+    return entry if entry.get("key") == key and entry.get("fields") == fields else None
+
+
+def lock_cache_put(fields, lock_mhz, memory_mhz, probe_csv, session, cache_dir=None):
+    key = lock_cache_key(fields)
+    if not key:
+        return None
+    path = lock_cache_path(fields, key, cache_dir)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    pairs = os.path.splitext(path)[0] + ".probe.csv"
+    if probe_csv and os.path.exists(probe_csv):
+        with open(probe_csv, "rb") as src, open(pairs, "wb") as dst:
+            dst.write(src.read())
+    write_json(path, {"key": key, "fields": fields, "lock_mhz": int(lock_mhz),
+                      "memory_clock_mhz": int(memory_mhz) if str(memory_mhz).strip().isdigit() else None,
+                      "probe_csv": pairs if os.path.exists(pairs) else None, "session": session,
+                      "calibrated_utc": utcnow()})
+    return path
+
+
 def compute_apps(uuid):
     """Processos de computação no dispositivo (lista de dicts) ou None se a consulta falhar."""
     out, _ = nvidia_smi(["--query-compute-apps=gpu_uuid,pid,process_name,used_memory",
@@ -699,6 +761,8 @@ if __name__ == "__main__":
     #   common.py design-experiment DESENHO.csv            -> nome do experimento (metadados do desenho ou nome do arquivo)
     #   common.py raw-id EXPERIMENTO [--node N] [--commit C] -> identificador novo <commit7>-<experimento>-<nó>-<UTC>
     #   common.py find-raw RAIZ COMMIT EXPERIMENTO NÓ      -> a pasta existente mais recente desse commit, experimento e nó
+    #   common.py lock-get NÓ [--device D] [--cache DIR]   -> "TRAVA MEMÓRIA CSV" do cache da trava, vazio sem acerto
+    #   common.py lock-put NÓ TRAVA MEMÓRIA CSV SESSÃO [--device D] [--cache DIR] -> grava a trava calibrada no cache
     import argparse
     import sys
 
@@ -733,6 +797,15 @@ if __name__ == "__main__":
     s = sub.add_parser("find-raw")
     for name in ("root", "commit", "experiment", "node"):
         s.add_argument(name)
+    s = sub.add_parser("lock-get")
+    s.add_argument("node")
+    s.add_argument("--device", default="0")
+    s.add_argument("--cache")
+    s = sub.add_parser("lock-put")
+    for name in ("node", "lock", "memory", "probe_csv", "session"):
+        s.add_argument(name)
+    s.add_argument("--device", default="0")
+    s.add_argument("--cache")
     a = ap.parse_args()
 
     if a.cmd == "resolve-cpus":
@@ -778,3 +851,10 @@ if __name__ == "__main__":
         print(raw_id(a.experiment, a.node, a.commit))
     elif a.cmd == "find-raw":
         print(find_raw(a.root, a.commit, a.experiment, a.node) or "")
+    elif a.cmd == "lock-get":
+        entry = lock_cache_get(lock_cache_fields(a.node, a.device), a.cache)
+        if entry:
+            print(f"{entry['lock_mhz']} {entry.get('memory_clock_mhz') or '-'} {entry.get('probe_csv') or 'none'}")
+    elif a.cmd == "lock-put":
+        path = lock_cache_put(lock_cache_fields(a.node, a.device), a.lock, a.memory, a.probe_csv, a.session, a.cache)
+        print(path or "")

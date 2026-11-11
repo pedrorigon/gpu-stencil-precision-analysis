@@ -188,7 +188,7 @@ case "$LOCK_MODE" in
   fixed) lock_note="$LOCK MHz, aplicada direto (já sustentada neste nó)"
          [[ -n "${STENCIL_CLOCK_MHZ:-}" ]] && lock_note="$LOCK MHz, aplicada direto (dada em STENCIL_CLOCK_MHZ)" ;;
   verify) lock_note="$LOCK MHz, comum ao modelo ${GPU_MODEL:-?}, verificada sob carga nesta placa antes de medir" ;;
-  *) lock_note="pela sonda (maior clock aceito e estável nesta GPU)" ;;
+  *) lock_note="calibrada nesta sessão (varredura sem trava, verificação sob carga e degraus abaixo; DIFF-43)" ;;
 esac
 log "job $SLURM_JOB_ID em $NODE ($ARCH, ${GPU_MODEL:-GPU não identificada}, partição ${SLURM_JOB_PARTITION:-?}); conjunto $SET; plataforma $PLATFORM; executor $RUNNER"
 log "commit $C7${STENCIL_COMMIT:+ (STENCIL_COMMIT)}; trabalho $WORK; cópias em $BACKUP; trava $lock_note; CPUs de fundo ${BG_CPUS:-nenhuma}"
@@ -517,8 +517,11 @@ case "$LOCK_MODE" in
   fixed) session+=(--clock-mhz "$LOCK")
          # Verificação curta da trava em cada job (DEC-041, achado C2): as de maior potência já medidas pela campanha.
          if grep -q -- '--clock-quick-verify' environment/pcad_session.sh; then
+           # Os pares da varredura da calibração desta campanha (DIFF-43), senão as medições dela.
            strata=none
-           [[ -f "$RAW_ROOT/$CAMPAIGN/runs.csv" ]] && strata="$RAW_ROOT/$CAMPAIGN/runs.csv"
+           calib="$(ls -1t "$RAW_ROOT"/"$C7"-session-"$NODE"-*/clock_calibration.csv 2>/dev/null | head -n 1)"
+           if [[ -n "$calib" ]]; then strata="$calib"
+           elif [[ -f "$RAW_ROOT/$CAMPAIGN/runs.csv" ]]; then strata="$RAW_ROOT/$CAMPAIGN/runs.csv"; fi
            session+=(--clock-quick-verify "$strata")
          fi ;;
   verify) session+=(--clock-verify-mhz "$LOCK") ;;

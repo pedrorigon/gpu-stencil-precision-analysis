@@ -37,7 +37,15 @@ RTX4090, L40S = "NVIDIA GeForce RTX 4090", "NVIDIA L40S"
 # site.* da plataforma da tupi antes do DEC-033 (escalares): os valores da tupi5 nos testes de 09/11 (DEC-031).
 TUPI5_BEFORE = {"scratch": "/scratch/$USER", "container": "podman:gpu-stencil-env:nixpkgs-6f06d20",
                 "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
-                "gpu_lock_mhz": 2535, "background_cpus": "16-31", "min_free_gib": 150}
+                "gpu_lock_mhz": None, "background_cpus": "16-31", "min_free_gib": 150}
+# DEC-041 (DIFF-43): nenhuma trava fixa na plataforma; o primeiro job de cada campanha a calibra. A lógica da trava comum
+# ao modelo (DEC-033) continua valendo para uma trava dada na plataforma: os testes dela usam SHARED_LOCK.
+SHARED_LOCK = {"gpu_lock_mhz": {"tupi5": 2535, RTX4090: 2535, "default": None}, "gpu_lock_verified": {"tupi5": True}}
+
+
+def shared_lock(path):
+    plat = C.load_json(path)
+    return dict(plat, site=dict(plat["site"], **SHARED_LOCK))
 # Estado dos controles como no tupi5 depois do apply da sessão (session_tupi5_20261108T150323Z, controls_after).
 TUPI5_STATUS = {"cpu.governor": "performance", "cpu.boost": "0", "gpu.graphics_procs": "0", "kernel.numa_balancing": "0",
                 "cpu.governors_available": "conservative,ondemand,userspace,powersave,performance,schedutil"}
@@ -126,8 +134,8 @@ class SiteValue(unittest.TestCase):
         plat = C.load_json(GRACE)
         self.assertEqual(C.site_value(plat, "image_archive", "grace1", "aarch64", L40S),
                          "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz")
-        # DEC-041 (achado P3): a trava de 1275 MHz da L40S fica gravada na plataforma, verificada sob carga.
-        self.assertEqual(C.site_value(plat, "gpu_lock_mhz", "grace1", "aarch64", L40S), 1275)
+        # DEC-041 (DIFF-43): a trava é calibrada no primeiro job de cada campanha, como nos outros modelos.
+        self.assertIsNone(C.site_value(plat, "gpu_lock_mhz", "grace1", "aarch64", L40S))
         self.assertEqual(C.site_value(plat, "background_cpus", "grace1", "aarch64", L40S), "auto")
         # Na grace1, o trabalho fica no NVMe /ssd; o disco do sistema (/scratch) estava quase cheio (DEC-039).
         self.assertEqual(C.site_value(plat, "scratch", "grace1", "aarch64", L40S), "/ssd/$USER")
@@ -153,28 +161,38 @@ class LockPlan(unittest.TestCase):
     """Trava comum ao mesmo hardware (modelo de GPU); outro hardware, a sonda (decisão do usuário, DEC-033)."""
 
     def test_same_gpu_model_shares_the_lock(self):
-        tupi = C.load_json(TUPI)
+        tupi = shared_lock(TUPI)
         self.assertEqual(C.lock_plan(tupi, "tupi5", "x86_64", RTX4090), (2535, "fixed"))
         self.assertEqual(C.lock_plan(tupi, "tupi5", "x86_64", ""), (2535, "fixed"))  # consulta do modelo falhou
         for node in ("tupi1", "tupi3", "tupi6"):
             self.assertEqual(C.lock_plan(tupi, node, "x86_64", RTX4090), (2535, "verify"), node)
 
     def test_other_hardware_is_probed(self):
-        self.assertEqual(C.lock_plan(C.load_json(GRACE), "grace1", "aarch64", L40S), (1275, "verify"))
-        self.assertEqual(C.lock_plan(C.load_json(TUPI), "tupi1", "x86_64", "NVIDIA GeForce RTX 3070"), (None, "probe"))
+        self.assertEqual(C.lock_plan(shared_lock(TUPI), "tupi1", "x86_64", "NVIDIA GeForce RTX 3070"), (None, "probe"))
+
+    def test_every_model_calibrates_its_lock(self):
+        # DIFF-43: sem trava fixa nas plataformas, o primeiro job de cada campanha calibra (modo probe da sessão).
+        for path, node, arch, gpu in ((TUPI, "tupi5", "x86_64", RTX4090), (TUPI, "tupi1", "x86_64", RTX4090),
+                                      (GRACE, "grace1", "aarch64", L40S)):
+            self.assertEqual(C.lock_plan(C.load_json(path), node, arch, gpu), (None, "probe"), node)
 
     def test_user_override(self):
-        tupi = C.load_json(TUPI)
+        tupi = shared_lock(TUPI)
         self.assertEqual(C.lock_plan(tupi, "tupi5", "x86_64", RTX4090, "0"), (None, "probe"))
         self.assertEqual(C.lock_plan(tupi, "tupi1", "x86_64", RTX4090, "2400"), (2400, "fixed"))
         self.assertEqual(C.lock_plan(tupi, "tupi1", "x86_64", RTX4090, ""), (2535, "verify"))
 
     def test_cli(self):
         env = {k: v for k, v in os.environ.items() if k != "STENCIL_CLOCK_MHZ"}
-        self.assertEqual(common_cli("lock-plan", TUPI, "--node", "tupi5", env=env).stdout, "fixed 2535\n")
-        self.assertEqual(common_cli("lock-plan", TUPI, "--node", "tupi1", "--gpu", RTX4090, env=env).stdout,
-                         "verify 2535\n")
-        self.assertEqual(common_cli("lock-plan", GRACE, "--node", "grace1", "--gpu", L40S, env=env).stdout, "verify 1275\n")
+        with tempfile.TemporaryDirectory() as d:
+            shared = os.path.join(d, "tupi.json")
+            with open(shared, "w") as f:
+                json.dump(shared_lock(TUPI), f)
+            self.assertEqual(common_cli("lock-plan", shared, "--node", "tupi5", env=env).stdout, "fixed 2535\n")
+            self.assertEqual(common_cli("lock-plan", shared, "--node", "tupi1", "--gpu", RTX4090, env=env).stdout,
+                             "verify 2535\n")
+        self.assertEqual(common_cli("lock-plan", TUPI, "--node", "tupi5", env=env).stdout, "probe\n")
+        self.assertEqual(common_cli("lock-plan", GRACE, "--node", "grace1", "--gpu", L40S, env=env).stdout, "probe\n")
         bad = common_cli("lock-plan", TUPI, "--node", "tupi1", env={**env, "STENCIL_CLOCK_MHZ": "rápido"})
         self.assertNotEqual(bad.returncode, 0)  # factorial.sbatch para com "trava da GPU indefinida"
 
@@ -618,7 +636,7 @@ class PreflightUnits(unittest.TestCase):
         return argparse.Namespace(**{**base, "set": "full", **kw})
 
     def test_resolution_matches_factorial_sbatch(self):
-        tupi, home, commit = C.load_json(TUPI), "/casa/teste", "16b2b4c" + "0" * 33
+        tupi, home, commit = shared_lock(TUPI), "/casa/teste", "16b2b4c" + "0" * 33
         v = P.resolve_values(self.args(), tupi, "tupi5", "x86_64", RTX4090, env={}, home=home, commit=commit)
         scratch = os.path.expandvars("/scratch/$USER")
         self.assertEqual((v["lock"], v["lock_mode"]), ("2535", "fixed"))
@@ -736,13 +754,14 @@ class FactorialDryRun(unittest.TestCase):
             self.assertEqual(created(home), [], "o modo de teste não pode criar pastas do experimento")
             return p.stdout + p.stderr, home, p.returncode
 
-    def test_tupi5_keeps_its_lock_and_cpus_and_uses_the_latest_commit(self):
+    def test_tupi5_calibrates_its_lock_keeps_its_cpus_and_uses_the_latest_commit(self):
         out, home, code = self.run_as("tupi5", "tupi", RTX4090)
         c7 = git("rev-parse", "HEAD", cwd=ROOT)[:7]
         self.assertIn("plataforma experiments/platforms/pcad-tupi-factorial.json; executor run_experiment.py", out)
         self.assertIn(f"commit {c7}; trabalho ", out)
         self.assertIn(f"/stencil-factorial-full-{c7}; cópias em {home}/stencil-factorial-full/{c7}/tupi5", out)
-        self.assertIn("trava 2535 MHz, aplicada direto (já sustentada neste nó); CPUs de fundo 16-31", out)
+        self.assertIn("trava calibrada nesta sessão (varredura sem trava, verificação sob carga e degraus abaixo; DIFF-43); "
+                      "CPUs de fundo 16-31", out)
         self.assertIn("verificação prévia em tupi5", out)
         self.assertEqual(code, 1, out)  # fora de um job de verdade: bloqueio, nada alterado
 
@@ -755,18 +774,20 @@ class FactorialDryRun(unittest.TestCase):
         self.assertIn("commit naoexiste inexistente", out)
         self.assertEqual(code, 1)
 
-    def test_tupi1_shares_the_rtx4090_lock_and_verifies_it(self):
+    def test_tupi1_calibrates_its_lock_too(self):
         out, _, _ = self.run_as("tupi1", "tupi", RTX4090)
-        self.assertIn("trava 2535 MHz, comum ao modelo NVIDIA GeForce RTX 4090, verificada sob carga nesta placa antes "
-                      "de medir; CPUs de fundo auto", out)
+        self.assertIn("trava calibrada nesta sessão (varredura sem trava, verificação sob carga e degraus abaixo; DIFF-43); "
+                      "CPUs de fundo auto", out)
 
     def test_other_gpu_model_is_probed(self):
         out, _, _ = self.run_as("tupi1", "tupi", "NVIDIA GeForce RTX 3070")
-        self.assertIn("trava pela sonda (maior clock aceito e estável nesta GPU); CPUs de fundo auto", out)
+        self.assertIn("trava calibrada nesta sessão (varredura sem trava, verificação sob carga e degraus abaixo; DIFF-43); "
+                      "CPUs de fundo auto", out)
 
     def test_user_overrides(self):
         out, _, _ = self.run_as("tupi5", "tupi", RTX4090, STENCIL_CLOCK_MHZ="0")
-        self.assertIn("trava pela sonda (maior clock aceito e estável nesta GPU); CPUs de fundo 16-31", out)
+        self.assertIn("trava calibrada nesta sessão (varredura sem trava, verificação sob carga e degraus abaixo; DIFF-43); "
+                      "CPUs de fundo 16-31", out)
         out, _, _ = self.run_as("tupi1", "tupi", RTX4090, STENCIL_CLOCK_MHZ="2400")
         self.assertIn("trava 2400 MHz, aplicada direto (dada em STENCIL_CLOCK_MHZ)", out)
         out, _, code = self.run_as("tupi1", "tupi", RTX4090, STENCIL_CLOCK_MHZ="rápido")
@@ -777,7 +798,7 @@ class FactorialDryRun(unittest.TestCase):
         out, _, _ = self.run_as("grace1", "grace", L40S)
         self.assertIn("plataforma experiments/platforms/pcad-grace-factorial.json", out)
         self.assertIn("NVIDIA L40S", out)
-        self.assertIn("trava 1275 MHz, comum ao modelo NVIDIA L40S, verificada sob carga nesta placa antes de medir; "
+        self.assertIn("trava calibrada nesta sessão (varredura sem trava, verificação sob carga e degraus abaixo; DIFF-43); "
                       "CPUs de fundo auto", out)
 
 

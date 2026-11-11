@@ -218,38 +218,84 @@ elif [[ -n "$verify_clock" ]]; then
   lock_note="trava comum de $verify_clock MHz verificada nesta GPU ($observed MHz constantes sob carga)"
   log "clock da GPU: $lock_note"
 elif (( clock_lock )); then
-  lock_note="a sonda não produziu resultado (ver $session/clock_probe): sem trava"
-  log "sonda de clock sem trava: todas as estratégias ativas nas cargas do desenho, com regiões de 5 s (repetição interna)"
-  probe --campaign-id clock_probe --repetitions 1
-  if [[ -f "$session/clock_probe/result.json" ]]; then
+  # Calibração da trava (DEC-041, DIFF-43), o mesmo procedimento em todo modelo de GPU, com cache por nó e configuração:
+  # (0) se o cache (~/stencil-locks, common.lock_cache_*) tem a trava estável deste nó para esta configuração (GPU, driver,
+  # limite de potência, código dos kernels, imagem, catálogo e receita), ela é aplicada e passa pela verificação curta;
+  # (1) senão, varredura sem trava de todas as estratégias ativas nas cargas de maior potência, regiões de 2 s; trava
+  # sugerida = maior clock aceito abaixo do menor sustentado, com folga; (2) verificação nessa trava, com aquecimento de
+  # 30 s e regiões de 5 s, dos pares que limitaram ou chegaram perto do limite e dos kernels Tensor Core e DP4A; se não se
+  # sustentar, um degrau abaixo (até quatro). A trava verificada vai para o cache. Sem trava verificada, a sessão para.
+  device="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("device", 0))' "$platform")"
+  calibration=""
+  apply_lock() {  # trava gráfica (e de memória, se aceita) em $1 MHz, memória $2; $3 = rótulo do estado restaurado
+    if [[ -n "$2" && "$2" != - ]] && environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu \
+         --gpu-clock-mhz "$1" --gpu-mem-clock-mhz "$2"; then
+      return 0
+    fi
+    if [[ -n "$2" && "$2" != - ]]; then
+      # O gpu_control recusa memória acima de 4000 MHz, embora a própria ajuda liste clocks maiores (DIFF-28).
+      log "  trava de memória recusada: só a gráfica (a memória fica no governor; sob carga, o clock máximo)"
+      [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state" \
+        && mv "$session/clock.state.restored" "$session/clock.state.memfail$3"
+    fi
+    environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$1" && return 0
+    [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state" \
+      && mv "$session/clock.state.restored" "$session/clock.state.fail$3"
+    return 1
+  }
+  release_lock() {
+    environment/hpc_controls.sh restore --state "$session/clock.state" && mv "$session/clock.state.restored" "$session/clock.state.$1"
+  }
+  cached="$(python3 experiments/runner/common.py lock-get "$node" --device "$device" 2>/dev/null)"
+  if [[ -n "$cached" ]]; then
+    read -r c_lock c_mem c_csv <<<"$cached"
+    log "trava em cache para este nó e esta configuração: $c_lock MHz; verificação curta sob carga antes de medir"
+    strata=none
+    if [[ -f "$c_csv" ]]; then cp -f "$c_csv" "$session/clock_calibration.csv" && strata="$session/clock_calibration.csv"; fi
+    if apply_lock "$c_lock" "$c_mem" cached && probe --campaign-id clock_verify_cached --expect-clock "$c_lock" \
+         --stratified "$strata" --repetitions 1; then
+      observed="$(json_get "$session/clock_verify_cached/result.json" observed_mhz)"
+      calibration="\"$c_lock: cache, sustentada\""
+      lock_note="trava de $c_lock MHz do cache deste nó (mesma configuração), verificada sob carga ($observed MHz constantes)"
+    else
+      calibration="\"$c_lock: cache, não sustentada\""
+      log "  a trava do cache não se sustentou: nova calibração"
+      [[ -f "$session/clock.state" ]] && release_lock cached
+    fi
+  fi
+  if [[ -z "$observed" ]]; then
+    log "calibração da trava: varredura sem trava, todas as estratégias ativas nas cargas de maior potência (clock_probe.py)"
+    probe --campaign-id clock_probe --repetitions 1 --min-region-s 2
+    [[ -f "$session/clock_probe/result.json" ]] || die "calibração da trava: a varredura não produziu resultado ($session/clock_probe)"
     suggested="$(json_get "$session/clock_probe/result.json" lock_mhz)"
     mem="$(json_get "$session/clock_probe/result.json" memory_clock_mhz)"
     next="$(json_get "$session/clock_probe/result.json" next_lower_mhz)"
-    lock_note="a sonda não sugeriu clock (ver $session/clock_probe)"
+    [[ -n "$suggested" ]] || die "calibração da trava: a varredura não sugeriu clock ($session/clock_probe/result.json)"
+    cp -f "$session/clock_probe/probe.csv" "$session/clock_calibration.csv"
     n=0
-    for candidate in $suggested $(echo "$next" | tr ',' ' ' | cut -d' ' -f1-2); do
+    for candidate in $suggested $(echo "$next" | tr ',' ' ' | cut -d' ' -f1-4); do
       n=$((n + 1))
       log "trava de clock, tentativa $n: gráfico $candidate MHz, memória $mem MHz"
-      if ! environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$candidate" \
-           --gpu-mem-clock-mhz "$mem"; then
-        # O gpu_control recusa memória acima de 4000 MHz, embora a própria ajuda liste clocks maiores (DIFF-28).
-        log "  trava de memória recusada: só a gráfica (a memória fica no governor; sob carga, o clock máximo)"
-        [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state" \
-          && mv "$session/clock.state.restored" "$session/clock.state.memfail$n"
-        environment/hpc_controls.sh apply --state "$session/clock.state" --no-cpu --gpu-clock-mhz "$candidate" || {
-          [[ -f "$session/clock.state" ]] && environment/hpc_controls.sh restore --state "$session/clock.state" \
-            && mv "$session/clock.state.restored" "$session/clock.state.fail$n"
-          continue; }
+      if ! apply_lock "$candidate" "$mem" "$n"; then
+        calibration+="${calibration:+,}\"$candidate: recusada\""
+        continue
       fi
-      if probe --campaign-id "clock_verify_$n" --expect-clock "$candidate" --repetitions 1; then
+      if probe --campaign-id "clock_verify_$n" --expect-clock "$candidate" --stratified "$session/clock_calibration.csv" \
+           --top-power 8 --min-region-s 5 --soak-s 30 --repetitions 1; then
         observed="$(json_get "$session/clock_verify_$n/result.json" observed_mhz)"
-        lock_note="trava de $candidate MHz verificada na tentativa $n ($observed MHz constantes sob carga)"
+        calibration+="${calibration:+,}\"$candidate: sustentada\""
+        lock_note="trava de $candidate MHz calibrada nesta sessão: verificada na tentativa $n ($observed MHz constantes sob carga)"
+        saved="$(python3 experiments/runner/common.py lock-put "$node" "$candidate" "$mem" "$session/clock_calibration.csv" \
+                 "$session" --device "$device" 2>/dev/null)"
+        log "  trava no cache: ${saved:-não gravada (identidade incompleta do nó ou da configuração)}"
         break
       fi
-      environment/hpc_controls.sh restore --state "$session/clock.state" \
-        && mv "$session/clock.state.restored" "$session/clock.state.attempt$n"
+      calibration+="${calibration:+,}\"$candidate: não sustentada\""
+      release_lock "attempt$n"
     done
   fi
+  [[ -n "$observed" ]] || die "calibração da trava: nenhum candidato se sustentou sob carga ($session/clock_verify_*):" \
+                              "a sessão para sem medir"
   log "clock da GPU: $lock_note"
 fi
 make_platform "$observed"
@@ -286,6 +332,7 @@ json.dump({"host": "$node", "arch": "$(uname -m)", "image_arch": "$image_arch" o
            "started_utc": "$stamp", "ended_utc": "$(date -u +%Y%m%dT%H%M%S)", "design": "$design",
            "base_platform": "$platform", "selection": "${selects[*]}", "measured_cpus": "$cpus",
            "gpu_clock_lock_mhz": int("$observed") if "$observed" else None, "gpu_clock_note": "$lock_note",
+           "clock_calibration": [${calibration:-}],
            "campaign_exit_code": $campaign_rc, "created_dirs": [d for d in "$created".split(",") if d]},
           open(sys.argv[1], "w"), indent=2, ensure_ascii=False)
 PY
