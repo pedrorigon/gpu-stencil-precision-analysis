@@ -1456,8 +1456,21 @@ decisão do usuário, a calibração roda no primeiro job da campanha v2 na tupi
 **Fora do Git e ausentes no Mac:** `report/etapa2/` (as fontes do pré-relatório não estão em nenhum ramo), `data/raw/`, `data/tupi5/`, `dist/`, os PDFs de `references/aulas/` (fora do Git por licença) e os dados 512 do Rodinia (só usados nos nós, presentes no PCAD).
 
 **[PENDENTE]:**
-- Fase 2 no Mac: instalar o Nix (exige a senha de administrador) e acrescentar ao `flake.nix` um shell só de análise para `aarch64-darwin`, sem CUDA e com o mesmo nixpkgs fixado; os resultados oficiais continuam renderizados numa só plataforma;
-- no Ubuntu: versionar as fontes do pré-relatório, se for o caso, e copiar os PDFs das aulas; os dados das campanhas vêm do `/home` do PCAD (`raw.tar` com SHA-256).
+- Fase 2 no Mac: instalar o Nix (exige a senha de administrador) e acrescentar ao `flake.nix` um shell só de análise para `aarch64-darwin`, sem CUDA e com o mesmo nixpkgs fixado; os resultados oficiais continuam renderizados numa só plataforma. **Resolvido em 11/11 (abaixo).**
+- no Ubuntu: versionar as fontes do pré-relatório, se for o caso, e copiar os PDFs das aulas; os dados das campanhas vêm do `/home` do PCAD (`raw.tar` com SHA-256). **Fora por ora (DECISÃO DO USUÁRIO em 11/11/2026):** a Etapa 2 já foi apresentada; o relatório final da Etapa 3, mais completo, terá um gerador novo.
+
+**Decisões do usuário em 11/11/2026 (tarde):**
+- **Uso do Mac:** o Mac não roda experimentos (não tem GPU NVIDIA). Ele orquestra as alocações e submissões do PCAD, e todo experimento roda nos nós de computação quando houver um disponível. Testes de código e de scripts que não executam o experimento podem rodar no Mac para validar mudanças.
+- **`.DS_Store`:** ignorado no Mac pelo ignore global do Git (`~/.config/git/ignore`), e não pelo `.gitignore` do repositório: só o Finder do macOS o cria, e o Ubuntu nunca o gera.
+
+**[VALIDADO, 11/11] Fase 2 no Mac:**
+- **Nix:** 2.35.6, pelo instalador oficial, multiusuário, com volume APFS em `/nix`; instalado e validado pelo usuário. Flakes habilitados em `~/.config/nix/nix.conf`.
+- **`flake.nix`:** shell `default` para `aarch64-darwin` (`mkAnalysisShell`). Tem os mesmos pacotes de R e as mesmas fontes do shell Linux (agora em `mkREnv` e `mkFonts`), pandoc, Python, Git e os utilitários do GNU com o bash 5, porque os scripts e os testes foram escritos para os nós Linux. Sem CUDA; mesma revisão do nixpkgs (`flake.lock` inalterado).
+- **Linux inalterado:** os drvPath dos shells `default` e `node` e da imagem `container`, em x86_64 e aarch64, são os mesmos antes e depois da mudança (6 de 6). Nada muda no Ubuntu nem na imagem do PCAD.
+- **Montagem no Mac:** 320 caminhos do cache.nixos.org (880 MiB) e 24 derivações compiladas localmente (pacotes de R sem binário para macOS nesta revisão), em 2 min 8 s.
+- **Verificado no shell:** R 4.5.3 (14 de 14 pacotes, com `nlme`), pandoc 3.7.0.2, fontes TeX Gyre Heros e Termes e Latin Modern, Python 3.13.17, bash 5.3, `date -d`, `timeout`, `tar` e `wc` do GNU.
+- **Testes no shell:** `tests/analysis/test_factorial_analysis.py` 7 de 7, depois da correção do teste (e) (DIFF-49); em `tests/runner`, todos passam, menos `test_investigation` (`os.sched_getaffinity` não existe no macOS). `test_node_portability` (60) e `test_shards` (25), que fora do shell falham pelos utilitários do BSD, passam.
+- **R do Homebrew:** fora do shell, o Mac tem também um R 4.6.2 do Homebrew (instalado em 11/11 às 13:14), sem os pacotes da análise. Fora do shell, o teste da análise o encontra e falha no `setUpClass`. A análise usa o R do shell Nix.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
@@ -1531,6 +1544,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-46 | 10/11 | validação na tupi1: a consolidação falhou | no layout `results/raw`, o diagnóstico de interferência e as sondas também gravam `campaign.json`, sem `design_file` | só pastas cujo `campaign.json` cita um desenho são consolidadas; as outras são listadas (`a5f4f95`) | `test_shards_v2` |
 | DIFF-47 | 10/11 | validação na tupi1: `FileNotFoundError` ao pedir a parada; o vigia do prazo e o TERM também não conseguiam parar | `STOP=data/STOP`, e uma cópia de trabalho nova não tem `data/` desde o layout `results/` (só `STENCIL_COSTS` a criava) | o sbatch cria a pasta, e os três que gravam o arquivo também; nenhum falha em silêncio (`8de4561`) | `test_node_portability`, `test_v2_measurement` |
 | DIFF-48 | 11/11 | revisão do código, sem execução: a trava calibrada num smoke seria reaproveitada pela campanha completa no mesmo nó | depois de `f615d05`, a calibração usa as cargas do desenho, mas a chave do cache da trava não as tinha | cargas da calibração na chave e `--design` em `lock-get` e `lock-put` (`e6cab44`; DEC-042) | `test_clock_probe` |
+| DIFF-49 | 11/11 | no shell Nix do Mac, o teste (e) de `test_factorial_analysis.py` recebeu "dimens\<c3\>\<b5\>es" em vez de "dimensões" | o trecho R do teste chama as funções da análise sem `fix_locale()`; no locale C do shell, o R do macOS escapa os bytes não ASCII ao converter para UTF-8. A análise chama `fix_locale()` em `pipeline.R` | o trecho do teste chama `fix_locale()`, como a análise (DEC-043) | `test_factorial_analysis`: 7 de 7 no Mac |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

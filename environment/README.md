@@ -28,9 +28,10 @@ de núcleos. Por isso a RTX 3070 é plataforma de **validação do método**, n�
 | Item | Observado (11/11/2026) |
 |---|---|
 | SO / hardware | macOS 26.5.1, Apple Silicon (arm64), sem GPU NVIDIA |
-| Ferramentas | Git 2.50, OpenSSH 10.2, openrsync, `sha256sum`, bsdtar, Python 3.9.6 (só biblioteca padrão), CMake 4.3; sem CUDA, Nix, R, pandoc, Podman e `timeout`; bash 3.2 e utilitários do BSD |
-| Uso | edição, Git, orquestração do PCAD por SSH e cópia de dados; compilação, CTest, medições e os testes do runner que dependem do Linux (`test_investigation`, `test_node_portability`, `test_shards`) ficam no Ubuntu ou no nó |
-| Fase 2 | ainda não: falta o ambiente fixado de análise para macOS (DEC-043, pendente) |
+| Ferramentas | Git 2.50, OpenSSH 10.2, openrsync, `sha256sum`, bsdtar, Python 3.9.6 do sistema, CMake 4.3, Nix 2.35.6 (multiusuário, com flakes); sem CUDA e Podman; fora do shell Nix, bash 3.2 e utilitários do BSD |
+| Uso | edição, Git, orquestração do PCAD por SSH, cópia de dados e testes de código e de scripts; nenhum experimento (decisão do usuário, DEC-043): compilação, CTest e medições ficam nos nós |
+| Testes | dentro de `nix develop`: `tests/analysis` e `tests/runner` passam, menos `test_investigation` (`os.sched_getaffinity` não existe no macOS); fora do shell, `test_node_portability` e `test_shards` falham pelos utilitários do BSD |
+| Fase 2 | `nix develop` (§4.1): R 4.5.3 com os pacotes da análise, pandoc e fontes, as mesmas versões do Linux |
 
 Para os comandos deste guia valerem iguais nas duas máquinas, o `~/.ssh/config` de cada uma tem o alias do frontend e o
 salto para os nós (acesso aos nós só com um job do usuário neles):
@@ -115,7 +116,9 @@ nix develop --command bash -c 'cd build/x86_64-sm86-nix && ctest --output-on-fai
 As versões vêm de `flake.lock` (atualizar só com `nix flake update`, registrando em docs/06). O driver NVIDIA é o
 do hospedeiro, localizado na entrada do shell. O Nix só enxerga arquivos rastreados pelo Git: arquivos novos
 precisam de `git add` (ou `git add -N`) antes de `nix develop`. `nix develop .#node` é o mesmo shell sem R, pandoc
-e fontes (nós de cálculo).
+e fontes (nós de cálculo). No Mac (`aarch64-darwin`), `nix develop` abre o shell só de análise (DEC-043): o mesmo R com os
+mesmos pacotes, pandoc, fontes, Python, os utilitários do GNU e o bash 5, sem CUDA; para macOS não há `.#node` nem
+`.#container`.
 
 **Imagem de contêiner (nós sem Nix, como o PCAD).** Gerada numa máquina com Nix e da mesma arquitetura do nó
 (x86_64 para tupi e poti; a de aarch64, para grace, ainda não foi construída nem testada):
