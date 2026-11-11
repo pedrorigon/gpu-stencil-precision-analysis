@@ -54,6 +54,9 @@ FIELDS = ["workload_id", "precision", "repetition", "exit_code", "status", "kern
 DEFAULT_WORKLOADS = ["hs3d-1024x1024x32-s5000", "fl-tti-c120-a16-t0.5"]
 STRATIFIED_WORKLOADS = ["hs3d-1024x1024x32-s5000", "fl-tti-c120-a16-t0.5"]
 LIMITING_MASK = sum(LIMITING)
+# Teto de repetições das execuções da sonda: nas malhas pequenas (desenho de teste), uma simulação leva décimos de
+# milissegundo, e o teto padrão do binário (10.000) acabava antes da região mínima, deixando a execução de fora (curta).
+MAX_REPETITIONS = "1000000"
 ALWAYS_FAMILIES = ("tensor", "dp4a")  # kernels refeitos no DEC-040: mais rápidos, potência ainda não sondada
 
 
@@ -284,7 +287,7 @@ def main():
         d = os.path.join(camp, "soak")
         cmd = C.command(build, catalog[wid], prec, d, f"{camp_id}-soak", device, "benchmark",
                         plat.get("nvml_interval_ms", 20) or 20, float(plat.get("warmup_ms", 1000)), plat.get("host_memory"),
-                        extra=["--no-save-final", "--min-region-s", f"{args.soak_s:g}"])
+                        extra=["--no-save-final", "--min-region-s", f"{args.soak_s:g}", "--max-repetitions", MAX_REPETITIONS])
         rec = C.run_process(cmd, d, float(plat.get("run_timeout_s", 1800)), env, cpus)
         print(f"aquecimento: {wid} {prec} por {args.soak_s:g} s, código {rec['exit_code']}", flush=True)
     for rep in range(1, args.repetitions + 1):
@@ -293,7 +296,8 @@ def main():
             cmd = C.command(build, catalog[wid], prec, d, f"{camp_id}-{wid}-{prec}-r{rep}", device, "benchmark",
                             plat.get("nvml_interval_ms", 20) or 20, float(plat.get("warmup_ms", 1000)),
                             plat.get("host_memory"),
-                            extra=["--no-save-final", "--min-region-s", f"{args.min_region_s:g}"])
+                            extra=["--no-save-final", "--min-region-s", f"{args.min_region_s:g}",
+                                   "--max-repetitions", MAX_REPETITIONS])
             rec = C.run_process(cmd, d, float(plat.get("run_timeout_s", 1800)), env, cpus)
             res = C.load_json(os.path.join(d, "result.json")) if os.path.exists(os.path.join(d, "result.json")) else {}
             nv = res.get("nvml") or {}
