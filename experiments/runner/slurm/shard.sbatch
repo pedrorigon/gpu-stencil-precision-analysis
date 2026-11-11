@@ -13,15 +13,17 @@
 # A execução completa continua como antes: sbatch -p <partição> -w <nó> experiments/runner/slurm/factorial.sbatch.
 #
 # Os jobs não são submetidos à mão, e sim por shards.py, da raiz do repositório no PCAD (no frontend, só a submissão):
-#   python3 experiments/runner/slurm/shards.py costs <campanha ou área de cópia já medida> --output custos.csv
-#   python3 experiments/runner/slurm/shards.py plan --costs custos.csv --output plano.json      (estimativa)
-#   python3 experiments/runner/slurm/shards.py submit --plan plano.json --node <nó> [--replicates A..B]
+#   python3 experiments/runner/slurm/shards.py costs <campanha já medida, no disco do nó> --output custos.csv
+#   python3 experiments/runner/slurm/shards.py plan --costs custos.csv --output plano.json   (distribuição prévia, DEC-044)
+#   python3 experiments/runner/slurm/shards.py submit --plan plano.json --node <nó> [--commit <sha>]
 #   python3 experiments/runner/slurm/shards.py status --node <nó>
 #   python3 experiments/runner/slurm/shards.py consolidate ~/stencil-factorial-full/<commit>/<nó>... --into results/processed/<id>
+# A duração de cada job é o máximo por job da QoS, lido no cluster no plano e a cada submissão; --replicates (só no plan)
+# divide os blocos entre nós e nunca é o padrão.
 #
-# O que muda em relação à execução completa, e só isto: (1) cada sessão roda um trecho contíguo da sequência de etapas, o
-# que cabe no tempo que resta ao job pelos custos medidos neste nó (shards.py limit, run_experiment.py --until), com as
-# etapas pendentes anteriores primeiro, na mesma ordem; (2) a cópia para o /home é incremental (STENCIL_COPY_MODE=part);
+# O que muda em relação à execução completa, e só isto: (1) cada sessão executa a sua linha da distribuição prévia, um
+# trecho contíguo da sequência alinhado aos blocos (shards.py limit, run_experiment.py --until); se uma linha fica
+# incompleta, o job seguinte desta cadeia, neste nó, executa a sobra; (2) a cópia para o /home é incremental (STENCIL_COPY_MODE=part);
 # (3) as referências FP64 ficam no disco do nó entre os jobs; (4) numa retomada, a suíte de testes não se repete (os
 # binários são os congelados da primeira sessão) e a trava é a registrada pela campanha; (5) ao começar e ao terminar, o
 # job repõe a fila da cadeia do nó (shards.py submit --continue) e registra o progresso (shards.py record); a cadeia para

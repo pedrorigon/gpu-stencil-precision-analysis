@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Coleta fragmentada (DEC-040): plano, cadeia de jobs, cópia incremental e consolidação, sem GPU nem Slurm.
+"""Coleta fragmentada (DEC-040, DEC-044): distribuição prévia, cadeia de jobs, cópia incremental e consolidação, sem GPU
+nem Slurm.
 
   python3 -m pytest tests/runner -q        (ou: python3 tests/runner/test_shards.py)
 
 O Slurm é trocado por programas de mentira no PATH (sbatch, squeue, sacctmgr, scancel), que registram o que receberam.
 """
+import contextlib
 import csv
-import hashlib
+import errno
+import io
 import json
 import os
 import stat
@@ -14,13 +17,16 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "runner", "slurm"))
 import shards as S  # noqa: E402
 
 COPY = os.path.join(ROOT, "experiments", "runner", "slurm", "copy_raw.sh")
+FACTORIAL = os.path.join(ROOT, "experiments", "runner", "slurm", "factorial.sbatch")
 
 
 def design(blocks=2):
@@ -52,32 +58,87 @@ COST = S.step_cost_function(COSTS, step_s=0)
 NOTHING = {"setup_done": True, "done": set(), "validated": set()}
 
 
-class Limits(unittest.TestCase):
-    """O trecho de cada job: as etapas pendentes, na ordem da coleta, até a última que cabe no tempo útil."""
+def ids(steps):
+    return [S.step_id(kind, row) for kind, row in steps]
+
+
+class Distribution(unittest.TestCase):
+    """A divisão prévia em jobs (DEC-044): linhas alinhadas aos blocos, decididas antes e gravadas em CSV. Custos do
+    teste: validação 200 s e medição 100 s; o bloco 1 tem 6 validações e 6 medições (1.800 s), cada bloco seguinte 2
+    validações (o estocástico, com outra semente) e 6 medições (1.000 s)."""
 
     def test_steps_follow_the_sequence_of_a_full_run(self):
         steps = [(k, r["run_order"]) for k, r in S.pending_steps(design(), NOTHING)]
-        # Bloco 1: as 6 validações e as 6 medições; bloco 2: só o estocástico tem validação nova (outra semente).
         self.assertEqual(steps, [("evidence", str(i)) for i in range(1, 7)] + [("timed", str(i)) for i in range(1, 7)]
                          + [("evidence", "11"), ("evidence", "12")] + [("timed", str(i)) for i in range(7, 13)])
+        self.assertEqual(ids(S.full_sequence(design())), ids(S.pending_steps(design(), NOTHING)))
 
-    def test_job_takes_whole_steps_while_they_fit(self):
-        self.assertEqual(S.job_limit(design(), NOTHING, COST, 450, 0), ("evidence:2", 400.0, 2))
-        self.assertEqual(S.job_limit(design(), NOTHING, COST, 1500, 0), ("timed:3", 1500.0, 9))  # 6 x 200 + 3 x 100
-        # Uma etapa maior que o tempo útil entra sozinha: o executor confere de novo antes de começá-la.
-        self.assertEqual(S.job_limit(design(), NOTHING, COST, 10, 0), ("evidence:1", 200.0, 1))
+    def test_each_block_is_one_line_when_it_fits(self):
+        lines = S.distribute(S.full_sequence(design()), COST, first_capacity=2500, capacity=2000, setup_s=300)
+        self.assertEqual([(l["block"], l["part"], l["until"]) for l in lines], [("1", "1/1", "timed:6"), ("2", "1/1", "timed:12")])
+        self.assertEqual([l["estimated_s"] for l in lines], [2100, 1000])  # o preparo vai na primeira linha
+        self.assertEqual([l["with_setup"] for l in lines], [True, False])
+        self.assertEqual({l["state"] for l in lines}, {"pending"})
 
-    def test_setup_comes_first_and_alone_if_nothing_else_fits(self):
-        fresh = dict(NOTHING, setup_done=False)
-        self.assertEqual(S.job_limit(design(), fresh, COST, 500, 300), ("evidence:1", 500.0, 1))
-        self.assertEqual(S.job_limit(design(), fresh, COST, 450, 300), ("setup", 300.0, 0))
+    def test_blocks_that_do_not_fit_are_split_in_the_same_number_of_equal_parts(self):
+        lines = S.distribute(S.full_sequence(design(blocks=3)), COST, first_capacity=2500, capacity=600, setup_s=300)
+        later = [l for l in lines if l["block"] != "1"]
+        self.assertEqual([(l["block"], l["part"]) for l in later], [("2", "1/2"), ("2", "2/2"), ("3", "1/2"), ("3", "2/2")])
+        self.assertEqual([l["estimated_s"] for l in later], [500, 500, 500, 500])
+        # O bloco 1 tem regra própria: divide o primeiro job com o preparo, em partes iguais que cabem no tempo útil.
+        first = [l for l in lines if l["block"] == "1"]
+        self.assertEqual([(l["part"], l["estimated_s"]) for l in first], [("1/3", 900), ("2/3", 600), ("3/3", 600)])
 
-    def test_pending_rows_of_earlier_blocks_come_first_and_nothing_left_is_none(self):
-        half = {"setup_done": True, "done": {"1", "2", "3"}, "validated": {S.evidence_key(r) for r in design()[:6]}}
-        steps = [(k, r["run_order"]) for k, r in S.pending_steps(design(), half)]
-        self.assertEqual(steps[:3], [("timed", "4"), ("timed", "5"), ("timed", "6")])
-        every = {"setup_done": True, "done": {str(i) for i in range(1, 13)}, "validated": set()}
-        self.assertIsNone(S.job_limit(design(), every, COST, 10 ** 6, 0))
+    def test_every_step_is_assigned_once_in_the_drawn_order(self):
+        sequence = S.full_sequence(design(blocks=3))
+        index = S.sequence_index(sequence)
+        lines = S.distribute(sequence, COST, 2500, 600, 300)
+        self.assertEqual(ids(s for l in lines for s in S.line_steps(l, sequence, index)), ids(sequence))
+        rows = S.row_map(lines, sequence, index)
+        self.assertEqual([r["step"] for r in rows], ids(sequence))
+        self.assertEqual([r["line"] for r in rows if r["step"] == "timed:12"], [lines[-3]["line"]])
+
+    def test_setup_goes_alone_when_it_leaves_less_than_half_of_the_first_job(self):
+        sequence = S.full_sequence(design())
+        lines = S.distribute(sequence, COST, first_capacity=1000, capacity=2000, setup_s=900)
+        self.assertEqual((lines[0]["until"], lines[0]["part"], lines[0]["estimated_s"], lines[0]["steps"]),
+                         ("setup", "preparo", 900, 0))
+        self.assertEqual([l["block"] for l in lines[1:]], ["1", "2"])
+        index = S.sequence_index(sequence)
+        self.assertEqual(S.line_steps(lines[0], sequence, index), [])           # a linha do preparo não tem etapas
+        self.assertEqual({r["line"] for r in S.row_map(lines, sequence, index)}, {2, 3})
+
+    def test_a_part_that_still_does_not_fit_gets_one_more_part(self):
+        times = [150, 150, 150, 50]
+        steps = [("timed", {"run_order": str(i)}) for i in range(1, 5)]
+
+        def cost(row, kind):
+            return times[int(row["run_order"]) - 1]
+        # 500 s em 250 s úteis pediriam 2 partes, mas a divisão em 2 dá 300 e 200 s: são precisas 3 (150, 150 e 200 s).
+        self.assertEqual(S.parts_needed(steps, cost, 250), 3)
+        self.assertEqual([S.part_time(p, cost) for p in S.split_equal(steps, cost, 3)], [150, 150, 200])
+        self.assertEqual(S.parts_needed([], cost, 250), 1)
+        self.assertEqual(S.parts_needed(steps, cost, 0), 4)                     # sem tempo útil: uma etapa por parte
+
+    def test_equal_parts_balance_the_estimated_time(self):
+        times = [300, 100, 100, 100, 100, 100]
+        steps = [("timed", {"run_order": str(i)}) for i in range(1, 7)]
+
+        def cost(row, kind):
+            return times[int(row["run_order"]) - 1]
+        self.assertEqual([S.part_time(p, cost) for p in S.split_equal(steps, cost, 2)], [400, 400])
+        self.assertEqual(S.parts_needed(steps, cost, 450), 2)
+        # A etapa de 300 s fica sozinha, acima do tempo útil; as demais, em partes que cabem nele: 300, 100, 200 e 200 s.
+        self.assertEqual(S.parts_needed(steps, cost, 200), 4)
+        self.assertEqual([S.part_time(p, cost) for p in S.split_equal(steps, cost, 4)], [300, 100, 200, 200])
+
+    def test_setup_estimate_comes_from_the_fp64_references_in_the_v2_design(self):
+        costs = {("hotspot3d", "fp64", "w1"): {"seconds": 40.0}, ("hotspot3d", "fp64", "w2"): {"seconds": 60.0}}
+        cost = S.step_cost_function(costs, step_s=0)
+        v2 = {"references", "randomized_performance"}
+        self.assertEqual(S.estimate_setup(design(), "", v2, cost), (100.0, "referências FP64 de 2 cargas"))
+        self.assertEqual(S.estimate_setup(design(), "", None, cost)[0], S.V1_SETUP_S)
+        self.assertEqual(S.estimate_setup(design(), "", v2 | {"temporal_discretization"}, cost)[0], S.V1_SETUP_S)
 
     def test_measured_costs_replace_the_file(self):
         measured = {("hotspot3d", "fp32", "w1"): {"seconds": 1.0, "evidence_seconds": 2.0}}
@@ -87,17 +148,6 @@ class Limits(unittest.TestCase):
         with self.assertRaises(SystemExit):
             S.step_cost_function({}, step_s=0)(row, "timed")
         self.assertEqual(S.step_cost_function({}, default_cost=30, step_s=0)(row, "timed"), 30)
-
-    def test_simulation_estimates_the_chain(self):
-        jobs = S.simulate(design(), COST, first_capacity=800, capacity=900, setup_s=300)
-        # 1º: preparo (300) + 2 validações; 2º: 4 validações + 1 medição; 3º: 5 medições + 2 validações do bloco 2; 4º: o resto.
-        self.assertEqual([j["until"] for j in jobs], ["evidence:2", "timed:1", "evidence:12", "timed:12"])
-        self.assertEqual([j["estimated_s"] for j in jobs], [700, 900, 900, 600])
-        self.assertEqual(sum(j["steps"] for j in jobs), len(S.pending_steps(design(), NOTHING)))
-        # Preparo maior que um job: continua nos seguintes; depois, uma etapa por job (cada uma passa do tempo útil).
-        jobs = S.simulate(design(), COST, first_capacity=100, capacity=100, setup_s=300)
-        self.assertEqual([j["until"] for j in jobs[:4]], ["setup", "setup", "setup", "evidence:1"])
-        self.assertEqual(len(jobs), 3 + len(S.pending_steps(design(), NOTHING)))
 
 
 def campaign(tmp, timed=(), validated=(), setup=True, contaminated=()):
@@ -138,14 +188,14 @@ class Progress(unittest.TestCase):
         prog = self.progress(validated=("1", "2", "3"), timed=("1",))
         self.assertTrue(prog["setup_done"])
         self.assertEqual((prog["timed_done"], prog["validations"]), (1, 3))
-        self.assertEqual(S.job_limit(design(), prog, COST, 10 ** 6, 0)[0], "timed:12")
+        self.assertEqual(ids(S.pending_steps(design(), prog))[-1], "timed:12")
         self.assertEqual([k for k, _ in S.pending_steps(design(), prog)][:3], ["evidence"] * 3)
 
     def test_contaminated_run_is_not_done_and_complete_needs_every_row(self):
         every = tuple(str(i) for i in range(1, 13))
         prog = self.progress(validated=every, timed=every, contaminated=("12",))
         self.assertFalse(prog["complete"])
-        self.assertEqual(S.job_limit(design(), prog, COST, 10 ** 6, 0)[0], "timed:12")
+        self.assertEqual(ids(S.pending_steps(design(), prog)), ["timed:12"])
         prog = self.progress(validated=every, timed=every)
         self.assertTrue(prog["complete"])
 
@@ -176,34 +226,54 @@ elif name == "scancel":
         data["jobs"].pop(j, None)
 elif name == "sinfo":
     print("tupi")
+elif name == "scontrol":
+    print(data.get("assoc_mgr", ""))
 json.dump(data, open(state, "w"))
 '''
 
 
-class Chain(unittest.TestCase):
+def cli(argv):
+    """shards.py pela linha de comando, no mesmo processo: código (ou mensagem) de saída, saída e mensagens."""
+    out, err, code = io.StringIO(), io.StringIO(), 0
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            S.main(argv)
+        except SystemExit as end:
+            code = end.code or 0
+    return types.SimpleNamespace(code=code, stdout=out.getvalue(), stderr=err.getvalue())
+
+
+class FakeCluster(unittest.TestCase):
+    """Slurm de mentira no PATH, custos, desenho e o livro de uma cadeia com a distribuição de 2 linhas (uma por bloco)."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         t = self.tmp.name
         self.state = os.path.join(t, "slurm.json")
         os.makedirs(os.path.join(t, "bin"))
-        for name in ("sbatch", "squeue", "sacctmgr", "scancel", "sinfo"):
+        for name in ("sbatch", "squeue", "sacctmgr", "scancel", "sinfo", "scontrol"):
             path = os.path.join(t, "bin", name)
             with open(path, "w") as f:
                 f.write(FAKE)
             os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
         self.old = dict(os.environ)
         os.environ.update(PATH=os.path.join(t, "bin") + os.pathsep + os.environ["PATH"], FAKE_SLURM=self.state, USER="u")
-        os.environ.pop("SLURM_JOB_ID", None)
+        for key in [k for k in os.environ if k.startswith(("SLURM_", "STENCIL_"))]:
+            del os.environ[key]
         costs = os.path.join(t, "costs.csv")
         write_csv(costs, [{"application": k[0], "precision": k[1], "workload_id": k[2], "seconds": v["seconds"],
                            "evidence_seconds": v["evidence_seconds"]} for k, v in COSTS.items()])
-        write_csv(os.path.join(t, "experiments", "design", "precision_factorial.csv"), design())
+        self.design_csv = os.path.join(t, "experiments", "design", "precision_factorial.csv")
+        write_csv(self.design_csv, design())
+        lines = S.distribute(S.full_sequence(design()), COST, first_capacity=2500, capacity=2000, setup_s=300)
         self.ledger = {"schema": S.LEDGER_SCHEMA, "path": os.path.join(t, "backup", "shards.json"), "repo": t, "node": "tupi9",
                        "partition": "tupi", "qos": "short", "job_time": "04:00:00", "job_time_s": 14400, "set": "full",
                        "commit": "abc1234def", "depth": 3, "replicates": "", "costs": costs, "max_jobs": 6, "env": {},
-                       "limits": {"startup_s": 100, "resume_startup_s": 50, "fill": 1.0, "setup_s": 300, "default_cost": None},
-                       "plan": {"design": "experiments/design/precision_factorial.csv", "estimated_jobs": 2, "estimated_s": 4000},
-                       "jobs": [], "progress": {}, "halted": ""}
+                       "limits": {"startup_s": 100, "resume_startup_s": 50, "fill": 1.0, "setup_s": 300, "default_cost": None,
+                                  "revise": False},
+                       "plan": {"design": "experiments/design/precision_factorial.csv", "estimated_jobs": 2, "estimated_s": 3100,
+                                "job_time_s": 14400, "capacity_s": {"first": 2500, "later": 2000}},
+                       "assignments": lines, "version": 1, "revision": None, "jobs": [], "progress": {}, "halted": ""}
 
     def tearDown(self):
         os.environ.clear()
@@ -211,11 +281,32 @@ class Chain(unittest.TestCase):
         self.tmp.cleanup()
 
     def slurm(self):
-        return json.load(open(self.state))
+        return S.load_json(self.state)
 
     def sbatch_calls(self):
         return [c for c in self.slurm()["calls"] if c[0] == "sbatch"]
 
+    def qos(self, wall, jobs=None):
+        S.write_json(self.state, {"next": 1000, "jobs": jobs or {}, "calls": [], "qos": f"short|10000|{wall}|10|25"})
+
+    def no_qos(self):
+        """O cluster não informa a QoS: nem sacctmgr nem scontrol respondem."""
+        S.write_json(self.state, {"next": 1000, "jobs": {}, "calls": [], "qos": ""})
+
+    def plan_cli(self, *extra, setup_s="300", output="plano.json"):
+        """shards.py plan sobre o desenho e os custos do teste, como se rodasse na raiz do repositório (o temporário)."""
+        setup = ["--setup-s", setup_s] if setup_s else []
+        with mock.patch.object(S, "ROOT", self.tmp.name):
+            return cli(["plan", "--design", self.design_csv, "--costs", self.ledger["costs"], *setup,
+                        "--output", os.path.join(self.tmp.name, output), *extra])
+
+    def plan(self, *extra, setup_s="300", output="plano.json"):
+        p = self.plan_cli(*extra, setup_s=setup_s, output=output)
+        self.assertEqual(p.code, 0, p.stderr)
+        return S.load_json(os.path.join(self.tmp.name, output)), p.stderr
+
+
+class Chain(FakeCluster):
     def test_first_submission_respects_the_qos_and_chains_the_jobs(self):
         notes = S.submit_more(self.ledger)
         calls = self.sbatch_calls()
@@ -242,11 +333,18 @@ class Chain(unittest.TestCase):
         self.assertEqual(env, {"HOME": "/home/u", "PATH": "/bin", "USER": "u", "XDG_RUNTIME_DIR": "/run/user/1"})
         self.assertEqual(S.submit_environment({"TMPDIR": "/scratch/tmp"})["TMPDIR"], "/scratch/tmp")
 
-    def test_job_longer_than_the_qos_limit_or_a_full_queue_submits_nothing(self):
-        json.dump({"next": 1000, "jobs": {}, "calls": [], "qos": "short|10000|02:00:00|10|25"}, open(self.state, "w"))
-        self.assertIn("passa do limite", S.submit_more(self.ledger)[0])
-        json.dump({"next": 1000, "jobs": {str(i): "PENDING" for i in range(24)}, "calls": [], "qos": "short|10000|04:00:00|10|25"},
-                  open(self.state, "w"))
+    def test_jobs_always_request_the_current_qos_maximum(self):
+        self.qos("06:00:00")                             # a QoS aumentou depois do plano (feito com 4 h)
+        S.submit_more(self.ledger)
+        self.assertTrue(all("--time=06:00:00" in c for c in self.sbatch_calls()))
+        self.assertEqual((self.ledger["job_time"], self.ledger["job_time_s"]), ("06:00:00", 21600))
+
+    def test_a_qos_maximum_below_the_plan_halts_the_chain_and_a_full_queue_submits_nothing(self):
+        self.qos("02:00:00")                             # menor que as 4 h do plano: a distribuição deixa de caber
+        self.assertIn("cadeia interrompida", S.submit_more(self.ledger)[0])
+        self.assertIn("menor que o do plano (04:00:00): refaça a distribuição", self.ledger["halted"])
+        self.ledger["halted"] = ""
+        self.qos("04:00:00", jobs={str(i): "PENDING" for i in range(24)})
         self.assertIn("nada submetido agora", S.submit_more(self.ledger)[0])
         self.assertEqual(self.sbatch_calls(), [])
 
@@ -270,25 +368,73 @@ class Chain(unittest.TestCase):
             S.write_json(self.ledger["path"], {**self.ledger, **change})
             self.assertEqual(subprocess.run(tool, capture_output=True).returncode, 3, change)
 
-    def limit(self, left, **kw):
+    def limit(self, job, left=14000, **kw):
+        """shards.py limit no job `job`, sobre uma campanha com o que já foi feito (kw, como em campaign)."""
         camp = campaign(os.path.join(self.tmp.name, "node"), **kw)
         S.write_json(self.ledger["path"], self.ledger)
-        tool = [sys.executable, os.path.join(ROOT, "experiments", "runner", "slurm", "shards.py"), "limit", "--ledger",
-                self.ledger["path"], "--campaign", camp, "--left-s", str(left), "--margin-s", "100"]
-        p = subprocess.run(tool, capture_output=True, text=True, env={**os.environ, "SLURM_JOB_ID": "1001"})
+        with mock.patch.dict(os.environ, {"SLURM_JOB_ID": job}):
+            p = cli(["limit", "--ledger", self.ledger["path"], "--campaign", camp, "--left-s", str(left), "--margin-s", "100"])
         self.ledger = S.load_json(self.ledger["path"])
         return p
 
-    def test_limit_decides_the_stretch_from_the_time_left_and_records_it(self):
+    def states(self):
+        return [(l["line"], l["kind"], l["state"]) for l in self.ledger["assignments"]]
+
+    def test_each_job_executes_its_own_line(self):
         os.makedirs(os.path.dirname(self.ledger["path"]))
-        S.submit_more(self.ledger)                      # jobs 1001-1003
-        p = self.limit(650, validated=("1",))         # 650 - 50 (retomada) - 100 de margem = 500 s úteis
-        self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(p.stdout.strip(), "evidence:3")  # duas validações de 200 s (a da linha 1 já está feita)
-        job = self.ledger["jobs"][0]
-        self.assertEqual((job["until"], job["estimated_s"], job["steps"], job["capacity_s"]), ("evidence:3", 410, 2, 500))
+        S.submit_more(self.ledger)                       # jobs 1001-1003
+        p = self.limit("1001")                           # nada feito: a linha 1 (bloco 1, com o preparo)
+        self.assertEqual((p.code, p.stdout.strip()), (0, "timed:6"), p.stderr)
+        self.assertIn("linha 1 da distribuição (bloco 1, parte 1/1)", p.stderr)
+        self.assertEqual((self.ledger["jobs"][0]["line"], self.ledger["jobs"][0]["until"]), (1, "timed:6"))
+        block1 = tuple(str(i) for i in range(1, 7))
+        self.record("1001", validated=block1, timed=block1)
+        self.assertEqual(self.states(), [(1, "plan", "done"), (2, "plan", "pending")])
+        self.assertEqual(self.limit("1002", validated=block1, timed=block1).stdout.strip(), "timed:12")
         every = tuple(str(i) for i in range(1, 13))
-        self.assertEqual(self.limit(650, validated=every, timed=every).returncode, 3)  # nada pendente
+        self.assertEqual(self.limit("1003", validated=every, timed=every).code, 3)  # nada pendente
+        rows = S.read_csv(os.path.join(os.path.dirname(self.ledger["path"]), "distribuicao.csv"))
+        self.assertEqual([(r["line"], r["state"], r["job_id"]) for r in rows], [("1", "done", "1001"), ("2", "done", "1002")])
+
+    def test_an_unfinished_line_becomes_a_leftover_for_the_next_job_and_the_rest_does_not_change(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.submit_more(self.ledger)
+        self.limit("1001")                               # a linha 1 no job 1001, que cai sem registrar o fim
+        block1 = tuple(str(i) for i in range(1, 7))
+        p = self.limit("1002", validated=block1, timed=("1", "2", "3"))
+        self.assertEqual(p.stdout.strip(), "timed:6", p.stderr)      # só a sobra: as medições 4 a 6
+        self.assertIn("sobra da linha 1", p.stderr)
+        self.assertEqual(self.states(), [(1, "plan", "partial"), (3, "leftover", "running"), (2, "plan", "pending")])
+        leftover = self.ledger["assignments"][1]
+        self.assertEqual((leftover["of_line"], leftover["first"], leftover["steps"]), (1, "timed:4", 3))
+        self.assertIn("job 1001 sem registro de fim", leftover["reason"])
+        p = self.limit("1003", validated=block1, timed=block1)      # a sobra terminou: segue a linha 2, igual
+        self.assertEqual(p.stdout.strip(), "timed:12")
+        self.assertEqual(self.states(), [(1, "plan", "done"), (3, "leftover", "done"), (2, "plan", "running")])
+
+    def test_the_distribution_is_revised_once_after_the_first_block_with_the_measured_times(self):
+        # Plano com 600 s úteis: o bloco 1 em 3 partes e o bloco 2 em 2. No nó, cada execução levou 50 s (mais 5 s entre
+        # execuções): o bloco 2 passa a caber numa linha só.
+        self.ledger["assignments"] = S.distribute(S.full_sequence(design()), COST, first_capacity=2500, capacity=600, setup_s=300)
+        self.ledger["plan"]["capacity_s"] = {"first": 2500, "later": 600}
+        self.ledger["limits"]["revise"] = True
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.submit_more(self.ledger)
+        self.limit("1001")
+        block1 = tuple(str(i) for i in range(1, 7))
+        p = self.limit("1002", validated=block1, timed=block1)
+        self.assertEqual(p.stdout.strip(), "timed:12", p.stderr)
+        self.assertIn("distribuição revista com as durações medidas no nó (versão 2)", p.stderr)
+        self.assertEqual(self.states(), [(1, "plan", "done"), (2, "plan", "done"), (3, "plan", "done"),
+                                         (4, "plan", "replaced"), (5, "plan", "replaced"), (6, "plan", "running")])
+        self.assertEqual((self.ledger["version"], self.ledger["revision"]["replaced"], self.ledger["revision"]["new"]),
+                         (2, [4, 5], [6]))
+        folder = os.path.dirname(self.ledger["path"])
+        self.assertEqual([r["line"] for r in S.read_csv(os.path.join(folder, "distribuicao-linhas-v2.csv"))], ["6"] * 8)
+        self.assertTrue(os.path.exists(os.path.join(folder, "distribuicao-v2.csv")))
+        every = tuple(str(i) for i in range(1, 13))
+        self.assertEqual(self.limit("1003", validated=every, timed=every).code, 3)
+        self.assertEqual(self.ledger["version"], 2)      # uma revisão só
 
     def record(self, job, **kw):
         camp = campaign(os.path.join(self.tmp.name, "node"), **kw)
@@ -330,6 +476,284 @@ class Chain(unittest.TestCase):
         self.assertEqual(len(self.ledger["jobs"]), 4)    # a fila foi reposta
         self.assertNotIn("stalled_jobs", self.ledger.get("progress", {}))  # sem a campanha, nada conta como parado
 
+    def early_exit(self, job, reason):
+        S.write_json(self.ledger["path"], self.ledger)
+        S.cmd_record(type("A", (), {"ledger": self.ledger["path"], "job": job, "rc": 1, "early_exit": True, "reason": reason}))
+        self.ledger = S.load_json(self.ledger["path"])
+
+    def test_early_exits_are_recorded_and_two_in_a_row_halt_the_chain(self):
+        # Antes (DEC-044), um job que parava antes da sessão não deixava nada no livro, e a cadeia se esgotava sem motivo.
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.submit_more(self.ledger)                       # jobs 1001-1003
+        self.early_exit("1001", "verificação prévia com bloqueio")
+        job = self.ledger["jobs"][0]
+        self.assertEqual((job["state"], job["reason"], job["exit_code"]), ("early_exit", "verificação prévia com bloqueio", 1))
+        self.assertEqual((self.ledger["halted"], len(self.ledger["jobs"])), ("", 4))  # uma tentativa a mais, fila reposta
+        self.early_exit("1002", "imagem ausente")
+        self.assertIn("2 jobs seguidos sem progresso", self.ledger["halted"])
+        self.assertIn("saída antecipada: imagem ausente", self.ledger["halted"])
+        self.assertTrue(any(c[0] == "scancel" for c in self.slurm()["calls"]))
+
+    def test_factorial_records_the_early_exit_of_a_chain_job(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.write_json(self.ledger["path"], {**self.ledger, "commit": "naoexiste",
+                                           "jobs": [{"shard": 1, "job_id": "1001", "state": "queued"}]})
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "STENCIL_"))}
+        env.update(SLURM_JOB_ID="1001", STENCIL_SHARD_LEDGER=self.ledger["path"], HOME=self.tmp.name)
+        p = subprocess.run(["bash", FACTORIAL], capture_output=True, text=True, env=env, cwd=ROOT, timeout=120)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("commit naoexiste inexistente", p.stdout + p.stderr)
+        ledger = S.load_json(self.ledger["path"])
+        self.assertEqual(ledger["jobs"][0]["state"], "early_exit")
+        self.assertIn("commit naoexiste inexistente", ledger["jobs"][0]["reason"])
+        self.assertEqual(ledger["progress"]["stalled_jobs"], 1)
+
+    def test_status_only_reads_the_ledger(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.submit_more(self.ledger)
+        S.write_json(self.ledger["path"], self.ledger)
+        before = S.sha256(self.ledger["path"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            S.main(["status", "--ledger", self.ledger["path"]])
+        self.assertEqual(S.sha256(self.ledger["path"]), before)
+        self.assertFalse(os.path.exists(self.ledger["path"] + ".lock"))  # nem a trava é pedida
+        self.assertIn("distribuição (versão 1): 2 linhas; pending 2", out.getvalue())
+        self.assertIn("linha   1: bloco 1 parte 1/1, até timed:6", out.getvalue())
+
+    def test_plan_reads_the_qos_maximum_and_writes_the_distribution(self):
+        self.qos("06:00:00")
+        plan, warning = self.plan()
+        self.assertEqual((plan["job_time"], plan["job_time_s"], plan["qos_limits"]["source"]), ("06:00:00", 21600, "sacctmgr"))
+        self.assertEqual([l["block"] for l in plan["assignments"]], ["1", "2"])   # sem --replicates: todos os blocos
+        self.assertEqual([r["until"] for r in S.read_csv(plan["distribution_csv"])], ["timed:6", "timed:12"])
+        self.assertEqual(len(S.read_csv(plan["rows_csv"])), len(S.full_sequence(design())))
+        self.assertEqual(plan["distribution_sha256"], S.sha256(plan["distribution_csv"]))
+        self.assertEqual(warning, "")
+        plan, warning = self.plan("--replicates", "2..2")                       # só com a opção, e com aviso
+        self.assertEqual([l["block"] for l in plan["assignments"]], ["2"])
+        self.assertIn("AVISO: --replicates divide os blocos do desenho entre nós", warning)
+
+    def test_plan_refuses_without_the_qos_maximum(self):
+        self.qos("")                                      # QoS sem máximo por job informado
+        self.assertIn("máximo por job da QoS short não foi informado", str(self.plan_cli().code))
+
+    def test_plan_uses_assumed_limits_only_when_the_cluster_does_not_answer(self):
+        self.no_qos()
+        plan, _ = self.plan("--assume-limits", "03:00:00,10,25")
+        self.assertEqual((plan["job_time"], plan["qos_limits"]["source"]), ("03:00:00", "--assume-limits"))
+        self.qos("04:00:00")
+        plan, _ = self.plan("--assume-limits", "03:00:00,10,25")
+        self.assertEqual((plan["job_time"], plan["qos_limits"]["source"]), ("04:00:00", "sacctmgr"))
+
+    def test_plan_estimates_the_setup_when_it_is_not_given(self):
+        plan, _ = self.plan(setup_s=None)                # desenho v1 (sem .meta.json): o preparo medido na tupi5
+        self.assertEqual((plan["parameters"]["setup_s"], plan["parameters"]["setup_source"]),
+                         (S.V1_SETUP_S, "fases de preparo do desenho v1 (medidas na tupi5)"))
+        # 5.400 s deixariam 4.860 s dos 10.260 s úteis do primeiro job, menos da metade dos 11.502 s dos seguintes.
+        self.assertEqual([l["part"] for l in plan["assignments"]], ["preparo", "1/1", "1/1"])
+
+    def test_plan_refuses_a_job_without_useful_time(self):
+        self.assertIn("o job não tem tempo útil no máximo da QoS", str(self.plan_cli("--startup-s", "20000").code))
+
+    def test_without_qos_limits_nothing_is_submitted_unless_they_are_assumed(self):
+        self.no_qos()
+        self.assertEqual(S.submit_more(self.ledger),
+                         ["limites da QoS short indisponíveis (sacctmgr e scontrol): nada submetido; use --assume-limits"])
+        self.assertEqual(self.sbatch_calls(), [])
+        self.ledger["assumed_limits"] = S.parse_assumed("04:00:00,10,25")
+        S.submit_more(self.ledger)
+        self.assertEqual([c for c in self.sbatch_calls() if "--time=04:00:00" in c], self.sbatch_calls())
+        self.assertEqual(len(self.sbatch_calls()), 3)
+
+    def test_a_running_job_submits_the_next_one_after_itself(self):
+        S.submit_more(self.ledger, exclude_job="999")    # nenhum job da cadeia na fila: o 999 é quem está rodando
+        self.assertIn("--dependency=afterany:999", self.sbatch_calls()[0])
+
+    def test_a_dry_run_and_a_refused_submission_record_no_job(self):
+        notes = S.submit_more(self.ledger, dry_run=True)
+        self.assertEqual(len(notes), 3)
+        self.assertTrue(all(n.startswith("[dry-run] sbatch --parsable -p tupi -w tupi9 --qos=short") for n in notes), notes)
+        self.assertEqual((self.sbatch_calls(), self.ledger["jobs"]), ([], []))
+        S.write_json(self.state, {**self.slurm(), "refuse": True})
+        self.assertEqual(S.submit_more(self.ledger),
+                         ["sbatch recusou o job 1 da cadeia: sbatch: error: QOSMaxSubmitJobPerUserLimit"])
+        self.assertEqual(self.ledger["jobs"], [])
+
+    def test_a_manual_session_of_the_chain_gets_its_own_entry(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        p = self.limit("777")                            # um salloc à mão, fora dos jobs submetidos pela cadeia
+        self.assertEqual(p.stdout.strip(), "timed:6", p.stderr)
+        entry = self.ledger["jobs"][-1]
+        self.assertEqual((entry["shard"], entry["job_id"], entry["manual"], entry["line"]), (1, "777", True, 1))
+
+    def test_a_line_longer_than_the_useful_time_is_announced(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        p = self.limit("1001", left=1000)                # 850 s úteis para os 2.100 s estimados da linha 1
+        self.assertEqual((p.stdout.strip(), self.ledger["assignments"][0]["estimated_s"]), ("timed:6", 2100))
+        self.assertIn("aviso: a estimativa passa do tempo útil", p.stderr)
+
+    def test_a_recorded_unfinished_line_passes_its_reason_to_the_leftover(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.submit_more(self.ledger)
+        self.limit("1001")
+        block1 = tuple(str(i) for i in range(1, 7))
+        self.record("1001", validated=block1, timed=("1", "2", "3"))   # o job 1001 terminou sem fazer a linha toda
+        line = self.ledger["assignments"][0]
+        self.assertEqual((line["state"], line["reason"]), ("partial", "linha não concluída no job 1001 (código 0)"))
+        p = self.limit("1002", validated=block1, timed=("1", "2", "3"))
+        self.assertEqual(p.stdout.strip(), "timed:6")
+        self.assertEqual(self.ledger["assignments"][1]["reason"], "linha não concluída no job 1001 (código 0)")
+
+    def test_a_job_that_falls_during_the_setup_leaves_the_setup_in_the_leftover(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        S.submit_more(self.ledger)
+        self.limit("1001", setup=False)                  # cai no preparo, sem registrar o fim
+        self.limit("1002", setup=False)
+        leftover = self.ledger["assignments"][1]
+        # Toda a linha 1 e o preparo: 6 validações de 200 s, 6 medições de 100 s, 5 s entre as 12 etapas, e 300 s de preparo.
+        self.assertEqual((leftover["kind"], leftover["with_setup"], leftover["first"], leftover["estimated_s"]),
+                         ("leftover", True, "evidence:1", 2160))
+
+    def test_a_revision_with_nothing_left_is_recorded_once_without_a_new_version(self):
+        lines = S.distribute(S.full_sequence(design(), "1..1"), COST, first_capacity=2500, capacity=2000, setup_s=300)
+        self.ledger.update(replicates="1..1", assignments=lines)
+        self.ledger["limits"]["revise"] = True
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        self.limit("1001")
+        block1 = tuple(str(i) for i in range(1, 7))
+        self.assertEqual(self.limit("1002", validated=block1, timed=block1).code, 3)   # o único bloco está feito
+        revision = self.ledger["revision"]
+        self.assertEqual((self.ledger["version"], revision["version"], revision["replaced"], revision["new"]), (1, 1, [], []))
+
+    def test_record_needs_the_campaign_of_the_session(self):
+        p = cli(["record", "--ledger", self.ledger["path"], "--job", "1001", "--rc", "0"])
+        self.assertIn("--campaign é obrigatório", str(p.code))
+
+    def test_status_shows_progress_halts_replicates_and_the_status_file(self):
+        os.makedirs(os.path.dirname(self.ledger["path"]))
+        self.ledger.update(replicates="1..1", halted="pedido do usuário", progress={
+            "updated": "agora", "job": "1001", "timed_done": 6, "rows": 12, "validations": 8, "complete": False})
+        S.write_json(self.ledger["path"], self.ledger)
+        with open(os.path.join(os.path.dirname(self.ledger["path"]), "STATUS.txt"), "w") as f:
+            f.write("bloco 1 completo\nbloco 2 pendente\n")
+        out = cli(["status", "--ledger", self.ledger["path"]]).stdout
+        self.assertIn(S.REPLICATES_WARNING, out)
+        self.assertIn("progresso (agora, job 1001): 6 de 12 medições, 8 validações", out)
+        self.assertIn("CADEIA INTERROMPIDA: pedido do usuário", out)
+        self.assertIn("STATUS.txt:\n  bloco 1 completo\n  bloco 2 pendente", out)
+
+
+COMMIT = "c0ffee1234567890c0ffee1234567890c0ffee12"
+
+
+class Submit(FakeCluster):
+    """shards.py submit pela linha de comando: o plano conferido antes de tudo, o livro novo com cópias dos arquivos do
+    plano, os jobs ao máximo da QoS e a retomada da fila pelos jobs (--continue)."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ["HOME"] = self.tmp.name
+
+    def submit(self, *extra, plan="plano.json"):
+        with mock.patch.object(S, "git_commit", return_value=COMMIT):
+            return cli(["submit", "--plan", os.path.join(self.tmp.name, plan), "--node", "tupi9", "--repo", self.tmp.name,
+                        *extra])
+
+    def chain_folder(self):
+        return os.path.join(self.tmp.name, "stencil-factorial-full", COMMIT[:7], "tupi9")
+
+    def chain_ledger(self):
+        return S.load_json(os.path.join(self.chain_folder(), "shards.json"))
+
+    def test_a_new_chain_keeps_copies_of_the_plan_files_and_requests_the_qos_maximum(self):
+        plan, _ = self.plan()
+        p = self.submit()
+        self.assertEqual(p.code, 0, p.stdout + p.stderr)
+        folder = self.chain_folder()
+        self.assertIn("QoS short (sacctmgr): prioridade 10000, até 04:00:00 por job, 10 jobs rodando e 25 submetidos", p.stdout)
+        self.assertIn(f"livro da cadeia: {os.path.join(folder, 'shards.json')}", p.stdout)
+        ledger = self.chain_ledger()
+        self.assertEqual((ledger["commit"], ledger["version"], ledger["assignments"]), (COMMIT, 1, plan["assignments"]))
+        for _, digest, name in S.PLAN_FILES:
+            self.assertEqual(S.sha256(os.path.join(folder, name)), plan[digest], name)
+        self.assertEqual(ledger["costs"], os.path.join(folder, "costs.csv"))
+        self.assertEqual([r["line"] for r in S.read_csv(os.path.join(folder, "distribuicao.csv"))], ["1", "2"])
+        self.assertEqual([c for c in self.sbatch_calls() if "--time=04:00:00" in c], self.sbatch_calls())
+        self.assertEqual(len(self.sbatch_calls()), 3)
+
+    def test_submitting_again_continues_the_same_chain_and_refuses_another_plan(self):
+        self.plan()
+        self.submit()
+        self.assertEqual(self.submit().code, 0)
+        self.assertEqual(len(self.sbatch_calls()), 3)    # a fila já estava na profundidade pedida
+        self.plan("--replicates", "2..2", output="outro.json")
+        self.assertIn("já tem outra cadeia", str(self.submit(plan="outro.json").code))
+
+    def test_a_dry_run_shows_the_jobs_and_writes_nothing(self):
+        self.plan()
+        p = self.submit("--dry-run")
+        self.assertEqual(p.code, 0, p.stderr)
+        self.assertEqual(p.stdout.count("[dry-run] sbatch"), 3)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "stencil-factorial-full")))
+        self.assertEqual(self.sbatch_calls(), [])
+
+    def test_the_plan_is_checked_before_anything_is_copied_or_submitted(self):
+        self.plan()
+        self.assertIn("o plano foi feito para a QoS short, não medium", str(self.submit("--qos", "medium").code))
+        self.assertIn("--env espera NOME=VALOR, sem vírgulas: lower=1", str(self.submit("--env", "lower=1").code))
+        for changed, message in ((self.design_csv, "o desenho experiments/design/precision_factorial.csv mudou"),
+                                 (self.ledger["costs"], f"{self.ledger['costs']} mudou desde o plano")):
+            self.plan()
+            with open(changed, "a") as f:
+                f.write("\n")                            # o arquivo mudou depois do plano
+            self.assertIn(message, str(self.submit().code))
+        plan, _ = self.plan()
+        S.write_json(os.path.join(self.tmp.name, "plano.json"), {**plan, "schema": "stencil_shard_plan/1"})
+        self.assertIn("não é um plano de distribuição (stencil_shard_plan/2)", str(self.submit().code))
+        self.assertFalse(os.path.exists(os.path.join(self.chain_folder(), "costs.csv")))
+        self.assertEqual(self.sbatch_calls(), [])
+        self.assertIn("submit exige --plan e --node", str(cli(["submit", "--node", "tupi9"]).code))
+
+    def test_the_jobs_receive_the_environment_of_the_chain(self):
+        self.plan()
+        with mock.patch.dict(os.environ, {"STENCIL_CLOCK_MHZ": "1275"}):
+            self.submit("--env", "STENCIL_LOCK_CACHE=/home/u/locks")
+        self.assertEqual(self.chain_ledger()["env"], {"STENCIL_LOCK_CACHE": "/home/u/locks", "STENCIL_CLOCK_MHZ": "1275"})
+        exported = next(a for a in self.sbatch_calls()[0] if a.startswith("--export="))
+        self.assertIn("STENCIL_LOCK_CACHE=/home/u/locks", exported)
+        self.assertIn("STENCIL_CLOCK_MHZ=1275", exported)
+
+    def test_a_chain_with_replicates_is_submitted_with_the_warning(self):
+        self.plan("--replicates", "2..2")
+        p = self.submit()
+        self.assertIn("AVISO: --replicates divide os blocos do desenho entre nós", p.stderr)
+        self.assertIn("Réplicas desta cadeia: 2..2", p.stderr)
+
+    def test_assumed_limits_are_kept_for_a_cluster_that_does_not_answer(self):
+        self.plan()
+        self.no_qos()
+        p = self.submit("--assume-limits", "04:00:00,10,25")
+        self.assertIn("QoS short (--assume-limits): prioridade ?, até 04:00:00 por job", p.stdout)
+        self.assertEqual(self.chain_ledger()["assumed_limits"]["max_wall_s"], 14400)
+        self.assertEqual(len(self.sbatch_calls()), 3)
+
+    def test_continue_refills_the_queue_after_the_jobs_of_the_chain(self):
+        self.plan()
+        self.submit()
+        path = os.path.join(self.chain_folder(), "shards.json")
+        S.write_json(self.state, {**self.slurm(), "jobs": {"1002": "RUNNING", "1003": "PENDING"}})   # o 1001 terminou
+        before = S.sha256(path)
+        with mock.patch.dict(os.environ, {"SLURM_JOB_ID": "1002"}):
+            dry = cli(["submit", "--continue", "--ledger", path, "--dry-run"])
+            self.assertEqual(S.sha256(path), before)
+            p = cli(["submit", "--continue", "--ledger", path])
+        self.assertIn("[dry-run] sbatch", dry.stdout)
+        self.assertEqual(p.stdout.strip(), "job 4 da cadeia: 1004, depois do 1003")
+        self.assertIn("--dependency=afterany:1003", self.sbatch_calls()[-1])
+        self.assertIn("--continue exige --ledger", str(cli(["submit", "--continue"]).code))
+        self.assertIn("livro inexistente", str(cli(["submit", "--continue", "--ledger", path + ".outro"]).code))
+
 
 ASSOC_MGR = """Current Association Manager state
 
@@ -364,13 +788,106 @@ class ClusterLimits(unittest.TestCase):
         self.assertEqual([S.seconds(t) for t in ("04:00:00", "1-00:00:00", "30:00", "90")], [14400, 86400, 1800, 5400])
         self.assertEqual(S.clock(14400), "04:00:00")
 
+    def test_missing_slurm_tools_do_not_crash_the_queries(self):
+        with mock.patch.dict(os.environ, {"PATH": tempfile.gettempdir()}):
+            self.assertEqual(S.qos_limits("short"), {})
+            self.assertEqual(S.queued(job_ids=["1"]), {})
+
+    def test_a_required_command_that_fails_or_is_missing_stops_with_its_message(self):
+        with self.assertRaises(SystemExit) as end:
+            S.run([sys.executable, "-c", "import sys; sys.exit('recusado')"])
+        self.assertTrue(str(end.exception.code).endswith(": recusado"), end.exception.code)
+        missing = ["comando-que-nao-existe-em-lugar-algum"]
+        with self.assertRaises(SystemExit) as end:
+            S.run(missing)
+        self.assertIn("comando não encontrado", str(end.exception.code))
+        self.assertEqual(S.run(missing, check=False).returncode, 127)
+
+
+HOLD = """import fcntl, sys, time
+f = open(sys.argv[1], "w")
+fcntl.lockf(f, fcntl.LOCK_EX)
+print("held", flush=True)
+time.sleep(float(sys.argv[2]))
+"""
+
+
+class LedgerLock(unittest.TestCase):
+    """O livro fica no /home (NFS): só travas POSIX (lockf) excluem um processo do frontend e um job de um nó."""
+
+    def test_the_ledger_takes_a_posix_lock(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(S.fcntl, "lockf") as lockf, \
+                mock.patch.object(S.fcntl, "flock") as flock:
+            with S.Ledger(os.path.join(tmp, "shards.json")):
+                pass
+        self.assertEqual(lockf.call_args[0][1], S.fcntl.LOCK_EX)
+        flock.assert_not_called()
+
+    def test_a_second_process_waits_for_the_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "shards.json")
+            with subprocess.Popen([sys.executable, "-c", HOLD, path + ".lock", "1.0"], stdout=subprocess.PIPE,
+                                  text=True) as holder:
+                self.assertEqual(holder.stdout.readline().strip(), "held")
+                start = time.monotonic()
+                with S.Ledger(path):
+                    waited = time.monotonic() - start
+                holder.wait(timeout=10)
+        self.assertGreater(waited, 0.5)
+
+    def test_a_filesystem_without_locks_still_opens_the_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(S.fcntl, "lockf", side_effect=OSError(errno.ENOLCK, "No locks available")):
+            path = os.path.join(tmp, "shards.json")
+            S.write_json(path, {"jobs": []})
+            with S.Ledger(path) as book:
+                self.assertEqual(book.data, {"jobs": []})
+
+    def test_a_read_only_ledger_creates_nothing_and_refuses_to_save(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "chain", "shards.json")
+            with S.Ledger(path, read_only=True) as book:
+                self.assertIsNone(book.data)
+                with self.assertRaises(RuntimeError):
+                    book.save()
+            self.assertFalse(os.path.exists(os.path.dirname(path)))
+
+
+class CostsLayout(unittest.TestCase):
+    def test_costs_read_the_campaigns_of_the_results_raw_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = os.path.join(tmp, "results", "raw")
+            camp = os.path.join(raw, "abc1234-factorial-smoke-n-20261111T000000Z")
+            os.rename(campaign(raw, timed=("1", "2")), camp)
+            S.write_json(os.path.join(camp, "campaign.json"), {"design_file": "experiments/design/precision_factorial.csv"})
+            probe = os.path.join(raw, "abc1234-session-n-20261111T000000Z")   # registro de outra ferramenta: fica de fora
+            os.makedirs(probe)
+            S.write_json(os.path.join(probe, "campaign.json"), {"kind": "probe"})
+            out = os.path.join(tmp, "custos.csv")
+            with contextlib.redirect_stdout(io.StringIO()):
+                S.main(["costs", raw, "--output", out])
+            self.assertEqual([(r["precision"], r["workload_id"], r["seconds"]) for r in S.read_csv(out)],
+                             [("fp32", "w1", "50.000"), ("fp32", "w2", "50.000")])
+
+    def test_a_campaign_is_used_as_is_and_a_copy_area_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            camp = campaign(tmp)
+            S.write_json(os.path.join(camp, "campaign.json"), {"design_file": "experiments/design/precision_factorial.csv"})
+            self.assertEqual(S.campaign_dirs(camp), [camp])
+            copy_area = os.path.join(tmp, "home", "tupi9")
+            os.makedirs(copy_area)
+            open(os.path.join(copy_area, "raw.tar"), "w").close()
+            with self.assertRaises(SystemExit) as end:
+                S.campaign_dirs(copy_area)
+            self.assertIn("área de cópia: use a campanha no disco do nó", str(end.exception.code))
+
 
 def tree(root):
     out = {}
     for d, _, files in os.walk(root):
         for name in files:
             path = os.path.join(d, name)
-            out[os.path.relpath(path, root)] = hashlib.sha256(open(path, "rb").read()).hexdigest()
+            out[os.path.relpath(path, root)] = S.sha256(path)
     return out
 
 

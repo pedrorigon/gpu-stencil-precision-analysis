@@ -805,6 +805,14 @@ class FactorialDryRun(unittest.TestCase):
         self.assertIn("commit naoexiste inexistente", out)
         self.assertEqual(code, 1)
 
+    def test_replicates_from_the_environment_are_refused_outside_a_chain(self):
+        # DEC-044: a divisão dos blocos entre nós só existe com shards.py plan --replicates; uma STENCIL_REPLICATES esquecida
+        # no ambiente de uma execução direta para o job antes de qualquer alteração (run_as confere que nada foi criado).
+        out, _, code = self.run_as("tupi5", "tupi", RTX4090, STENCIL_REPLICATES="1..5")
+        self.assertEqual(code, 1, out)
+        self.assertIn("STENCIL_REPLICATES=1..5 fora de uma cadeia", out)
+        self.assertNotIn("verificação prévia em", out)
+
     def test_tupi1_calibrates_its_lock_too(self):
         out, _, _ = self.run_as("tupi1", "tupi", RTX4090)
         self.assertIn("trava calibrada nesta sessão (varredura sem trava, verificação sob carga e degraus abaixo; DIFF-43); "

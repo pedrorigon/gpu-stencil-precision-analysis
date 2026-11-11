@@ -53,12 +53,13 @@
 # STENCIL_CLOCK_MHZ (0 roda a sonda), STENCIL_STOP_MARGIN_S (1500), STENCIL_FINAL_COPY_MIN_S (900: tempo mínimo de job para a
 # cópia final), STENCIL_COPY_ONLY=1 (só a cópia final dos dados que ficaram neste nó), STENCIL_DRY_RUN=1 (só mostra os valores
 # resolvidos e a verificação prévia; nada é alterado), STENCIL_SKIP_PREFLIGHT=1. <commit> = os 7 primeiros caracteres.
-# Coleta fragmentada (DEC-040; shard.sbatch e shards.py, que definem estas variáveis): STENCIL_SHARD_LEDGER (livro da
-# cadeia de jobs: o trecho de cada sessão é decidido por shards.py limit, pelo tempo que resta), STENCIL_UNTIL (sem cadeia:
-# etapa em que a sessão para, setup, evidence:N ou timed:N; as etapas pendentes anteriores rodam antes, na mesma ordem da
-# execução completa), STENCIL_TIME_LIMIT_S (tempo usado deste job, contado do início deste script), STENCIL_COSTS (CSV
-# com a duração medida de cada tratamento, só para decidir se a próxima etapa cabe no job),
-# STENCIL_REPLICATES (A..B: só esses blocos de réplica neste nó), STENCIL_COPY_MODE (final, o padrão; part = só o que mudou
+# Coleta fragmentada (DEC-040, DEC-044; shard.sbatch e shards.py, que definem estas variáveis): STENCIL_SHARD_LEDGER (livro
+# da cadeia de jobs: cada sessão executa a sua linha da distribuição prévia, que shards.py limit lê no livro), STENCIL_UNTIL
+# (sem cadeia: etapa em que a sessão para, setup, evidence:N ou timed:N; as etapas pendentes anteriores rodam antes, na
+# mesma ordem da execução completa), STENCIL_TIME_LIMIT_S (tempo usado deste job, contado do início deste script),
+# STENCIL_COSTS (CSV com a duração medida de cada tratamento, só para decidir se a próxima etapa cabe no job),
+# STENCIL_REPLICATES (A..B: só esses blocos de réplica neste nó; aceita só numa cadeia criada com shards.py plan
+# --replicates, nunca do ambiente de uma execução direta, DEC-044), STENCIL_COPY_MODE (final, o padrão; part = só o que mudou
 # desde a última parte, em <área de cópia>/parts/; none), STENCIL_KEEP_REFERENCES=1 (as referências FP64 ficam no nó entre
 # as sessões) e STENCIL_RESUME_SKIP_TESTS=1 (numa retomada, a suíte de testes, já feita com os mesmos binários, não se repete).
 # Situação da campanha: <área de cópia>/STATUS.txt, no início e no fim; durante, no nó (tmux, runs.csv no scratch).
@@ -70,7 +71,16 @@ set -uo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 
 log() { echo "[$(date '+%F %T')] $*"; }
-die() { log "ERRO: $*"; exit 1; }
+# Num job de uma cadeia, uma parada antes da sessão (finish ainda não armado) fica no livro com o motivo (DEC-044): conta
+# como job sem progresso, e duas seguidas interrompem a cadeia, em vez de ela se esgotar sem dizer por quê.
+record_early_exit() {
+  (( ${finish_armed:-0} )) || [[ -z "${STENCIL_SHARD_LEDGER:-}" || -z "${SLURM_JOB_ID:-}" ]] && return 0
+  local tool="${STENCIL_ORCH:-$SRC}/experiments/runner/slurm/shards.py"
+  local record=(python3 "$tool" record --early-exit --reason "$1" --ledger "$STENCIL_SHARD_LEDGER" --job "$SLURM_JOB_ID" --rc 1)
+  if command -v timeout >/dev/null 2>&1; then timeout -s KILL 20 "${record[@]}"; else "${record[@]}"; fi >/dev/null 2>&1
+  return 0
+}
+die() { log "ERRO: $*"; record_early_exit "$*"; exit 1; }
 JOB_START_EPOCH="$(date +%s)"
 
 SRC="${SLURM_SUBMIT_DIR:-$PWD}"
@@ -92,7 +102,13 @@ if [[ -n "${STENCIL_SHARD_LEDGER:-}" ]]; then
   eval "$shard_env"
   (( shard_rc == 3 )) && exit 0
   (( shard_rc == 0 )) || die "livro da cadeia ilegível: $STENCIL_SHARD_LEDGER"
-  log "job ${STENCIL_SHARD:-?} da cadeia $STENCIL_SHARD_LEDGER (o trecho é decidido antes da sessão, pelo tempo que resta)"
+  log "job ${STENCIL_SHARD:-?} da cadeia $STENCIL_SHARD_LEDGER (executa a sua linha da distribuição prévia, DEC-044)"
+fi
+# A divisão dos blocos entre nós confunde o nó com os blocos (DEC-044): só uma cadeia criada com shards.py plan --replicates
+# a faz. Fora dela, uma STENCIL_REPLICATES esquecida no ambiente nunca restringe a execução.
+if [[ -n "${STENCIL_REPLICATES:-}" && -z "${STENCIL_SHARD_LEDGER:-}" ]]; then
+  die "STENCIL_REPLICATES=$STENCIL_REPLICATES fora de uma cadeia: a divisão dos blocos entre nós só é feita com shards.py" \
+      "plan --replicates A..B (DEC-044); sem ela, cada nó roda todos os blocos. Nada foi alterado"
 fi
 SET="${STENCIL_SET:-full}"
 case "$SET" in
@@ -494,7 +510,8 @@ if [[ "${STENCIL_TIME_LIMIT_S:-}" =~ ^[0-9]+$ ]]; then
     log "tempo deste job limitado a $STENCIL_TIME_LIMIT_S s desde o início (STENCIL_TIME_LIMIT_S)"
   fi
 fi
-# Cadeia de jobs (DEC-040): o trecho desta sessão é o que cabe no tempo que resta, pelos custos medidos neste nó.
+# Cadeia de jobs (DEC-040, DEC-044): a sessão executa a sua linha da distribuição prévia, lida no livro por shards.py limit
+# (ou a sobra da linha que o job anterior não terminou); as mensagens dizem a linha, a estimativa e o tempo útil do job.
 if [[ -n "${STENCIL_SHARD_LEDGER:-}" ]]; then
   [[ -n "${STENCIL_JOB_END_EPOCH:-}" ]] || die "fim do job desconhecido: sem ele, o trecho da cadeia não pode ser decidido"
   # Só a saída padrão é o limite; as mensagens vão para um arquivo e depois para o registro deste job.
