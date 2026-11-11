@@ -275,7 +275,9 @@ def lock_cache_key(fields):
 
 
 def lock_cache_path(fields, key, cache_dir=None):
-    return os.path.join(os.path.expanduser(cache_dir or LOCK_CACHE_DIR), f"{fields['node']}-{key}.json")
+    """Arquivo do cache: em cache_dir, em STENCIL_LOCK_CACHE (por exemplo, o disco do nó num teste) ou em ~/stencil-locks."""
+    root = cache_dir or os.environ.get("STENCIL_LOCK_CACHE") or LOCK_CACHE_DIR
+    return os.path.join(os.path.expanduser(root), f"{fields['node']}-{key}.json")
 
 
 def lock_cache_get(fields, cache_dir=None):
