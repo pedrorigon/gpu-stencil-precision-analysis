@@ -1379,8 +1379,13 @@ O método numérico é o mesmo: os mesmos operandos, produtos, ordem de soma, co
 - `868c9c6` investigação dirigida (P8): `investigation_design.py` a partir de `lista_investigacao.csv` da análise, `run_investigation.py` (perfil, campos com diagnósticos, evolução, limites temporais) e `investigation.sbatch`.
 - Testes locais: 150 do executor, 11 da análise (R 4.1.2 do sistema e R 4.5.3 do ambiente Nix), `test_stencil_compare` 18/18 na CPU; compilação de HotSpot3D, comparador e cinco variantes do Fletcher no shell Nix.
 
+**Validação na tupi1 (10/11, job 835881, clone limpo do commit em `/scratch/phcrigon/v2-repo`):**
+- Build completo no contêiner sem erros; CTest 24/25 em `1a1bfad`. A falha era do teste novo: com região mínima fixa de 0,05 s, o Fletcher FP64 (0,060 s por simulação na RTX 4090) faz uma repetição só, o que está correto. O teste passou a pedir pelo menos três simulações (`c312486`) e passa: 97 verificações, entre elas estados finais idênticos bit a bit com e sem repetições (HotSpot3D fp32, fp64, fp16dsr, fp32t4, tc16; Fletcher fp32, fp64, fp16ssr, q16sr, bfp8tc16), também com grafo CUDA, checksum igual ao do modo validate e amostras da simulação depois da região idênticas às do modo validate (p e q no Fletcher).
+- Cadeia emulada do smoke v2 (sessões pelo `shard.sbatch`, sem `sbatch`): a sessão 1 passou pela verificação prévia, extraiu a orquestração do commit (SHA-256 por job), criou as pastas no layout novo, refez build e suíte e parou na verificação curta da trava, como projetado (DIFF-43); controles restaurados e job registrado no livro.
+
 **[PENDENTE]:**
-- validação na tupi1 (build e CTest no contêiner, smoke v2 pela cadeia emulada, conferências bit a bit);
+- nova trava comum da RTX 4090 (DIFF-43): sonda completa na tupi5 (na tupi1, travas abaixo de 2535 MHz não fazem efeito), decisão do usuário;
+- resto da validação na tupi1: smoke da automação (retomada, TERM, partes, consolidação e análise) e os experimentos abaixo;
 - experimentos de validação na tupi1: energia em carga constante (M1), efeito do observador (NVML ligada × desligada, M4) e visibilidade da checagem de concorrência (R8);
 - início da campanha v2 nos nós de medição (decisão do usuário).
 
@@ -1450,6 +1455,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-40 | 09/11 | diagnóstico adicionado ao kernel FP32 muda a contração de FMA e quebra a regressão Rodinia | código gerado depende da presença da instrumentação | especialização compilada do kernel com/sem diagnóstico | `test_rodinia_buffer_swap`: 50/50 verificações após a correção |
 | DIFF-41 | 09/11 | teste independente detecta dígito +128 no caminho inteiro tensorial | normalização com folga insuficiente para dígitos INT8 balanceados | expoente com duas unidades de folga e quantização a partir do significando | `test_integer_tensor`: 5.504 verificações; validação completa p/q e temperatura |
 | DIFF-42 | 09/11 | contrato de `tc32control` descrevia produto/quantização como MMA | metadados herdados da família tensorial, apesar de o controle executar operações escalares FP32 | contrato corrigido sem mudar os kernels; registros históricos preservados | asserção específica em `test_precision_v2`, agora com 149 verificações |
+| DIFF-43 | 10/11 | verificação curta da trava (sonda nova, DEC-041) na tupi1: a trava de 2535 MHz não se sustenta nos 8 kernels Tensor Core e DP4A do HotSpot3D em 1024×1024×32 (potência média de 1 s de 450 a 464 W, instantânea até 488 W, no limite padrão de 450 W; clock SM de 2145 a 2490 MHz); no Fletcher c376 os 13 kernels mantêm 2535 MHz (202 a 242 W) | a trava foi escolhida pela sonda antiga (DEC-031: estratégias históricas e cargas antigas), antes dos kernels da rodada 2 (DEC-040), mais rápidos; o limite da placa vai de 150 a 495 W | sessão parada antes de medir, como projetado; nova trava comum da RTX 4090 pela sonda completa, a decidir pelo usuário | `clock_verify_quick/probe.csv` da sessão `c312486-session-tupi1-20261110T233319Z`, no scratch da tupi1 |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.
