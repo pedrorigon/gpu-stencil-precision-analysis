@@ -8,27 +8,34 @@
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];  # tupi/poti (x86_64) e grace (aarch64) no PCAD
+      # Mac de desenvolvimento (DEC-043): análise e testes de scripts, sem CUDA e sem medições.
+      darwinSystems = [ "aarch64-darwin" ];
       # Software não livre permitido apenas para o toolkit CUDA (EULA da NVIDIA).
       isCuda = pkg: lib.any (p: lib.hasPrefix p (lib.getName pkg)) [ "cuda" "libnv" ];
-      forAllSystems = f: lib.genAttrs systems (system: f (import nixpkgs {
+      pkgsFor = system: import nixpkgs {
         inherit system;
         config.allowUnfreePredicate = isCuda;
-      }));
+      };
+      forAllSystems = f: lib.genAttrs systems (system: f (pkgsFor system));
+      forDarwinSystems = f: lib.genAttrs darwinSystems (system: f (pkgsFor system));
+
+      # Pacotes de R da análise e fontes dos gráficos (analysis/theme_article.R): os mesmos no Linux e no Mac.
+      mkREnv = pkgs: pkgs.rWrapper.override {
+        packages = with pkgs.rPackages; [
+          dplyr tidyr readr purrr stringr ggplot2 scales jsonlite knitr rmarkdown digest patchwork ggrepel
+        ];
+      };
+      mkFonts = pkgs: pkgs.makeFontsConf {
+        fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts pkgs.liberation_ttf ];
+      };
 
       # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
       # default: node + análise (R, pandoc e fontes das figuras).
       mkStencilShell = pkgs: { analysis }:
         let
           cuda = pkgs.cudaPackages;
-          rEnv = pkgs.rWrapper.override {
-            packages = with pkgs.rPackages; [
-              dplyr tidyr readr purrr stringr ggplot2 scales jsonlite knitr rmarkdown digest patchwork ggrepel
-            ];
-          };
-          # Fontes dos gráficos (analysis/theme_article.R): as mesmas em qualquer máquina.
-          fonts = pkgs.makeFontsConf {
-            fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts pkgs.liberation_ttf ];
-          };
+          rEnv = mkREnv pkgs;
+          fonts = mkFonts pkgs;
         in
         # O GCC do shell é o compatível com o nvcc desta versão do CUDA (backendStdenv).
         (pkgs.mkShell.override { stdenv = cuda.backendStdenv; }) ({
@@ -73,6 +80,20 @@
             }, driver em ''${STENCIL_HOST_DRIVER_DIR:-?}" >&2
           '';
         } // lib.optionalAttrs analysis { FONTCONFIG_FILE = fonts; });
+
+      # Shell do Mac (DEC-043): a análise do shell default, sem CUDA. Os utilitários do GNU e o bash 5 vêm junto porque os
+      # scripts e os testes deles foram escritos para os nós Linux (date -d, wc, tar sem metadados do macOS).
+      mkAnalysisShell = pkgs: pkgs.mkShell {
+        nativeBuildInputs = [
+          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.python3 pkgs.git pkgs.curl pkgs.cacert
+          pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
+        ];
+        FONTCONFIG_FILE = mkFonts pkgs;
+        shellHook = ''
+          export LC_ALL=C
+          echo "ambiente Nix de análise (sem CUDA): R $(Rscript -e 'cat(as.character(getRversion()))'), $(pandoc --version | head -1)" >&2
+        '';
+      };
 
       # Imagem OCI do shell node para nós sem Nix (PCAD: Podman; também Apptainer/Singularity), DEC-018. Ao
       # iniciar, refaz o ambiente como `nix develop .#node`: carrega as variáveis da derivação do shell (de um
@@ -147,6 +168,8 @@
       devShells = forAllSystems (pkgs: {
         default = mkStencilShell pkgs { analysis = true; };
         node = mkStencilShell pkgs { analysis = false; };
+      }) // forDarwinSystems (pkgs: {
+        default = mkAnalysisShell pkgs;
       });
       # nix build .#container && ./result | podman load   (ver environment/README.md)
       packages = forAllSystems (pkgs: {
