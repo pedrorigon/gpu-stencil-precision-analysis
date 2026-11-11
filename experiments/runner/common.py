@@ -246,17 +246,48 @@ def device_uuid(index):
 
 # Cache da trava calibrada (DEC-041, DIFF-43): a trava estável de um nó para uma configuração, para não recalibrar a cada
 # campanha no mesmo nó. A chave identifica tudo o que muda a potência dos kernels: nó, GPU (UUID, modelo, driver), limite
-# de potência, código dos kernels (árvore src/ do commit), imagem do contêiner, catálogo de estratégias e a receita da
-# calibração. Um acerto ainda passa pela verificação curta sob carga; se ela falhar, a sessão recalibra.
+# de potência, código dos kernels (árvore src/ do commit), imagem do contêiner, catálogo de estratégias, as cargas em que a
+# trava foi calibrada e a receita da calibração. Um acerto ainda passa pela verificação curta sob carga; se ela falhar, a
+# sessão recalibra. As cargas entram na chave (DIFF-48) porque a calibração usa as do desenho em execução: sem elas, a
+# trava de um smoke, calibrada em malhas de 24³ com pouca potência, seria reaproveitada pela campanha completa no mesmo nó.
 LOCK_CACHE_DIR = "~/stencil-locks"
-CALIBRATION_RECIPE = ("calibração v1 (DIFF-43): varredura sem trava de todas as estratégias ativas em hs3d-1024x1024x32-s5000 e "
-                      "fl-tti-c120-a16-t0.5 com regiões de 2 s; trava = maior clock aceito abaixo do menor sustentado menos 30 MHz; "
-                      "verificação com aquecimento de 30 s e regiões de 5 s dos pares que limitaram ou passaram de 90% do limite, "
-                      "e dos kernels Tensor Core e DP4A; até quatro degraus de 15 MHz abaixo")
+CALIBRATION_RECIPE = ("calibração v2 (DIFF-43, DIFF-48): varredura sem trava de todas as estratégias ativas nas cargas de "
+                      "calibração do desenho (calibration_workloads, gravadas na chave) com regiões de 2 s; trava = maior clock "
+                      "aceito abaixo do menor sustentado menos 30 MHz; verificação com aquecimento de 30 s e regiões de 5 s dos "
+                      "pares que limitaram ou passaram de 90% do limite, e dos kernels Tensor Core e DP4A; até quatro degraus "
+                      "de 15 MHz abaixo")
+# Cargas padrão da calibração: uma por aplicação, a de maior potência conhecida. HotSpot3D 1024x1024x32, em que a L40S e a
+# RTX 4090 limitaram por potência; Fletcher c120 (no c376, os kernels Tensor Core ficaram em 200 a 240 W, longe do limite, e
+# os inteiros levam minutos por simulação).
+CALIBRATION_WORKLOADS = ["hs3d-1024x1024x32-s5000", "fl-tti-c120-a16-t0.5"]
 
 
-def lock_cache_fields(node, device=0, root=None, image_id=None):
-    """Campos da chave do cache da trava, lidos do nó (nvidia-smi), do repositório e do ambiente."""
+def calibration_workloads(defaults, design_wids, catalog):
+    """As cargas da calibração e da verificação que fazem parte do desenho em execução (os exemplos que serão medidos). Para
+    uma aplicação sem nenhuma delas no desenho, a maior carga dela no desenho, em células; sem desenho, as padrão. No
+    desenho completo, as padrão estão nele; num desenho de teste (smoke), são as malhas dele."""
+    if not design_wids:
+        return list(defaults)
+    out = []
+    for app in ("hotspot3d", "fletcher"):
+        mine = [w for w in defaults if catalog[w]["application"] == app and w in design_wids]
+        if not mine:
+            own = [w for w in sorted(design_wids) if w in catalog and catalog[w]["application"] == app]
+            if own:
+                mine = [max(own, key=lambda w: int(catalog[w]["nx"]) * int(catalog[w]["ny"]) * int(catalog[w]["nz"]))]
+        out += mine
+    return out
+
+
+def design_calibration_workloads(design=None):
+    """As cargas de calibração do desenho em DESIGN (CSV), ou as padrão sem desenho."""
+    design_wids = {r["workload_id"] for r in read_csv(design)} if design else set()
+    return calibration_workloads(CALIBRATION_WORKLOADS, design_wids, load_workloads(workload_catalogs()))
+
+
+def lock_cache_fields(node, device=0, root=None, image_id=None, workloads=None):
+    """Campos da chave do cache da trava, lidos do nó (nvidia-smi), do repositório e do ambiente; workloads são as cargas
+    em que a trava é calibrada (design_calibration_workloads)."""
     out, _ = nvidia_smi(["-i", str(device), "--query-gpu=uuid,name,driver_version,power.limit", "--format=csv,noheader,nounits"])
     uuid = name = driver = limit = None
     if out:
@@ -265,11 +296,13 @@ def lock_cache_fields(node, device=0, root=None, image_id=None):
     return {"node": node, "gpu_uuid": uuid, "gpu_model": name, "driver": driver, "power_limit_w": limit,
             "src_tree": tree.stdout.strip() if tree.returncode == 0 else None,
             "image_id": image_id if image_id is not None else (os.environ.get("STENCIL_IMAGE_ID") or None),
-            "registry_sha256": sha256(STRATEGY_REGISTRY), "recipe": CALIBRATION_RECIPE}
+            "registry_sha256": sha256(STRATEGY_REGISTRY), "recipe": CALIBRATION_RECIPE,
+            "calibration_workloads": sorted(workloads) if workloads else None}
 
 
 def lock_cache_key(fields):
-    if any(fields.get(k) in (None, "") for k in ("node", "gpu_uuid", "driver", "power_limit_w", "src_tree")):
+    required = ("node", "gpu_uuid", "driver", "power_limit_w", "src_tree", "calibration_workloads")
+    if any(fields.get(k) in (None, "", []) for k in required):
         return None  # sem a identidade completa, não há cache: calibra
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -763,8 +796,9 @@ if __name__ == "__main__":
     #   common.py design-experiment DESENHO.csv            -> nome do experimento (metadados do desenho ou nome do arquivo)
     #   common.py raw-id EXPERIMENTO [--node N] [--commit C] -> identificador novo <commit7>-<experimento>-<nó>-<UTC>
     #   common.py find-raw RAIZ COMMIT EXPERIMENTO NÓ      -> a pasta existente mais recente desse commit, experimento e nó
-    #   common.py lock-get NÓ [--device D] [--cache DIR]   -> "TRAVA MEMÓRIA CSV" do cache da trava, vazio sem acerto
-    #   common.py lock-put NÓ TRAVA MEMÓRIA CSV SESSÃO [--device D] [--cache DIR] -> grava a trava calibrada no cache
+    #   common.py lock-get NÓ [--device D] [--cache DIR] [--design CSV]   -> "TRAVA MEMÓRIA CSV" do cache da trava, vazio
+    #                                                         sem acerto; a chave inclui as cargas de calibração do desenho
+    #   common.py lock-put NÓ TRAVA MEMÓRIA CSV SESSÃO [--device D] [--cache DIR] [--design CSV] -> grava a trava calibrada
     import argparse
     import sys
 
@@ -801,13 +835,13 @@ if __name__ == "__main__":
         s.add_argument(name)
     s = sub.add_parser("lock-get")
     s.add_argument("node")
-    s.add_argument("--device", default="0")
-    s.add_argument("--cache")
     s = sub.add_parser("lock-put")
     for name in ("node", "lock", "memory", "probe_csv", "session"):
         s.add_argument(name)
-    s.add_argument("--device", default="0")
-    s.add_argument("--cache")
+    for s in (sub.choices["lock-get"], sub.choices["lock-put"]):
+        s.add_argument("--device", default="0")
+        s.add_argument("--cache")
+        s.add_argument("--design", help="desenho em execução: as cargas de calibração dele entram na chave (DIFF-48)")
     a = ap.parse_args()
 
     if a.cmd == "resolve-cpus":
@@ -854,9 +888,11 @@ if __name__ == "__main__":
     elif a.cmd == "find-raw":
         print(find_raw(a.root, a.commit, a.experiment, a.node) or "")
     elif a.cmd == "lock-get":
-        entry = lock_cache_get(lock_cache_fields(a.node, a.device), a.cache)
+        fields = lock_cache_fields(a.node, a.device, workloads=design_calibration_workloads(a.design))
+        entry = lock_cache_get(fields, a.cache)
         if entry:
             print(f"{entry['lock_mhz']} {entry.get('memory_clock_mhz') or '-'} {entry.get('probe_csv') or 'none'}")
     elif a.cmd == "lock-put":
-        path = lock_cache_put(lock_cache_fields(a.node, a.device), a.lock, a.memory, a.probe_csv, a.session, a.cache)
+        fields = lock_cache_fields(a.node, a.device, workloads=design_calibration_workloads(a.design))
+        path = lock_cache_put(fields, a.lock, a.memory, a.probe_csv, a.session, a.cache)
         print(path or "")

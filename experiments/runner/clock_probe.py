@@ -47,11 +47,9 @@ FIELDS = ["workload_id", "precision", "repetition", "exit_code", "status", "kern
           "repetitions", "n_samples_in_region", "n_samples_used", "settle_s", "stable", "sm_clock_min_mhz", "sm_clock_max_mhz",
           "clock_event_reasons_union", "limiting_reasons", "temp_max_c", "power_max_mw", "power_instant_max_mw",
           "power_limit_mw", "run_dir"]
-# Calibração rápida (DEC-041, DIFF-43; receita em common.CALIBRATION_RECIPE): uma carga por aplicação, a de maior
-# potência conhecida. HotSpot3D 1024x1024x32, em que a L40S e a RTX 4090 limitaram por potência; Fletcher c120 (no c376, os
-# kernels Tensor Core ficaram em 200 a 240 W, longe do limite, e os inteiros levam minutos por simulação). Todas as
-# estratégias ativas, uma vez cada, com regiões de 2 s: cerca de 10 min numa RTX 4090.
-DEFAULT_WORKLOADS = ["hs3d-1024x1024x32-s5000", "fl-tti-c120-a16-t0.5"]
+# Calibração rápida (DEC-041, DIFF-43; receita e cargas padrão em common.CALIBRATION_RECIPE e CALIBRATION_WORKLOADS):
+# todas as estratégias ativas, uma vez cada, com regiões de 2 s: cerca de 10 min numa RTX 4090.
+DEFAULT_WORKLOADS = C.CALIBRATION_WORKLOADS
 STRATIFIED_WORKLOADS = ["hs3d-1024x1024x32-s5000", "fl-tti-c120-a16-t0.5"]
 LIMITING_MASK = sum(LIMITING)
 # Teto de repetições das execuções da sonda: nas malhas pequenas (desenho de teste), uma simulação leva décimos de
@@ -136,23 +134,6 @@ def stratified_precisions(app, path, top):
     return always + ranked[:top]
 
 
-def calibration_workloads(defaults, design_wids, catalog):
-    """As cargas da calibração e da verificação que fazem parte do desenho em execução (os exemplos que serão medidos). Para
-    uma aplicação sem nenhuma delas no desenho, a maior carga dela no desenho, em células; sem desenho, as padrão. No
-    desenho completo, as padrão estão nele; num desenho de teste (smoke), são as malhas dele."""
-    if not design_wids:
-        return list(defaults)
-    out = []
-    for app in ("hotspot3d", "fletcher"):
-        mine = [w for w in defaults if catalog[w]["application"] == app and w in design_wids]
-        if not mine:
-            own = [w for w in sorted(design_wids) if w in catalog and catalog[w]["application"] == app]
-            if own:
-                mine = [max(own, key=lambda w: int(catalog[w]["nx"]) * int(catalog[w]["ny"]) * int(catalog[w]["nz"]))]
-        out += mine
-    return out
-
-
 def stratified_pairs(path, top, workloads, catalog, power_fraction=0.9):
     """Pares (carga, estratégia) da verificação: os kernels Tensor Core e DP4A nas cargas dadas (uma por aplicação) e, de
     um CSV de execuções (probe.csv da varredura ou runs.csv da campanha), todo par que limitou por potência ou
@@ -201,7 +182,8 @@ def stratified_pairs(path, top, workloads, catalog, power_fraction=0.9):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
-    ap.add_argument("--design", help="desenho em execução: a calibração e a verificação usam as cargas dele (calibration_workloads)")
+    ap.add_argument("--design", help="desenho em execução: a calibração e a verificação usam as cargas dele "
+                                     "(common.calibration_workloads)")
     ap.add_argument("--workload-id", action="append",
                     help="repetível; padrão: as cargas do desenho v2 em DEFAULT_WORKLOADS (com --stratified, STRATIFIED_WORKLOADS)")
     ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de experiments/workloads/")
@@ -231,8 +213,8 @@ def main():
     catalogs = args.workloads or C.workload_catalogs()
     catalog = C.load_workloads(catalogs)
     design_wids = {r["workload_id"] for r in C.read_csv(args.design)} if args.design else set()
-    wids = args.workload_id or calibration_workloads(STRATIFIED_WORKLOADS if args.stratified else DEFAULT_WORKLOADS,
-                                                     design_wids, catalog)
+    wids = args.workload_id or C.calibration_workloads(STRATIFIED_WORKLOADS if args.stratified else DEFAULT_WORKLOADS,
+                                                       design_wids, catalog)
     missing = [w for w in wids if w not in catalog]
     if missing:
         raise SystemExit(f"workloads desconhecidos: {missing}")

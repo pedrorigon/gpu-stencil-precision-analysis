@@ -220,8 +220,10 @@ elif [[ -n "$verify_clock" ]]; then
 elif (( clock_lock )); then
   # Calibração da trava (DEC-041, DIFF-43), o mesmo procedimento em todo modelo de GPU, com cache por nó e configuração:
   # (0) se o cache (~/stencil-locks, common.lock_cache_*) tem a trava estável deste nó para esta configuração (GPU, driver,
-  # limite de potência, código dos kernels, imagem, catálogo e receita), ela é aplicada e passa pela verificação curta;
-  # (1) senão, varredura sem trava de todas as estratégias ativas nas cargas de maior potência, regiões de 2 s; trava
+  # limite de potência, código dos kernels, imagem, catálogo, cargas de calibração do desenho e receita), ela é aplicada e
+  # passa pela verificação curta;
+  # (1) senão, varredura sem trava de todas as estratégias ativas nas cargas de calibração do desenho (no completo, as de
+  # maior potência; common.calibration_workloads), regiões de 2 s; trava
   # sugerida = maior clock aceito abaixo do menor sustentado, com folga; (2) verificação nessa trava, com aquecimento de
   # 30 s e regiões de 5 s, dos pares que limitaram ou chegaram perto do limite e dos kernels Tensor Core e DP4A; se não se
   # sustentar, um degrau abaixo (até quatro). A trava verificada vai para o cache. Sem trava verificada, a sessão para.
@@ -246,7 +248,7 @@ elif (( clock_lock )); then
   release_lock() {
     environment/hpc_controls.sh restore --state "$session/clock.state" && mv "$session/clock.state.restored" "$session/clock.state.$1"
   }
-  cached="$(python3 experiments/runner/common.py lock-get "$node" --device "$device" 2>/dev/null)"
+  cached="$(python3 experiments/runner/common.py lock-get "$node" --device "$device" --design "$design" 2>/dev/null)"
   if [[ -n "$cached" ]]; then
     read -r c_lock c_mem c_csv <<<"$cached"
     log "trava em cache para este nó e esta configuração: $c_lock MHz; verificação curta sob carga antes de medir"
@@ -264,7 +266,7 @@ elif (( clock_lock )); then
     fi
   fi
   if [[ -z "$observed" ]]; then
-    log "calibração da trava: varredura sem trava, todas as estratégias ativas nas cargas de maior potência (clock_probe.py)"
+    log "calibração da trava: varredura sem trava, todas as estratégias ativas nas cargas de calibração do desenho (clock_probe.py)"
     probe --campaign-id clock_probe --repetitions 1 --min-region-s 2
     [[ -f "$session/clock_probe/result.json" ]] || die "calibração da trava: a varredura não produziu resultado ($session/clock_probe)"
     suggested="$(json_get "$session/clock_probe/result.json" lock_mhz)"
@@ -286,7 +288,7 @@ elif (( clock_lock )); then
         calibration+="${calibration:+,}\"$candidate: sustentada\""
         lock_note="trava de $candidate MHz calibrada nesta sessão: verificada na tentativa $n ($observed MHz constantes sob carga)"
         saved="$(python3 experiments/runner/common.py lock-put "$node" "$candidate" "$mem" "$session/clock_calibration.csv" \
-                 "$session" --device "$device" 2>/dev/null)"
+                 "$session" --device "$device" --design "$design" 2>/dev/null)"
         log "  trava no cache: ${saved:-não gravada (identidade incompleta do nó ou da configuração)}"
         break
       fi
