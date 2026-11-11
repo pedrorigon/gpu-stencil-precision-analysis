@@ -175,6 +175,34 @@ class OptionalSteps(unittest.TestCase):
                 self.assertFalse(os.path.exists(camp.args.stop_file))  # ...nada pede a parada
 
 
+class StopRequest(unittest.TestCase):
+    """Defeito da validação na tupi1 (10/11): uma cópia de trabalho nova não tem data/, e o pedido de parada por falta de
+    tempo derrubava a sessão com FileNotFoundError em data/STOP, antes de medir."""
+
+    @staticmethod
+    def campaign(stop_file):
+        camp = E.UnifiedCampaign.__new__(E.UnifiedCampaign)
+        camp.args = types.SimpleNamespace(stop_file=stop_file)
+        camp.stop_margin = 120
+        return camp
+
+    def test_the_missing_folder_of_the_stop_file_is_created(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            camp = self.campaign(os.path.join(tmp, "data", "STOP"))
+            with mock.patch.dict(os.environ, {"STENCIL_JOB_END_EPOCH": str(E.time.time() + 600)}):
+                self.assertTrue(camp.should_stop(1800))
+            self.assertTrue(os.path.exists(camp.args.stop_file))
+
+    def test_a_stop_file_that_cannot_be_created_still_stops_without_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            open(os.path.join(tmp, "bloqueio"), "w").close()  # um arquivo no lugar da pasta
+            camp = self.campaign(os.path.join(tmp, "bloqueio", "STOP"))
+            with mock.patch.dict(os.environ, {"STENCIL_JOB_END_EPOCH": str(E.time.time() + 600)}), \
+                    mock.patch.object(E.R, "log") as log:
+                self.assertTrue(camp.should_stop(1800))
+            self.assertIn("não criado", log.call_args[0][0])
+
+
 class TestedBinaries(unittest.TestCase):
     def test_measured_binaries_must_be_the_tested_ones(self):
         # Achado P1 (DEC-041): o executor compara os binários que congela com o SHA-256 gravado logo depois da suíte.

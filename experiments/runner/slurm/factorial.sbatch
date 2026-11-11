@@ -264,6 +264,9 @@ TOOLS="$ORCH/experiments/runner"
 RUNNER="$(python3 experiments/runner/common.py design-runner "$DESIGN" 2>/dev/null)" || RUNNER=run_campaign.py
 RUNNER="${RUNNER##*/}"
 mkdir -p "$RAW_ROOT"
+# A pasta do arquivo de parada: uma cópia de trabalho nova não tem data/ (layout results/, DEC-041), e sem ela nem o vigia do
+# prazo, nem o aviso TERM, nem o executor conseguiam pedir a parada (validação na tupi1, 10/11).
+mkdir -p "$(dirname "$STOP")" || die "não foi possível criar a pasta de $STOP"
 # A campanha deste commit, experimento e nó, se já existe neste disco (retomada).
 find_campaign() {
   [[ -n "$EXPERIMENT" ]] || { [[ -d "$RAW_ROOT/$CAMPAIGN" ]] && echo "$CAMPAIGN"; return; }
@@ -533,7 +536,10 @@ if (( resume )) && [[ -n "${STENCIL_RESUME_SKIP_TESTS:-}" ]] && grep -q -- '--sk
 fi
 session+=("${fragment_args[@]}")
 
-ask_stop() { log "aviso $1: a campanha para entre duas linhas"; touch "$STOP"; }
+ask_stop() {
+  log "aviso $1: a campanha para entre duas linhas"
+  { mkdir -p "$(dirname "$STOP")" && touch "$STOP"; } 2>/dev/null || log "ERRO: arquivo de parada $STOP não criado"
+}
 (( early_usr1 )) && ask_stop "USR1 (recebido antes da sessão)"
 "${session[@]}" &
 session_pid=$!

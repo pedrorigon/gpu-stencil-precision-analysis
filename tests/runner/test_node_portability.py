@@ -400,7 +400,7 @@ class HpcControlsEquivalents(unittest.TestCase):
 
 
 class StopAtDeadline(unittest.TestCase):
-    def start(self, end_text, margin, stop_exists=False):
+    def start(self, end_text, margin, stop_exists=False, stop_rel="STOP", blocker=None):
         self.dir = tempfile.TemporaryDirectory()
         d = self.dir.name
         with open(os.path.join(d, "fim"), "w") as f:
@@ -409,7 +409,9 @@ class StopAtDeadline(unittest.TestCase):
         with open(fake, "w") as f:
             f.write(f"#!/bin/sh\ncat '{d}/fim'\n")
         os.chmod(fake, 0o755)
-        self.stop = os.path.join(d, "STOP")
+        if blocker:  # um arquivo no lugar da pasta do arquivo de parada
+            open(os.path.join(d, blocker), "w").close()
+        self.stop = os.path.join(d, stop_rel)
         if stop_exists:
             open(self.stop, "w").close()
         env = {**os.environ, "PATH": d + os.pathsep + os.environ["PATH"]}
@@ -445,6 +447,35 @@ class StopAtDeadline(unittest.TestCase):
         p = self.start(self.end_in(-10), margin=1500, stop_exists=True)
         out, _ = p.communicate(timeout=10)
         self.assertEqual((p.returncode, out), (0, ""))
+
+    def test_creates_the_missing_folder_of_the_stop_file(self):
+        # Validação na tupi1 (10/11): STOP=data/STOP, e uma cópia de trabalho nova não tem data/.
+        p = self.start(self.end_in(4), margin=2, stop_rel=os.path.join("data", "STOP"))
+        out, _ = p.communicate(timeout=15)
+        self.assertEqual(p.returncode, 0)
+        self.assertTrue(os.path.exists(self.stop))
+        self.assertIn("parada pedida", out)
+
+    def test_reports_once_and_keeps_trying_when_the_stop_file_cannot_be_created(self):
+        p = self.start(self.end_in(-10), margin=1500, stop_rel=os.path.join("bloqueio", "STOP"), blocker="bloqueio")
+        time.sleep(2.5)
+        self.assertIsNone(p.poll(), "terminou calado, sem pedir a parada")
+        p.send_signal(signal.SIGTERM)
+        out, _ = p.communicate(timeout=10)
+        self.assertEqual(p.returncode, 0)
+        self.assertEqual(out.count("ERRO: arquivo de parada"), 1, out)
+
+
+class StopFileFolder(unittest.TestCase):
+    def test_the_work_copy_gets_the_stop_folder_before_anything_asks_to_stop(self):
+        # Validação na tupi1 (10/11): sem tabela de custos, nada criava data/ na cópia de trabalho nova, e todo pedido de
+        # parada falhava (executor, vigia do prazo e aviso TERM).
+        with open(FACTORIAL, encoding="utf-8") as f:
+            text = f.read()
+        folder = text.index('mkdir -p "$(dirname "$STOP")" ||')
+        self.assertLess(text.index('cd "$WORK" ||'), folder)
+        for user in ('stop_at_deadline.sh" "$SLURM_JOB_ID"', "ask_stop() {", "--runner-arg --stop-file"):
+            self.assertLess(folder, text.index(user), user)
 
 
 COPY = os.path.join(ROOT, "experiments", "runner", "slurm", "copy_raw.sh")

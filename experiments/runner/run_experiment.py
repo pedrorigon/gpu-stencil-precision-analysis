@@ -59,6 +59,18 @@ def load_costs(path):
     return costs
 
 
+def request_stop(path):
+    """Cria o arquivo de parada, com a pasta dele: uma cópia de trabalho nova não tem data/ (validação na tupi1, 10/11: a
+    sessão terminava com FileNotFoundError ao pedir a parada). Se nem assim der, avisa e segue: esta sessão para do mesmo
+    jeito, porque quem chama já decidiu parar; só as etapas que leem o arquivo deixam de saber."""
+    try:
+        stop = Path(path)
+        stop.parent.mkdir(parents=True, exist_ok=True)
+        stop.touch()
+    except OSError as error:
+        R.log(f"aviso: arquivo de parada {path} não criado ({error}); a sessão para mesmo assim")
+
+
 class UnifiedCampaign(R.Campaign):
     # Padrões do desenho v1 (campanhas anteriores ao DEC-041); __init__ os ajusta pelo desenho.
     v2 = False
@@ -254,7 +266,7 @@ class UnifiedCampaign(R.Campaign):
         if deadline and time.time() + budget + self.stop_margin >= float(deadline):
             self.stop_reason = "Insufficient remaining job budget for the next indivisible phase"
             if self.args.stop_file:
-                Path(self.args.stop_file).touch()
+                request_stop(self.args.stop_file)
             return True
         return False
 
