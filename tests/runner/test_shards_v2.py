@@ -64,6 +64,10 @@ class V2Consolidate(unittest.TestCase):
                 S.write_json(os.path.join(camp, "campaign.json"), {
                     "design_file": "experiments/design/precision_factorial.csv", "design_sha256": "d", "hostname": node,
                     "git": {"commit": "c"}, "sessions": [{"start_utc": "s", "end_utc": "e"}]})
+                # Registro de outra ferramenta no mesmo results/raw (diagnóstico de interferência): fica fora das campanhas.
+                other = os.path.join(raw, "abc1234-interference-" + node + "-20261111T000000Z")
+                os.makedirs(other, exist_ok=True)
+                S.write_json(os.path.join(other, "campaign.json"), {"campaign_id": "x", "kind": "interference"})
                 with open(os.path.join(camp, "MANIFEST.sha256"), "w") as f:
                     for rel, digest in sorted(base.tree(camp).items()):
                         if rel != "MANIFEST.sha256":
@@ -84,6 +88,8 @@ class V2Consolidate(unittest.TestCase):
             evolution = S.read_csv(os.path.join(into, "evolution_all.csv"))
             self.assertEqual([e["step"] for e in evolution], ["500", "1000"])
             self.assertEqual(evolution[0]["run_dir"], os.path.join("runs", "0001_a1_fp32_w1"))
+            report = S.load_json(os.path.join(into, "consolidation.json"))
+            self.assertTrue(all(len(n["other_records"]) == 1 for n in report["nodes"].values()))
             # Produto processado (DEC-041): inputs.json com as origens de cada nó.
             inputs = S.load_json(os.path.join(into, "inputs.json"))
             self.assertEqual(sorted(x["node"] for x in inputs["sources"]), ["n1", "n2"])

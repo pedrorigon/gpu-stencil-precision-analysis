@@ -853,8 +853,12 @@ def cmd_consolidate(a):
         if os.path.exists(dest) and os.listdir(dest) and not a.force:
             sys.exit(f"{dest} já existe e não está vazio: nada é sobrescrito (outro --into, ou --force)")
         notes = restore(backup, dest)
-        campaigns = [d for d in sorted(glob.glob(os.path.join(dest, "*"))) if os.path.exists(os.path.join(d, "campaign.json"))]
-        entry = {"backup": backup, "archives": notes, "campaigns": {}}
+        # Campanhas do executor: as pastas com campaign.json de um desenho. No layout de results/raw (DEC-041) ficam ao lado
+        # das sessões e dos registros de outras ferramentas (diagnóstico de interferência, sondas), também com campaign.json.
+        found = [d for d in sorted(glob.glob(os.path.join(dest, "*"))) if os.path.exists(os.path.join(d, "campaign.json"))]
+        campaigns = [d for d in found if "design_file" in load_json(os.path.join(d, "campaign.json"))]
+        entry = {"backup": backup, "archives": notes, "campaigns": {},
+                 "other_records": [os.path.basename(d) for d in found if d not in campaigns]}
         for campaign in campaigns:
             meta = load_json(os.path.join(campaign, "campaign.json"))
             name = os.path.basename(campaign)
