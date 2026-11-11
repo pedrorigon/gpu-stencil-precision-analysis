@@ -258,6 +258,24 @@ class UnifiedCampaign(R.Campaign):
             return True
         return False
 
+    def fits(self, budget):
+        """Se uma etapa opcional (aquecimento, sentinela) cabe no que resta do job, sem pedir a parada: só as etapas do
+        desenho param a sessão quando não cabem (should_stop); uma opcional que não cabe fica de fora."""
+        if self.args.stop_file and Path(self.args.stop_file).exists():
+            return False
+        deadline = os.environ.get("STENCIL_JOB_END_EPOCH")
+        return not (deadline and time.time() + budget + self.stop_margin >= float(deadline))
+
+    def sentinel_budget(self):
+        """Reserva da execução sentinela: a duração conhecida da configuração dela (--costs ou desta campanha), e não o
+        tempo-limite de uma execução, que numa sessão curta pediria a parada da sessão inteira antes de medir."""
+        spec = getattr(self, "sentinel_spec", None) or {}
+        wid = spec.get("workload_id")
+        if wid not in getattr(self, "workloads", {}):
+            return 0
+        return self.budget({"application": self.workloads[wid]["application"], "precision": spec.get("precision"),
+                            "workload_id": wid})
+
     def budget(self, row, validation=None):
         """Seconds reserved for the next run of this row's treatment before the job ends: the run timeout or, when the
         duration of the treatment is known (its validation in this campaign, which also saves states, or --costs), that
@@ -534,13 +552,17 @@ def main():
         campaign.stop_reason = getattr(campaign, "stop_reason", "") or "Step limit reached (--until setup)"
     else:
         # O aquecimento repete a configuração da primeira linha pendente: a reserva é a duração dela.
+        # Aquecimento e sentinela são opcionais: se não cabem no que resta do job, ficam de fora sem pedir a parada (a
+        # primeira linha do desenho decide, com a própria reserva). A sentinela reserva a duração conhecida dela.
         pending = campaign.pending()
-        if pending and not campaign.should_stop(campaign.budget(pending[0]) * int(campaign.plat.get("warmup_runs", 0))):
+        if pending and campaign.fits(campaign.budget(pending[0]) * int(campaign.plat.get("warmup_runs", 0))):
             campaign.warmup()
-        if pending and not campaign.should_stop(campaign.timeout):
+        if pending and campaign.fits(campaign.sentinel_budget()):
             campaign.sentinel("start")
+        elif pending:
+            R.log("sentinela de início fora desta sessão: não cabe no que resta do job")
         executed, failures = campaign.run_design()
-        if executed and not campaign.should_stop(campaign.timeout):
+        if executed and campaign.fits(campaign.sentinel_budget()):
             campaign.sentinel("end")
     campaign.finish(executed, failures)
     # A failed phase before the blocks is not a failed row, but the session must not end as if all were well.

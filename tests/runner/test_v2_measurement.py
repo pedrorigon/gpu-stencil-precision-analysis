@@ -156,6 +156,25 @@ class EvolutionFile(unittest.TestCase):
                              {"evolution_status": "", "evolution_rows": "", "acc_checksum_match": ""})
 
 
+class OptionalSteps(unittest.TestCase):
+    def test_sentinel_reserves_its_known_duration_and_never_stops_the_session(self):
+        # Defeito da validação na tupi1 (10/11): a sentinela reservava o tempo-limite inteiro (1.800 s) e, numa sessão de
+        # retomada curta, a checagem criava o arquivo de parada: a sessão terminava sem medir nada.
+        with tempfile.TemporaryDirectory() as tmp:
+            camp = E.UnifiedCampaign.__new__(E.UnifiedCampaign)
+            camp.args = types.SimpleNamespace(stop_file=os.path.join(tmp, "STOP"))
+            camp.stop_margin = 120
+            camp.timeout = 1800
+            camp.costs = {("hotspot3d", "fp32", "hs3d-unified-smoke"): 0.5}
+            camp.workloads = {"hs3d-unified-smoke": {"application": "hotspot3d"}}
+            camp.sentinel_spec = {"workload_id": "hs3d-unified-smoke", "precision": "fp32"}
+            self.assertAlmostEqual(camp.sentinel_budget(), 1.5 * 0.5 + 60)
+            with mock.patch.dict(os.environ, {"STENCIL_JOB_END_EPOCH": str(E.time.time() + 600)}):
+                self.assertTrue(camp.fits(camp.sentinel_budget()))
+                self.assertFalse(camp.fits(camp.timeout))              # não cabe, mas...
+                self.assertFalse(os.path.exists(camp.args.stop_file))  # ...nada pede a parada
+
+
 class TestedBinaries(unittest.TestCase):
     def test_measured_binaries_must_be_the_tested_ones(self):
         # Achado P1 (DEC-041): o executor compara os binários que congela com o SHA-256 gravado logo depois da suíte.
