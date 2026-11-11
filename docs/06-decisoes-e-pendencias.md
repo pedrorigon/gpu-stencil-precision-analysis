@@ -1383,9 +1383,22 @@ O método numérico é o mesmo: os mesmos operandos, produtos, ordem de soma, co
 - Build completo no contêiner sem erros; CTest 24/25 em `1a1bfad`. A falha era do teste novo: com região mínima fixa de 0,05 s, o Fletcher FP64 (0,060 s por simulação na RTX 4090) faz uma repetição só, o que está correto. O teste passou a pedir pelo menos três simulações (`c312486`) e passa: 97 verificações, entre elas estados finais idênticos bit a bit com e sem repetições (HotSpot3D fp32, fp64, fp16dsr, fp32t4, tc16; Fletcher fp32, fp64, fp16ssr, q16sr, bfp8tc16), também com grafo CUDA, checksum igual ao do modo validate e amostras da simulação depois da região idênticas às do modo validate (p e q no Fletcher).
 - Cadeia emulada do smoke v2 (sessões pelo `shard.sbatch`, sem `sbatch`): a sessão 1 passou pela verificação prévia, extraiu a orquestração do commit (SHA-256 por job), criou as pastas no layout novo, refez build e suíte e parou na verificação curta da trava, como projetado (DIFF-43); controles restaurados e job registrado no livro.
 
+**Trava calibrada por nó (DIFF-43; decisão do usuário em 10/11):** a trava deixa de ser fixa por modelo de GPU. O primeiro job de
+cada campanha, num nó sem trava em cache para a mesma configuração, faz um teste de estresse rápido (todas as estratégias ativas
+uma vez nas cargas de maior potência, regiões de 2 s, cerca de 10 min), escolhe a trava (maior clock aceito abaixo do menor
+sustentado menos 30 MHz), a verifica sob carga com aquecimento de 30 s nos pares que limitaram ou chegaram perto do limite e nos
+kernels Tensor Core e DP4A, desce degraus de 15 MHz se precisar e grava a trava verificada em `~/stencil-locks` (chave: nó, GPU,
+driver, limite de potência, código dos kernels, imagem, catálogo e receita). No mesmo nó e na mesma configuração, os jobs só
+reaplicam a trava e fazem a verificação curta; sem trava verificada, a sessão para sem medir. Uma trava por estratégia foi
+descartada (confundiria o clock com a estratégia). As placas RTX 4090 da tupi1 e da tupi5 têm limites de potência diferentes
+(450 W e 500 W), outro motivo para a calibração por nó. A validação num job da tupi5 (836061, submetido às 21:23) foi cancelada:
+a tupi5 e as demais 4090 livres estão drenadas para atualização de BIOS, e a tupi1 não aplica travas abaixo de 2535 MHz. Por
+decisão do usuário, a calibração roda no primeiro job da campanha v2 na tupi5, como parte do fluxo normal.
+
 **[PENDENTE]:**
-- nova trava comum da RTX 4090 (DIFF-43): sonda completa na tupi5 (na tupi1, travas abaixo de 2535 MHz não fazem efeito), decisão do usuário;
-- resto da validação na tupi1: smoke da automação (retomada, TERM, partes, consolidação e análise) e os experimentos abaixo;
+- calibração da trava da tupi5 no primeiro job da campanha v2, depois da atualização de BIOS (pela sessão, automática);
+- smoke da automação com a trava calibrada (retomada, TERM, partes, consolidação e análise), num nó que aceite a trava;
+- experimentos de caracterização (abaixo), depois da trava validada (decisão do usuário: “temos que ter padrão”);
 - experimentos de validação na tupi1: energia em carga constante (M1), efeito do observador (NVML ligada × desligada, M4) e visibilidade da checagem de concorrência (R8);
 - início da campanha v2 nos nós de medição (decisão do usuário).
 
