@@ -1402,6 +1402,63 @@ decisão do usuário, a calibração roda no primeiro job da campanha v2 na tupi
 - experimentos de validação na tupi1: energia em carga constante (M1), efeito do observador (NVML ligada × desligada, M4) e visibilidade da checagem de concorrência (R8);
 - início da campanha v2 nos nós de medição (decisão do usuário).
 
+### DEC-042: correções da validação do smoke v2 na tupi1, cache da trava pelas cargas da calibração e estado do PCAD em 11/11
+**Status:** DECISÃO DO USUÁRIO em 11/11/2026: a branch `fix/lock-check-design-workloads` (5 commits sobre a `main` em `8289052`, publicada do Ubuntu) é a fonte de verdade para continuar; as propostas 1 a 5 da revisão de 11/11 foram aprovadas ("pode fazer as propostas 1 até 5").
+
+**Correções da validação na tupi1 (10/11, noite, job 835881).** Pelas mensagens dos commits; os registros da validação ficaram no scratch da tupi1 e não foram conferidos nesta revisão:
+- `f615d05`: a calibração e as verificações da trava usam as cargas do desenho em execução (`calibration_workloads`): as padrão, quando estão no desenho (o completo as tem), e, senão, a maior de cada aplicação nele. Pedido do usuário: o teste de estresse com "os exemplos que vamos executar".
+- `1b822be`: teto de 1 milhão de repetições nas execuções da sonda (DIFF-44).
+- `6737106`: aquecimento e sentinelas que não cabem no job ficam de fora sem pedir a parada da sessão (DIFF-45).
+- `a5f4f95`: a consolidação só junta as campanhas do executor (DIFF-46).
+- `8de4561`: a pasta do arquivo de parada é criada pelo sbatch, pelo executor e pelo vigia do prazo (DIFF-47).
+
+**Cache da trava pelas cargas da calibração (DIFF-48, `e6cab44`).** Achado na revisão de 11/11, por leitura do código:
+- **Problema:** depois de `f615d05`, um smoke rodado primeiro num nó calibra a trava nas malhas de 24³ e a grava com a mesma chave que a campanha completa consulta, porque a chave (`lock_cache_fields`) não tinha as cargas. A campanha completa aplicaria essa trava só com a verificação curta, sem os 30 s de aquecimento da calibração, e o registro diria "mesma configuração". A receita ainda citava as cargas padrão.
+- **Correção:** as cargas da calibração (`calibration_workloads`, agora em `common.py`) entram na chave, e uma chave sem elas não usa o cache; `lock-get` e `lock-put` recebem o `--design` da sessão (`pcad_session.sh`); a receita passa a "calibração v2" e deixa de citar cargas fixas.
+- **Testes:** a trava gravada pelo smoke não é encontrada pela campanha completa nem sem desenho, pela linha de comando com um `nvidia-smi` falso; `get` e `put` sem as cargas não gravam nem leem. `test_clock_probe`: 11 de 11 no Mac, com 100% das linhas das funções do cache (módulo `trace` da biblioteca padrão). As outras suítes de `tests/runner` têm no Mac as mesmas falhas de antes da mudança, todas do macOS (DEC-043).
+
+**Estado do PCAD em 11/11/2026** (consultas de leitura a partir do Mac, às 11:20 e às 11:36; nenhum job criado):
+- **Jobs:** nenhum do usuário. 835860 (tupi5), 835856 (grace1) e 835881 (tupi1) terminaram por limite de tempo; 836061 (validação v2) foi cancelado pelo usuário antes de começar.
+- **Nós:** tupi3, tupi4 e tupi6 em DOWN+DRAIN e tupi5 em IDLE+DRAIN, para atualização de BIOS (motivos P0016 a P0021; a tupi5 não foi reiniciada desde 19/10). tupi1, tupi2, grace1 e grace2 com jobs de outros usuários. Início estimado de um job de 4 h (`sbatch --test-only`): tupi2 às 18:34 e grace1 às 21:51.
+- **Clone, imagens e cache:** o clone do PCAD está em `b9d1290` (`main`, sem alterações), atrás do GitHub; as imagens `nixpkgs-6f06d20` (x86_64 e aarch64) correspondem ao `flake.lock`; os dados do Rodinia estão presentes; `~/stencil-locks` ainda não existe.
+- **Campanha `5e4cb1e` da grace1 sem cópia final:** não há `raw.tar` nem `COPIA_FINAL.txt` em `~/stencil-factorial-full/5e4cb1e/grace1`, e o `STATUS.txt` parou em 10/11 às 15:03:57. Os dados estão só em `grace1:/ssd/phcrigon/stencil-factorial-full-5e4cb1e`; a causa não foi determinada (o log do job ficou no nó). Pela leitura do `factorial.sbatch` atual, `STENCIL_COMMIT=5e4cb1e STENCIL_COPY_ONLY=1` extrai a orquestração daquele commit e usa o layout `data/raw` e o `/ssd` da grace1. Não se sabe se o PCAD mantém o `/ssd/<usuário>` entre jobs.
+- **tupi5:** as cópias de `58f44a5` (34.109 MiB) e de `5e4cb1e` (16.699 MiB) estão completas; 52 GiB de estados de campo de cada uma ficaram no nó (`LEFT_ON_NODE.sha256`), reproduzíveis bit a bit.
+- **BIOS:** o inventário registra a VBIOS da GPU (`collect_env.sh`), mas não a BIOS do sistema, e a chave do cache da trava também não. Uma campanha que atravesse a atualização num mesmo nó misturaria as duas plataformas sem marca.
+
+**Integração (proposta 2):** a branch vai para a `main` por avanço direto (`git merge --ff-only`), que mantém os SHAs gravados pelas campanhas; o "Rebase and merge" do GitHub criaria SHAs novos. A `main` passa a ser a referência das execuções.
+
+**[PENDENTE]:**
+- cópia avulsa dos dados de `5e4cb1e` da grace1 e smoke v2 com a trava calibrada, num job `short` na grace1 (proposta 3), com o clone do PCAD atualizado no próprio nó;
+- registrar a BIOS do sistema (`/sys/class/dmi/id/bios_version` e `bios_date`, legíveis sem root) no inventário e na chave do cache da trava (decisão do usuário);
+- teste de regressão próprio para o teto de repetições da sonda (`1b822be`);
+- calibração da trava da tupi5 depois da BIOS e as demais pendências da DEC-041.
+
+### DEC-043: desenvolvimento alternado entre o Ubuntu e um Mac
+**Status:** pedido do usuário em 11/11/2026: alternar entre o Mac (presencialmente) e o desktop Ubuntu (em casa), com continuidade, consistência e reprodutibilidade. Diagnóstico feito no Mac, só com leituras; ajustes aprovados com as propostas 1 a 5 (DEC-042).
+
+**[VALIDADO, 11/11] Mac:**
+- **Plataforma:** macOS 26.5.1, Apple Silicon (arm64), sem GPU NVIDIA; zsh e locale pt_BR.UTF-8; Git 2.50.1 com a identidade do projeto e sem hooks.
+- **Presentes:** OpenSSH 10.2; openrsync (protocolo 29, com `--partial` e `--progress`, sem `--append-verify`); `sha256sum -c`; bsdtar; Python 3.9.6; CMake 4.3; gh 2.90; jq; cliente Docker 28.1, com o daemon parado.
+- **Ausentes:** CUDA, Nix, R, pandoc, Podman, tmux e `timeout`; numpy, matplotlib e Pillow. O `/usr/bin/env bash` é o bash 3.2, e `sed`, `date`, `wc` e `tar` são os do BSD.
+
+**O que roda no Mac:**
+- edição, Git e documentação;
+- orquestração do PCAD por SSH: consultas e submissão no frontend, nós por `ProxyJump`;
+- cópia e conferência de dados (`rsync`, `sha256sum -c`, `tar -xf`);
+- em `tests/runner`, passam test_accuracy_evolution, test_clock_probe, test_layout, test_rowstate, test_shards_v2, test_unified_runner, test_v2_measurement e test_v2_runner.
+
+**O que fica no Linux (Ubuntu ou contêiner no nó):** compilação, CTest e medições; e os testes que dependem do Linux: test_investigation (`os.sched_getaffinity`), test_node_portability (`date -d` do GNU em `job_time_left.sh`, `wc` do BSD) e test_shards (o `tar` do macOS grava arquivos `._*`).
+
+**Acesso ao PCAD pelo Mac:** o `~/.ssh/config` do Mac tem `Host gppd gppd-hpc gppd-hpc.inf.ufrgs.br` (usuário do PCAD) e `Host tupi? grace? poti?` com `ProxyJump gppd`, como em `environment/README.md` §1.1. Os comandos deste repositório (`ssh -J gppd-hpc <nó>`) valem iguais nas duas máquinas; a cópia anterior do arquivo ficou em `~/.ssh/config.bak-20261111`.
+
+**Rotina de alternância:** ao começar, `git pull --ff-only`; ao terminar, commit e `push`; nada sem commit numa máquina só. O clone do PCAD só recebe `pull` ou avanço direto, feito de um nó.
+
+**Fora do Git e ausentes no Mac:** `report/etapa2/` (as fontes do pré-relatório não estão em nenhum ramo), `data/raw/`, `data/tupi5/`, `dist/`, os PDFs de `references/aulas/` (fora do Git por licença) e os dados 512 do Rodinia (só usados nos nós, presentes no PCAD).
+
+**[PENDENTE]:**
+- Fase 2 no Mac: instalar o Nix (exige a senha de administrador) e acrescentar ao `flake.nix` um shell só de análise para `aarch64-darwin`, sem CUDA e com o mesmo nixpkgs fixado; os resultados oficiais continuam renderizados numa só plataforma;
+- no Ubuntu: versionar as fontes do pré-relatório, se for o caso, e copiar os PDFs das aulas; os dados das campanhas vêm do `/home` do PCAD (`raw.tar` com SHA-256).
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
@@ -1469,6 +1526,11 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-41 | 09/11 | teste independente detecta dígito +128 no caminho inteiro tensorial | normalização com folga insuficiente para dígitos INT8 balanceados | expoente com duas unidades de folga e quantização a partir do significando | `test_integer_tensor`: 5.504 verificações; validação completa p/q e temperatura |
 | DIFF-42 | 09/11 | contrato de `tc32control` descrevia produto/quantização como MMA | metadados herdados da família tensorial, apesar de o controle executar operações escalares FP32 | contrato corrigido sem mudar os kernels; registros históricos preservados | asserção específica em `test_precision_v2`, agora com 149 verificações |
 | DIFF-43 | 10/11 | verificação curta da trava (sonda nova, DEC-041) na tupi1: a trava de 2535 MHz não se sustenta nos 8 kernels Tensor Core e DP4A do HotSpot3D em 1024×1024×32 (potência média de 1 s de 450 a 464 W, instantânea até 488 W, no limite padrão de 450 W; clock SM de 2145 a 2490 MHz); no Fletcher c376 os 13 kernels mantêm 2535 MHz (202 a 242 W) | a trava foi escolhida pela sonda antiga (DEC-031: estratégias históricas e cargas antigas), antes dos kernels da rodada 2 (DEC-040), mais rápidos; o limite da placa vai de 150 a 495 W | sessão parada antes de medir, como projetado; nova trava comum da RTX 4090 pela sonda completa, a decidir pelo usuário | `clock_verify_quick/probe.csv` da sessão `c312486-session-tupi1-20261110T233319Z`, no scratch da tupi1 |
+| DIFF-44 | 10/11 | validação do smoke v2 na tupi1: a maior parte das execuções da verificação da trava ficou de fora como curta | nas malhas de 24³, uma simulação leva décimos de milissegundo, e o teto padrão do binário (10.000 repetições) acabava antes da região de 5 s | teto de 1 milhão de repetições na sonda (`1b822be`; DEC-042) | sem teste próprio (pendente) |
+| DIFF-45 | 10/11 | validação do smoke v2 na tupi1: uma sessão retomada, mais curta, terminou sem medir nenhuma linha | a sentinela de início reservava o tempo-limite inteiro de uma execução (1.800 s), e a falta de tempo criava o arquivo de parada | aquecimento e sentinelas reservam a duração conhecida e, se não cabem, ficam de fora sem pedir a parada (`6737106`) | `test_v2_measurement` |
+| DIFF-46 | 10/11 | validação na tupi1: a consolidação falhou | no layout `results/raw`, o diagnóstico de interferência e as sondas também gravam `campaign.json`, sem `design_file` | só pastas cujo `campaign.json` cita um desenho são consolidadas; as outras são listadas (`a5f4f95`) | `test_shards_v2` |
+| DIFF-47 | 10/11 | validação na tupi1: `FileNotFoundError` ao pedir a parada; o vigia do prazo e o TERM também não conseguiam parar | `STOP=data/STOP`, e uma cópia de trabalho nova não tem `data/` desde o layout `results/` (só `STENCIL_COSTS` a criava) | o sbatch cria a pasta, e os três que gravam o arquivo também; nenhum falha em silêncio (`8de4561`) | `test_node_portability`, `test_v2_measurement` |
+| DIFF-48 | 11/11 | revisão do código, sem execução: a trava calibrada num smoke seria reaproveitada pela campanha completa no mesmo nó | depois de `f615d05`, a calibração usa as cargas do desenho, mas a chave do cache da trava não as tinha | cargas da calibração na chave e `--design` em `lock-get` e `lock-put` (`e6cab44`; DEC-042) | `test_clock_probe` |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.

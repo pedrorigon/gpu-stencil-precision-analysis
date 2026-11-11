@@ -24,6 +24,29 @@ Controles **não** aplicados localmente (sem privilégios e por ser máquina de 
 GPU (application clocks são reportados como descontinuados pelo driver), governor `performance`, isolamento
 de núcleos. Por isso a RTX 3070 é plataforma de **validação do método**, não de conclusões gerais.
 
+### 1.1 Mac (segunda máquina de desenvolvimento, sem GPU; docs/06, DEC-043)
+| Item | Observado (11/11/2026) |
+|---|---|
+| SO / hardware | macOS 26.5.1, Apple Silicon (arm64), sem GPU NVIDIA |
+| Ferramentas | Git 2.50, OpenSSH 10.2, openrsync, `sha256sum`, bsdtar, Python 3.9.6 (só biblioteca padrão), CMake 4.3; sem CUDA, Nix, R, pandoc, Podman e `timeout`; bash 3.2 e utilitários do BSD |
+| Uso | edição, Git, orquestração do PCAD por SSH e cópia de dados; compilação, CTest, medições e os testes do runner que dependem do Linux (`test_investigation`, `test_node_portability`, `test_shards`) ficam no Ubuntu ou no nó |
+| Fase 2 | ainda não: falta o ambiente fixado de análise para macOS (DEC-043, pendente) |
+
+Para os comandos deste guia valerem iguais nas duas máquinas, o `~/.ssh/config` de cada uma tem o alias do frontend e o
+salto para os nós (acesso aos nós só com um job do usuário neles):
+```
+Host gppd gppd-hpc gppd-hpc.inf.ufrgs.br
+  HostName gppd-hpc.inf.ufrgs.br
+  User <usuário do PCAD>
+  IdentityFile <chave cadastrada no PCAD>
+Host tupi? grace? poti?
+  User <usuário do PCAD>
+  ProxyJump gppd
+  IdentityFile <chave cadastrada no PCAD>
+```
+Rotina de alternância: `git pull --ff-only` ao começar e commit e `push` ao terminar, em qualquer máquina; o clone do PCAD
+só recebe `pull`, feito de um nó.
+
 ## 2. PCAD / GPPD-HPC (descoberta não invasiva, 30/10/2026, nó de login)
 | Item | Observado |
 |---|---|
