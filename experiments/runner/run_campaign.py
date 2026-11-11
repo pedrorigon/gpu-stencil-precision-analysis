@@ -24,6 +24,7 @@ Métricas derivadas (speedup, throughput) são calculadas na Fase 2 (analysis/),
 """
 import argparse
 import csv
+import functools
 import os
 import shutil
 import socket
@@ -203,7 +204,6 @@ class Campaign:
         self.timeout = float(self.plat.get("run_timeout_s", 1800))
         self.keep_max = int(self.plat.get("keep_state_max_bytes", 0))
         self.warmup_ms = float(self.plat.get("warmup_ms", 0))
-        self.cpus = C.resolve_cpus(self.plat.get("cpu_affinity"), self.device)
         self.uuid = None
         self.refs = {}
         self.ref_sha = {}
@@ -217,6 +217,12 @@ class Campaign:
         self.nvml_expected = float(self.plat.get("nvml_interval_ms", 20) or 0) > 0
         self.attempt_log = {}  # run_order -> tentativas registradas em runs.csv, na ordem
         self.drop_reference_states = True
+
+    @functools.cached_property
+    def cpus(self):
+        """CPUs dos processos medidos, descobertas no primeiro uso, antes de qualquer execução, e não na construção (DIFF-50):
+        o --dry-run não executa nada e funciona onde não há os.sched_getaffinity (macOS); nos nós, o valor é o mesmo."""
+        return C.resolve_cpus(self.plat.get("cpu_affinity"), self.device)
 
     def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True, extra=()):
         return C.command(self.build, self.workloads[wid], precision, outdir, run_id, self.device, mode,

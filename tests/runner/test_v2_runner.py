@@ -6,7 +6,9 @@
 R1: falhas sem teto; R2: resultados legítimos contados como falha; R3: recibo "ok" sem comparação; R4: referências
 refeitas em todo job; R5: escrita sem proteção contra queda; P5: recibos ordenados como texto; M5: critério do Fletcher.
 """
+import contextlib
 import csv
+import io
 import os
 import sys
 import tempfile
@@ -173,6 +175,46 @@ class Acceptance(unittest.TestCase):
         self.assertFalse(S.acceptance("fletcher", metrics))
         self.assertTrue(S.acceptance("fletcher", dict(metrics, max_abs_error_rel_running_plane_max=0.09)))
         self.assertFalse(S.acceptance("hotspot3d", {"n_compared": 0, "max_abs_error": 0.0}))
+
+
+def fake_build(build, design):
+    """Executáveis vazios para os pares aplicação x estratégia do desenho: o dry-run só confere que existem."""
+    for r in C.read_csv(design):
+        exe = Path(C.executable(build, r["application"], r["precision"]))
+        exe.parent.mkdir(parents=True, exist_ok=True)
+        exe.write_text("#!/bin/sh\n")
+        exe.chmod(0o755)
+
+
+class DryRunWithoutCpuAffinity(unittest.TestCase):
+    """DIFF-50: o --dry-run não descobre as CPUs de medição e roda também onde não há os.sched_getaffinity (macOS); a
+    execução real as descobre no primeiro uso, com os mesmos argumentos de antes."""
+
+    def dry_run(self, runner, design):
+        printed = io.StringIO()
+        with tempfile.TemporaryDirectory() as build:
+            fake_build(build, design)
+            argv = [runner.__file__, "--design", design, "--build-dir", build, "--dry-run"]
+            with mock.patch.object(C, "resolve_cpus", side_effect=AssertionError("CPUs descobertas no dry-run")), \
+                    mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(printed):
+                self.assertEqual(runner.main(), 0)
+        return printed.getvalue().splitlines()
+
+    def test_v2_runner_dry_run(self):
+        lines = self.dry_run(E, os.path.join(ROOT, "experiments", "design", "precision_factorial_smoke.csv"))
+        self.assertTrue(lines[0].startswith("256 performance rows"), lines[0])
+        self.assertEqual(len(lines), 1 + 256)
+
+    def test_campaign_runner_dry_run(self):
+        design = os.path.join(ROOT, "experiments", "design", "hotspot3d_pilot_v2.csv")
+        self.assertEqual(len(self.dry_run(R, design)), len(C.read_csv(design)))
+
+    def test_measured_cpus_are_resolved_once_on_first_use(self):
+        camp = E.UnifiedCampaign.__new__(E.UnifiedCampaign)
+        camp.plat, camp.device = {"cpu_affinity": "auto"}, "0"
+        with mock.patch.object(C, "resolve_cpus", return_value=[13, 15]) as resolve:
+            self.assertEqual((camp.cpus, camp.cpus), ([13, 15], [13, 15]))
+        resolve.assert_called_once_with("auto", "0")
 
 
 if __name__ == "__main__":

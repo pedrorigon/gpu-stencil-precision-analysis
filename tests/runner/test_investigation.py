@@ -3,7 +3,9 @@
 
   python3 -m pytest tests/runner -q
 """
+import contextlib
 import csv
+import io
 import json
 import os
 import subprocess
@@ -11,6 +13,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
@@ -34,6 +37,15 @@ def write_list(tmp):
         w.writeheader()
         w.writerows(LIST)
     return path
+
+
+def dry_run_inputs(tmp):
+    """Desenho de investigação de 4 linhas (profile 2, evolution 2) e uma pasta de build vazia."""
+    design = os.path.join(tmp, "investigation_t.csv")
+    D.main(["--list", write_list(tmp), "--node", "tupi5", "--modes", "profile,evolution", "--output", design])
+    build = os.path.join(tmp, "build")
+    os.makedirs(build)
+    return design, build
 
 
 class Design(unittest.TestCase):
@@ -67,14 +79,28 @@ class Design(unittest.TestCase):
 class Runner(unittest.TestCase):
     def test_dry_run_lists_every_row(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out = os.path.join(tmp, "investigation_t.csv")
-            D.main(["--list", write_list(tmp), "--node", "tupi5", "--modes", "profile,evolution", "--output", out])
-            build = os.path.join(tmp, "build")
-            os.makedirs(build)
+            design, build = dry_run_inputs(tmp)
             p = subprocess.run([sys.executable, os.path.join(ROOT, "experiments", "runner", "run_investigation.py"),
-                                "--design", out, "--build-dir", build, "--dry-run"], capture_output=True, text=True)
+                                "--design", design, "--build-dir", build, "--dry-run"], capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertIn("4 linhas de investigação: profile 2, fields 0, evolution 2, temporal_limits 0", p.stdout)
+
+    def test_dry_run_never_resolves_the_measured_cpus(self):
+        # DIFF-50: o --dry-run só lista as linhas; sem descobrir as CPUs de medição, roda também no macOS.
+        printed = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            design, build = dry_run_inputs(tmp)
+            with mock.patch.object(C, "resolve_cpus", side_effect=AssertionError("CPUs descobertas no dry-run")), \
+                    contextlib.redirect_stdout(printed):
+                self.assertEqual(I.main(["--design", design, "--build-dir", build, "--dry-run"]), 0)
+        self.assertIn("4 linhas de investigação", printed.getvalue())
+
+    def test_measured_cpus_are_resolved_once_on_first_use(self):
+        inv = object.__new__(I.Investigation)
+        inv.plat, inv.device = {"cpu_affinity": "auto"}, "0"
+        with mock.patch.object(C, "resolve_cpus", return_value=[13, 15]) as resolve:
+            self.assertEqual((inv.cpus, inv.cpus), ([13, 15], [13, 15]))
+        resolve.assert_called_once_with("auto", "0")
 
     def test_a_factorial_design_is_refused(self):
         args = types.SimpleNamespace(design=os.path.join(ROOT, "experiments", "design", "precision_factorial_smoke.csv"),

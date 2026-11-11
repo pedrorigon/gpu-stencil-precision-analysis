@@ -17,6 +17,7 @@ fim de cada uma), os recibos de cada etapa, campaign.json e MANIFEST.sha256. Com
 se repetem. Mesma interface dos executores (campaign.sbatch, pcad_session.sh e factorial.sbatch o chamam pelo desenho,
 common.design_runner); experiments/runner/slurm/investigation.sbatch é o job.
 """
+import functools
 import os
 import shutil
 import sys
@@ -60,7 +61,6 @@ class Investigation:
         self.timeout = float(self.plat.get("run_timeout_s", 1800))
         self.keep_max = int(self.plat.get("keep_state_max_bytes", 0))
         self.env = C.run_env(self.plat.get("extra_env"))
-        self.cpus = C.resolve_cpus(self.plat.get("cpu_affinity"), self.device)
         self.id = args.campaign_id or C.raw_id(self.design_meta.get("experiment") or "investigation")
         self.dir = os.path.join(os.path.abspath(args.output_root or C.RAW_ROOT), self.id)
         self.meta_path = os.path.join(self.dir, "campaign.json")
@@ -68,6 +68,11 @@ class Investigation:
         self.uuid = None
         self.evidence = None
         self.stop_reason = ""
+
+    @functools.cached_property
+    def cpus(self):
+        """CPUs dos processos medidos, descobertas no primeiro uso e não na construção, como em run_campaign (DIFF-50)."""
+        return C.resolve_cpus(self.plat.get("cpu_affinity"), self.device)
 
     @staticmethod
     def matches(row, selector):
