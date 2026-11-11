@@ -30,7 +30,7 @@ de núcleos. Por isso a RTX 3070 é plataforma de **validação do método**, n�
 | SO / hardware | macOS 26.5.1, Apple Silicon (arm64), sem GPU NVIDIA |
 | Ferramentas | Git 2.50, OpenSSH 10.2, openrsync, `sha256sum`, bsdtar, Python 3.9.6 do sistema, CMake 4.3, Nix 2.35.6 (multiusuário, com flakes); sem CUDA e Podman; fora do shell Nix, bash 3.2 e utilitários do BSD |
 | Uso | edição, Git, orquestração do PCAD por SSH, cópia de dados e testes de código e de scripts; nenhum experimento (decisão do usuário, DEC-043): compilação, CTest e medições ficam nos nós |
-| Testes | dentro de `nix develop`: `tests/analysis` e `tests/runner` passam, menos `test_investigation` (`os.sched_getaffinity` não existe no macOS); fora do shell, `test_node_portability` e `test_shards` falham pelos utilitários do BSD |
+| Testes | dentro de `nix develop`, todos os de `tests/analysis` e `tests/runner` passam; fora do shell, `test_node_portability` e `test_shards` falham pelos utilitários do BSD. Os `--dry-run` dos executores rodam no Mac (DIFF-50) |
 | Fase 2 | `nix develop` (§4.1): R 4.5.3 com os pacotes da análise, pandoc e fontes, as mesmas versões do Linux |
 
 Para os comandos deste guia valerem iguais nas duas máquinas, o `~/.ssh/config` de cada uma tem o alias do frontend e o
