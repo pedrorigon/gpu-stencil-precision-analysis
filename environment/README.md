@@ -443,7 +443,7 @@ python3 experiments/runner/slurm/shards.py submit --plan ~/plano-validacao-<nó>
 ```
 Análise (Fase 2), com o Python do sistema (numpy, matplotlib e Pillow; o shell Nix não os tem) e o R do sistema ou do Nix:
 ```bash
-python3 experiments/runner/slurm/shards.py consolidate <cópia da tupi5> <cópia da grace2> --into <consolidação>
+python3 experiments/runner/slurm/shards.py consolidate <cópia da grace2> <cópia da tupi6> --into <consolidação>
 python3 analysis/strategy_validation.py <consolidação> --output results/processed/<c7>-strategy-validation-<UTC> --workers 8
 ```
 Saídas: `execucoes.csv`, `repeticoes.csv`, `evolucao.csv`, `estrategias.csv`, `achados.csv`, `videos/`, `figuras/` e
