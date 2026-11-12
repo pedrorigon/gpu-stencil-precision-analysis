@@ -422,3 +422,29 @@ python3 experiments/runner/slurm/shards.py consolidate ~/stencil-factorial-full/
 - **Arquivos:** livro da cadeia em `~/stencil-factorial-<conjunto>/<c7>/<nó>/shards.json`; ao lado dele, as cópias do plano (`costs.csv`, `distribuicao-v1.csv`, `distribuicao-linhas-v1.csv`), a versão revista depois do bloco 1 (`distribuicao-v2.csv`) e `distribuicao.csv`, com o estado de cada linha (pendente, em execução, feita, parcial, substituída) e as sobras; partes da cópia em `parts/`; saída de cada job em `shard-<job>.out` e `job-<job>.out`.
 - **Parada da cadeia:** ela para sozinha quando a campanha termina, depois de dois jobs sem progresso (também saídas antecipadas, como uma verificação prévia com bloqueio, registradas com o motivo) ou no máximo de jobs (`resume --more-jobs N`). Se o máximo da QoS cair abaixo do usado no plano, a cadeia é interrompida até um plano novo.
 - **Teste dentro de um `salloc`:** `STENCIL_TIME_LIMIT_S` limita o tempo de cada sessão, e `STENCIL_SHARD_LEDGER` aponta para um livro com `--depth 0`, que não submete nada.
+
+### 4.8 Validação das estratégias (DEC-045)
+Todas as estratégias ativas, numa carga por aplicação (HotSpot3D `hs3d-512x512x8-s5000`, Fletcher `fl-tti-c248-a16-t0.5`),
+em 10 blocos completos, com as regras de medição do desenho v2: 1.280 medições por nó, que não entram na análise científica.
+As linhas de acurácia amostram o campo 25 vezes, e as amostras da réplica 1 ficam em `fields/` para os vídeos.
+```bash
+Rscript experiments/design/precision_factorial.R --set validation   # regenera o desenho (idêntico ao versionado)
+```
+A coleta é a cadeia da seção 4.7, com o conjunto `validation` (lido dos metadados do desenho: jobs
+`stencil-validation-<nó>-<n>`, livro em `~/stencil-factorial-validation/<c7>/<nó>/`). Sem custos medidos destas cargas, o
+plano usa uma duração padrão; a revisão depois do bloco 1 redistribui com as durações medidas no nó. Plano e submissão rodam
+num job no próprio nó, da raiz do clone:
+```bash
+printf 'application,precision,workload_id,seconds,evidence_seconds\n' > ~/custos-vazios.csv
+python3 experiments/runner/slurm/shards.py plan --design experiments/design/precision_factorial_validation.csv \
+  --costs ~/custos-vazios.csv --default-cost 10 --output ~/plano-validacao-<nó>.json
+python3 experiments/runner/slurm/shards.py submit --plan ~/plano-validacao-<nó>.json --node <nó> --commit <sha> \
+  --env STENCIL_LOCK_CACHE=$HOME/stencil-locks-validation [--dry-run]
+```
+Análise (Fase 2), com o Python do sistema (numpy, matplotlib e Pillow; o shell Nix não os tem) e o R do sistema ou do Nix:
+```bash
+python3 experiments/runner/slurm/shards.py consolidate <cópia da tupi5> <cópia da grace2> --into <consolidação>
+python3 analysis/strategy_validation.py <consolidação> --output results/processed/<c7>-strategy-validation-<UTC> --workers 8
+```
+Saídas: `execucoes.csv`, `repeticoes.csv`, `evolucao.csv`, `estrategias.csv`, `achados.csv`, `videos/`, `figuras/` e
+`index.html`. `--video-nodes` limita os vídeos a alguns nós, e `--no-videos` e `--no-figures` os pulam.
