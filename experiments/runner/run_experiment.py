@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C
 import rowstate as S
 import run_campaign as R
-from unified_evidence import Evidence, drop_samples, error_evolution, truth
+from unified_evidence import Evidence, drop_samples, error_evolution, keep_samples, truth
 
 
 def source_snapshot():
@@ -230,9 +230,16 @@ class UnifiedCampaign(R.Campaign):
             options.append("--save-q")
         return tuple(options)
 
+    def keeps_samples(self, row):
+        """Desenho de validação das estratégias (DEC-045): as amostras do campo das linhas da réplica 1 ficam guardadas para
+        os vídeos; nos demais desenhos e réplicas, só os hashes (DEC-041)."""
+        policy = (self.design_meta.get("field_samples") or {}).get("retain", "")
+        return policy == "first_replicate" and str(row["replicate"]) == "1"
+
     def evolution(self, row, result, directory, res):
         """Evolução do erro de uma linha de acurácia (v2): evolution.csv na pasta da execução, a partir das amostras da
-        simulação extra e das da referência FP64; as amostras da execução são removidas depois (ficam os hashes)."""
+        simulação extra e das da referência FP64; as amostras da execução são removidas depois (ficam os hashes), menos as
+        que o desenho pede para guardar (keeps_samples)."""
         fields = {"evolution_status": "", "evolution_rows": "",
                   "acc_checksum_match": (res.get("output") or {}).get("post_checksum_equal", "")}
         if not (self.v2 and self.wants_accuracy(row)) or result["status"] != "ok":
@@ -248,7 +255,7 @@ class UnifiedCampaign(R.Campaign):
             path.unlink()
         for r in rows:
             C.append_csv_row(str(path), {**ident, **r})
-        drop_samples(directory)
+        (keep_samples if self.keeps_samples(row) else drop_samples)(directory)
         return dict(fields, evolution_status=status, evolution_rows=len(rows))
 
     def pending(self):

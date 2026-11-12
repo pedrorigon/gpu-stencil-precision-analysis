@@ -96,8 +96,9 @@ def error_evolution(build, application, reference_dir, candidate_dir, compare=No
     return status, rows
 
 
-def drop_samples(directory):
-    """Remove as amostras do campo de uma execução depois da comparação; ficam o manifesto e o SHA-256 de cada arquivo."""
+def hash_samples(directory):
+    """Grava <campo>.sha256 com o SHA-256 de cada amostra do campo de uma execução; devolve as amostras de cada pasta."""
+    found = {}
     for name in ("states", "states_q"):
         d = Path(directory) / name
         if not d.is_dir() or d.is_symlink():
@@ -107,8 +108,22 @@ def drop_samples(directory):
             with (Path(directory) / f"{name}.sha256").open("w") as stream:
                 for f in files:
                     stream.write(f"{C.sha256(str(f))}  {name}/{f.name}\n")
-            for f in files:
-                f.unlink()
+        found[name] = files
+    return found
+
+
+def drop_samples(directory):
+    """Remove as amostras do campo de uma execução depois da comparação; ficam o manifesto e o SHA-256 de cada arquivo."""
+    for files in hash_samples(directory).values():
+        for f in files:
+            f.unlink()
+
+
+def keep_samples(directory):
+    """Guarda as amostras do campo de uma execução em fields/, que a cópia final leva, com os mesmos SHA-256 de
+    drop_samples: os vídeos da validação das estratégias (DEC-045) são feitos depois, fora do nó."""
+    hash_samples(directory)
+    Evidence.relocate_samples(Path(directory))
 
 
 def fields_for(application):

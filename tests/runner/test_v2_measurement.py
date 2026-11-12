@@ -156,6 +156,60 @@ class EvolutionFile(unittest.TestCase):
                              {"evolution_status": "", "evolution_rows": "", "acc_checksum_match": ""})
 
 
+class KeptSamples(unittest.TestCase):
+    """Desenho de validação das estratégias (DEC-045): as amostras da réplica 1 ficam em fields/, que a cópia final leva,
+    para os vídeos; as das outras réplicas e as dos demais desenhos são removidas, como antes (só os hashes ficam)."""
+
+    ROW = {"run_order": "1", "replicate": "1", "application": "fletcher", "precision": "fp16s",
+           "workload_id": FL["workload_id"], "rounding_seed": "7", "accuracy": "1"}
+
+    def evolve(self, tmp, replicate, policy):
+        camp = campaign(tmp)
+        camp.dir = tmp
+        if policy is not None:
+            camp.design_meta = dict(camp.design_meta, field_samples={"retain": policy})
+        camp.evidence.refs = {FL["workload_id"]: {"status": "ok", "run_dir": "references/fl/a1"}}
+        for name in ("states", "states_q"):
+            write_samples(Path(tmp, "references/fl/a1"), name, [50, 100], {}, every=50)
+        run = Path(tmp, "runs", f"000{replicate}")
+        for name in ("states", "states_q"):
+            write_samples(run, name, [50, 100], {100: 2}, every=50)
+        with mock.patch.object(C, "compare_flat", fake_compare):
+            fields = camp.evolution(dict(self.ROW, replicate=str(replicate)), {"status": "ok"}, run, {})
+        self.assertEqual(fields["evolution_rows"], 4)
+        return run
+
+    def test_first_replicate_samples_stay_in_fields_with_their_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.evolve(tmp, 1, "first_replicate")
+            for name in ("states", "states_q"):
+                kept = run / "fields" / name
+                self.assertEqual(sorted(p.name for p in kept.iterdir()),
+                                 ["manifest.json", "step_00000050.bin", "step_00000100.bin"])
+                self.assertTrue((run / name).is_symlink())
+                self.assertEqual(os.readlink(run / name), os.path.join("fields", name))
+                hashes = dict(reversed(line.split("  ")) for line in (run / f"{name}.sha256").read_text().splitlines())
+                self.assertEqual(hashes[f"{name}/step_00000100.bin"], C.sha256(str(kept / "step_00000100.bin")))
+            self.assertTrue((run / "evolution.csv").exists())
+
+    def test_other_replicates_and_other_designs_keep_only_the_hashes(self):
+        for replicate, policy in ((2, "first_replicate"), (1, None), (1, "")):
+            with tempfile.TemporaryDirectory() as tmp:
+                run = self.evolve(tmp, replicate, policy)
+                self.assertFalse((run / "fields").exists(), (replicate, policy))
+                self.assertEqual(sorted(p.name for p in (run / "states").iterdir()), ["manifest.json"])
+                self.assertEqual(len((run / "states_q.sha256").read_text().splitlines()), 2)
+
+    def test_keep_and_drop_record_the_same_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for side in ("drop", "keep"):
+                write_samples(Path(tmp, side), "states", [0, 500], {500: 2})
+            U.drop_samples(Path(tmp, "drop"))
+            U.keep_samples(Path(tmp, "keep"))
+            self.assertEqual(Path(tmp, "drop", "states.sha256").read_text(), Path(tmp, "keep", "states.sha256").read_text())
+            self.assertEqual(U.hash_samples(Path(tmp, "keep")), {})  # pasta já movida: o link não é amostra nova
+
+
 class OptionalSteps(unittest.TestCase):
     def test_sentinel_reserves_its_known_duration_and_never_stops_the_session(self):
         # Defeito da validação na tupi1 (10/11): a sentinela reservava o tempo-limite inteiro (1.800 s) e, numa sessão de
