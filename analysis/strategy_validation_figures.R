@@ -35,6 +35,8 @@ log_labels <- function(x) parse(text = sprintf("10^%d", as.integer(round(log10(x
 # Tempos: rótulos comuns (vírgula decimal) em vários pontos de cada década, porque os de uma aplicação podem caber numa só.
 time_labels <- function(x) format(signif(x, 3), decimal.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE)
 integer_breaks <- function(lim) { b <- pretty(c(0, lim[2]), n = 3); b[b == round(b)] }
+# Borda dos rótulos: `linewidth` a partir do ggplot2 3.5.0 (shell Nix), `label.size` antes (R do sistema).
+label_border <- if (packageVersion("ggplot2") >= "3.5.0") list(linewidth = 0) else list(label.size = 0)
 
 # Estratégias da aplicação, da mais rápida (em cima) para a mais lenta, pela mediana de todas as execuções válidas.
 strategy_levels <- function(d) {
@@ -68,8 +70,9 @@ histogram_figure <- function(d, value, bins, stem) {
   fig <- ggplot(d, aes(desvio, fill = strategy_group(as.character(precision)))) +
     geom_histogram(bins = bins, colour = "white", linewidth = 0.1) +
     geom_vline(xintercept = 0, linewidth = 0.25) +
-    geom_label(data = stats, aes(x = Inf, y = Inf, label = rotulo), inherit.aes = FALSE, hjust = 1, vjust = 1, fill = "white",
-               label.size = 0, label.padding = unit(1, "pt"), size = 1.5, lineheight = 0.85, family = FIG_FONT) +
+    do.call(geom_label, c(list(data = stats, mapping = aes(x = Inf, y = Inf, label = rotulo), inherit.aes = FALSE, hjust = 1,
+                               vjust = 1, fill = "white", label.padding = unit(1, "pt"), size = 1.5, lineheight = 0.85,
+                               family = FIG_FONT), label_border)) +
     facet_wrap(~estrategia, scales = "free", ncol = per_row) +
     scale_fill_manual(values = STRATEGY_GROUP_COLOURS, drop = FALSE) +
     scale_x_continuous(n.breaks = 3, labels = num_br(accuracy = 0.01)) +
