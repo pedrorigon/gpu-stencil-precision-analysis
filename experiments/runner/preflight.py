@@ -9,7 +9,7 @@ conferido vira AVISO, e a verificação segue.
 
 No nó (por acesso direto, dentro do job; nada roda no frontend), da raiz do repositório:
   export SLURM_JOB_ID=<job>
-  python3 experiments/runner/preflight.py [--set full|smoke] [--platform JSON] [--report ARQUIVO]
+  python3 experiments/runner/preflight.py [--set full|smoke|validation] [--platform JSON] [--report ARQUIVO]
 Sem --platform, a plataforma vem da partição, como em factorial.sbatch; os demais valores, das mesmas variáveis
 STENCIL_* e de site.* da plataforma (common.py site). factorial.sbatch chama este script com os valores que ele mesmo
 resolveu (--scratch, --lock, --work, --backup...) e para antes de alterar o nó se houver bloqueio.
@@ -31,7 +31,8 @@ ARCH_OCI = {"x86_64": "amd64", "aarch64": "arm64"}
 # Plataforma do experimento fatorial por partição; as demais usam a da tupi (mesma regra de factorial.sbatch).
 PLATFORMS = {"grace": "experiments/platforms/pcad-grace-factorial.json"}
 DEFAULT_PLATFORM = "experiments/platforms/pcad-tupi-factorial.json"
-DESIGNS = {"full": "experiments/design/precision_factorial.csv", "smoke": "experiments/design/precision_factorial_smoke.csv"}
+DESIGNS = {"full": "experiments/design/precision_factorial.csv", "smoke": "experiments/design/precision_factorial_smoke.csv",
+           "validation": "experiments/design/precision_factorial_validation.csv"}  # validação das estratégias (DEC-045)
 # O desenho v2 (DEC-041) ainda não tem duração medida. Piso histórico: as 21.120 execuções do desenho unificado anterior
 # no ritmo do catálogo antigo no tupi5 (DEC-031: cerca de 3,4 s por execução) somavam cerca de 20 h; o v2 tem 15.360
 # execuções, cada uma com pelo menos 2 s de região medida. Não é medição desta campanha.

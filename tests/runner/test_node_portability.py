@@ -796,6 +796,19 @@ class FactorialDryRun(unittest.TestCase):
         self.assertIn("verificação prévia em tupi5", out)
         self.assertEqual(code, 1, out)  # fora de um job de verdade: bloqueio, nada alterado
 
+    def test_validation_set_runs_its_own_design_and_folders(self):
+        # DEC-045: a validação das estratégias tem desenho, pasta de trabalho e cópias próprios; um conjunto desconhecido
+        # para o job antes de qualquer alteração.
+        out, home, code = self.run_as("tupi5", "tupi", RTX4090, STENCIL_SET="validation")
+        c7 = git("rev-parse", "HEAD", cwd=ROOT)[:7]
+        self.assertIn("conjunto validation", out)
+        self.assertIn(f"/stencil-factorial-validation-{c7}; cópias em {home}/stencil-factorial-validation/{c7}/tupi5", out)
+        self.assertIn("verificação prévia em tupi5", out)
+        self.assertEqual(code, 1, out)
+        out, _, code = self.run_as("tupi5", "tupi", RTX4090, STENCIL_SET="outro")
+        self.assertIn("STENCIL_SET deve ser full, smoke ou validation: outro", out)
+        self.assertEqual(code, 1)
+
     def test_previous_commit_can_be_resumed(self):
         old = git("rev-parse", "HEAD~1", cwd=ROOT)
         out, home, _ = self.run_as("tupi5", "tupi", RTX4090, STENCIL_COMMIT=old)

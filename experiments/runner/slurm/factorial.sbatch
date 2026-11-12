@@ -48,7 +48,7 @@
 # com E/S em andamento, que deixa processos presos e tira o nó de serviço ("Kill task failed"). Nesse caso, os dados ficam
 # só no scratch do nó, e STENCIL_COPY_ONLY=1 (com STENCIL_COMMIT do commit da execução) só copia, numa próxima alocação dele.
 #
-# Variáveis opcionais: STENCIL_SET (full ou smoke), STENCIL_COMMIT (padrão: o atual), STENCIL_PLATFORM, STENCIL_WORK (padrão
+# Variáveis opcionais: STENCIL_SET (full, smoke ou validation), STENCIL_COMMIT (padrão: o atual), STENCIL_PLATFORM, STENCIL_WORK (padrão
 # <scratch>/stencil-factorial-<conjunto>-<commit>), STENCIL_BACKUP (padrão ~/stencil-factorial-<conjunto>/<commit>/<nó>),
 # STENCIL_CLOCK_MHZ (0 roda a sonda), STENCIL_STOP_MARGIN_S (1500), STENCIL_FINAL_COPY_MIN_S (900: tempo mínimo de job para a
 # cópia final), STENCIL_COPY_ONLY=1 (só a cópia final dos dados que ficaram neste nó), STENCIL_DRY_RUN=1 (só mostra os valores
@@ -114,7 +114,8 @@ SET="${STENCIL_SET:-full}"
 case "$SET" in
   full) DESIGN=experiments/design/precision_factorial.csv ;;
   smoke) DESIGN=experiments/design/precision_factorial_smoke.csv ;;
-  *) die "STENCIL_SET deve ser full ou smoke: $SET" ;;
+  validation) DESIGN=experiments/design/precision_factorial_validation.csv ;;  # validação das estratégias (DEC-045)
+  *) die "STENCIL_SET deve ser full, smoke ou validation: $SET" ;;
 esac
 # Outro desenho do mesmo fluxo (DEC-041): a investigação dirigida (investigation.sbatch), com pasta de trabalho, cópias e
 # campanha pelo nome do experimento do desenho.

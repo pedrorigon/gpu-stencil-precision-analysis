@@ -724,6 +724,31 @@ class Submit(FakeCluster):
         self.assertIn("STENCIL_LOCK_CACHE=/home/u/locks", exported)
         self.assertIn("STENCIL_CLOCK_MHZ=1275", exported)
 
+    def test_a_validation_design_runs_as_its_own_set(self):
+        # DEC-045: o conjunto vem dos metadados do desenho. Tomado por full, como antes, os jobs da cadeia receberiam
+        # STENCIL_SET=full, e o factorial.sbatch rodaria o desenho da campanha completa.
+        self.design_csv = os.path.join(self.tmp.name, "experiments", "design", "precision_factorial_validation.csv")
+        write_csv(self.design_csv, design())
+        S.write_json(os.path.splitext(self.design_csv)[0] + ".meta.json", {"set": "validation"})
+        self.plan()
+        p = self.submit()
+        self.assertEqual(p.code, 0, p.stdout + p.stderr)
+        folder = os.path.join(self.tmp.name, "stencil-factorial-validation", COMMIT[:7], "tupi9")
+        self.assertEqual(S.load_json(os.path.join(folder, "shards.json"))["set"], "validation")
+        calls = [" ".join(c) for c in self.sbatch_calls()]
+        self.assertEqual(len(calls), 3)
+        for i, call in enumerate(calls, 1):
+            self.assertIn(f"--job-name=stencil-validation-tupi9-{i}", call)
+            self.assertIn("STENCIL_SET=validation,", call)
+
+    def test_the_set_falls_back_to_the_file_name_without_metadata(self):
+        base = os.path.join(self.tmp.name, "d")
+        os.makedirs(base)
+        self.assertEqual(S.design_set(self.tmp.name, "d/precision_factorial_smoke.csv"), "smoke")
+        self.assertEqual(S.design_set(self.tmp.name, "d/precision_factorial.csv"), "full")
+        S.write_json(os.path.join(base, "precision_factorial.meta.json"), {"schema": "sem conjunto"})
+        self.assertEqual(S.design_set(self.tmp.name, "d/precision_factorial.csv"), "full")
+
     def test_a_chain_with_replicates_is_submitted_with_the_warning(self):
         self.plan("--replicates", "2..2")
         p = self.submit()

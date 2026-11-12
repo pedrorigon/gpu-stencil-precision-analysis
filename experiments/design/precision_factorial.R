@@ -6,10 +6,13 @@
 # (experiments/workloads/hotspot3d/workloads_chip.csv); a campanha roda as referências FP64 e as medições aleatorizadas;
 # validação de campos, perfil, limites temporais e passos fixos viram experimentos à parte.
 #
-# Uso: Rscript experiments/design/precision_factorial.R [--set full|smoke] [--replicates R] [saida.csv]
+# Uso: Rscript experiments/design/precision_factorial.R [--set full|smoke|validation] [--replicates R] [saida.csv]
 #   full: todas as estratégias ativas. HotSpot3D nas oito cargas de chip; Fletcher nos domínios cúbicos de COMMON_N.
 #   smoke: todas as estratégias ativas em domínios pequenos, para testar a automação.
 #          Os dados de um teste não entram na análise científica.
+#   validation: validação das estratégias (DEC-045): todas as estratégias ativas numa carga por aplicação (o chip
+#          512×512×8 do Rodinia e o cubo de 248³ dos vídeos do Fletcher), 10 réplicas; as linhas de acurácia amostram o
+#          campo 25 vezes, e as amostras da réplica 1 ficam guardadas para os vídeos. Não entra na análise científica.
 #
 # Blocos: cada réplica é um bloco completo, com ordem sorteada dentro do bloco, e os blocos rodam em sequência; na coleta
 # fragmentada (DEC-040) um bloco pode atravessar jobs, e a sessão de cada medição fica registrada. Acurácia: primeira réplica
@@ -33,15 +36,15 @@ opt <- function(name, default = NULL) {
   args[i + 1]
 }
 set_name <- opt("--set", "full")
-stopifnot(set_name %in% c("full", "smoke"))
-replicas <- as.integer(opt("--replicates", if (set_name == "smoke") "2" else "15"))
+stopifnot(set_name %in% c("full", "smoke", "validation"))
+replicas <- as.integer(opt("--replicates", c(full = "15", smoke = "2", validation = "10")[[set_name]]))
 stopifnot(!is.na(replicas), replicas >= 1L)
 graph_levels <- 0L  # DEC-038: fixed OFF; launch mode is a constant, not an experimental factor.
 positional <- args[!args %in% c("--set", "--replicates") & !args %in% c(opt("--set"), opt("--replicates"))]
 stopifnot(length(positional) <= 1L)
 script <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)))
 out <- if (length(positional) >= 1) positional[1] else
-  file.path(dirname(script), if (set_name == "smoke") "precision_factorial_smoke.csv" else "precision_factorial.csv")
+  file.path(dirname(script), if (set_name == "full") "precision_factorial.csv" else sprintf("precision_factorial_%s.csv", set_name))
 
 RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
 seed <- 20261110L
@@ -61,6 +64,11 @@ if (set_name == "smoke") {
   hot_workloads <- "hs3d-unified-smoke"
   fl_workloads <- "fl-tti-unified-smoke"
 }
+if (set_name == "validation") {  # DEC-045: no Fletcher, a onda inteira cabe no quadro dos vídeos
+  hot_workloads <- "hs3d-512x512x8-s5000"
+  fl_workloads <- "fl-tti-c248-a16-t0.5"
+}
+validation <- set_name == "validation"
 cells <- bind_rows(crossing(application = "hotspot3d", precision = HOTSPOT, workload_id = hot_workloads),
                    crossing(application = "fletcher", precision = FLETCHER, workload_id = fl_workloads)) %>%
   crossing(cuda_graph = graph_levels) %>%
@@ -84,11 +92,14 @@ meta <- list(
   generator = "experiments/design/precision_factorial.R",
   generator_sha256 = digest(file = script, algo = "sha256"),
   output = basename(out), output_sha256 = digest(file = out, algo = "sha256"),
-  schema = "unified_stencil_experiment/2", decision = "DEC-041",
-  status = "v2 design: chip-shaped HotSpot3D workloads with 5000 steps; references and randomized performance only",
+  schema = "unified_stencil_experiment/2", decision = if (validation) "DEC-045" else "DEC-041",
+  status = if (validation) {
+    "strategy validation: one workload per application, every active strategy, complete blocks; field samples of replicate 1 kept"
+  } else "v2 design: chip-shaped HotSpot3D workloads with 5000 steps; references and randomized performance only",
   experiment = paste0("factorial-", set_name),
   registry = "experiments/strategies.json", registry_sha256 = digest(file = registry_path, algo = "sha256"),
-  measurement_use = if (set_name == "smoke") "automation_validation_only" else "scientific_measurement",
+  measurement_use = c(full = "scientific_measurement", smoke = "automation_validation_only",
+                      validation = "strategy_validation")[[set_name]],
   smoke_warmup_ms = if (set_name == "smoke") 20 else NULL,
   set = set_name, seed = seed, rng_kind = as.list(RNGkind()), r_version = R.version.string, replicates = replicas,
   constants = list(cuda_graph = FALSE),
@@ -100,10 +111,16 @@ meta <- list(
   accuracy_policy = "first replicate for deterministic methods; every independent rounding seed for stochastic methods",
   phases = list("references", "randomized_performance"),
   min_region_s = if (set_name == "smoke") 0.05 else 2,
-  sentinel = list(workload_id = if (set_name == "smoke") "hs3d-unified-smoke" else "hs3d-1024x1024x32-s5000",
+  sentinel = list(workload_id = c(full = "hs3d-1024x1024x32-s5000", smoke = "hs3d-unified-smoke",
+                                  validation = "hs3d-512x512x8-s5000")[[set_name]],
                   precision = "fp32"),
-  accuracy_evolution = list(fraction = 0.1,
-                            note = "accuracy rows sample the fields every 1/10 of the steps, after the timed region"),
+  accuracy_evolution = if (validation) {
+    list(fraction = 0.04, note = "accuracy rows sample the fields every 1/25 of the steps (25 frames), after the timed region")
+  } else list(fraction = 0.1, note = "accuracy rows sample the fields every 1/10 of the steps, after the timed region"),
+  field_samples = if (validation) {
+    list(retain = "first_replicate",
+         note = "the field samples of replicate 1 stay in fields/ (copied with the campaign) for the videos; other rows keep only their hashes")
+  } else NULL,
   layout = list(raw = "results/raw/<commit>-<experiment>-<node>-<UTC>", processed = "results/processed/<id>"),
   blocking = "réplica: blocos completos em sequência",
   randomization = "completa dentro de cada réplica (slice_sample por bloco)",

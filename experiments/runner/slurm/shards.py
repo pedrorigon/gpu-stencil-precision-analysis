@@ -882,6 +882,15 @@ def print_qos(ledger):
               f"{limits.get('max_jobs')} jobs rodando e {limits.get('max_submit')} submetidos por usuário")
 
 
+def design_set(repo, design):
+    """Conjunto do desenho (full, smoke ou validation: o STENCIL_SET do factorial.sbatch), o declarado nos metadados gerados
+    com ele (precision_factorial.R); sem metadados, pelo nome do arquivo, como antes. Um desenho novo tomado por full
+    rodaria, nos jobs da cadeia, o desenho da campanha completa."""
+    meta = os.path.splitext(os.path.join(repo, design))[0] + ".meta.json"
+    declared = load_json(meta).get("set") if os.path.exists(meta) else None
+    return declared or ("smoke" if "smoke" in os.path.basename(design) else "full")
+
+
 def cmd_submit(a):
     if a.cont:
         return continue_chain(a)
@@ -892,7 +901,7 @@ def cmd_submit(a):
     if a.qos and a.qos != plan["qos"]:
         sys.exit(f"o plano foi feito para a QoS {plan['qos']}, não {a.qos}: refaça o plano com --qos {a.qos}")
     commit = git_commit(repo, a.commit)
-    set_name = "smoke" if "smoke" in os.path.basename(plan["design"]) else "full"
+    set_name = design_set(repo, plan["design"])
     path = os.path.abspath(a.ledger or os.path.join(backup_dir(set_name, commit, a.node), "shards.json"))
     with Ledger(path, read_only=a.dry_run) as book:
         book.data = chain_data(book.data, a, plan, path, repo, commit, set_name)
