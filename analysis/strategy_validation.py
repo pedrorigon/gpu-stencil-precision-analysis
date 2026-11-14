@@ -49,6 +49,7 @@ from render_propagation import read_values  # noqa: E402
 SEPARATION_LIMIT = 4.0    # maior salto interior contra o desvio-padrão de dentro dos dois grupos que ele separa
 GAP_REL_LIMIT = 0.005     # salto mínimo, relativo à mediana do tempo: abaixo disso, a diferença não importa
 CV_LIMIT = 0.01           # coeficiente de variação do tempo acima do qual a estratégia é inspecionada
+DECLARED_OUTCOMES = ("resource_unavailable", "domain_unsupported")  # resultados da combinação, não falhas (docs/09 §4)
 FRAME_MS = 120
 PLANES = {"fletcher": "xz", "hotspot3d": "xy"}
 SAMPLE_FIELDS = {"fletcher": (("p", "states"), ("q", "states_q")), "hotspot3d": (("temperature", "states"),)}
@@ -292,6 +293,7 @@ def strategy_summary(group, attempts, reps, evolution, info):
         "node": first["node"], "application": first["application"], "precision": first["precision"],
         "workload_id": first["workload_id"], "familia": info.get("family", ""), "estocastica": stochastic,
         "linhas": len(group), "validas": len(valid), "tentativas": sum(int(r["attempts"]) for r in group),
+        "resultados_declarados": sum(r.get("status") in DECLARED_OUTCOMES for r in group),
         "situacoes": counter_text(r.get("status") for r in group),
         "motivos_invalidos": counter_text(reason for r in attempts if not truth(r.get("valid"))
                                           for reason in (r.get("invalid_reasons") or r.get("status") or "").split(";")),
@@ -361,7 +363,10 @@ def bimodal_evidence(s, kind):
 
 
 FINDING_RULES = (  # (tipo, ação, condição, evidência) sobre uma linha de estrategias.csv
-    ("sem execução válida", "corrigir", lambda s: s["validas"] == 0, lambda s: s["situacoes"] or s["motivos_invalidos"]),
+    ("sem execução válida", "corrigir", lambda s: s["validas"] == 0 and s["resultados_declarados"] < s["linhas"],
+     lambda s: s["situacoes"] or s["motivos_invalidos"]),
+    ("resultado declarado pela estratégia", "registrar", lambda s: s["resultados_declarados"] > 0,
+     lambda s: s["situacoes"]),
     ("tentativas inválidas", "inspecionar", lambda s: s["tentativas"] > s["validas"] and s["validas"] > 0,
      lambda s: f"{s['tentativas'] - s['validas']} de {s['tentativas']}: {s['motivos_invalidos'] or s['situacoes']}"),
     ("estado final não determinístico", "corrigir", lambda s: s["checksum_esperado"] is False and not s["estocastica"],

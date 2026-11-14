@@ -252,6 +252,27 @@ class Analysis(unittest.TestCase):
         self.assertIn("Sem gráficos.", page)
 
 
+class DeclaredOutcomes(unittest.TestCase):
+    """DEC-046: uma política que o programa recusa (domain_unsupported, resource_unavailable) é resultado, não falha."""
+
+    @staticmethod
+    def summary(status, validas):
+        return {"node": "n", "application": "fletcher", "precision": "emufp4", "linhas": 10, "validas": validas,
+                "tentativas": 10, "resultados_declarados": 10 if status in V.DECLARED_OUTCOMES else 0,
+                "situacoes": f"{status} 10", "motivos_invalidos": "", "checksum_esperado": None, "estocastica": False,
+                "simulacao_extra_igual": None, "evolucao_ok": None, "nao_finitos_max": None, "criterio_avaliadas": 0,
+                "criterio_aprovadas": 0, "bimodal_execucoes": False, "bimodal_repeticoes": False, "tempo_cv": None,
+                "razao_fp64": None, "contaminadas": 0, "fora_da_trava": 0}
+
+    def test_a_declared_outcome_is_recorded_not_corrected(self):
+        found = {(f["tipo"], f["acao"]) for f in V.findings([self.summary("domain_unsupported", 0)])}
+        self.assertEqual(found, {("resultado declarado pela estratégia", "registrar")})
+
+    def test_failed_runs_still_ask_for_a_correction(self):
+        found = {(f["tipo"], f["acao"]) for f in V.findings([self.summary("failed_final", 0)])}
+        self.assertEqual(found, {("sem execução válida", "corrigir")})
+
+
 class CriterionMetric(unittest.TestCase):
     def test_fletcher_prefers_the_physical_domain_and_falls_back_to_the_whole_grid(self):
         row = {"application": "fletcher", "acc_max_abs_error_rel_running_plane_max": "1.0",
