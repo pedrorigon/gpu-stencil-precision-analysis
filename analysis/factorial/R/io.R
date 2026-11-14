@@ -58,7 +58,8 @@ read_runs <- function(path, contract) {
   d$campaign[is.na(d$campaign)] <- "campanha"
   d$session_label <- paste(d$campaign, ifelse(is.na(d$session), "s?", d$session), sep = "/")
   # Linhas de acurácia: marcadas pelo desenho ou, sem a marca, com alguma métrica de fidelidade gravada.
-  has_acc <- !is.na(d$acc_relative_l2_error) | !is.na(d$acc_max_abs_error) | !is.na(d$acc_max_abs_error_rel_running_plane_max)
+  has_acc <- !is.na(d$acc_relative_l2_error) | !is.na(d$acc_max_abs_error) | !is.na(d$acc_max_abs_error_rel_running_plane_max) |
+    !is.na(d$acc_max_abs_error_rel_running_plane_max_interior)
   d$accuracy_row <- if ("accuracy" %in% miss) has_acc else (d$accuracy %in% TRUE) | (is.na(d$accuracy) & has_acc)
   d$stochastic <- is_stochastic(d$rounding, d$precision)
   attr(d, "missing_columns") <- miss

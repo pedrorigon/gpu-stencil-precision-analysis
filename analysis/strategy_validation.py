@@ -60,7 +60,8 @@ RUN_COLUMNS = ["node", "campaign", "run_dir", "run_order", "replicate", "applica
                "acc_checksum_match", "evolution_status", "acc_criterion_metric", "acc_criterion_pass", "acc_relative_l2_error",
                "acc_q_relative_l2_error", "acc_max_abs_error", "acc_max_abs_error_rel_reference_max",
                "acc_q_max_abs_error_rel_reference_max", "acc_max_abs_error_rel_running_plane_max",
-               "acc_q_max_abs_error_rel_running_plane_max", "acc_nonfinite_candidate", "acc_q_nonfinite_candidate",
+               "acc_q_max_abs_error_rel_running_plane_max", "acc_max_abs_error_rel_running_plane_max_interior",
+               "acc_q_max_abs_error_rel_running_plane_max_interior", "acc_nonfinite_candidate", "acc_q_nonfinite_candidate",
                "output_nonfinite_count", "attempts"]
 EVOLUTION_COLUMNS = ["node", "application", "precision", "workload_id", "replicate", "rounding_seed", "field", "step",
                      "time_s", "relative_l2_error", "max_abs_error", "max_abs_error_rel_reference_max",
@@ -222,12 +223,16 @@ def worst(*values):
 
 def accuracy_values(r):
     """(erro L2 relativo, erro máximo relativo ao máximo da referência, valor da métrica do critério) da execução: no
-    Fletcher, o pior de p e q; no HotSpot3D, o erro máximo absoluto (K) é a métrica do critério."""
+    Fletcher, o pior de p e q, no domínio físico (DEC-046) ou, nos dados anteriores a ela, na malha inteira; no
+    HotSpot3D, o erro máximo absoluto (K) é a métrica do critério."""
     l2 = worst(number(r.get("acc_relative_l2_error")), number(r.get("acc_q_relative_l2_error")))
     rel = worst(number(r.get("acc_max_abs_error_rel_reference_max")), number(r.get("acc_q_max_abs_error_rel_reference_max")))
     if r["application"] == "fletcher":
-        crit = worst(number(r.get("acc_max_abs_error_rel_running_plane_max")),
-                     number(r.get("acc_q_max_abs_error_rel_running_plane_max")))
+        crit = worst(number(r.get("acc_max_abs_error_rel_running_plane_max_interior")),
+                     number(r.get("acc_q_max_abs_error_rel_running_plane_max_interior")))
+        if crit is None:
+            crit = worst(number(r.get("acc_max_abs_error_rel_running_plane_max")),
+                         number(r.get("acc_q_max_abs_error_rel_running_plane_max")))
     else:
         crit = number(r.get("acc_max_abs_error"))
     return l2, rel, crit

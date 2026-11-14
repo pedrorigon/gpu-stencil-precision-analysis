@@ -1,6 +1,6 @@
 {
   "schema": "factorial_analysis_plan/1",
-  "status": "DEC-041, 2026-11-10: fixed before the first consolidation of the v2 design",
+  "status": "DEC-041, 2026-11-10: fixed before the first consolidation of the v2 design; DEC-046, 2026-11-13, before the full campaign: the Fletcher acceptance metric is the original running-plane criterion restricted to the physical domain",
   "design_schema": "unified_stencil_experiment/2",
   "document": "docs/09-plano-de-analise.md",
   "references": {"time": ["fp64", "fp32"]},
@@ -8,11 +8,12 @@
     "time_primary": "kernel_time_per_sim_s",
     "time_secondary": ["time_total_s"],
     "energy": "energy_region_mj",
-    "accuracy": ["relative_l2_error", "max_abs_error", "max_abs_error_rel_running_plane_max"]
+    "accuracy": ["relative_l2_error", "max_abs_error", "max_abs_error_rel_running_plane_max",
+                 "max_abs_error_rel_running_plane_max_interior"]
   },
   "acceptance": {
     "hotspot3d": {"metric": "max_abs_error", "limit": 0.001, "fields": ["temperature"]},
-    "fletcher": {"metric": "max_abs_error_rel_running_plane_max", "limit": 0.1, "fields": ["p", "q"]}
+    "fletcher": {"metric": "max_abs_error_rel_running_plane_max_interior", "limit": 0.1, "fields": ["p", "q"]}
   },
   "validity": {
     "column": "valid",

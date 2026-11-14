@@ -252,6 +252,18 @@ class Analysis(unittest.TestCase):
         self.assertIn("Sem gráficos.", page)
 
 
+class CriterionMetric(unittest.TestCase):
+    def test_fletcher_prefers_the_physical_domain_and_falls_back_to_the_whole_grid(self):
+        row = {"application": "fletcher", "acc_max_abs_error_rel_running_plane_max": "1.0",
+               "acc_q_max_abs_error_rel_running_plane_max": "1.0",
+               "acc_max_abs_error_rel_running_plane_max_interior": "0.02",
+               "acc_q_max_abs_error_rel_running_plane_max_interior": "0.05"}
+        self.assertEqual(V.accuracy_values(row)[2], 0.05)  # DEC-046: o pior de p e q, no domínio físico
+        old = {k: v for k, v in row.items() if not k.endswith("_interior")}
+        self.assertEqual(V.accuracy_values(old)[2], 1.0)  # dados anteriores: a malha inteira
+        self.assertEqual(V.accuracy_values({"application": "hotspot3d", "acc_max_abs_error": "0.5"})[2], 0.5)
+
+
 class Statistics(unittest.TestCase):
     def test_bimodality_coefficient_of_known_shapes(self):
         self.assertAlmostEqual(V.bimodality_coefficient([0] * 5 + [1] * 5), 0.5657, places=3)

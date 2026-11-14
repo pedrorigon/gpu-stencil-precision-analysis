@@ -70,7 +70,7 @@ ATTEMPT_PLAN <- tribble(
   "dominio", 1, 1, "domain_unsupported", FALSE, "status")
 
 SIM_LIMITS <- c(hotspot3d = 0.001, fletcher = 0.1)
-SIM_METRIC <- c(hotspot3d = "max_abs_error", fletcher = "max_abs_error_rel_running_plane_max")
+SIM_METRIC <- c(hotspot3d = "max_abs_error", fletcher = "max_abs_error_rel_running_plane_max_interior")
 
 seed_rng <- function(seed) set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
 py_bool <- function(x) ifelse(is.na(x), "", ifelse(x, "True", "False"))
@@ -213,11 +213,14 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
            acc_on = accuracy == 1 & status == "ok",
            acc_max_abs_error = ifelse(acc_on, ifelse(application == "hotspot3d", e, e * 0.01), NA_real_),
            acc_relative_l2_error = ifelse(acc_on, ifelse(application == "hotspot3d", e * 1e-3, e * 0.5), NA_real_),
-           acc_max_abs_error_rel_running_plane_max = ifelse(acc_on & application == "fletcher", e, NA_real_),
+           # A malha inteira inclui a borda, onde a referência tem valores ínfimos (DEC-046): no mínimo o do domínio.
+           acc_max_abs_error_rel_running_plane_max_interior = ifelse(acc_on & application == "fletcher", e, NA_real_),
+           acc_max_abs_error_rel_running_plane_max = ifelse(acc_on & application == "fletcher", pmax(e, 1), NA_real_),
            acc_n_compared = ifelse(acc_on, cells, NA_real_), acc_nonfinite_candidate = ifelse(acc_on, 0, NA_real_),
            acc_q_relative_l2_error = ifelse(acc_on & application == "fletcher", e * 0.6, NA_real_),
            acc_q_max_abs_error = ifelse(acc_on & application == "fletcher", e * 0.012, NA_real_),
-           acc_q_max_abs_error_rel_running_plane_max = ifelse(acc_on & application == "fletcher", e * 1.2, NA_real_),
+           acc_q_max_abs_error_rel_running_plane_max_interior = ifelse(acc_on & application == "fletcher", e * 1.2, NA_real_),
+           acc_q_max_abs_error_rel_running_plane_max = ifelse(acc_on & application == "fletcher", pmax(e * 1.2, 1), NA_real_),
            acc_q_n_compared = ifelse(acc_on & application == "fletcher", cells, NA_real_),
            output_nonfinite_count = ifelse(status == "ok", 0, NA_real_), output_saturated_count = ifelse(status == "ok", 0, NA_real_))
   if (!clean) {
@@ -225,6 +228,7 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
     runs$acc_nonfinite_candidate[nf] <- 37
     runs$acc_relative_l2_error[nf] <- NaN
     runs$acc_max_abs_error_rel_running_plane_max[nf] <- Inf
+    runs$acc_max_abs_error_rel_running_plane_max_interior[nf] <- Inf
     runs$output_nonfinite_count[nf] <- 37
     sat <- runs$acc_on & runs$application == "hotspot3d" & runs$precision == "fp16" & runs$z == 0.5
     runs$output_saturated_count[sat] <- 5
@@ -233,8 +237,8 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
     v <- ifelse(app == "fletcher", pmax(main, q), main)
     ifelse(is.na(v) & !is.nan(v), NA, is.finite(v) & v <= SIM_LIMITS[app] & !(nonfinite %in% c(NA)) & nonfinite == 0)
   }
-  main <- ifelse(runs$application == "fletcher", runs$acc_max_abs_error_rel_running_plane_max, runs$acc_max_abs_error)
-  runs <- runs %>% mutate(acc_criterion_pass = ifelse(acc_on, pass(application, main, acc_q_max_abs_error_rel_running_plane_max, acc_nonfinite_candidate), NA),
+  main <- ifelse(runs$application == "fletcher", runs$acc_max_abs_error_rel_running_plane_max_interior, runs$acc_max_abs_error)
+  runs <- runs %>% mutate(acc_criterion_pass = ifelse(acc_on, pass(application, main, acc_q_max_abs_error_rel_running_plane_max_interior, acc_nonfinite_candidate), NA),
                           acc_criterion_metric = ifelse(acc_on, SIM_METRIC[application], NA_character_))
   # Evolução do erro: amostras a cada 1/10 dos passos nas linhas de acurácia (uma por linha do desenho e semente).
   evo_src <- runs %>% filter(acc_on, final_attempt) %>%

@@ -12,6 +12,7 @@ DIMENSION_LABELS <- c(precision_storage = "armazenamento", precision_compute = "
 dimension_label <- function(x) ifelse(x %in% names(DIMENSION_LABELS), DIMENSION_LABELS[x], x)
 METRIC_LABELS <- c(max_abs_error = "erro absoluto máximo (K)",
                    max_abs_error_rel_running_plane_max = "erro máximo relativo ao máximo do plano (p e q)",
+                   max_abs_error_rel_running_plane_max_interior = "erro máximo relativo ao máximo do plano, domínio físico (p e q)",
                    relative_l2_error = "erro L2 relativo")
 metric_label <- function(x) ifelse(x %in% names(METRIC_LABELS), METRIC_LABELS[x], x)
 
