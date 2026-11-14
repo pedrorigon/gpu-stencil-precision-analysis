@@ -159,13 +159,7 @@ void CudaDriverT<Policy>::initialize(
     const auto tm0 = Clock::now();
     HostModel model = medium_ ? buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb, *medium_)
                                     : buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
-    if constexpr (Precision::nondimensional) {
-        // Same real operator in units h_ref and dt; setup in FP64 avoids
-        // overflowing h*h in Q24 and underflowing dimensional inverse spacings in FP16.
-        const double h=std::min(double(dx),std::min(double(dy),double(dz)));
-        for (auto* a:{&model.v2px,&model.v2pz,&model.v2sz,&model.v2pn})
-            for (float& v:*a) v=static_cast<float>(double(v)*double(dt)*double(dt)/(h*h));
-    }
+    if constexpr (Precision::nondimensional) nondimensionalize(model, dx, dy, dz, dt);
     Model** const model_dev[10] = {&dev_ch1dxx, &dev_ch1dyy, &dev_ch1dzz, &dev_ch1dxy, &dev_ch1dyz, &dev_ch1dxz,
                                    &dev_v2px, &dev_v2pz, &dev_v2sz, &dev_v2pn};
     const std::vector<float>* const model_host[10] = {&model.ch1dxx, &model.ch1dyy, &model.ch1dzz, &model.ch1dxy,
@@ -175,6 +169,12 @@ void CudaDriverT<Policy>::initialize(
     const Model* model_src[10];
     for (int k = 0; k < 10; ++k) model_src[k] = asModel(*model_host[k], converted[k]);
     times_.model_build_s = since(tm0);
+    // [DEC-046] Recusa antes de alocar na GPU: com um coeficiente do meio zerado, o operador simulado não é o do modelo.
+    if (const char* lost = lostDomainCoefficient<Model>(model, sx, sy, sz, bord + absorb)) {
+        fprintf(stderr, "domain_unsupported: o coeficiente %s do meio, não nulo no domínio físico, vira 0 em %s\n",
+                lost, Precision::names[3]);
+        exit(6);
+    }
 
     const size_t model_bytes = n * sizeof(Model);
     const size_t field_bytes = n * sizeof(Field2<Field>);

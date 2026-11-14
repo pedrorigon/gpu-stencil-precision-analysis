@@ -20,7 +20,14 @@ def fletcher(p, tag=None, extra=()):
     return r
 
 ref = fletcher("fp64")
-for p in ("fp32", "bf16", "bf16legacy", "bf16diff", "fp32nd", "fp16nd", "i16q12", "i32q24", "bfp16tc16", "bfp8tc16", "tc32control", "tc16", "tcbf16", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64", "emue4m3", "emue5m2", "emufp6", "emufp4"):
+# DEC-046: com h = 12,5 e dt = 0,001, os coeficientes adimensionais do meio (0,0108 a 0,0852) viram 0 em E2M1 e o v2sz
+# (0,0108) vira 0 em E3M2; essas políticas recusam a carga com código 6, antes de alocar na GPU.
+for p in ("emufp6", "emufp4"):
+    out = os.path.join(t.out, "f-" + p)
+    r = t.run([t.exe("fletcher_" + p + "/fletcher_CUDA"), "TTI", 24, 20, 18, 4, 12.5, 12.5, 12.5, .001, .08, 32, 8,
+               "--output-dir", out, "--mode", "validate", "--save-q", "--nvml-interval-ms", 0], expect=6)
+    t.check("domain_unsupported" in r.stderr, p + ": a coefficient of the medium rounds to 0, domain_unsupported (code 6)")
+for p in ("fp32", "bf16", "bf16legacy", "bf16diff", "fp32nd", "fp16nd", "i16q12", "i32q24", "bfp16tc16", "bfp8tc16", "tc32control", "tc16", "tcbf16", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64", "emue4m3", "emue5m2"):
     a = fletcher(p)
     e = t.compare(ref["_dir"] + "/final_state.bin", "f64", a["_dir"] + "/final_state.bin", a["output"]["dtype"])
     qerr=t.compare(ref["_dir"]+"/final_state_q.bin","f64",a["_dir"]+"/final_state_q.bin",a["output"]["dtype"])

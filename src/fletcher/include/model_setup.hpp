@@ -1,7 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "boundary.hpp"
@@ -95,4 +98,45 @@ inline HostModel buildHostModel(const int sx, const int sy, const int sz,
     }
 
     return m;
+}
+
+// Mesmo operador em unidades de h_ref e dt (políticas "nondimensional"): v2 * dt^2 / h^2, calculado em FP64, o que
+// evita o estouro de h*h em Q24 e o subfluxo dos inversos dimensionais do espaçamento em FP16.
+inline void nondimensionalize(HostModel& m, const float dx, const float dy, const float dz, const float dt)
+{
+    const double h = std::min(double(dx), std::min(double(dy), double(dz)));
+    for (auto* a : {&m.v2px, &m.v2pz, &m.v2sz, &m.v2pn})
+        for (float& v : *a) v = static_cast<float>(double(v) * double(dt) * double(dt) / (h * h));
+}
+
+// [DEC-046] Política degenerada: o primeiro coeficiente do meio que é não nulo no domínio físico e vira 0 na conversão
+// para o formato do modelo M (no emufp4, os termos de velocidade somem e só o ponto da fonte evolui); nullptr se
+// nenhum. `border` = halo + camada absorvente, cujas velocidades aleatórias tendem a 0 e ficam de fora. O meio é
+// homogêneo no domínio: só converte quando o valor muda.
+template<class M>
+const char* lostDomainCoefficient(const HostModel& m, const int sx, const int sy, const int sz, const int border)
+{
+    if constexpr (std::is_same<M, float>::value || std::is_same<M, double>::value) {
+        return nullptr;  // a conversão de float para float ou double não zera valor algum
+    } else {
+        const std::pair<const char*, const std::vector<float>*> arrays[] = {
+            {"ch1dxx", &m.ch1dxx}, {"ch1dyy", &m.ch1dyy}, {"ch1dzz", &m.ch1dzz}, {"ch1dxy", &m.ch1dxy},
+            {"ch1dyz", &m.ch1dyz}, {"ch1dxz", &m.ch1dxz}, {"v2px", &m.v2px}, {"v2pz", &m.v2pz},
+            {"v2sz", &m.v2sz}, {"v2pn", &m.v2pn}};
+        for (const auto& [name, values] : arrays) {
+            float last = 0.0f;
+            bool lost = false;
+            for (int z = border; z < sz - border; ++z)
+                for (int y = border; y < sy - border; ++y)
+                    for (int x = border; x < sx - border; ++x) {
+                        const float v = (*values)[(static_cast<size_t>(z) * sy + y) * sx + x];
+                        if (v != last) {
+                            last = v;
+                            lost = v != 0.0f && static_cast<float>(static_cast<M>(v)) == 0.0f;
+                        }
+                        if (lost) return name;
+                    }
+        }
+        return nullptr;
+    }
 }
