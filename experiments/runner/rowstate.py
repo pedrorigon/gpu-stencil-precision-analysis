@@ -19,6 +19,9 @@ TREATMENT_FAILURES = ("failed", "timeout")
 VALIDITY_REASONS = ("status", "contaminated", "concurrency_unknown", "no_samples", "sm_clock", "mem_clock",
                     "power_limit", "region_short")
 UNKNOWN_REASONS = ("concurrency_unknown", "no_samples")  # sem informação para decidir: validade desconhecida
+# Variação do clock de memória lido pelo NVML tolerada dentro de uma região, relativa ao maior valor: 9.000 e 9.001 MHz
+# na mesma região são a leitura, não uma troca de estado, que muda o clock em centenas de MHz (DEC-046).
+MEM_CLOCK_TOLERANCE = 0.005
 MAX_TREATMENT_ATTEMPTS = 2
 MAX_INSTRUMENT_SESSIONS = 2
 
@@ -82,7 +85,7 @@ def validity(status, contaminated=False, concurrency_unknown=False, nvml=None, e
             if expect_sm_clock is not None and not (sm_min == sm_max == number(expect_sm_clock)):
                 reasons.append("sm_clock")
             mem_min, mem_max = number(nvml.get("mem_clock_min_mhz")), number(nvml.get("mem_clock_max_mhz"))
-            if mem_min is not None and mem_max is not None and mem_min != mem_max:
+            if mem_min is not None and mem_max is not None and mem_max - mem_min > MEM_CLOCK_TOLERANCE * mem_max:
                 reasons.append("mem_clock")
             limit = number(nvml.get("enforced_power_limit_mw"))
             if expect_power_limit_mw is not None and limit is not None and limit != number(expect_power_limit_mw):

@@ -35,6 +35,15 @@ class Validity(unittest.TestCase):
         nv = dict(NV, mem_clock_min_mhz=9001)
         self.assertEqual(S.validity("ok", nvml=nv, expect_sm_clock=2535), (False, ["mem_clock"]))
 
+    def test_memory_clock_readout_jitter_is_tolerated(self):
+        # grace2, 12/11 (DEC-045): 9.000 e 9.001 MHz na mesma região, com o mesmo tempo da tentativa refeita.
+        nv = dict(NV, mem_clock_min_mhz=9000, mem_clock_max_mhz=9001)
+        self.assertEqual(S.validity("ok", nvml=nv, expect_sm_clock=2535), (True, []))
+        at_limit = dict(NV, mem_clock_min_mhz=10501 - 0.005 * 10501)
+        self.assertEqual(S.validity("ok", nvml=at_limit, expect_sm_clock=2535), (True, []))
+        beyond = dict(NV, mem_clock_min_mhz=10400)
+        self.assertEqual(S.validity("ok", nvml=beyond, expect_sm_clock=2535), (False, ["mem_clock"]))
+
     def test_short_region_is_invalid(self):
         self.assertEqual(S.validity("ok", nvml=NV, region_s=0.5, min_region_s=2.0), (False, ["region_short"]))
         self.assertEqual(S.validity("ok", nvml=NV, region_s=1.95, min_region_s=2.0), (True, []))

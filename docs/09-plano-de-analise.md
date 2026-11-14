@@ -37,6 +37,8 @@ A ordem de classificação entre nós (H4) é lida com o ponto de operação ao 
 
 Uma execução entra na análise de desempenho só com `valid = true`. A coluna `invalid_reasons` traz os motivos:
 `status`, `contaminated`, `concurrency_unknown`, `no_samples`, `sm_clock`, `mem_clock`, `power_limit`, `region_short`.
+`mem_clock` exige uma variação do clock de memória maior que 0,5% do maior valor lido na região (DEC-046: 9.000 e
+9.001 MHz são a leitura do NVML, não uma troca de estado).
 `valid` vazio quer dizer “desconhecido” (por exemplo, sem amostra NVML) e conta como inválido. A análise não
 recalcula a regra; confere apenas que nenhuma linha com `valid = true` viola as invariantes da seção 8.
 
