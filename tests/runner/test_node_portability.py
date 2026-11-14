@@ -806,8 +806,17 @@ class FactorialDryRun(unittest.TestCase):
         self.assertIn("verificação prévia em tupi5", out)
         self.assertEqual(code, 1, out)
         out, _, code = self.run_as("tupi5", "tupi", RTX4090, STENCIL_SET="outro")
-        self.assertIn("STENCIL_SET deve ser full, smoke ou validation: outro", out)
+        self.assertIn("STENCIL_SET deve ser full, smoke, validation ou acceptance: outro", out)
         self.assertEqual(code, 1)
+
+    def test_acceptance_set_runs_its_own_design_and_folders(self):
+        # DEC-046: a conferência das regras na GPU tem desenho, pasta de trabalho e cópias próprios.
+        out, home, code = self.run_as("tupi5", "tupi", RTX4090, STENCIL_SET="acceptance")
+        c7 = git("rev-parse", "HEAD", cwd=ROOT)[:7]
+        self.assertIn("conjunto acceptance", out)
+        self.assertIn(f"/stencil-factorial-acceptance-{c7}; cópias em {home}/stencil-factorial-acceptance/{c7}/tupi5", out)
+        self.assertIn("verificação prévia em tupi5", out)
+        self.assertEqual(code, 1, out)
 
     def test_previous_commit_can_be_resumed(self):
         old = git("rev-parse", "HEAD~1", cwd=ROOT)

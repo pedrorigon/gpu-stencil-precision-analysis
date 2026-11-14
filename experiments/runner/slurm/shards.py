@@ -883,7 +883,7 @@ def print_qos(ledger):
 
 
 def design_set(repo, design):
-    """Conjunto do desenho (full, smoke ou validation: o STENCIL_SET do factorial.sbatch), o declarado nos metadados gerados
+    """Conjunto do desenho (full, smoke, validation ou acceptance: o STENCIL_SET do factorial.sbatch), o declarado nos metadados gerados
     com ele (precision_factorial.R); sem metadados, pelo nome do arquivo, como antes. Um desenho novo tomado por full
     rodaria, nos jobs da cadeia, o desenho da campanha completa."""
     meta = os.path.splitext(os.path.join(repo, design))[0] + ".meta.json"

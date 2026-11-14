@@ -448,3 +448,21 @@ python3 analysis/strategy_validation.py <consolidação> --output results/proces
 ```
 Saídas: `execucoes.csv`, `repeticoes.csv`, `evolucao.csv`, `estrategias.csv`, `achados.csv`, `videos/`, `figuras/` e
 `index.html`. `--video-nodes` limita os vídeos a alguns nós, e `--no-videos` e `--no-figures` os pulam.
+
+### 4.9 Conferência das regras da DEC-046 (conjunto `acceptance`)
+Só o Fletcher, na carga da validação (`fl-tti-c248-a16-t0.5`), numa réplica: a referência FP64, o critério do domínio
+físico em `fp32`, `fp16nd` e `q32` e a recusa com código 6 (`domain_unsupported`) do `emufp4` e do `emufp6`, com as regras
+de medição e de amostragem da validação (seção 4.8). Não entra na análise científica.
+```bash
+Rscript experiments/design/precision_factorial.R --set acceptance   # regenera o desenho (idêntico ao versionado)
+```
+Basta um job, sem cadeia. Dentro dele, com o clone já no commit da conferência (o `factorial.sbatch` toma o repositório de
+`SLURM_SUBMIT_DIR`, que precisa apontar para o clone):
+```bash
+cd ~/gpu-stencil-precision-analysis && export SLURM_SUBMIT_DIR="$PWD"
+STENCIL_SET=acceptance STENCIL_LOCK_CACHE=$HOME/stencil-locks-validation bash experiments/runner/slurm/factorial.sbatch
+```
+Trabalho em `<scratch>/stencil-factorial-acceptance-<c7>` e cópia final em `~/stencil-factorial-acceptance/<c7>/<nó>/raw.tar`.
+Esperado em `runs.csv`: `status` = `domain_unsupported` no `emufp4` e no `emufp6`; nas outras, `acc_criterion_metric` =
+`max_abs_error_rel_running_plane_max_interior`, com o critério da malha inteira gravado ao lado. A cadeia da seção 4.7
+também serve: o conjunto vem dos metadados do desenho.
