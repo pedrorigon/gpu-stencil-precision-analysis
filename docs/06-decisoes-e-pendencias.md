@@ -52,7 +52,8 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Sessão isolada local (`environment/isolated_session.sh`) e sonda de clock (`clock_probe.py`) | IMPLEMENTADAS em 07/11 (pedido do usuário); 1ª sessão com root executada em 08/11 (isolamento e restauração completos; dois problemas encontrados e corrigidos); 2ª tentativa em 08/11 sem dados (duas sessões simultâneas; trava de sessão e parada só do gerenciador de vídeo); 3ª sessão em 08/11 completa (piloto, replicação 1: 30/30 linhas) | DEC-021; DIFF-22 a DIFF-25 |
 | Estratégias estendidas e malhas cúbicas (DEC-028) | IMPLEMENTADAS E TESTADAS em 08/11 (aprovação humana pendente); campanhas em andamento | `docs/07-catalogo-estrategias-metricas.md`; suítes no tupi5 |
 | Propagação, vídeos e histogramas (DEC-029) | IMPLEMENTADOS em 08/11 (aprovação humana pendente) | `run_propagation.py`, `render_propagation.py`, `propagation_figures.R`, `performance_histograms.R` |
-| Validação das estratégias (DEC-045) | IMPLEMENTADA em 12/11 (pedido do usuário), com testes locais; coleta na grace2 e na tupi6 [PENDENTE] | `experiments/design/precision_factorial_validation.csv`, `analysis/strategy_validation.py`, `analysis/strategy_validation_figures.R` |
+| Validação das estratégias (DEC-045) | IMPLEMENTADA, COLETADA (grace2 e tupi6, 1.280 de 1.280 em cada) e ANALISADA em 12/11; achados investigados e decididos em 13/11 (DEC-046) | `experiments/design/precision_factorial_validation.csv`, `analysis/strategy_validation.py`, `analysis/strategy_validation_figures.R` |
+| Aceitação e validade depois da validação (DEC-046) | IMPLEMENTADA em 13/11 (pedido do usuário), com testes locais e compilação para sm_89, e versionada no mesmo dia; conferência na GPU (conjunto `acceptance`) [PENDENTE] | `src/common/stencil_compare.cpp`, `experiments/runner/rowstate.py`, `src/fletcher/include/model_setup.hpp`, `experiments/design/precision_factorial_acceptance.csv` |
 | Pré-relatório da Etapa 2 (pedido do usuário em 08/11) | ENVIADO em 08/11 às 23:31 (Etapa 2). Quinta versão gerada em 09/11, com resultados aguardando a validação do autor | `report/etapa2/pre_relatorio.tex`, `analysis/etapa2_analise.ipynb`, `analysis/etapa2_lib.R`, `analysis/pointwise_error_quantiles.py`, `report/etapa2/build.sh`; pacote até 16 MB em `dist/`, regenerado com os dados que chegarem e verificado por reexecução isolada (macros idênticas). A revisão acrescentou: medidas absolutas antes das derivadas; análise de gargalo (banda efetiva contra o pico da DRAM no clock de memória observado, speedup contra redução de bytes, sensibilidade ao clock entre as travas de 2760 e 2535 MHz); escalabilidade, transferências e capacidade em função da malha; custo fixo do contexto no pico NVML (regressão); distribuições (boxplots, densidades, IC em função de k); ULP só entre formatos nativos; quantis exatos do erro por ponto; tabelas de desenho, controles, proveniência e ferramentas lidas dos registros. A evolução temporal do erro do HotSpot3D foi medida com `accuracy_evolution.py` em 36 s de pausa registrada dos histogramas. `sync_data.sh` passou a ler nó, usuário e caminhos de `report/etapa2/sync.local.env` (fora do Git e do pacote). **Terceira versão (08/11, pedido do usuário, validado):** só execuções do tupi5 (RTX 3070 fora por ora); experimentos consolidados num único conjunto derivado, `data/tupi5/` (`analysis/consolidate_tupi5.R`: execuções selecionadas, tentativas, desenho com o estado de cada linha, tabelas de acurácia, ambiente, proveniência e manifesto; `data/raw/` intacto); texto reescrito como artigo (hipóteses H1 a H4, decisões explicadas no ponto em que ocorreram, sem jargão interno nem tabela de critérios), três diagramas TikZ (projeto experimental, fases de uma execução, fluxo dos dados) e dez figuras, sempre com medidas absolutas antes das razões; análise de sensibilidade dos atípicos; `propagation_figures.R` ganhou `--strategies` para a figura com seis estratégias. Constatado: no HotSpot3D cúbico a extrapolação de Richardson não define limite (diferenças no nível do arredondamento do FP64, ordem negativa). **Quarta versão (08/11, pedido do usuário):** explicações só com domínios em que todas as estratégias foram executadas (e, na acurácia, medidas); boxplots no erro entre domínios, no erro por ponto e na repetibilidade das 80 estratégias; discussão das imagens da propagação; sem o quadro de situação, sem a data e sem a seção de declaração de IA: o uso do Claude Opus 5.5 é descrito na metodologia, nas palavras do autor; scripts de operação do nó incluídos em versão parametrizada (`experiments/runner/pcad_operacao/`). **Quinta versão (09/11, depois do envio de 08/11 às 23:31, sem prazo):** aplicados os 33 pontos da revisão do autor. Tabelas de desenhos, de métricas de acurácia, de controles e o catálogo viraram diagramas ou figuras (projeto experimental, protocolo de acurácia, controles com a evidência de cada um e matriz formato × tipo de atualização com os identificadores). Figuras em escala 1:1 com rótulos maiores, malhas escritas por extenso nos gráficos (o glifo ³ da fonte não aparece em alguns leitores de PDF) e grupos de cores alinhados às faixas de bits. Com poucas réplicas, o traço das figuras é a amplitude das execuções, e não o IC de t com 1 ou 2 graus de liberdade. **Correções de leitura feitas com os dados:** a tolerância de 0,001 K do HotSpot3D é atendida nos 15 domínios cúbicos medidos por FP64 + Emu (Ozaki), Q32 + Inc, FP32 + Inc e FP32 + Inc + SR, em 13 deles pelo FP32 uniforme e em nenhum abaixo de 32 bits (a frase anterior, de que nenhuma estratégia atendia, só valia para as cargas de referência); o FP16 + Inc + SR só fica abaixo do FP32 na carga longa de 512×512×8, não nos domínios cúbicos (causa não isolada); o BF16 uniforme não está na fronteira do Fletcher. **Guarda nova:** o caderno confere as afirmações qualitativas do texto (`results/etapa2/tables/text_claims.csv`), e `report/etapa2/build.sh` avisa quando alguma deixa de valer. **Pendente:** evolução temporal do erro do HotSpot3D com as 26 estratégias que faltam (41 no total) e imagens do campo do HotSpot3D, cobertas pela etapa de acurácia do novo experimento (DEC-031), ainda não executado. |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
@@ -1531,7 +1532,7 @@ decisão do usuário, a calibração roda no primeiro job da campanha v2 na tupi
 - planos da campanha completa com os custos medidos no tipo de nó de cada cadeia.
 
 ### DEC-045: validação das estratégias na grace2 e na tupi6 (10 execuções por estratégia, vídeos e histogramas)
-**Status:** DECISÃO DO USUÁRIO em 12/11/2026, sobre a proposta apresentada no chat. Pedido: "Agora vamos usar a tupis e graces para validar todas as nossas estratégias [...] vai rodar 10x cada estratégia que temos implementada e gerar aquele video da imagem da dif e da progagação de erros que já geramos um vez, além disso também vai gerar um gráfico de tempo de execução de cada uma, histograma do tempo de execução de cada repetição para ver se não há binomialidade em nenhuma estrategia". Nós: "Pode fazer na tupi5 e na grace2 para já validar a execução em duas GPUs!"; depois da submissão, a tupi5 estava ocupada até 13/11 por volta das 10 h, e a tupi6, com o mesmo hardware, era a primeira tupi a liberar (estimativa do Slurm: 17h06 de 12/11): "faz com a tupi6 entao!". Os tamanhos são os propostos (sem objeção do usuário). Implementado e testado localmente; coleta [PENDENTE].
+**Status:** DECISÃO DO USUÁRIO em 12/11/2026, sobre a proposta apresentada no chat. Pedido: "Agora vamos usar a tupis e graces para validar todas as nossas estratégias [...] vai rodar 10x cada estratégia que temos implementada e gerar aquele video da imagem da dif e da progagação de erros que já geramos um vez, além disso também vai gerar um gráfico de tempo de execução de cada uma, histograma do tempo de execução de cada repetição para ver se não há binomialidade em nenhuma estrategia". Nós: "Pode fazer na tupi5 e na grace2 para já validar a execução em duas GPUs!"; depois da submissão, a tupi5 estava ocupada até 13/11 por volta das 10 h, e a tupi6, com o mesmo hardware, era a primeira tupi a liberar (estimativa do Slurm: 17h06 de 12/11): "faz com a tupi6 entao!". Os tamanhos são os propostos (sem objeção do usuário). Implementado e testado localmente; coletado e analisado em 12/11 (resultado abaixo).
 
 **Objetivo:** conferir, por medição nas duas GPUs (L40S na grace2, RTX 4090 na tupi6), se cada estratégia ativa funciona e como se comporta (erro contra o FP64, determinismo, tempo e forma da distribuição do tempo), e listar o que corrigir ou melhorar antes da campanha completa. Não é medição científica (`measurement_use` = `strategy_validation`): os dados não entram na análise do fatorial.
 
@@ -1554,9 +1555,229 @@ decisão do usuário, a calibração roda no primeiro job da campanha v2 na tupi
 
 **Testes (Ubuntu, 12/11):** `tests/runner` 223 de 223 e `tests/analysis` 26 de 26 (Python 3.10.12, R 4.1.2 do sistema); os gráficos também com o R 4.5.3 do shell Nix. Cobertura das linhas novas ou alteradas: 100% no executor, no `shards.py` e na verificação prévia; 99% em `analysis/strategy_validation.py`.
 
+**Coleta [VALIDADO], 12/11:** preparos 836337 (grace2) e 836351 (tupi6; o da tupi5, 836338, foi cancelado na fila sem
+ter começado), com os scripts `~/stencil-jobs/validation-cc3ece1-<nó>-start.sbatch` no `/home` do PCAD.
+- grace2 (L40S): 10 jobs, de 836368 a 836441, das 12h41 às 18h39; o primeiro levou 65 min (referências FP64 e trava) e
+  os outros, de 32 a 33 min. Trava em 1.980 MHz (menor clock sustentado: 2.010 MHz).
+- tupi6 (RTX 4090): 10 jobs, de 836376 a 836435, das 13h06 às 17h12; o primeiro levou 55 min e os outros, cerca de
+  21 min. Trava em 2.565 MHz (menor clock sustentado: 2.595 MHz).
+- Nos dois nós: 1.280 de 1.280 medições ok, nenhuma contaminada, nenhuma com o clock fora da trava. Cada cadeia
+  cancelou sozinha os seus dois jobs de reserva ao fechar a campanha (836437 e 836439 na tupi6; 836442 e 836443 na
+  grace2).
+- Uma tentativa refeita, na grace2: a medição 980 (HotSpot3D `fp16d`, réplica 8) caiu só na regra `mem_clock`, porque o
+  NVML leu 9.000 e 9.001 MHz na mesma região. O tempo foi o mesmo da segunda tentativa (0,038417 e 0,038403 s), e, na
+  primeira, as leituras do NVML foram lentas (1,89 ms por amostra, contra 45 µs na segunda).
+
+**Cópia e consolidação [VALIDADO]:** a cópia pelo frontend foi barrada pelo controle de permissões e depois autorizada
+pelo usuário. Ela foi feita com rsync de 6,70 GB (grace2) e 6,66 GB (tupi6), com nice 19 e ionice ociosa no PCAD, para
+`~/stencil-validacao/cc3ece1/` no Ubuntu. A consolidação (`results/processed/cc3ece1-validation-consolidation-20261112T221426Z`)
+saiu com código 0: SHA-256 de todas as partes conferido, 1.280 linhas válidas em 1.281 tentativas na grace2 e 1.280 em
+1.280 na tupi6, MANIFEST com 15.992 e 15.987 arquivos conferidos, nenhum ausente e nenhum divergente.
+
+**Resultado da análise (`results/processed/cc3ece1-strategy-validation-20261112T223000Z`, não versionado):** 2.560
+execuções, 256 combinações de nó, aplicação e estratégia, 267 achados e 384 vídeos.
+- Funcionamento [VALIDADO]: as 64 estratégias de cada aplicação têm 10 de 10 execuções válidas nos dois nós. O checksum
+  final é o mesmo na grace2 e na tupi6 nas 1.280 combinações de aplicação, estratégia e réplica. As determinísticas dão
+  um checksum nas 10 execuções, e as SR, um por semente. Nenhuma saída tem valor não finito, e a evolução do erro está
+  completa em todas.
+- Tempo: o coeficiente de variação fica em até 0,45% nas 256 combinações. Dois grupos de tempos só em três estratégias de
+  armazenamento FP8 do HotSpot3D na tupi6 (`fp8e4m3s`, `fp8e5m2s` e `fp8e4m3dsr`, com grupos separados por 0,55% a 0,71%
+  da mediana) e nas repetições internas do `fp8e5m2s`.
+- Mais lentas que o FP64 (46 das 256), nos dois nós:
+  - emulações: `emufp4`, `emufp6`, `emue4m3`, `emue5m2`, `oz64` (HotSpot3D), `tci8fp64`, `dp4afp64` e `tci8crt`, de 1,1 a
+    4,7 vezes o FP64;
+  - fusão temporal no HotSpot3D: `fp32t2`, `fp32t4`, `fp32dt2` e `fp32dt4`, de 1,28 a 1,97 vez o FP64 e de 6,4 a 9,7
+    vezes a versão sem fusão (`fp32` ou `fp32d`) na mesma GPU;
+  - ponto fixo no HotSpot3D: `i16q12` e `i16q12sr` com 1,34 vez o FP64, e `i32q24` com 1,10. No Fletcher, os mesmos
+    formatos ficam entre 0,55 e 0,73 vez o FP64;
+  - `fp64diff` no Fletcher, com 1,27 vez o FP64.
+- Critério de aceitação (`rowstate.ACCEPTANCE`): passam 8 estratégias do HotSpot3D e 12 do Fletcher, as mesmas nos dois
+  nós.
+  - HotSpot3D: `fp64`, `oz64`, `q32d`, `tcbf16x9`, `fp32dsr` (nas 10 sementes), `tci8fp64`, `dp4afp64` e `tci8crt`.
+  - Fletcher: `fp64`, `dw32`, `fp64diff`, `fp32`, `fp32nd`, `fp32diff`, `bfp16tc16`, `tc32control`, `tcbf16x9`,
+    `tci8fp64`, `dp4afp64` e `tci8crt`.
+- SR no HotSpot3D: o erro L2 relativo cai com o SR nos 14 pares de estratégias com e sem SR (mediana das sementes, na
+  tupi6), e o erro absoluto máximo também (nas SR, a mediana das 10 sementes). Exemplos do erro máximo: `fp16d` 6,92 K e
+  `fp16dsr` 0,064 K; `fp8e4m3d` 96,2 K e `fp8e4m3dsr` 4,52 K; `q8d` 95,3 K e `q8dsr` 6,88 K; `fp32d` 0,0055 K e `fp32dsr`
+  0,00019 K. No plano dos vídeos, no passo 4.800 (tupi6, réplica 1), a diferença mediana é de 0,75 K no `fp16d` e de
+  0,0034 K no `fp16dsr`.
+- SR no Fletcher: o erro L2 relativo sobe com o SR nos 14 pares de estratégias com e sem SR (o pior entre p e q, mediana
+  das sementes, na tupi6). Exemplos do erro de p, na réplica 1: `q8` 26,9 e `q8sr` 576; `fp8e4m3z` 1,94 e
+  `fp8e4m3zsr` 79; `q16` 0,68 e `q16sr` 2,5; `i16q12` 0,69 e `i16q12sr` 2,5; `fp16s` 0,0078 e `fp16ssr` 0,011. No vídeo do
+  `fp8e4m3zsr`, o ruído cobre o domínio inteiro, inclusive fora da frente de onda. [HIPÓTESE] O SR desloca valores
+  pequenos onde a referência é quase nula, e o esquema TTI propaga e acumula esse ruído.
+- Campos do Fletcher no plano xz, no passo 500 (tupi6, réplica 1):
+  - o `fp4e2m1z` termina nulo, com 0 de 61.504 pontos não nulos;
+  - o `emufp4` tem um único ponto não nulo, de valor 2, contra o máximo de 0,0117 da referência;
+  - o `fp5e2m2z` e o `q4sr` chegam a 12 e a 8, de 700 a 1.000 vezes o máximo da referência.
+- O critério do Fletcher, o do comparador original (`src/common/stencil_compare.cpp`), acumula o máximo de |referência| a
+  partir de 1e-15 ao longo dos planos z. Nos primeiros planos, que a onda ainda não alcançou, qualquer diferença vira uma
+  razão enorme: nas variantes SR, a mediana por estratégia chega a 1,4e13.
+
+**Correções na análise, depois da primeira rodada (Fase 2, sem efeito nas tabelas):**
+- `strategy_name` (`analysis/theme_article.R`) tirava o sufixo `sr` de identificadores sem nome padronizado. Nas
+  figuras, `i16q12sr` caía junto com `i16q12` (painel com n = 20, e a evolução em dente de serra), e `fp16ndsr` caía
+  junto com `fp16nd`. A função passa a devolver o identificador inteiro, e um teste confere que nenhum rótulo se repete
+  dentro de uma aplicação.
+- Na evolução do erro, o eixo rotula no máximo seis potências de dez; com uma por década, os rótulos se sobrepunham.
+- Nos vídeos, a barra de cor simétrica do Fletcher marca o zero e até quatro potências de dez de cada lado, todas acima do
+  trecho linear; as marcas de dentro dele se sobrepunham ao zero.
+- O resumo da linha de comando dizia "estratégias por nó" para as combinações de nó, aplicação e estratégia.
+- A análise foi refeita sobre a mesma consolidação: as cinco tabelas saíram idênticas byte a byte às da primeira
+  rodada, que foi apagada. Testes: `tests/analysis` 29 de 29, com cobertura de 99% em `analysis/strategy_validation.py`.
+
+**Investigação dos achados (13/11, pedido do usuário: "Pode investigar todos esses pontos!"):** leitura do código,
+compilação para sm_89 só na CPU (nvcc 12.9 do shell Nix: relatório do ptxas e PTX; sem nvdisasm local, sem SASS) e
+análise das amostras da consolidação. Nada rodou na GPU, e nenhuma estratégia foi alterada. Os pontos 3 e 4 foram
+investigados por um subagente; conferi as linhas citadas e os números principais.
+1. **Fusão temporal no HotSpot3D: correta, mas inadequada a esta malha [VALIDADO].**
+   - Numérica: `fp32dt2` e `fp32dt4` têm o mesmo checksum que `fp32d`. `fp32t2` e `fp32t4` têm um checksum só, diferente
+     do de `fp32` pela ordem das operações, com o mesmo erro máximo (0,0262 K).
+   - Recursos (ptxas): 168 registradores por thread com 2 passos e 254 com 4, sem spill. A memória compartilhada é de
+     64.000 B e 85.184 B por bloco. Com 256 threads por bloco, cabe um bloco por SM, isto é, 8 de 48 warps.
+   - Trabalho redundante: o bloco é um cubo de 16³ (14³ com 4 passos) com halo nas três direções, mas a malha tem 8
+     planos em z. Cada lançamento atualiza 2,4 vezes (2 passos) e 3,3 vezes (4 passos) o número de pontos úteis.
+   - Sem tráfego a economizar: o `fp32` sem fusão já trabalha no L2. São 24 MB por passo (entrada, saída e potência) em
+     7,9 µs na RTX 4090, ou 3,0 TB/s, três vezes a banda da DRAM; o L2 tem 72 MB na RTX 4090 e 96 MB na L40S.
+   - Propostas: registrar que a fusão não serve a malhas que cabem no L2 nem a nz menor que o bloco. Se a família
+     importar, refazê-la em 2,5D (bloco em xy, coluna z inteira), com menos registradores (a potência lida da memória,
+     não num vetor de 32 a 42 registradores), e medi-la numa malha maior que o L2.
+2. **Ponto fixo no HotSpot3D: custo esperado do desenho [VALIDADO].**
+   - Cada ponto faz 8 multiplicações com produto em int64 e arredondamento ao par mais próximo com desvios condicionais
+     (`rounded_shift`), e 16 somas e diferenças, todas com saturação: é a regra declarada em `fixed_point.hpp:2`.
+   - PTX: `i32q24` com 766 instruções e `i16q12` com 931 (sobretudo lógica inteira e comparações), contra 305 no `fp32` e
+     315 no `fp64`.
+   - O FP64 do HotSpot3D custa só de 4,8 a 5,4 vezes o FP32, porque o stencil de 7 pontos tem poucas operações por
+     ponto. No Fletcher, o FP64 custa cerca de 10 vezes o FP32, e o ponto fixo fica abaixo do FP64.
+   - Propostas: registrar. Como opção, arredondamento sem desvios, ou um arredondamento por ponto sobre a soma em int64;
+     este muda a numérica e exige decisão.
+3. **SR no Fletcher: numérica esperada, não defeito [VALIDADO o código; mecanismo com confiança média a alta].**
+   - Só o armazenamento do leapfrog é estocástico (`kernel_propagate.hpp:55-67`), com um sorteio por ponto e passo; q
+     usa `mix32(r)`. A inserção da fonte arredonda ao mais próximo (`kernel_insert_source.hpp`).
+   - Testes do codec com os sorteios do kernel: sem viés, SR(0) = 0, sem correlação entre vizinhos, passos e campos
+     (|ρ| ≤ 0,0015).
+   - Mecanismo: o SR elimina a zona morta do arredondamento ao mais próximo. Um valor minúsculo vira o menor passo do
+     formato com probabilidade |y|/passo. Na tupi6, a frente do ruído avança cerca de 1 célula por passo, e a frente
+     física cerca de 0,22. Nada amortece esse ruído: a análise de von Neumann do operador TTI dá dt²·λ entre 0 e 1,43,
+     dentro da faixa neutra de 0 a 4, sem instabilidade linear.
+   - Crescimento: no `q16sr`, a energia do erro cresce cerca de t^1,8 entre os passos 200 e 500. Nos formatos de 2 ou 3
+     bits de mantissa cresce mais rápido: o `fp8e4m3zsr` multiplica por 12,6 nesse intervalo, e o `fp8e4m3z`, por 2,0.
+   - No HotSpot3D, que é difusivo, o ruído é amortecido e o problema é a estagnação, que o SR corrige.
+   - Propostas: registrar. Como experimento opcional, a média das 10 sementes contra o FP64. Decidir se a inserção da
+     fonte também usa SR; isso muda o contrato numérico.
+4. **Campos do Fletcher: limites dos formatos com a escala estática [VALIDADO].**
+   - Escala estática (`lowbit_field.hpp:20-29`): amplitude de projeto 8. O menor passo, em unidades físicas, é de 1,0 no
+     E2M1, 0,5 no E2M2, 6,1e-5 no E4M3 e 1,143 no `q4`. O máximo de p no FP64 é 0,88 no passo 80 e 0,0117 no 500.
+   - `fp4e2m1z`: tudo abaixo de 0,5 vai a zero. Só o ponto da fonte fica não nulo, e os vizinhos recebem cerca de 0,14
+     dele, que somem. Nenhuma escala estática resolve.
+   - `emufp4`: os quatro coeficientes adimensionais do meio (0,085, 0,058, 0,069 e 0,011; `cuda_driver.cpp:162-167`)
+     viram 0 em E2M1, e o lado direito é nulo. Só o ponto da fonte evolui; a emulação reproduz as 25 amostras (−2, 4, 2,
+     1,5 e depois 2). É uma política degenerada.
+   - Os máximos 8, 12 e 14 são saturação (`lowbit_field.hpp:63` e `lowbit_float.hpp:128`). No `fp5e2m2z`
+     [HIPÓTESE], incrementos abaixo de 0,25 são descartados, e o leapfrog deriva até saturar.
+   - Propostas: marcar como `domain_unsupported` a política em que um coeficiente não nulo vira 0. Rodar `fp4e2m1z`,
+     `fp5e2m2z` e `q4sr` com os contadores `zeroed` e `clipped`. Testar a escala por bloco (`block_scaled_field.hpp`) no
+     FP4 e no FP5.
+5. **Critério do Fletcher: compara a borda absorvente [VALIDADO o porte; a origem do 1,0 é inferência forte].**
+   - O porte reproduz o `compare_fp.py` original: máximo acumulado de |referência| por plano z a partir de 1e-15
+     (`stencil_compare.cpp:249-257`).
+   - O estado comparado tem 288³ pontos (23.887.872): os 248³ do domínio mais 20 células por lado, as 16 da camada
+     absorvente e 4 de halo.
+   - No volume amostrado do domínio (31³, a cada 8 pontos), o pior valor do `fp16nd` é 0,06, abaixo do limite. No estado
+     completo é exatamente 1. Nos primeiros planos da borda, a referência tem valores que o formato não representa; o
+     candidato dá 0 ali, e a razão vale 1. O `q32`, com erro L2 de 4e-5, reprova assim. Com SR, o ruído na borda leva
+     a razão a até 1,4e13.
+   - Propostas: avaliar o critério só no domínio físico, ou com um piso relativo ao máximo global, mantendo o original
+     como registro; ou manter o original, como está decidido.
+6. **Regra `mem_clock`: leitura do NVML, não mudança de clock [VALIDADO].** Só 1 das 2.561 tentativas teve mínimo
+   diferente do máximo (9.000 e 9.001 MHz), lido por `nvmlDeviceGetClockInfo` (`nvml_sampler.cpp:128`). Uma troca de
+   estado de energia muda o clock de memória em centenas de MHz. Proposta: tolerância de até 0,5% em
+   `rowstate.validity`.
+7. **Dois grupos de tempo das FP8 na tupi6: estado por processo [VALIDADO o padrão; causa é HIPÓTESE].**
+   - As 64 repetições internas de cada execução ficam num grupo só, com amplitude de 0,06% a 0,35%. O grupo não acompanha
+     temperatura, réplica, job nem a estratégia anterior.
+   - [HIPÓTESE] O endereço físico dos buffers, sorteado a cada processo, muda o mapeamento no L2 e na DRAM.
+   - Consequência: a unidade de réplica deve ser a execução, como já é. Diferenças abaixo de cerca de 1% entre
+     estratégias pedem cuidado.
+
+**[PENDENTE]:** nada desta validação. As propostas dos pontos 1 a 7 foram decididas em 13/11 (DEC-046); as correções da
+análise estão no commit 7ae9707, e este registro, no commit de documentação do mesmo dia.
+
+### DEC-046: regras de aceitação e validade depois da validação das estratégias
+**Status:** DECISÃO DO USUÁRIO em 13/11/2026: "Pode seguir as recomendações!", sobre as recomendações da investigação
+da DEC-045. Implementado e testado localmente, com compilação para sm_89 só na CPU; nada rodou na GPU. Validação no
+PCAD [PENDENTE].
+
+**1. Critério de aceitação do Fletcher no domínio físico.**
+- `stencil_compare --interior-border B` aplica o mesmo critério do `compare_fp.py` (máximo acumulado de |referência| por
+  plano z, a partir de 1e-15) só nos pontos sem halo e camada absorvente. Grava `max_abs_error_rel_running_plane_max_interior`,
+  `interior_border` e `n_compared_interior`. O critério sobre a malha inteira continua gravado, como registro.
+- O Fletcher grava `interior_border` = bord + absorb no descritor do estado (`final_state.json`). `compare_states` passa a
+  opção quando o descritor do candidato a tem e recusa bordas diferentes entre referência e candidato.
+- `rowstate.ACCEPTANCE` usa a nova chave no Fletcher. Também mudaram:
+  - as colunas `acc_*_interior` de `runs.csv` (`run_campaign.py`) e `error_limits.py`;
+  - a análise da validação, que volta ao critério antigo nos dados anteriores;
+  - o plano da análise do fatorial (`plan.json`, com nota no status), o contrato de colunas, a simulação e os rótulos;
+  - o catálogo (`analysis/strategy_catalog.py` e a linha correspondente de `docs/07`), `docs/09` e
+    `experiments/schemas/README.md`.
+- Os dados já coletados não guardam o estado final, então o novo critério vale a partir da próxima coleta. [HIPÓTESE
+  até medir] Estratégias que só reprovavam pela borda, com valor exatamente 1 (`q32`, `fp16nd` e outras), passam a ser
+  julgadas pela onda.
+
+**2. Tolerância do clock de memória.** `rowstate.MEM_CLOCK_TOLERANCE` = 0,005: `mem_clock` invalida só uma variação maior
+que 0,5% do maior valor lido na região. Isso não muda o nome nem o papel da regra (`docs/09`, seção 3).
+
+**3. Política degenerada do Fletcher.**
+- `lostDomainCoefficient` (`model_setup.hpp`) roda no driver CUDA depois da conversão do modelo e antes de alocar na
+  GPU. Sai com código 6 (`domain_unsupported`) quando um coeficiente do meio, não nulo no domínio físico, vira 0 no
+  formato do modelo.
+- Na carga `fl-tti-c248-a16`, os coeficientes do domínio são constantes: `ch1d*` de 0,146 a 0,841, e os `v2*`
+  adimensionais de 0,0108 a 0,0852. A regra marca o `emufp4` (E2M1: `ch1dxx` e os `v2*` viram 0) e também o `emufp6`
+  (E3M2: `v2sz` = 0,0108 vira 0, e o operador perde o termo de cisalhamento). Os outros formatos não perdem coeficiente
+  do domínio.
+- A borda fica de fora: as velocidades aleatórias da camada absorvente descem a ~1e-14, e há zeros exatos. Aplicada à
+  malha inteira, a regra marcaria até `fp16nd` e `i32q24`.
+- A adimensionalização foi para `nondimensionalize()`, sem mudar o resultado.
+- `tests/correctness/test_precision_v2.py` (GPU) passa a esperar o código 6 do `emufp4` e do `emufp6` no Fletcher.
+- Na análise da validação, um resultado declarado (`domain_unsupported`, `resource_unavailable`) vira o achado
+  "resultado declarado pela estratégia" (registrar), não "sem execução válida" (corrigir), como manda o `docs/09`, seção 4.
+
+**4. Registros, sem mudança de código:**
+- a fusão temporal do HotSpot3D não serve a malhas que cabem no L2 nem a nz menor que o bloco;
+- o custo do ponto fixo no HotSpot3D e o efeito do SR no Fletcher são esperados;
+- os dois grupos de tempo das FP8 na tupi6 são um estado por processo, e a unidade de réplica segue sendo a execução.
+
+**Testes (Ubuntu, 13/11):**
+- `test_stencil_compare`: 23 de 23, 5 novas;
+- `fletcher_model_check`: 7 de 7, novo, com g++ e com ctest;
+- `tests/runner`: 228 de 228, 5 novos, com 100% das linhas novas de `common.py` e `rowstate.py` cobertas;
+- `tests/analysis`: 32 de 32, 3 novos, com cobertura de 99% em `strategy_validation.py`;
+- `test_precision_v2.py` precisa de GPU: só a sintaxe foi conferida;
+- compilação para sm_89 (nvcc 12.9 do shell Nix) de `stencil_compare`, `fletcher_model_check` e de 11 variantes do
+  Fletcher: fp32, fp64, fp16nd, bf16nd, bf16, i32q24, emufp4, emufp6, emue4m3, tc16 e dw32.
+
+**Commits (13/11, pedido do usuário: "Das pendencias, pode fazer o commit e também o 1 do job curto!"):**
+- d0c6822 (tolerância do `mem_clock`), 88d37db (comparador), 3ae413b (descritor e executor), a232f67 (análises),
+  3cc2d29 (política degenerada), c873bee (resultados declarados na análise da validação) e aa5341c (conjunto
+  `acceptance`, abaixo); antes deles, 7ae9707, com as correções da análise da DEC-045.
+- Cada commit passou, numa cópia de trabalho própria, nas suítes que toca: `tests/analysis` (29, 30 e 32 testes),
+  `tests/runner` (224, 228 e 235), `test_stencil_compare` (23 de 23) e `fletcher_model_check` (7 de 7).
+- Cobertura das linhas alteradas em C++ (gcov): 28 de 29 em `stencil_compare.cpp` (fica de fora o valor nulo de quando
+  nenhum ponto interno é comparado) e 23 de 23 em `model_setup.hpp`.
+
+**Conferência na GPU: conjunto `acceptance` (aa5341c; `environment/README.md`, seção 4.9).**
+- Só o Fletcher, na carga da validação, numa réplica: a referência FP64, o critério do domínio físico em `fp32`,
+  `fp16nd` e `q32` e a recusa do `emufp4` e do `emufp6`, com as regras de medição e de amostragem da validação.
+- O desenho tem 6 linhas, todas de acurácia, e roda num job só, sem cadeia: `factorial.sbatch` com
+  `STENCIL_SET=acceptance`. Os desenhos full, smoke e validation saem do gerador idênticos aos versionados.
+
 **[PENDENTE]:**
-- coleta na grace2 e na tupi6: jobs de preparo submetidos em 12/11, 836337 na grace2 (às 11h44; início estimado às 12h40) e 836351 na tupi6 (às 12h03; início estimado às 17h06), com os scripts `~/stencil-jobs/validation-cc3ece1-<nó>-start.sbatch` no `/home` do PCAD; o preparo da tupi5 (836338) foi cancelado na fila, sem ter começado;
-- consolidação, análise e relatório dos achados, com as correções que eles pedirem.
+- o job curto da conferência, autorizado pelo usuário em 13/11. Espera-se:
+  - código 6 (`domain_unsupported`) no `emufp4` e no `emufp6`;
+  - `interior_border` = 20 no descritor do estado;
+  - nas outras, `acc_criterion_metric` = `max_abs_error_rel_running_plane_max_interior`;
+  - nas determinísticas, o mesmo checksum final e o mesmo critério da malha inteira da DEC-045, o que também confere a
+    mudança da adimensionalização para `nondimensionalize()`.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
