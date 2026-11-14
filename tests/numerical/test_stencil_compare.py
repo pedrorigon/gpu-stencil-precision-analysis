@@ -136,6 +136,24 @@ t.check(c["max_abs_error_rel_running_plane_max"] == 0.125 and c["max_abs_error_r
 c = compare_ext(p, "f64", q, "f64")
 t.check("max_abs_error_rel_running_plane_max" not in c, "sem --shape, o critério por plano não é calculado")
 
+# 9b. o mesmo critério no domínio físico (DEC-046): malha 3x3x3 com borda de 1 célula; na borda, a referência tem um
+# valor ínfimo (1e-10) que o candidato zera, e o único ponto interno, (1,1,1), erra 0,0625 sobre 1,0.
+ref_cube, cand_cube = [0.0] * 27, [0.0] * 27
+ref_cube[0] = 1e-10
+ref_cube[13], cand_cube[13] = 1.0, 1.0625
+p = write("border_ref.bin", ref_cube, "d")
+q = write("border_cand.bin", cand_cube, "d")
+c = compare_ext(p, "f64", q, "f64", "--shape", "3,3,3", "--interior-border", "1")
+t.check(c["max_abs_error_rel_running_plane_max"] == 1.0 and c["max_abs_error_rel_running_plane_max_interior"] == 0.0625
+        and c["interior_border"] == 1 and c["n_compared_interior"] == 1,
+        "Fletcher: a borda zerada dá 1 no critério original e fica fora do critério do domínio físico (0,0625)")
+c = compare_ext(p, "f64", q, "f64", "--shape", "3,3,3")
+t.check("max_abs_error_rel_running_plane_max_interior" not in c, "sem --interior-border, só o critério original")
+for extra in (("--shape", "3,3,3", "--interior-border", "2"), ("--interior-border", "1"),
+              ("--shape", "3,3,3", "--interior-border", "-1")):
+    r = compare_ext(p, "f64", q, "f64", *extra, expect=2)
+    t.check(r.returncode == 2, f"uso inválido de --interior-border ({' '.join(extra)}): código 2")
+
 # 8. nada comparado (todos os elementos não finitos): as métricas de erro são null, não 0 (DEC-041, M6)
 p = write("all_nan_ref.bin", [1.0, 2.0], "f")
 q = write("all_nan_cand.bin", [float("nan"), float("inf")], "f")

@@ -6,13 +6,15 @@
 //
 // Uso: stencil_compare --reference F --reference-dtype f64 --candidate F --candidate-dtype f32
 //                      [--candidate-scale S --candidate-offset O] [--reference-scale S --reference-offset O]
-//                      [--shape nx,ny,nz] [--output metrics.json]
+//                      [--shape nx,ny,nz [--interior-border B]] [--output metrics.json]
 // Código de saída: 0 se a comparação foi feita (independentemente do erro), 2 uso inválido, 4 E/S.
 //
 // ULP: no formato do candidato, com a referência arredondada para esse formato (RN; com a mesma escala e
 // deslocamento do candidato e, em FP8, a mesma saturação). Erros absolutos e L2 em valores decodificados.
 // Com --shape, também o critério do comparador do Fletcher (scripts/compare_fp.py do original): erro absoluto
 // relativo ao máximo acumulado de |referência| ao longo dos planos z (max_abs_error_rel_running_plane_max).
+// Com --interior-border B, o mesmo critério só no domínio físico, sem as B células de cada face (no Fletcher, a
+// camada absorvente e o halo): max_abs_error_rel_running_plane_max_interior (DEC-046).
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -64,14 +66,31 @@ struct Args {
     Side ref, cand;
     std::string output;
     long long nx = -1, ny = -1, nz = -1;
+    long long border = 0;  // --interior-border: células excluídas de cada face no critério do domínio físico
 };
+
+bool inside(long long v, long long n, long long border) { return v >= border && v < n - border; }
+
+// compare_fp.py do Fletcher: em cada plano z, |a - b| é comparado com max_error vezes o maior |referência| visto até
+// esse plano, inclusive (iniciado em 1e-15). O estado passa nesse critério se e somente se o valor devolvido (o pior
+// |a - b| / máximo acumulado dos planos [first, last)) for <= max_error (0,1 no original).
+double running_plane_worst(const std::vector<double>& ref, const std::vector<double>& diff, std::size_t first,
+                           std::size_t last) {
+    double running = 1.0e-15, worst = 0.0;
+    for (std::size_t k = first; k < last; ++k) {
+        running = std::max(running, ref[k]);
+        worst = std::max(worst, diff[k] / running);
+    }
+    return worst;
+}
 
 [[noreturn]] void usage(const char* msg) {
     std::fprintf(stderr, "stencil_compare: %s\n", msg);
     std::fprintf(stderr,
                  "uso: stencil_compare --reference F --reference-dtype D --candidate F --candidate-dtype D\n"
                  "                     [--candidate-scale S --candidate-offset O] [--reference-scale S --reference-offset O]\n"
-                 "                     [--shape nx,ny,nz] [--output arquivo.json]   (D: f64 f32 f16 bf16 e4m3 e5m2;\n"
+                 "                     [--shape nx,ny,nz [--interior-border B]] [--output arquivo.json]\n"
+                 "                     (D: f64 f32 f16 bf16 e4m3 e5m2;\n"
                  "                     valor = armazenado / S + O)\n");
     std::exit(2);
 }
@@ -164,6 +183,10 @@ int compare(const Args& a, long long n) {
     // Por plano z (com --shape): máximos de |referência| e de |diferença|, para o critério do Fletcher.
     const long long plane = a.nx > 0 ? a.nx * a.ny : 0;
     std::vector<double> plane_ref(plane ? static_cast<std::size_t>(a.nz) : 0, 0.0), plane_diff(plane_ref);
+    // Os mesmos máximos só com os pontos do domínio físico (com --interior-border).
+    const long long border = plane ? a.border : 0;
+    std::vector<double> inner_ref(border ? static_cast<std::size_t>(a.nz) : 0, 0.0), inner_diff(inner_ref);
+    long long compared_inner = 0;
 
     for (long long off = 0; off < n; off += static_cast<long long>(chunk)) {
         const std::size_t m = static_cast<std::size_t>(std::min<long long>(chunk, n - off));
@@ -183,9 +206,16 @@ int compare(const Args& a, long long n) {
             const double d = c - r;
             ref_max_abs = std::max(ref_max_abs, std::fabs(r));
             if (plane) {
-                const std::size_t k = static_cast<std::size_t>((off + static_cast<long long>(i)) / plane);
+                const long long index = off + static_cast<long long>(i);
+                const std::size_t k = static_cast<std::size_t>(index / plane);
                 plane_ref[k] = std::max(plane_ref[k], std::fabs(r));
                 plane_diff[k] = std::max(plane_diff[k], std::fabs(d));
+                if (border && inside(index % a.nx, a.nx, border) && inside((index / a.nx) % a.ny, a.ny, border)
+                    && inside(index / plane, a.nz, border)) {
+                    inner_ref[k] = std::max(inner_ref[k], std::fabs(r));
+                    inner_diff[k] = std::max(inner_diff[k], std::fabs(d));
+                    ++compared_inner;
+                }
             }
             ref2.add(r * r);
             diff2.add(d * d);
@@ -247,15 +277,19 @@ int compare(const Args& a, long long n) {
     if (compared && ref_max_abs > 0.0) w.kv("max_abs_error_rel_reference_max", max_abs / ref_max_abs);
     else w.kv_null("max_abs_error_rel_reference_max");
     if (plane) {
-        // compare_fp.py do Fletcher: em cada plano z, |a - b| é comparado com max_error vezes o maior |referência|
-        // visto até esse plano, inclusive (iniciado em 1e-15). O estado passa nesse critério se e somente se
-        // este valor for <= max_error (0,1 no original). Elementos não finitos ficam de fora (contados acima).
-        double running = 1.0e-15, worst = 0.0;
-        for (std::size_t k = 0; k < plane_ref.size(); ++k) {
-            running = std::max(running, plane_ref[k]);
-            worst = std::max(worst, plane_diff[k] / running);
-        }
+        // Elementos não finitos ficam de fora dos dois critérios (contados acima).
+        const double worst = running_plane_worst(plane_ref, plane_diff, 0, plane_ref.size());
         w.kv("max_abs_error_rel_running_plane_max", compared ? worst : std::numeric_limits<double>::quiet_NaN());
+    }
+    if (border) {
+        // Na borda, a referência tem valores ínfimos que um formato reduzido zera (razão 1) ou que o ruído do SR
+        // multiplica por até 1e13 (DEC-045): no domínio físico, o critério mede a onda simulada.
+        const double worst = running_plane_worst(inner_ref, inner_diff, static_cast<std::size_t>(border),
+                                                 static_cast<std::size_t>(a.nz - border));
+        w.kv("interior_border", border);
+        w.kv("n_compared_interior", compared_inner);
+        w.kv("max_abs_error_rel_running_plane_max_interior",
+             compared_inner ? worst : std::numeric_limits<double>::quiet_NaN());
     }
     // Nada comparado (todos os elementos não finitos) não é erro zero: null, como max_abs_error (DEC-041, M6).
     w.kv("mean_abs_error", compared ? absdiff.value() / static_cast<double>(compared) : std::numeric_limits<double>::quiet_NaN());
@@ -325,8 +359,12 @@ int main(int argc, char** argv) {
         else if (k == "--output") a.output = next();
         else if (k == "--shape") {
             if (std::sscanf(next().c_str(), "%lld,%lld,%lld", &a.nx, &a.ny, &a.nz) != 3) usage("--shape nx,ny,nz");
+        } else if (k == "--interior-border") {
+            if (std::sscanf(next().c_str(), "%lld", &a.border) != 1 || a.border < 0) usage("--interior-border B, B >= 0");
         } else usage(("opção desconhecida: " + k).c_str());
     }
+    if (a.border > 0 && (a.nx <= 0 || 2 * a.border >= std::min({a.nx, a.ny, a.nz})))
+        usage("--interior-border exige --shape e um domínio interno não vazio");
     if (a.ref.path.empty() || a.cand.path.empty()) usage("argumentos obrigatórios ausentes");
     for (Side* s : {&a.ref, &a.cand}) {
         if (!stencil::parse_fmt(s->dtype, s->fmt)) usage("dtype inválido");
