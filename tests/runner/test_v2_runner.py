@@ -169,12 +169,51 @@ class Receipts(unittest.TestCase):
 
 
 class Acceptance(unittest.TestCase):
-    def test_fletcher_uses_the_running_plane_metric(self):
-        # M5: o critério aplicado usava o máximo global, mais permissivo que o do comparador original.
-        metrics = {"n_compared": 10, "max_abs_error_rel_reference_max": 0.05, "max_abs_error_rel_running_plane_max": 0.2}
+    def test_fletcher_uses_the_running_plane_metric_of_the_physical_domain(self):
+        # M5: o critério aplicado usava o máximo global, mais permissivo que o do comparador original. DEC-046: o do
+        # comparador original, no domínio físico; o da malha inteira (borda zerada dá 1) só fica registrado.
+        metrics = {"n_compared": 10, "max_abs_error_rel_reference_max": 0.05, "max_abs_error_rel_running_plane_max": 1.0,
+                   "max_abs_error_rel_running_plane_max_interior": 0.2}
         self.assertFalse(S.acceptance("fletcher", metrics))
-        self.assertTrue(S.acceptance("fletcher", dict(metrics, max_abs_error_rel_running_plane_max=0.09)))
+        self.assertTrue(S.acceptance("fletcher", dict(metrics, max_abs_error_rel_running_plane_max_interior=0.09)))
+        without_interior = {k: v for k, v in metrics.items() if not k.endswith("_interior")}
+        self.assertFalse(S.acceptance("fletcher", dict(without_interior, max_abs_error_rel_running_plane_max=0.01)))
         self.assertFalse(S.acceptance("hotspot3d", {"n_compared": 0, "max_abs_error": 0.0}))
+
+
+class InteriorBorder(unittest.TestCase):
+    """compare_states passa a borda do descritor do candidato ao stencil_compare (DEC-046)."""
+
+    def compare(self, ref_desc, cand_desc):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, desc in (("ref", ref_desc), ("cand", cand_desc)):
+                Path(tmp, f"{name}.json").write_text(C.json.dumps(dict(desc, dtype="f64", nx=8, ny=8, nz=8)))
+                paths.append(str(Path(tmp, f"{name}.bin")))
+            out = Path(tmp, "out.json")
+            out.write_text("{}")
+            done = types.SimpleNamespace(returncode=0, stdout="", stderr="")
+            with mock.patch.object(C.subprocess, "run", return_value=done) as run:
+                result = C.compare_states(tmp, paths[0], paths[1], str(out))
+            return result, (run.call_args[0][0] if run.called else None)
+
+    def test_the_candidate_border_reaches_the_comparator(self):
+        result, cmd = self.compare({"interior_border": 2}, {"interior_border": 2})
+        self.assertNotIn("error", result)
+        self.assertEqual(cmd[cmd.index("--interior-border") + 1], "2")
+
+    def test_an_old_reference_without_border_takes_the_candidate_one(self):
+        _, cmd = self.compare({}, {"interior_border": 3})
+        self.assertEqual(cmd[cmd.index("--interior-border") + 1], "3")
+
+    def test_without_border_the_comparator_gets_no_option(self):
+        _, cmd = self.compare({}, {})
+        self.assertNotIn("--interior-border", cmd)
+
+    def test_different_borders_are_an_error(self):
+        result, cmd = self.compare({"interior_border": 2}, {"interior_border": 3})
+        self.assertIn("bordas diferentes", result["error"])
+        self.assertIsNone(cmd)
 
 
 def fake_build(build, design):

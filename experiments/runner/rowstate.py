@@ -131,8 +131,10 @@ def row_done(attempts, retry_failed=True, max_attempts=3):
 
 # Critério de aceitação de cada aplicação (DEC-041; docs/09, seção 2). Fletcher: o do comparador original
 # (scripts/compare_fp.py: erro absoluto relativo ao máximo de |referência| acumulado ao longo dos planos z), nos campos
-# p e q. HotSpot3D: a tolerância do modelo, 0,001 K.
-ACCEPTANCE = {"hotspot3d": ("max_abs_error", 0.001), "fletcher": ("max_abs_error_rel_running_plane_max", 0.1)}
+# p e q, só no domínio físico (DEC-046): na borda (halo e camada absorvente), a referência tem valores ínfimos que
+# um formato reduzido zera, e o critério sobre a malha inteira, que segue registrado, dava 1 mesmo com a onda certa.
+# HotSpot3D: a tolerância do modelo, 0,001 K.
+ACCEPTANCE = {"hotspot3d": ("max_abs_error", 0.001), "fletcher": ("max_abs_error_rel_running_plane_max_interior", 0.1)}
 
 
 def acceptance(application, metrics):

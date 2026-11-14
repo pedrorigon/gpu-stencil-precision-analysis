@@ -45,7 +45,8 @@ SCHEMES = {
                                          "relativo ao maior |referência| global (DEC-024)"},
 }
 METRICS = ["relative_l2_error", "diff_l2_norm", "reference_l2_norm", "max_abs_error", "rmse", "reference_max_abs",
-           "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max", "nonfinite_candidate",
+           "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max",
+           "max_abs_error_rel_running_plane_max_interior", "nonfinite_candidate",
            "nonfinite_reference"]
 
 

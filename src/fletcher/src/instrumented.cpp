@@ -362,6 +362,9 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
         d.kv("nx", sx);
         d.kv("ny", sy);
         d.kv("nz", sz);
+        // Células de cada face fora do domínio físico (halo e camada absorvente): o critério de aceitação do
+        // Fletcher é avaliado sem elas (stencil_compare --interior-border, DEC-046).
+        d.kv("interior_border", bord + absorb);
         d.kv("step", st);
         d.kv("run_id", o.run_id);
         d.end_object();

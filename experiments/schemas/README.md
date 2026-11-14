@@ -38,7 +38,9 @@ A soma das partes **não** é igual a `time_total_s` por construção (há sincr
 ## `final_state.json` (descritor `stencil_state/1`, ao lado de cada `final_state.bin` e checkpoint)
 `dtype` (`f64`, `f32`, `f16`, `bf16`, `e4m3`, `e5m2`), `endianness`, `layout` (C-order [z][y][x], x mais rápido),
 `nx`, `ny`, `nz` (no Fletcher, a malha completa sx, sy, sz), `step`, `run_id`; em FP8, `scale`, `offset` e
-`encoding` (valor = armazenado / scale + offset). O runner lê o formato e a codificação daqui para a acurácia.
+`encoding` (valor = armazenado / scale + offset). No Fletcher, `interior_border` = bord + absorb, as células de cada
+face fora do domínio físico (opcional; ausente nos estados anteriores à DEC-046). O runner lê o formato, a codificação
+e a borda daqui para a acurácia.
 
 ## `result.json` do Fletcher (esquema `fletcher_result/1`, modo instrumentado; DEC-019)
 Mesmas seções e nomes do HotSpot3D quando o significado é o mesmo. Diferenças:
@@ -85,7 +87,10 @@ Candidato × referência FP64 do mesmo workload, em valores decodificados (forma
 lado vêm do descritor do estado). `relative_l2_error = ‖c−r‖₂/‖r‖₂` (somas compensadas em double; `null` se
 ‖r‖₂ = 0), `max_abs_error` e sua posição `(x,y,z)`, `rmse`, `mean_abs_error`, `reference_max_abs`,
 `max_abs_error_rel_reference_max` (erro máximo / maior |referência|) e `max_abs_error_rel_running_plane_max` (o
-critério de `compare_fp.py` do Fletcher: erro relativo ao maior |referência| acumulado por plano z; DEC-024). ULP no
+critério de `compare_fp.py` do Fletcher: erro relativo ao maior |referência| acumulado por plano z; DEC-024). Com a
+borda do descritor (`--interior-border`), também `interior_border`, `n_compared_interior` e
+`max_abs_error_rel_running_plane_max_interior`, o mesmo critério só no domínio físico, que decide a aceitação do
+Fletcher (DEC-046). ULP no
 formato de armazenamento do candidato, com a referência codificada como ele (arredondamento ao par; mesma escala,
 deslocamento e saturação): `ulp_max`, `ulp_mean`, `ulp_p50/p95/p99` (exatos até 4095 ulp; acima, limite inferior
 do balde log2 e `ulp_percentiles_exact=false`), `ulp_zero_count`, histograma. Não finitos contados à parte e

@@ -29,8 +29,10 @@ A ordem de classificação entre nós (H4) é lida com o ponto de operação ao 
   interna da região medida (DEC-041). Vazão derivada: `cell_updates / kernel_time_per_sim_s`.
 - **Secundárias:** `time_total_s` (definição de cada aplicação, apresentada separada por aplicação); energia por
   simulação `energy_region_mj / repetitions` (só acima da duração mínima validada, seção 6); potência média; memória de pico.
-- **Fidelidade:** `relative_l2_error`, `max_abs_error`, `max_abs_error_rel_running_plane_max` (Fletcher), ULP;
-  aprovação: HotSpot3D `max_abs_error ≤ 0,001 K`; Fletcher `max_abs_error_rel_running_plane_max ≤ 0,1` nos campos p e q.
+- **Fidelidade:** `relative_l2_error`, `max_abs_error`, `max_abs_error_rel_running_plane_max` (Fletcher, malha
+  inteira, só registro), `max_abs_error_rel_running_plane_max_interior` (Fletcher, domínio físico), ULP; aprovação:
+  HotSpot3D `max_abs_error ≤ 0,001 K`; Fletcher `max_abs_error_rel_running_plane_max_interior ≤ 0,1` nos campos p e
+  q (DEC-046: o critério de `compare_fp.py` sem o halo e a camada absorvente, onde a referência tem valores ínfimos).
 - **Evolução do erro:** métricas nas amostras do campo a cada 1/10 dos passos (`evolution_all.csv`).
 
 ## 3. Regra de validade (única, gravada pelo executor)

@@ -712,9 +712,14 @@ def compare_states(build_dir, ref, cand, out_json, reference_scale=None):
         return {"error": f"descritor do estado ausente ou inválido: {e}"}
     if [dr.get(k) for k in ("nx", "ny", "nz")] != [dc.get(k) for k in ("nx", "ny", "nz")]:
         return {"error": "formas diferentes entre referência e candidato"}
+    border = dc.get("interior_border")
+    if border is not None and dr.get("interior_border", border) != border:
+        return {"error": "bordas diferentes entre referência e candidato"}
     cmd = [os.path.join(build_dir, "stencil_compare"), "--reference", ref, "--reference-dtype", dr["dtype"],
            "--candidate", cand, "--candidate-dtype", dc["dtype"], "--shape", f"{dc['nx']},{dc['ny']},{dc['nz']}",
            "--output", out_json]
+    if border:  # Fletcher: o critério de aceitação no domínio físico, sem halo e camada absorvente (DEC-046)
+        cmd += ["--interior-border", str(int(border))]
     if reference_scale is not None:
         if "scale" in dr:
             return {"error": "referência já codificada com escala"}

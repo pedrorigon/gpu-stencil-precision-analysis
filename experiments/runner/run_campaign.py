@@ -97,7 +97,8 @@ SECTION_PREFIX = {"config": "", "timing": "", "memory": "mem_", "nvml": "nvml_",
 RENAMED_COLUMNS = {("output", "final_checksum"): "final_checksum", ("nvml", "energy_region_mj"): "energy_region_mj",
                    ("nvml", "energy_region_s"): "energy_region_s", ("nvml", "power_instant_max_mw"): "power_instant_max_mw"}
 ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "mean_abs_error", "reference_max_abs",
-                    "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max", "ulp_max", "ulp_mean",
+                    "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max",
+                    "max_abs_error_rel_running_plane_max_interior", "ulp_max", "ulp_mean",
                     "ulp_p50", "ulp_p95", "ulp_p99", "ulp_percentiles_exact", "ulp_zero_count", "bitwise_equal",
                     "nonfinite_candidate", "nonfinite_reference", "n_compared", "error"]
 
