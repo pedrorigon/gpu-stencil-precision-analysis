@@ -84,6 +84,12 @@ histogram_figure <- function(d, value, bins, stem) {
   save_figure(fig, stem, FIG_W2, 0.8 + 0.8 * ceiling(nlevels(d$estrategia) / per_row))
 }
 
+# No máximo `n` potências de dez rotuladas: com 20 décadas no eixo, uma a cada quatro (as outras só têm linha de grade).
+pow10_breaks <- function(lims, n = 6) {
+  b <- breaks_pow10(lims)
+  b[seq(1, length(b), by = ceiling(length(b) / n))]
+}
+
 evolution_figure <- function(app) {
   d <- evolution %>% filter(application == app, relative_l2_error > 0) %>%
     mutate(estrategia = factor(strategy_name(precision), levels = unique(strategy_name(strategy_order(precision)))),
@@ -93,7 +99,7 @@ evolution_figure <- function(app) {
     geom_line(linewidth = 0.25, alpha = 0.8) +
     facet_wrap(~estrategia, ncol = 8) +
     scale_x_continuous(n.breaks = 3, labels = num_br()) +
-    scale_y_log10(breaks = breaks_pow10, labels = log_labels) +
+    scale_y_log10(breaks = pow10_breaks, minor_breaks = breaks_pow10, labels = log_labels) +
     scale_colour_manual(values = node_colours) +
     scale_linetype_manual(values = c(p = "solid", q = "22", temperature = "solid"), guide = if (app == "fletcher") "legend" else "none") +
     labs(x = "Tempo simulado (s)", y = "Erro L2 relativo contra o FP64") +

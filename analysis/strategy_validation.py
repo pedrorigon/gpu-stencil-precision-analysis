@@ -425,6 +425,15 @@ def color_scales(application, reference):
     return Normalize(vmin=low, vmax=max(peak, low + 1e-12)), error, "inferno"
 
 
+def symlog_ticks(norm, decades=4):
+    """Marcas da escala simétrica: zero e até `decades` potências de dez de cada lado, todas acima do trecho linear (as de
+    dentro dele ficavam coladas ao zero e os rótulos se sobrepunham)."""
+    top = math.floor(math.log10(norm.vmax))
+    low = max(math.ceil(math.log10(norm.linthresh)), top - decades + 1)
+    powers = [10.0 ** k for k in range(low, top + 1)]
+    return [-p for p in reversed(powers)] + [0.0] + powers
+
+
 def render_video(task):
     """Um GIF: FP64, a estratégia e |diferença|, nos passos amostrados nas duas execuções. Devolve o caminho gravado."""
     ref_dir, run_dir, application, field, label, dest = task
@@ -450,7 +459,9 @@ def render_video(task):
         cm_ = plt.get_cmap(cmap).copy()
         cm_.set_bad("#ff00ff")  # não finitos em magenta
         images.append(ax.imshow(np.zeros_like(reference[0]), norm=n, cmap=cm_, origin="lower", interpolation="nearest"))
-        fig.colorbar(images[-1], ax=ax, fraction=0.045, pad=0.025)
+        bar = fig.colorbar(images[-1], ax=ax, fraction=0.045, pad=0.025)
+        if isinstance(n, SymLogNorm):
+            bar.set_ticks(symlog_ticks(n))
     frames = []
     dt = float(cm.get("dt") or 0)
     for step, ref in zip(steps, reference):
@@ -602,7 +613,8 @@ def main(argv=None):
     if not a.no_figures:
         notes.append(run_figures(output))
     write_page(output, a.consolidations, summary, found, videos, notes)
-    print(f"{len(chosen)} execuções, {len(summary)} estratégias por nó, {len(found)} achados, {len(videos)} vídeos -> {output}")
+    print(f"{len(chosen)} execuções, {len(summary)} combinações de nó, aplicação e estratégia, {len(found)} achados, "
+          f"{len(videos)} vídeos -> {output}")
     return 0
 
 

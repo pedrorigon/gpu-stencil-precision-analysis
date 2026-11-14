@@ -137,14 +137,16 @@ strategy_order <- function(ids) {
 # Acum FP32: acumulação em FP32; Meio BF16: parâmetros do meio em BF16; Emu: FP64 emulado sem instruções FP64.
 SPECIAL_NAMES <- c(fp64 = "FP64", oz64 = "FP64 + Emu (Ozaki)", dw32 = "FP64 + Emu (2×FP32)")
 strategy_name <- function(id) {
-  unname(vapply(as.character(id), function(x) {
-    if (is.na(x)) return(NA_character_)
-    if (x %in% names(SPECIAL_NAMES)) return(SPECIAL_NAMES[[x]])
+  unname(vapply(as.character(id), function(original) {
+    if (is.na(original)) return(NA_character_)
+    if (original %in% names(SPECIAL_NAMES)) return(SPECIAL_NAMES[[original]])
+    x <- original
     sr <- grepl("sr$", x); x <- sub("sr$", "", x)
     med <- grepl("mbf16$", x); x <- sub("mbf16$", "", x)
     acc <- grepl("a32$", x); x <- sub("a32$", "", x)
     m <- regmatches(x, regexec("^(fp[0-9]+(e[0-9]+m[0-9]+)?|bf16|q[0-9]+)([sdz]?)$", x))[[1]]
-    if (!length(m)) return(x)
+    # Sem padrão conhecido, o identificador inteiro: sem o sufixo, i16q12sr viraria i16q12 e as duas se juntariam.
+    if (!length(m)) return(original)
     base <- m[2]; suf <- m[4]
     fname <- if (nzchar(m[3])) toupper(m[3]) else toupper(base)
     parts <- c(fname, switch(suf, s = "Arm", d = "Inc", z = "Esc", NULL), if (acc) "Acum FP32", if (med) "Meio BF16", if (sr) "SR")

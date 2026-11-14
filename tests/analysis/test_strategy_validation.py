@@ -8,10 +8,12 @@ result.json e amostras guardadas da réplica 1), com um caso para cada achado: t
 SR sem variação, simulação extra diferente, valores não finitos, critério reprovado, dois grupos de tempos, variação alta,
 estratégia mais lenta que o FP64, contaminação, evolução incompleta e uma estratégia sem execução válida.
 """
+import collections
 import csv
 import json
 import math
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -316,6 +318,35 @@ class Runner(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "nenhum passo"):
                 V.render_video((str(Path(tmp) / "ref"), str(Path(tmp) / "run"), "hotspot3d", "temperature", "fp32",
                                 str(Path(tmp) / "x.gif")))
+
+
+class ColourBars(unittest.TestCase):
+    def test_symmetric_scale_marks_skip_the_linear_band_and_keep_four_decades(self):
+        norm = V.SymLogNorm(linthresh=3e-5, vmin=-0.3, vmax=0.3)
+        expected = [-1e-1, -1e-2, -1e-3, -1e-4, 0.0, 1e-4, 1e-3, 1e-2, 1e-1]
+        np.testing.assert_allclose(V.symlog_ticks(norm), expected, rtol=1e-12)
+        wide = V.SymLogNorm(linthresh=1e-20, vmin=-2e3, vmax=2e3)
+        np.testing.assert_allclose(V.symlog_ticks(wide), [-1e3, -1e2, -1e1, -1.0, 0.0, 1.0, 1e1, 1e2, 1e3], rtol=1e-12)
+
+    def test_a_scale_narrower_than_one_decade_keeps_only_zero(self):
+        self.assertEqual(V.symlog_ticks(V.SymLogNorm(linthresh=0.5, vmin=-0.9, vmax=0.9)), [0.0])
+
+
+@unittest.skipUnless(shutil.which("Rscript"), "Rscript ausente")
+class StrategyNames(unittest.TestCase):
+    def test_each_strategy_of_an_application_keeps_its_own_label(self):
+        """As figuras facetam pelo nome: dois identificadores com o mesmo rótulo (i16q12 e i16q12sr) virariam um painel."""
+        by_app = collections.defaultdict(list)
+        for app, strategy in V.registry():
+            by_app[app].append(strategy)
+        code = 'suppressMessages(source("analysis/theme_article.R")); cat(strategy_name(readLines(file("stdin"))), sep = "\\n")'
+        for app, ids in sorted(by_app.items()):
+            p = subprocess.run(["Rscript", "-e", code], input="\n".join(ids) + "\n", capture_output=True, text=True,
+                               cwd=ROOT, check=True)
+            names = p.stdout.splitlines()
+            self.assertEqual(len(names), len(ids), p.stderr)
+            repeated = sorted(n for n, k in collections.Counter(names).items() if k > 1)
+            self.assertEqual(repeated, [], f"{app}: rótulos repetidos")
 
 
 @unittest.skipUnless(shutil.which("Rscript"), "Rscript ausente")
