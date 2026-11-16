@@ -380,9 +380,12 @@ done = collections.Counter(x["replicate"] for x in last.values() if x["status"] 
 full = sum(done[k] == n for k, n in reps.items())
 print(f"atualizado em {time.strftime('%F %T')}; job {job}; commit {commit}")
 print(f"linhas: {len(last)} de {len(d)}; ok {by['ok']}; falhas {len(last) - sum(by[s] for s in finished)}")
-# Contam as linhas cuja última tentativa ficou contaminada ou fora da trava; as tentativas refeitas vêm à parte.
+# Contam as linhas cuja última tentativa ficou contaminada ou fora da trava; as tentativas refeitas vêm à parte. Fora da
+# trava é o veredito da regra de validade (invalid_reasons, de rowstate.validity), que só julga o clock de uma execução ok
+# com amostras do NVML: uma recusa (código 5 ou 6) termina antes da primeira amostra e não conta (DEC-046).
+off_lock = sum("sm_clock" in (x.get("invalid_reasons") or "").split(";") for x in last.values())
 print(f"réplicas completas: {full} de {len(reps)}; contaminadas {sum(x['contaminated'] == 'True' for x in last.values())}; "
-      f"clock fora da trava {sum(x.get('sm_clock_as_expected') == 'False' for x in last.values())}; "
+      f"clock fora da trava {off_lock}; "
       f"tentativas refeitas {len(r) - len(last)}")
 if r:
     print(f"última linha: {r[-1]['precision']} {r[-1]['workload_id']} réplica {r[-1]['replicate']}: {r[-1]['status']}")
