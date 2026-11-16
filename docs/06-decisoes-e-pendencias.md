@@ -53,7 +53,7 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Estratégias estendidas e malhas cúbicas (DEC-028) | IMPLEMENTADAS E TESTADAS em 08/11 (aprovação humana pendente); campanhas em andamento | `docs/07-catalogo-estrategias-metricas.md`; suítes no tupi5 |
 | Propagação, vídeos e histogramas (DEC-029) | IMPLEMENTADOS em 08/11 (aprovação humana pendente) | `run_propagation.py`, `render_propagation.py`, `propagation_figures.R`, `performance_histograms.R` |
 | Validação das estratégias (DEC-045) | IMPLEMENTADA, COLETADA (grace2 e tupi6, 1.280 de 1.280 em cada) e ANALISADA em 12/11; achados investigados e decididos em 13/11 (DEC-046) | `experiments/design/precision_factorial_validation.csv`, `analysis/strategy_validation.py`, `analysis/strategy_validation_figures.R` |
-| Aceitação e validade depois da validação (DEC-046) | IMPLEMENTADA em 13/11 (pedido do usuário), com testes locais e compilação para sm_89, e versionada no mesmo dia; conferência na GPU (conjunto `acceptance`) [PENDENTE] | `src/common/stencil_compare.cpp`, `experiments/runner/rowstate.py`, `src/fletcher/include/model_setup.hpp`, `experiments/design/precision_factorial_acceptance.csv` |
+| Aceitação e validade depois da validação (DEC-046) | IMPLEMENTADA em 13/11 (pedido do usuário), com testes locais e compilação para sm_89, e versionada no mesmo dia; CONFERIDA NA GPU em 13/11 (job 837807, tupi4, conjunto `acceptance`): seis de seis linhas como esperado; os dois desvios (sentinela e `STATUS.txt`) corrigidos em 16/11, a conferir na próxima coleta [PENDENTE] | `src/common/stencil_compare.cpp`, `experiments/runner/rowstate.py`, `src/fletcher/include/model_setup.hpp`, `experiments/design/precision_factorial_acceptance.csv` |
 | Pré-relatório da Etapa 2 (pedido do usuário em 08/11) | ENVIADO em 08/11 às 23:31 (Etapa 2). Quinta versão gerada em 09/11, com resultados aguardando a validação do autor | `report/etapa2/pre_relatorio.tex`, `analysis/etapa2_analise.ipynb`, `analysis/etapa2_lib.R`, `analysis/pointwise_error_quantiles.py`, `report/etapa2/build.sh`; pacote até 16 MB em `dist/`, regenerado com os dados que chegarem e verificado por reexecução isolada (macros idênticas). A revisão acrescentou: medidas absolutas antes das derivadas; análise de gargalo (banda efetiva contra o pico da DRAM no clock de memória observado, speedup contra redução de bytes, sensibilidade ao clock entre as travas de 2760 e 2535 MHz); escalabilidade, transferências e capacidade em função da malha; custo fixo do contexto no pico NVML (regressão); distribuições (boxplots, densidades, IC em função de k); ULP só entre formatos nativos; quantis exatos do erro por ponto; tabelas de desenho, controles, proveniência e ferramentas lidas dos registros. A evolução temporal do erro do HotSpot3D foi medida com `accuracy_evolution.py` em 36 s de pausa registrada dos histogramas. `sync_data.sh` passou a ler nó, usuário e caminhos de `report/etapa2/sync.local.env` (fora do Git e do pacote). **Terceira versão (08/11, pedido do usuário, validado):** só execuções do tupi5 (RTX 3070 fora por ora); experimentos consolidados num único conjunto derivado, `data/tupi5/` (`analysis/consolidate_tupi5.R`: execuções selecionadas, tentativas, desenho com o estado de cada linha, tabelas de acurácia, ambiente, proveniência e manifesto; `data/raw/` intacto); texto reescrito como artigo (hipóteses H1 a H4, decisões explicadas no ponto em que ocorreram, sem jargão interno nem tabela de critérios), três diagramas TikZ (projeto experimental, fases de uma execução, fluxo dos dados) e dez figuras, sempre com medidas absolutas antes das razões; análise de sensibilidade dos atípicos; `propagation_figures.R` ganhou `--strategies` para a figura com seis estratégias. Constatado: no HotSpot3D cúbico a extrapolação de Richardson não define limite (diferenças no nível do arredondamento do FP64, ordem negativa). **Quarta versão (08/11, pedido do usuário):** explicações só com domínios em que todas as estratégias foram executadas (e, na acurácia, medidas); boxplots no erro entre domínios, no erro por ponto e na repetibilidade das 80 estratégias; discussão das imagens da propagação; sem o quadro de situação, sem a data e sem a seção de declaração de IA: o uso do Claude Opus 5.5 é descrito na metodologia, nas palavras do autor; scripts de operação do nó incluídos em versão parametrizada (`experiments/runner/pcad_operacao/`). **Quinta versão (09/11, depois do envio de 08/11 às 23:31, sem prazo):** aplicados os 33 pontos da revisão do autor. Tabelas de desenhos, de métricas de acurácia, de controles e o catálogo viraram diagramas ou figuras (projeto experimental, protocolo de acurácia, controles com a evidência de cada um e matriz formato × tipo de atualização com os identificadores). Figuras em escala 1:1 com rótulos maiores, malhas escritas por extenso nos gráficos (o glifo ³ da fonte não aparece em alguns leitores de PDF) e grupos de cores alinhados às faixas de bits. Com poucas réplicas, o traço das figuras é a amplitude das execuções, e não o IC de t com 1 ou 2 graus de liberdade. **Correções de leitura feitas com os dados:** a tolerância de 0,001 K do HotSpot3D é atendida nos 15 domínios cúbicos medidos por FP64 + Emu (Ozaki), Q32 + Inc, FP32 + Inc e FP32 + Inc + SR, em 13 deles pelo FP32 uniforme e em nenhum abaixo de 32 bits (a frase anterior, de que nenhuma estratégia atendia, só valia para as cargas de referência); o FP16 + Inc + SR só fica abaixo do FP32 na carga longa de 512×512×8, não nos domínios cúbicos (causa não isolada); o BF16 uniforme não está na fronteira do Fletcher. **Guarda nova:** o caderno confere as afirmações qualitativas do texto (`results/etapa2/tables/text_claims.csv`), e `report/etapa2/build.sh` avisa quando alguma deixa de valer. **Pendente:** evolução temporal do erro do HotSpot3D com as 26 estratégias que faltam (41 no total) e imagens do campo do HotSpot3D, cobertas pela etapa de acurácia do novo experimento (DEC-031), ainda não executado. |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
@@ -1771,13 +1771,76 @@ que 0,5% do maior valor lido na região. Isso não muda o nome nem o papel da re
 - O desenho tem 6 linhas, todas de acurácia, e roda num job só, sem cadeia: `factorial.sbatch` com
   `STENCIL_SET=acceptance`. Os desenhos full, smoke e validation saem do gerador idênticos aos versionados.
 
-**[PENDENTE]:**
-- o job curto da conferência, autorizado pelo usuário em 13/11. Espera-se:
-  - código 6 (`domain_unsupported`) no `emufp4` e no `emufp6`;
-  - `interior_border` = 20 no descritor do estado;
-  - nas outras, `acc_criterion_metric` = `max_abs_error_rel_running_plane_max_interior`;
-  - nas determinísticas, o mesmo checksum final e o mesmo critério da malha inteira da DEC-045, o que também confere a
-    mudança da adimensionalização para `nondimensionalize()`.
+**Resultado da conferência [VALIDADO] (job 837807 na tupi4, RTX 4090, commit b4c0439, 13/11):**
+- O usuário autorizou o job em 13/11. Esperava-se: código 6 (`domain_unsupported`) no `emufp4` e no `emufp6`;
+  `interior_border` = 20 no descritor do estado; nas outras, `acc_criterion_metric` =
+  `max_abs_error_rel_running_plane_max_interior`; nas determinísticas, o mesmo checksum final e o mesmo critério da
+  malha inteira da DEC-045, o que também confere a mudança da adimensionalização para `nondimensionalize()`.
+- Job COMPLETED (código 0), das 22:19 às 22:48. A verificação prévia não teve bloqueios, e a trava foi calibrada na
+  sessão em 2610 MHz.
+- A cópia final ficou completa: `raw.tar` de 279 MiB, com o SHA-256 conferido depois da cópia para o Ubuntu.
+- Consolidação em `results/processed/b4c0439-acceptance-consolidation-20261114T031401Z`: código 0, 6 linhas válidas em
+  6 tentativas, MANIFEST com 424 arquivos conferidos e nenhuma divergência.
+- `emufp4` e `emufp6` saíram com `domain_unsupported`, código 6, e estas mensagens:
+  - `emufp4`: "o coeficiente ch1dxx do meio, não nulo no domínio físico, vira 0 em logical-e2m1";
+  - `emufp6`: "o coeficiente v2sz do meio, não nulo no domínio físico, vira 0 em logical-e3m2".
+- `interior_border` = 20 em todos os descritores de estado (`final_state.json` e `final_state_q.json`, das quatro
+  linhas executadas e da referência). O critério interno compara 15.252.992 pontos (248³, o domínio físico); a malha
+  inteira tem 23.887.872 (288³).
+- Nas quatro executadas, `acc_criterion_metric` = `max_abs_error_rel_running_plane_max_interior` (limite 0,1), e todas
+  passam:
+
+| Estratégia | Checksum final | Malha inteira, p e q | Domínio físico, p | Domínio físico, q |
+|---|---|---|---:|---:|
+| `fp64` | `2e592d7797d561c7` | 0 e 0 | 0 | 0 |
+| `fp32` | `9ca365070cc98163` | 6,887e-5 e 6,565e-5 | 6,887e-5 | 6,565e-5 |
+| `q32` | `d1ca320f61a1f940` | 1 e 1 | 5,669e-4 | 1,276e-3 |
+| `fp16nd` | `aa7e88c18b530769` | 1 e 1 | 6,519e-2 | 6,697e-2 |
+
+- Checksums finais, erro L2 relativo (p e q) e critério da malha inteira são idênticos aos da DEC-045 (tupi6; os
+  checksums da DEC-045 já eram iguais nas duas GPUs). A passagem para `nondimensionalize()` não mudou nenhum bit dos
+  resultados.
+- Como previsto, `fp16nd` e `q32` passam a ser aceitas; na DEC-045, o critério da malha inteira delas dava exatamente 1.
+- Clock constante nas quatro executadas: SM em 2610 MHz e memória em 10251 MHz, sem motivo de limitação. Nenhuma linha
+  contaminada, nenhuma tentativa refeita.
+
+**Desvios da conferência (sem efeito nos resultados acima; nada foi refeito):**
+1. **Sentinela sem executar.**
+   - O conjunto `acceptance` herdou a sentinela da validação (HotSpot3D, `hs3d-512x512x8-s5000`, `fp32`), e o teste do
+     conjunto exigia essa igualdade. Mas o desenho só tem Fletcher.
+   - O executor copia para `binaries/` só os binários das linhas do desenho, a referência FP64 de cada aplicação e o
+     comparador, e passa a rodar dessa cópia (`run_experiment.py`, `prepare`).
+   - Sem o `hotspot3d` na cópia, o lançamento falhou com OSError no início e no fim: `código None` no log e `failed` em
+     `sentinels_all.csv`.
+   - A sessão ficou sem a medida de deriva, que a conferência não usa.
+   - Defeito latente do executor: qualquer seleção de linhas sem a aplicação da sentinela falha do mesmo jeito, e o
+     motivo de um lançamento que falha não fica gravado.
+2. **`STATUS.txt` com "clock fora da trava 2".**
+   - São as duas recusas, que terminam antes da primeira amostra do NVML (`sm_clock_as_expected` falso por falta de
+     amostra).
+   - Elas não contam como falha nem foram refeitas; só a contagem engana.
+
+**Correções dos desvios (16/11, decisão do usuário: "Pode seguir os proximos passos tal qual o recomendado!"):**
+- ac83f22, `fix(design)`: a sentinela do conjunto `acceptance` passa a ser o `fp32` do Fletcher na carga do desenho
+  (`fl-tti-c248-a16-t0.5`). Só o metadado muda; os quatro desenhos saem do gerador idênticos byte a byte.
+- d441b84, `fix(runner)`:
+  - o binário da sentinela entra nos binários da campanha: é conferido contra os testados, congelado em `binaries/` e
+    medido de lá, como os das linhas; se faltar, a campanha para antes de medir;
+  - quando o executor não consegue lançar um programa, `failure_detail` grava `launch_error: <erro do sistema>` em
+    `runs.csv` e em `sentinels.csv`, e o log da sentinela mostra o motivo (`experiments/schemas/README.md`).
+- 66e354a, `fix(slurm)`: o `STATUS.txt` conta como fora da trava só o veredito da regra de validade (`sm_clock` em
+  `invalid_reasons`), que julga o clock apenas de execuções ok com amostras do NVML.
+- Testes (Ubuntu, 16/11):
+  - `tests/runner`: 244 de 244, 9 novos (`test_sentinel.py`, `test_factorial_status.py` e um caso em
+    `test_rowstate.py`); cada commit passou na sua cópia de trabalho (235, 242 e 244);
+  - `tests/analysis`: 32 de 32;
+  - sem as correções, os testes novos falham;
+  - cobertura das linhas Python alteradas: 17 de 17 (coverage.py); a linha alterada do `factorial.sbatch` roda nos dois
+    testes de `test_factorial_status.py`, que tiram o programa do próprio arquivo.
+- Nada disso pede refazer a conferência: a sentinela e a contagem do `STATUS.txt` não entram nos resultados dela.
+
+**[PENDENTE]:** na primeira sessão de coleta com estes commits, conferir a sentinela com código 0 no log e a contagem do
+`STATUS.txt`.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
