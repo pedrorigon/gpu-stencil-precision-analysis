@@ -1,0 +1,280 @@
+#pragma once
+// [ADAPTAÇÃO] Versão 2 dos kernels de Tensor Core do Fletcher (tc16v2 e tci8fp64v2; docs/06, DEC-048). A aritmética é a
+// das versões 1 (kernel_propagate_tensor.hpp e kernel_propagate_integer_tensor.hpp), operando por operando; muda só a
+// organização da memória compartilhada, guiada pelos perfis do Nsight Compute na tupi3 (16/11/2026), em que as versões
+// 1 faziam de 4,3 a 5,8 acessos efetivos por instrução de memória compartilhada (conflitos de banco) e esperavam mais
+// nas barreiras do que em qualquer outra coisa:
+// - p e q em planos separados, com linhas e planos preenchidos: as linhas que um warp lê juntas caem em bancos
+//   distintos. Os passos vêm de um modelo exato dos acessos de cada varredura (de 5,15 para 1,49 acessos por
+//   instrução no kernel de ponto flutuante; de 6,54 para 2,68 no de 64 bits, cujo preenchimento é o maior que cabe);
+// - cada thread acumula os termos do seu ponto em registradores: o bloco tem uma thread por ponto (o de ponto
+//   flutuante, exatamente uma; o inteiro, 512 threads para 216 pontos), sem a memória compartilhada dos acumuladores
+//   nem a barreira depois de cada termo;
+// - a saída das varreduras alterna entre dois buffers: um termo lê o seu enquanto a varredura seguinte escreve no
+//   outro, e a barreira do fim de cada varredura basta (9 barreiras por bloco, eram 15).
+// Os estados finais têm de ser idênticos bit a bit aos das versões 1 (tests/correctness/test_precision_v2.py).
+#include "kernel_propagate_integer_tensor.hpp"
+
+namespace fletcher_tensor::v2 {
+// O ladrilho em memória compartilhada: o cubo de lado W (o bloco B e o halo de 4 de cada lado), um plano por campo, com
+// passo de linha PX e de plano PP, em elementos.
+template<int B,int PX,int PP> struct Tile {
+    static constexpr int W=B+8,N=B*B*B,plane=W*PP;
+    static_assert(PX>=W && PP>=W*PX,"o preenchimento não cobre o ladrilho");
+    __host__ __device__ static constexpr int at(int z,int y,int x){return z*PP+y*PX+x;}
+    template<int Axis> static constexpr int stride=Axis==0?1:Axis==1?PX:PP;
+    // O ponto k = 0 da linha `row` de uma varredura ao longo de Axis: as linhas de full_index (versão 1).
+    template<int Axis,bool Wide> __device__ static int line(int row) {
+        constexpr int E=Wide?W:B,S=Wide?0:4;
+        const int a=row%E+S,b=row/E+S;
+        if constexpr(Axis==0)return at(b,a,0);
+        if constexpr(Axis==1)return at(b,0,a);
+        return at(0,b,a);
+    }
+};
+using FloatTile=Tile<8,20,324>;
+struct FloatLayout {
+    static constexpr int B=8,N=FloatTile::N,threads=N;
+    // Entrada e temporário (dois planos cada) e a saída compacta dupla (dois buffers de p e q).
+    static constexpr size_t bytes=(2*2*size_t(FloatTile::plane)+2*2*size_t(N))*sizeof(float);
+};
+using IntegerTile=Tile<6,15,210>;
+struct IntegerLayout {
+    static constexpr int B=6,N=IntegerTile::N,threads=512;
+    static constexpr size_t bytes=(2*2*size_t(IntegerTile::plane)+2*2*size_t(N))*sizeof(double);
+};
+static_assert(FloatLayout::bytes<=101376 && IntegerLayout::bytes<=101376,"memória compartilhada além do limite do sm_89");
+
+// sweep() da versão 1 com os endereços do ladrilho preenchido: input e output apontam para os dois planos (p, q) de
+// uma área; cada warp do par lê e escreve o plano do seu campo.
+template<int Axis,bool Wide,int Order,stencil::tensor::Kind K,bool Scalar,int Parts=1>
+__device__ void sweep(const float* input,float* output) {
+    namespace T=stencil::tensor;
+    using L=FloatTile;
+    constexpr int B=FloatLayout::B,W=L::W,E=Wide?W:B,KS=L::template stride<Axis>,KC=line_stride<B,Axis>;
+    constexpr bool all_lines=(E*E)%16==0,all_columns=W>=16,all_outputs=B>=8;
+    constexpr float ws=(K==stencil::tensor::Kind::E4M3 || K==stencil::tensor::Kind::E5M2)?128.0f:1.0f;
+    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1,pairs=blockDim.x/64;
+    const float* in=input+field*L::plane;
+    float* out=output+field*(Wide?L::plane:FloatLayout::N);
+    float sum=0,moment=0;
+    #pragma unroll
+    for(int j=-4;j<=4;++j) {
+        const float w=quant<K,Scalar || Parts==3>(weight(j,Order)*ws)/ws;
+        sum+=w;moment+=w*(Order==2?0.5f*j*j:float(j));
+    }
+    unsigned br[3][2]={};
+    if constexpr(!Scalar) {
+        const auto weights=[&](int k,int col){return col<B?weight(k-4-col,Order)*ws:0.0f;};
+        if constexpr(Parts==3) {
+            #pragma unroll
+            for(int part=0;part<3;++part)T::fragment_b<K>([&](int k,int col){return T::bf16_component(weights(k,col),part);},br[part]);
+        } else T::fragment_b<K>(weights,br[0]);
+    }
+    for(int base=(warp/2)*16;base<E*E;base+=16*pairs) {
+        const bool line0=all_lines || base+g<E*E,line1=all_lines || base+g+8<E*E;
+        const int o0=line0?L::template line<Axis,Wide>(base+g):0,o1=line1?L::template line<Axis,Wide>(base+g+8):0;
+        const auto get=[&](int r,int k) {
+            if(!(r?line1:line0) || !(all_columns || k<W))return 0.0f;
+            return in[(r?o1:o0)+k*KS];
+        };
+        const float anchor0=get(0,4),anchor1=get(1,4);
+        int e0=0,e1=0;
+        bool normal=true;
+        float d[4]={};
+        if constexpr(Scalar) {
+            #pragma unroll
+            for(int i=0;i<4;++i) {
+                const int col=2*t+(i&1);
+                if(all_outputs || col<B)for(int k=0;k<W;++k)d[i]+=(get(i>=2,k)-(i>=2?anchor1:anchor0))*weight(k-4-col,Order);
+            }
+        } else {
+            float v[2][4],m0=0,m1=0;
+            #pragma unroll
+            for(int j=0;j<4;++j) {
+                const int k=T::line_column<K>(t,j);
+                v[0][j]=(all_columns || k<W)?get(0,k)-anchor0:0.0f;v[1][j]=(all_columns || k<W)?get(1,k)-anchor1:0.0f;
+                m0=fmaxf(m0,fabsf(v[0][j]));m1=fmaxf(m1,fabsf(v[1][j]));
+            }
+            m0=T::group_max(m0);m1=T::group_max(m1);
+            e0=T::line_scale_exponent(m0);e1=T::line_scale_exponent(m1);
+            normal=T::pow2_is_normal(-e0)&&T::pow2_is_normal(e0)&&T::pow2_is_normal(-e1)&&T::pow2_is_normal(e1);
+            if(normal) {
+                const float s0=T::pow2(-e0),s1=T::pow2(-e1);
+                #pragma unroll
+                for(int j=0;j<4;++j){v[0][j]=__fmul_rn(v[0][j],s0);v[1][j]=__fmul_rn(v[1][j],s1);}
+            } else {
+                #pragma unroll
+                for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
+            }
+            if constexpr(Parts==3) {
+                float component[3][2][4];
+                #pragma unroll
+                for(int r=0;r<2;++r)
+                #pragma unroll
+                for(int j=0;j<4;++j) {
+                    float c[3];T::bf16_components(v[r][j],c);
+                    component[0][r][j]=c[0];component[1][r][j]=c[1];component[2][r][j]=c[2];
+                }
+                unsigned ar[3][4];
+                #pragma unroll
+                for(int part=0;part<3;++part)T::fragment_line<K>(component[part],ar[part]);
+                T::mma_bf16x9_fragments(ar,br,d);
+            } else {
+                unsigned ar[4];
+                T::fragment_line<K>(v,ar);
+                T::mma_fragments<K>(ar,br[0],d);
+            }
+        }
+        const int c0=Wide?o0:compact_index<B,Axis>(base+g,0),c1=Wide?o1:(line1?compact_index<B,Axis>(base+g+8,0):0);
+        #pragma unroll
+        for(int i=0;i<4;++i) {
+            const int r=i>=2,col=2*t+(i&1);
+            if((all_outputs || col<B) && (r?line1:line0)) {
+                float v=Scalar?d[i]:(normal?__fmul_rn(d[i],T::pow2(r?e1:e0)):T::scale_pow2(d[i],r?e1:e0))/ws;
+                v=(v-sum*(get(r,4+col)-(r?anchor1:anchor0)))/moment;
+                out[Wide?(r?c1:c0)+(4+col)*KS:(r?c1:c0)+col*KC]=v;
+            }
+        }
+    }
+    __syncthreads();
+}
+
+// sweep_integer() da versão 1 com os endereços do ladrilho preenchido (planos de doubles).
+template<int Axis,bool Wide,int Order,bool CRT,bool DP4A>
+__device__ void sweep_integer(const double* input,double* output) {
+    namespace I=stencil::integer_tensor;
+    using L=IntegerTile;
+    constexpr int B=IntegerLayout::B,W=L::W,E=Wide?W:B,divisor=Order==2?5040:840;
+    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1,pairs=blockDim.x/64;
+    const auto weights=[](int k,int col){return col<B?integer_weight(k-4-col,Order):0;};
+    I::CrtWeights<11> residues;I::ExpansionWeights slices;
+    if constexpr(CRT)I::crt_weights<11>(weights,residues);
+    else I::expansion_weights<DP4A>(weights,divisor,slices);
+    constexpr int KS=L::template stride<Axis>,KC=line_stride<B,Axis>;
+    const double* in=input+field*L::plane;
+    double* out=output+field*(Wide?L::plane:IntegerLayout::N);
+    for(int base=(warp/2)*16;base<E*E;base+=16*pairs) {
+        const bool line0=base+g<E*E,line1=base+g+8<E*E;
+        const int o0=line0?L::template line<Axis,Wide>(base+g):0,o1=line1?L::template line<Axis,Wide>(base+g+8):0;
+        double v[2][4];int f0=0,f1=0;
+        #pragma unroll
+        for(int r=0;r<2;++r)
+        #pragma unroll
+        for(int j=0;j<4;++j) {
+            const int k=4*t+j;
+            const double value=(r?line1:line0)&&k<W?in[(r?o1:o0)+k*KS]:0.0;
+            v[r][j]=value;
+            if(r)f1=max(f1,I::exponent_field(value));else f0=max(f0,I::exponent_field(value));
+        }
+        const int e0=I::line_exponent(stencil::tensor::group_max(f0)),e1=I::line_exponent(stencil::tensor::group_max(f1));
+        double d[4]={};
+        if constexpr(CRT)I::crt_line<11,divisor>(v,residues,e0,e1,d);
+        else I::expansion_line<DP4A,divisor>(v,slices,e0,e1,d);
+        const int c0=Wide?o0:compact_index<B,Axis>(base+g,0),c1=Wide?o1:(line1?compact_index<B,Axis>(base+g+8,0):0);
+        #pragma unroll
+        for(int i=0;i<4;++i) {
+            const int r=i>=2,col=2*t+(i&1);
+            if(col<B&&(r?line1:line0))out[Wide?(r?c1:c0)+(4+col)*KS:(r?c1:c0)+col*KC]=d[i];
+        }
+    }
+    __syncthreads();
+}
+
+// add_term() e add_integer_term() da versão 1 para o ponto desta thread: d são os dois planos (p, q) da saída compacta;
+// os acumuladores ficam em registradores. Threads além do último ponto do bloco não acumulam nada.
+template<int B,class Real,class Model>
+__device__ __forceinline__ void add_term(const Real* d,Real& hp,Real& hq,Real& lp,Real& lq,const Model* coeff,Real inv,
+    int axis,int sx,int sy,int sz,int bord,bool first) {
+    constexpr int N=B*B*B;
+    const int n=threadIdx.x;
+    if(n>=N)return;
+    const int x=blockIdx.x*B+n%B+bord,y=blockIdx.y*B+(n/B)%B+bord,z=blockIdx.z*B+n/(B*B)+bord;
+    const bool valid=x<sx-bord && y<sy-bord && z<sz-bord;
+    const int i=(z*sy+y)*sx+x;
+    const Real c=valid?Real(coeff[i]):Real(0),p=d[n]*inv,q=d[N+n]*inv;
+    if(first){hp=c*p;hq=c*q;lp=p;lq=q;}
+    else {hp+=c*p;hq+=c*q;if(axis<3){lp+=p;lq+=q;}}
+}
+
+template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1>
+__global__ void __launch_bounds__(FloatLayout::threads) kernel_propagate_tensor_v2(int bord,float dt,int sx,int sy,int sz,
+    float dxx,float dyy,float dzz,float dxy,float dxz,float dyz,
+    const Model* cxx,const Model* cyy,const Model* czz,const Model* cxy,const Model* cyz,const Model* cxz,
+    const Model* vpx,const Model* vpz,const Model* vsz,const Model* vpn,
+    const Field2<Field>* wc,Field2<Field>* wp,std::uint32_t key,stencil::NumericDiagnostics* diagnostics=nullptr) {
+    using L=FloatTile;
+    constexpr int B=FloatLayout::B,W=L::W,N=FloatLayout::N,V=W*W*W;
+    static_assert(FloatLayout::threads==N,"uma thread por ponto do bloco");
+    float* input=dynamicShared<float>();float* temp=input+2*L::plane;float* d0=temp+2*L::plane;float* d1=d0+2*N;
+    const float2* no_scales=nullptr;
+    for(int n=threadIdx.x;n<V;n+=blockDim.x) {
+        const int lx=n%W,ly=(n/W)%W,lz=n/(W*W);
+        const int x=blockIdx.x*B+lx+bord-4,y=blockIdx.y*B+ly+bord-4,z=blockIdx.z*B+lz+bord-4;
+        const Field2<float> v=(x>=0&&x<sx&&y>=0&&y<sy&&z>=0&&z<sz)?fletcher_bfp::load(wc,no_scales,x,y,z,sx,sy,sz,bord):Field2<float>{0,0};
+        const int s=L::at(lz,ly,lx);input[s]=v.x;input[L::plane+s]=v.y;
+    }
+    __syncthreads();
+    float hp=0,hq=0,lp=0,lq=0;
+    sweep<0,false,2,K,Scalar,Parts>(input,d0);add_term<B>(d0,hp,hq,lp,lq,cxx,dxx,0,sx,sy,sz,bord,true);
+    sweep<1,false,2,K,Scalar,Parts>(input,d1);add_term<B>(d1,hp,hq,lp,lq,cyy,dyy,1,sx,sy,sz,bord,false);
+    sweep<2,false,2,K,Scalar,Parts>(input,d0);add_term<B>(d0,hp,hq,lp,lq,czz,dzz,2,sx,sy,sz,bord,false);
+    sweep<0,true,1,K,Scalar,Parts>(input,temp);
+    sweep<1,false,1,K,Scalar,Parts>(temp,d1);add_term<B>(d1,hp,hq,lp,lq,cxy,dxy,3,sx,sy,sz,bord,false);
+    sweep<2,false,1,K,Scalar,Parts>(temp,d0);add_term<B>(d0,hp,hq,lp,lq,cxz,dxz,4,sx,sy,sz,bord,false);
+    sweep<1,true,1,K,Scalar,Parts>(input,temp);
+    sweep<2,false,1,K,Scalar,Parts>(temp,d1);add_term<B>(d1,hp,hq,lp,lq,cyz,dyz,5,sx,sy,sz,bord,false);
+    const int n=threadIdx.x,lx=n%B,ly=(n/B)%B,lz=n/(B*B);
+    const int x=blockIdx.x*B+lx+bord,y=blockIdx.y*B+ly+bord,z=blockIdx.z*B+lz+bord;
+    if(x>=sx-bord||y>=sy-bord||z>=sz-bord)return;
+    const int i=(z*sy+y)*sx+x,si=L::at(lz+4,ly+4,lx+4);
+    const float h2p=lp-hp,h2q=lq-hq;
+    const float rp=float(vpx[i])*h2p+float(vpz[i])*hq+float(vsz[i])*(hp-hq);
+    const float rq=float(vpn[i])*h2p+float(vpz[i])*hq-float(vsz[i])*(h2p-h2q);
+    const auto old=fletcher_bfp::load(wp,no_scales,x,y,z,sx,sy,sz,bord);
+    const Field2<float> cur{input[si],input[L::plane+si]};
+    const Field2<float> raw{2*cur.x-old.x+rp*dt*dt,2*cur.y-old.y+rq*dt*dt};
+    const auto stored=storeField<Field,SR>(raw,i,key);observe_field(diagnostics,raw,stored,cur);wp[i]=stored;
+}
+
+template<class Field,class Model,bool CRT=false,bool DP4A=false>
+__global__ void __launch_bounds__(IntegerLayout::threads) kernel_propagate_integer_tensor_v2(int bord,double dt,int sx,int sy,int sz,
+    double dxx,double dyy,double dzz,double dxy,double dxz,double dyz,
+    const Model* cxx,const Model* cyy,const Model* czz,const Model* cxy,const Model* cyz,const Model* cxz,
+    const Model* vpx,const Model* vpz,const Model* vsz,const Model* vpn,
+    const Field2<Field>* wc,Field2<Field>* wp,std::uint32_t key,stencil::NumericDiagnostics* diagnostics=nullptr) {
+    using L=IntegerTile;
+    constexpr int B=IntegerLayout::B,W=L::W,N=IntegerLayout::N,V=W*W*W;
+    static_assert(IntegerLayout::threads>=N,"uma thread por ponto do bloco");
+    double* input=dynamicShared<double>();double* temp=input+2*L::plane;double* d0=temp+2*L::plane;double* d1=d0+2*N;
+    for(int n=threadIdx.x;n<V;n+=blockDim.x) {
+        const int lx=n%W,ly=(n/W)%W,lz=n/(W*W);
+        const int x=blockIdx.x*B+lx+bord-4,y=blockIdx.y*B+ly+bord-4,z=blockIdx.z*B+lz+bord-4;
+        const Field2<double> v=(x>=0&&x<sx&&y>=0&&y<sy&&z>=0&&z<sz)?convert<double>(wc[(z*sy+y)*sx+x]):Field2<double>{0,0};
+        const int s=L::at(lz,ly,lx);input[s]=v.x;input[L::plane+s]=v.y;
+    }
+    __syncthreads();
+    double hp=0,hq=0,lp=0,lq=0;
+    sweep_integer<0,false,2,CRT,DP4A>(input,d0);add_term<B>(d0,hp,hq,lp,lq,cxx,dxx,0,sx,sy,sz,bord,true);
+    sweep_integer<1,false,2,CRT,DP4A>(input,d1);add_term<B>(d1,hp,hq,lp,lq,cyy,dyy,1,sx,sy,sz,bord,false);
+    sweep_integer<2,false,2,CRT,DP4A>(input,d0);add_term<B>(d0,hp,hq,lp,lq,czz,dzz,2,sx,sy,sz,bord,false);
+    sweep_integer<0,true,1,CRT,DP4A>(input,temp);
+    sweep_integer<1,false,1,CRT,DP4A>(temp,d1);add_term<B>(d1,hp,hq,lp,lq,cxy,dxy,3,sx,sy,sz,bord,false);
+    sweep_integer<2,false,1,CRT,DP4A>(temp,d0);add_term<B>(d0,hp,hq,lp,lq,cxz,dxz,4,sx,sy,sz,bord,false);
+    sweep_integer<1,true,1,CRT,DP4A>(input,temp);
+    sweep_integer<2,false,1,CRT,DP4A>(temp,d1);add_term<B>(d1,hp,hq,lp,lq,cyz,dyz,5,sx,sy,sz,bord,false);
+    const int n=threadIdx.x;
+    if(n>=N)return;
+    const int lx=n%B,ly=(n/B)%B,lz=n/(B*B);
+    const int x=blockIdx.x*B+lx+bord,y=blockIdx.y*B+ly+bord,z=blockIdx.z*B+lz+bord;
+    if(x>=sx-bord||y>=sy-bord||z>=sz-bord)return;
+    const int i=(z*sy+y)*sx+x,si=L::at(lz+4,ly+4,lx+4);
+    const double h2p=lp-hp,h2q=lq-hq;
+    const double rp=double(vpx[i])*h2p+double(vpz[i])*hq+double(vsz[i])*(hp-hq);
+    const double rq=double(vpn[i])*h2p+double(vpz[i])*hq-double(vsz[i])*(h2p-h2q);
+    const auto old=convert<double>(wp[i]);
+    const Field2<double> cur{input[si],input[L::plane+si]};
+    const Field2<double> raw{2*cur.x-old.x+rp*dt*dt,2*cur.y-old.y+rq*dt*dt};
+    const auto stored=convert<Field>(raw);observe_field(diagnostics,raw,stored,cur);wp[i]=stored;
+}
+} // namespace fletcher_tensor::v2

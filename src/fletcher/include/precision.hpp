@@ -41,6 +41,7 @@ struct ConventionalPolicy {
     static constexpr bool tensor=false,tensor_scalar=false;
     static constexpr bool block_scaled=false;
     static constexpr bool tensor_integer=false,integer_crt=false,integer_dp4a=false;
+    static constexpr bool tensor_v2=false;  // kernels de kernel_propagate_tensor_v2.hpp (DEC-048)
     static constexpr int tensor_tile=8;
     static constexpr int minimum_cc=0,tensor_parts=1;
 #if defined(__CUDACC__)
@@ -256,6 +257,9 @@ struct Tci8fp64:IntegerTensorPolicy<false,false> {
 struct Tci8crt:IntegerTensorPolicy<true,false> {
     static constexpr const char* id="tci8crt";static constexpr const char* names[4]={"fp64","fp64","int8_mma_crt_fp64_reconstruction","fp64"};
 };
+// DEC-048: a mesma aritmética de Tc16 e de Tci8fp64, com a memória compartilhada reorganizada (kernel_propagate_tensor_v2.hpp).
+struct Tc16v2:Tc16 {static constexpr const char* id="tc16v2";static constexpr bool tensor_v2=true;};
+struct Tci8fp64v2:Tci8fp64 {static constexpr const char* id="tci8fp64v2";static constexpr bool tensor_v2=true;};
 struct Dp4afp64:IntegerTensorPolicy<false,true> {
     static constexpr int minimum_cc=61;
     static constexpr const char* id="dp4afp64";static constexpr const char* names[4]={"fp64","fp64","int8_dp4a_fp64_reconstruction","fp64"};

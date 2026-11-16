@@ -46,6 +46,14 @@ for p in ("fp32", "bf16", "bf16legacy", "bf16diff", "fp32nd", "fp16nd", "i16q12"
     records.append({"application": "fletcher", "precision": p, "errors": e, "q_errors":qerr, "contract": nc})
     print(p, e["relative_l2_error"], "local bytes", a["build"]["kernel_local_bytes"], flush=True)
 
+# DEC-048: as versões 2 dos kernels de Tensor Core só reorganizam a memória compartilhada; p e q finais têm de ser os
+# das versões 1, byte a byte, nesta malha com blocos parciais nos três eixos (de 8 e de 6 pontos).
+for v1, v2 in (("tc16", "tc16v2"), ("tci8fp64", "tci8fp64v2")):
+    b = fletcher(v2)
+    t.check(b["config"]["numerical_contract"]["kernel"].endswith("_v2"), v2 + ": the version 2 kernel ran")
+    for name in ("final_state.bin", "final_state_q.bin"):
+        t.check(same_bytes(os.path.join(t.out, "f-" + v1, name), os.path.join(b["_dir"], name)), f"{v2}: {name} bitwise equals {v1}")
+
 for p in ("fp64", "fp32", "fp32d", "fp32t2", "fp32t4", "fp32dt2", "fp32dt4", "fp16c", "bf16c", "i16q12", "i32q24", "i16q12sr", "fp16res", "tc16", "tcbf16", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64", "emue4m3", "emue5m2", "emufp6", "emufp4"):
     out = os.path.join(t.out, "h-" + p)
     t.run([t.exe("hotspot3d_nofma"), "--precision", p, "--nx", 19, "--ny", 17, "--nz", 7,
