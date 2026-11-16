@@ -162,7 +162,8 @@ a pasta mais recente do mesmo commit, experimento e nó (`common.find_raw`). O q
 **`runs.csv`, colunas novas do executor v2.** `valid` (`True`, `False` ou vazio = desconhecido; a regra única de
 `experiments/runner/rowstate.py`), `invalid_reasons` (`status`, `contaminated`, `concurrency_unknown`, `no_samples`,
 `sm_clock`, `mem_clock`, `power_limit`, `region_short`, separados por `;`), `retry_reason`, `failure_detail` (o status
-original de uma falha); `status` na taxonomia do desenho v2 (`ok`, `failed`, `timeout`, `failed_final`, `censored`,
+original de uma falha ou, quando o executor nem lançou o programa, `launch_error: <erro do sistema>`; DEC-046);
+`status` na taxonomia do desenho v2 (`ok`, `failed`, `timeout`, `failed_final`, `censored`,
 `resource_unavailable`, `domain_unsupported`); `repetitions`, `kernel_time_per_sim_s` (`_min_s`, `_max_s`),
 `kernel_region_total_s`, `region_wall_s`, `repetitions_capped`, `final_checksum`, `energy_region_mj`,
 `energy_region_s`, `power_instant_max_mw`; acurácia dos campos p e q (`acc_*`, `acc_q_*`, com `acc_n_compared` e
@@ -178,8 +179,10 @@ ficam `states/manifest.json` e `states.sha256`. Amostras a cada 1/10 dos passos 
 desenho), stride = ⌈maior dimensão / 32⌉; a referência FP64 (modo validate) usa os mesmos.
 
 **`sentinels.csv`**: a execução sentinela fixa do desenho (`sentinel`), no início (`tag = start`) e no fim (`end`) de
-cada sessão, fora do desenho: `session`, `tag`, `application`, `workload_id`, `precision`, `status`, `valid`,
-`invalid_reasons` (a mesma regra), `contaminated`, as colunas de tempo e NVML de `runs.csv` e `run_dir`.
+cada sessão, fora do desenho: `session`, `tag`, `application`, `workload_id`, `precision`, `status`,
+`failure_detail` (como em `runs.csv`), `valid`, `invalid_reasons` (a mesma regra), `contaminated`, as colunas de tempo
+e NVML de `runs.csv` e `run_dir`. O binário da sentinela entra nos binários congelados da campanha (`binaries/`),
+mesmo quando nenhuma linha selecionada é da aplicação dela (DEC-046).
 
 **Consolidação** (`shards.py consolidate`): `runs_all.csv` (união das colunas, com `node`, `campaign` e
 `final_attempt`), `evolution_all.csv`, `sentinels_all.csv`, `validation_all.csv`, `consolidation.json` (manifestos

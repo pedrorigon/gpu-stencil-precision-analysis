@@ -428,7 +428,8 @@ class Campaign:
         res = C.load_json(res_path) if os.path.exists(res_path) else {}
         # Taxonomia do desenho v2 (DEC-041): memória insuficiente (5) e domínio não suportado (6) são resultados; a
         # segunda falha do tratamento de uma linha vira final (censored/failed_final) e não volta mais à fila.
-        status, failure_detail = S.normalize_status(res.get("status", "no_result"), rec["exit_code"], rec["timed_out"])
+        status, failure_detail = S.normalize_status(res.get("status", "no_result"), rec["exit_code"], rec["timed_out"],
+                                                    rec.get("launch_error", ""))
         status = S.finalize_status(status, self.__dict__.get("attempt_log", {}).get(r["run_order"], []))
         procs = (res.get("nvml") or {}).get("compute_procs_max_in_region")
         contaminated = bool(before) or bool(after) or (isinstance(procs, int) and procs > 1)

@@ -113,6 +113,7 @@ class UnifiedCampaign(R.Campaign):
             raise SystemExit("The approved full experiment requires 15 replicates")
         if not self.v2:
             self.sentinel_spec = None
+        self.include_sentinel_binary()
         if self.design_meta["set"] == "smoke":
             self.warmup_ms = float(self.design_meta["smoke_warmup_ms"])
             self.plat = dict(self.plat, warmup_ms=self.warmup_ms, measurement_use="automation_validation_only")
@@ -122,6 +123,19 @@ class UnifiedCampaign(R.Campaign):
         self.until = parse_until(getattr(args, "until", None), self.design)
         self.costs = load_costs(getattr(args, "costs", None))  # (application, precision, workload_id) -> seconds
         self.stop_margin = float(os.environ.get("STENCIL_STOP_MARGIN_S", 1500))
+
+    def include_sentinel_binary(self):
+        """O binário da sentinela entra nos binários da campanha, que a sessão confere contra os testados, congela em
+        binaries/ e mede de lá (prepare). Antes, só entravam os das linhas selecionadas: na conferência só com Fletcher
+        (DEC-046), a sentinela do HotSpot3D não foi lançada, no início nem no fim da sessão."""
+        spec = self.sentinel_spec or {}
+        workload = self.workloads.get(spec.get("workload_id"))
+        if workload is None:
+            return
+        app, precision = workload["application"], spec["precision"]
+        exe = self.exes.setdefault(f"{app}:{precision}", C.executable(self.build, app, precision))
+        if not os.access(exe, os.X_OK):
+            raise SystemExit(f"binário da sentinela não encontrado: {exe} (execute environment/build.sh)")
 
     def command(self, wid, precision, outdir, run_id, mode="benchmark", nvml=True, extra=()):
         row_options = []
@@ -472,7 +486,8 @@ class UnifiedCampaign(R.Campaign):
         res_path = os.path.join(sdir, "result.json")
         res = C.load_json(res_path) if os.path.exists(res_path) else {}
         # A mesma regra de validade das medições do desenho (rowstate.validity), para a deriva usar só sentinelas válidas.
-        status, _ = S.normalize_status(res.get("status", "no_result"), rec["exit_code"], rec["timed_out"])
+        status, detail = S.normalize_status(res.get("status", "no_result"), rec["exit_code"], rec["timed_out"],
+                                            rec.get("launch_error", ""))
         nv = dict(res.get("nvml") or {})
         nv["enforced_power_limit_mw"] = (res.get("nvml_device") or {}).get("enforced_power_limit_mw")
         procs = nv.get("compute_procs_max_in_region")
@@ -483,14 +498,15 @@ class UnifiedCampaign(R.Campaign):
                                     timing.get("kernel_region_total_s", timing.get("kernel_region_s")), self.min_region_s,
                                     self.expect_power_limit_mw, self.nvml_expected)
         row = R.per_simulation({"session": self.session, "tag": tag, "application": self.workloads[wid]["application"],
-                                "workload_id": wid, "precision": precision, "status": status,
+                                "workload_id": wid, "precision": precision, "status": status, "failure_detail": detail,
                                 "valid": "" if valid is None else valid, "invalid_reasons": ";".join(reasons),
                                 "contaminated": contaminated,
                                 "exit_code": rec["exit_code"], "start_utc": rec["start_utc"], "end_utc": rec["end_utc"],
                                 "runner_wall_s": f"{rec['runner_wall_s']:.6f}", "run_dir": os.path.relpath(sdir, self.dir),
                                 **R.flatten_result(res)})
         C.append_csv_row(os.path.join(self.dir, "sentinels.csv"), row)
-        R.log(f"sentinela s{self.session} {tag}: código {rec['exit_code']}, por simulação "
+        note = f" ({detail})" if detail else ""
+        R.log(f"sentinela s{self.session} {tag}: código {rec['exit_code']}{note}, por simulação "
               f"{row.get('kernel_time_per_sim_s', 'NA')} s")
         return row
 

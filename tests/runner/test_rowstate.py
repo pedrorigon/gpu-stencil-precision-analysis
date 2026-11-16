@@ -67,6 +67,9 @@ class Status(unittest.TestCase):
         self.assertEqual(S.normalize_status("ok", exit_code=5), ("resource_unavailable", ""))
         self.assertEqual(S.normalize_status("", exit_code=6), ("domain_unsupported", ""))
         self.assertEqual(S.normalize_status("", timed_out=True), ("timeout", ""))
+        # DEC-046: o executor nem lançou o programa; o motivo vai para o detalhe, em vez de só "código None".
+        self.assertEqual(S.normalize_status("no_result", launch_error="[Errno 2] No such file or directory: 'x'"),
+                         ("failed", "launch_error: [Errno 2] No such file or directory: 'x'"))
 
     def test_second_treatment_failure_is_final(self):
         self.assertEqual(S.finalize_status("timeout", []), "timeout")

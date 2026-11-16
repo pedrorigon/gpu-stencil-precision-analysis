@@ -42,10 +42,14 @@ def number(value):
         return None
 
 
-def normalize_status(status, exit_code=None, timed_out=False):
-    """Status da tentativa na taxonomia do desenho v2 e o detalhe da falha (o status original do programa)."""
+def normalize_status(status, exit_code=None, timed_out=False, launch_error=""):
+    """Status da tentativa na taxonomia do desenho v2 e o detalhe da falha: o status original do programa ou, quando o
+    executor nem conseguiu lançar o programa, o erro do lançamento (DEC-046: na conferência na tupi4, o log da sentinela
+    só dizia "código None")."""
     if timed_out:
         return "timeout", ""
+    if launch_error:
+        return "failed", f"launch_error: {launch_error}"
     if exit_code == 5:
         return "resource_unavailable", ""
     if exit_code == 6:
