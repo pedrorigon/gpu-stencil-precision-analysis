@@ -1,6 +1,6 @@
 {
   "generator": "experiments/design/precision_factorial.R",
-  "generator_sha256": "50d5a9665913cf02bf450576947d4f5e89522340b7355135014c25c1463568c3",
+  "generator_sha256": "3a4a1878fa8eaedf2c70af84fcf69314936bd63a276d451b67ef08cc9e589d35",
   "output": "precision_factorial_acceptance.csv",
   "output_sha256": "097c67c6f1584cbad44e062da355c74cc69344e8dd8d00d317170a6f5b43b3f7",
   "schema": "unified_stencil_experiment/2",
@@ -42,7 +42,7 @@
   ],
   "min_region_s": 2,
   "sentinel": {
-    "workload_id": "hs3d-512x512x8-s5000",
+    "workload_id": "fl-tti-c248-a16-t0.5",
     "precision": "fp32"
   },
   "accuracy_evolution": {
@@ -59,5 +59,5 @@
   },
   "blocking": "réplica: blocos completos em sequência",
   "randomization": "completa dentro de cada réplica (slice_sample por bloco)",
-  "created_utc": "2026-11-14 01:11:45 UTC"
+  "created_utc": "2026-11-16 14:19:19 UTC"
 }

@@ -5,7 +5,8 @@
 
 Só o Fletcher, na carga da validação das estratégias: a referência FP64, as três estratégias do critério do domínio
 físico (fp32, fp16nd, q32) e as duas emulações que o programa recusa com código 6 (emufp4, emufp6). Uma réplica, toda de
-acurácia, com a semente do desenho completo e as regras de medição e de amostragem da validação; o conjunto conhecido pelo
+acurácia, com a semente do desenho completo, as regras de medição e de amostragem da validação e uma sentinela do
+Fletcher; o conjunto conhecido pelo
 factorial.sbatch e pela verificação prévia; o executor aceita o desenho; e o CSV versionado é o que o gerador produz.
 """
 import contextlib
@@ -66,8 +67,11 @@ class AcceptanceDesign(unittest.TestCase):
                                         "workload": {"fletcher": WORKLOAD}})
         with open(os.path.join(DESIGN_DIR, "precision_factorial_validation.meta.json")) as f:
             validation = json.load(f)
-        for key in ("schema", "sentinel", "accuracy_evolution", "field_samples", "phases", "constants", "registry_sha256"):
+        for key in ("schema", "accuracy_evolution", "field_samples", "phases", "constants", "registry_sha256"):
             self.assertEqual(m[key], validation[key], key)
+        # A sentinela é do Fletcher, a aplicação do desenho, na mesma carga (DEC-046: a do HotSpot3D, herdada da
+        # validação, não foi lançada na conferência na tupi4).
+        self.assertEqual(m["sentinel"], {"workload_id": WORKLOAD, "precision": "fp32"})
         self.assertEqual(m["output_sha256"], C.sha256(DESIGN))
         self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "experiments", "strategies.json")))
 

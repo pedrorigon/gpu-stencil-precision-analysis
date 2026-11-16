@@ -124,8 +124,10 @@ meta <- list(
   accuracy_policy = "first replicate for deterministic methods; every independent rounding seed for stochastic methods",
   phases = list("references", "randomized_performance"),
   min_region_s = if (set_name == "smoke") 0.05 else 2,
+  # Sentinela (DEC-041): uma configuração fixa de uma aplicação do desenho, medida no início e no fim de cada sessão. A
+  # conferência da DEC-046 só tem Fletcher, então a sentinela dela é o fp32 na carga do Fletcher da validação.
   sentinel = list(workload_id = c(full = "hs3d-1024x1024x32-s5000", smoke = "hs3d-unified-smoke",
-                                  validation = "hs3d-512x512x8-s5000", acceptance = "hs3d-512x512x8-s5000")[[set_name]],
+                                  validation = "hs3d-512x512x8-s5000", acceptance = "fl-tti-c248-a16-t0.5")[[set_name]],
                   precision = "fp32"),
   accuracy_evolution = if (validation) {
     list(fraction = 0.04, note = "accuracy rows sample the fields every 1/25 of the steps (25 frames), after the timed region")
