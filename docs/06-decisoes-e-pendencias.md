@@ -2256,9 +2256,13 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
   904 avaliações de p e q do Fletcher carecem da métrica interior e as 452 de temperatura do HotSpot3D
   carecem de refinamento espacial pareado. Resultado indeterminado nessas avaliações. O acervo conferido
   guarda hashes sem os estados finais completos. A saída local está em `results/tmp/cc3ece1-adequacy-r1/`.
-- **[PENDENTE] PCAD:** job `838455` na partição Tupi, fora da tupi6. O código da coleta é `44175d7`.
-  O job inclui a série temporal FP64 das cargas da DEC-045 e o piloto térmico com refinamento horizontal e
-  camadas fixas. Ele está pendente por recursos na consulta de 17/11. A ausência de escalas espaciais
+- **[PENDENTE] PCAD.** O job `838455` iniciou em tupi3 em 17/11 com o código `44175d7` e terminou
+  em `FAILED` (saída `1:0`). O build CUDA 12.9 e as 26 verificações do comparador passaram. A coleta
+  parou ao gravar `execution.json` do primeiro nível temporal Fletcher porque o comando contém um
+  `PosixPath` e o serializador JSON não o aceita. A cópia parcial conferida e o log estão registrados
+  no [diário do experimento](../research-logbook/experiments/EXP-20261117-01-refinamento-dec050.md).
+  Para retomar, corrigir a serialização, testar com um comando real em diretório temporário e repetir
+  a série temporal FP64 e o piloto térmico em uma nova alocação. A ausência de escalas espaciais
   para as cargas sintéticas e para a fonte e a borda do Fletcher impede classificar essas cargas por κ.
   Os diagnósticos físicos dependem da coleta de seus observáveis. R3 permanece aberto, incluindo os testes
   de C1 e a validação dos candidatos em nós alocados.

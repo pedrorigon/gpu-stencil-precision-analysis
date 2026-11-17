@@ -1,6 +1,6 @@
 # EXP-20261117-01 — Refinamento FP64 e adequação
 
-**Início** 17/11/2026 · **Estado** reanálise local verificada, coleta em fila
+**Início** 17/11/2026 · **Estado** reanálise local verificada, coleta interrompida
 
 ## Antes da execução
 
@@ -36,8 +36,8 @@ derivar a adequação para um campo com referência de mesmo SHA-256.
 
 O comando `analysis/numerical_adequacy.py` da revisão `44175d7` lê tentativas históricas
 e, quando disponível, `collection/refinement.json`. Registra proveniência, RMSE,
-estimativas por campo, κ e motivos de indeterminação. A coleta será preservada
-em `~/stencil-refinement/44175d7/<nó>-838455/` com o tar e o recibo. O caminho da
+estimativas por campo, κ e motivos de indeterminação. A tentativa está preservada
+em `~/stencil-refinement/44175d7/tupi3-838455/` com o tar e o recibo. O caminho da
 reanálise inicial no checkout de pesquisa é `results/tmp/cc3ece1-adequacy-r1/`.
 [Comandos e critérios](../../docs/11-plano-execucao-pesquisa.md)
 
@@ -50,13 +50,22 @@ São lacunas de evidência para a DEC-050, associadas aos campos e às cargas.
 Os 41 testes de coleta e cálculo passaram com cerca de 99% de cobertura
 dos módulos novos.
 
-[PENDENTE] O job `838455` estava `PENDING (Resources)` na consulta de 17/11.
-As ordens medidas e os erros espacial e temporal vão constar após verificação
-do acervo do job.
+[VALIDADO] Em 17/11, o job `838455` rodou na tupi3 das 19:39:12 às 19:41:54
+(horário de Brasília) e terminou em `FAILED`, com saída `1:0`. O build
+CUDA 12.9 e as 26 verificações do comparador passaram. A gravação de
+`execution.json` do primeiro nível temporal Fletcher falhou com um
+`TypeError` porque o comando continha um `PosixPath`. O traceback está em
+`~/stencil-jobs/stencil-refinement-838455.out`. O SHA-256 de `raw.tar` foi
+verificado e corresponde a
+`9ec60e3b32635d4b82e08824ba69c0bcb7ba1a1cc035bbdf3eddeaf980203d51`.
+O tar contém saídas parciais. A série de refinamento ficou incompleta e
+nenhuma ordem de convergência ou adequação foi estimada a partir desta tentativa.
 
 ### 6. Conclusões e próximos passos
 
-A reanálise estabeleceu os dados a obter para julgar as estratégias. O piloto
+A próxima tentativa exige corrigir a serialização do comando e verificar a gravação
+do JSON antes de submeter em uma nova alocação. A reanálise estabeleceu os dados
+a obter para julgar as estratégias. O piloto
 térmico pode validar o procedimento no plano com camadas fixas. A decisão sobre
 as cargas sintéticas históricas e o Fletcher depende de séries espaciais
 fisicamente compatíveis. A exclusão científica de estratégias depende dessa

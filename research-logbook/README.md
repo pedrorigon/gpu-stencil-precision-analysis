@@ -20,7 +20,7 @@ marcos documentados, com os pré-registros identificados quando disponíveis.
 | EXP-20261113-01 | [Conferência do critério e do domínio](experiments/EXP-20261113-01-criterio-dominio.md) | [VALIDADO] Job 837807, seis tratamentos | DEC-046 → campanha DEC-047 |
 | EXP-20261116-01 | [Fatorial completo d285fc3](experiments/EXP-20261116-01-fatorial-d285fc3.md) | Em coleta na consulta de 17/11 | DEC-047 → análise do fatorial histórico |
 | EXP-20261116-02 | [Versões dos kernels Tensor Core](experiments/EXP-20261116-02-kernels-tensor-core.md) | Evidência parcial na Tupi. Grace pendente | DEC-048 → seleção de versões e E8 |
-| EXP-20261117-01 | [Refinamento FP64 e adequação](experiments/EXP-20261117-01-refinamento-dec050.md) | Reanálise local verificada. Job 838455 em fila | DEC-050 → R1, seleção R2 e E2 |
+| EXP-20261117-01 | [Refinamento FP64 e adequação](experiments/EXP-20261117-01-refinamento-dec050.md) | Reanálise local verificada. Job 838455 interrompido por falha de serialização | DEC-050 → R1, seleção R2 e E2 |
 
 ## Como registrar um experimento
 

@@ -39,7 +39,7 @@ P100 e V100 saíram do escopo aprovado.
 | `d285fc3`, DEC-047 | **Em coleta.** Campanha completa de 15.360 execuções por nó, com 5.056 de acurácia. Há cadeias distintas na tupi6 e na grace2. Em 17/11 estavam em execução `838421` na tupi6 e `838444` na grace2. As poti ficaram fora, conforme DIFF-57. |
 | `catalog-v1` → `e7aab48`, DEC-048/049 | **[VALIDADO]** Tag local fixa 64 IDs do HotSpot3D e 65 do Fletcher, com 128 ativos, e as 13 versões novas do Fletcher. SHA-256 de `experiments/strategies.json` na tag: `cd0963da8cdf03cb49302974a0c1e288c0cd17834f2504ad447f62c4f55d41d0`. |
 | `research/precision-characterization` em `40ce547` | Base da implementação para retomar. `d3d340e` registra DEC-049/050, `44175d7` contém R1, `5dc85ee` contém a migração R2 e `2149c84` prepara R4. Testes registrados naquela revisão: 334 de runner e análise, 26 verificações no comparador e 99% de cobertura nos módulos novos de refinamento. A aprovação experimental segue parcial. |
-| `44175d7`, job `838455`, DEC-050 | **[PENDENTE]** Coleta FP64 em Tupi, excluindo a tupi6. Em 17/11, Slurm retornou `PENDING (Resources)`. O job mede as séries temporais das cargas DEC-045 e um piloto térmico espacial horizontal de quatro camadas fixas. |
+| `44175d7`, job `838455`, DEC-050 | **[PENDENTE]** A tentativa em tupi3 falhou em 17/11 ao serializar um `PosixPath` em `execution.json`. A cópia parcial foi conferida. A série temporal FP64 e o piloto espacial de quatro camadas aguardam correção e nova alocação. [Registro da tentativa](../research-logbook/experiments/EXP-20261117-01-refinamento-dec050.md) |
 | `838393`, DEC-048 | **[PENDENTE]** Validação de versões Tensor Core na grace1. Em 17/11, Slurm retornou `PENDING (Resources)`. O job inclui as versões inteiras até a v4. A v5 tem evidência da tupi4 no job `838424`. |
 
 As decisões DEC-041 a DEC-046 e o histórico dos controles estão no [registro de decisões](06-decisoes-e-pendencias.md).
@@ -236,7 +236,7 @@ histórica estão no [plano de análise pré-registrado](09-plano-de-analise.md)
 
 | GPU | Acesso e dependência |
 |---|---|
-| **RTX 4090, sm_89** | **[VALIDADO]** Tupi/PCAD. Usar nó devidamente alocado e preservar a cadeia da tupi6. O job `838455` ocupa a fila de uma Tupi alternativa. |
+| **RTX 4090, sm_89** | **[VALIDADO]** Tupi/PCAD. Usar nó devidamente alocado e preservar a cadeia da tupi6. A primeira tentativa de refinamento foi em tupi3. |
 | **L40S, sm_89** | **[VALIDADO]** Grace/PCAD, host aarch64 com imagem correspondente. Preservar a cadeia da grace2. A grace1 tem o job `838393` pendente. |
 | **A100, sm_80** | **[PENDENTE]** Local e acesso a documentar. Perfil `a100-portability.json` e checagens locais em `2149c84`. O caminho de MMA FP8 exige arquitetura posterior. Confirmar na GPU o caminho de armazenamento FP8, os demais kernels, os contadores e os controles. |
 | **H200, sm_90** | **[PENDENTE]** Acesso e alocação no Grid’5000, alvo `chicoree`. Perfil `h200-portability.json` e checagem OAR preparados em `2149c84`. Confirmar imagem, driver, alocação, controles, compilação, smoke e contadores. |
@@ -266,7 +266,7 @@ Grace é o caminho aprovado. [Ambiente e operação do PCAD](../environment/READ
 | Fase | Depende de | Trabalho e critério de fechamento | Estado em 17/11 |
 |---|---|---|---|
 | **R0** Base | Aprovação | Registrar DEC-049/050, confirmar tag, hash, 129 IDs e código anterior. | **[VALIDADO]** |
-| **R1** Adequação | R0 | E1/E2, cobertura mínima de 95% do cálculo novo, evidência de convergência compatível por carga, critérios físicos e reanálise de `cc3ece1` com lacunas identificadas. | Código e testes locais verificados. Job `838455`, séries espaciais das cargas e diagnósticos físicos **[PENDENTE]**. |
+| **R1** Adequação | R0 | E1/E2, cobertura mínima de 95% do cálculo novo, evidência de convergência compatível por carga, critérios físicos e reanálise de `cc3ece1` com lacunas identificadas. | Métrica e reanálise local verificadas. Corrigir a serialização que interrompeu o job `838455` e completar séries de refinamento e diagnósticos físicos. |
 | **R2** Catálogo | R0. Exclusões após R1. | Resolver IDs antigos e novos, congelar o catálogo no runner, preservar arquivos históricos e confirmar equivalências por implementação. Validar desenho e consumidores no smoke do PCAD. Fixar a seleção científica depois de R1. | Migração local verificada, quatro desenhos anteriores idênticos, smoke gerado com 240 linhas. Smoke em GPU e seleção **[PENDENTE]**. |
 | **R3** Candidatos | R2 e critérios numéricos aplicáveis de R1. | Implementar A1/A2/B1/C1/C2/C4, corrigir controles e validar contra referência, contornos, igualdade determinística e formatos. Registrar resultados dos testes na Tupi/Grace. | **[PENDENTE]** |
 | **R4** Portabilidade | R0. Preparação em paralelo. | Confirmar stack, alocação, build e smoke em cada GPU. Comparar checksums, caminhos de conversão, matriz de compatibilidade e medir microbenchmarks de teto. | Preflight A100/H200 preparado e testado localmente. Validação nas quatro GPUs **[PENDENTE]**. |
@@ -277,13 +277,14 @@ Grace é o caminho aprovado. [Ambiente e operação do PCAD](../environment/READ
 
 ## Retomada operacional
 
-1. Consultar `squeue` e `sacct` para `838455` e `838393` e conferir o estado separado das cadeias
+1. Consultar `squeue` e `sacct` para `838393` e conferir o estado separado das cadeias
    DEC-047. Verificar logs, código de saída, recibo de cópia e SHA-256 antes de usar uma coleta
    encerrada. Registrar a data e o resultado no diário.
-2. Para R1, localizar `~/stencil-refinement/44175d7/<nó>-838455/` no PCAD. Conferir o tar e
-   abrir `collection/refinement.json` numa cópia local. Registrar a convergência de cada campo
-   e o escopo horizontal do piloto. O comando abaixo usa a revisão de pesquisa e uma
-   pasta de saída nova.
+2. Para R1, preservar o tar e o log da tentativa em tupi3. Corrigir a serialização de caminhos
+   no metadado de execução e verificar que a coleta grava JSON válido antes de reagendar.
+   Na nova coleta, conferir o tar e abrir `collection/refinement.json` numa cópia local.
+   Registrar a convergência de cada campo e o escopo horizontal do piloto. O comando abaixo
+   escreve em uma pasta de saída nova.
 
    ```bash
    python3 analysis/numerical_adequacy.py --runs <consolidacao-cc3ece1>/runs_all.csv \
