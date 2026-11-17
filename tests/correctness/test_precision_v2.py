@@ -46,11 +46,16 @@ for p in ("fp32", "bf16", "bf16legacy", "bf16diff", "fp32nd", "fp16nd", "i16q12"
     records.append({"application": "fletcher", "precision": p, "errors": e, "q_errors":qerr, "contract": nc})
     print(p, e["relative_l2_error"], "local bytes", a["build"]["kernel_local_bytes"], flush=True)
 
-# DEC-048: as versões 2 dos kernels de Tensor Core só reorganizam a memória compartilhada; p e q finais têm de ser os
-# das versões 1, byte a byte, nesta malha com blocos parciais nos três eixos (de 8 e de 6 pontos).
-for v1, v2 in (("tc16", "tc16v2"), ("tci8fp64", "tci8fp64v2")):
+# DEC-048: as versões 2 a 5 dos kernels de Tensor Core só reorganizam a memória compartilhada, a divisão, a ordem das
+# leituras, as fases e as linhas calculadas; p e q finais têm de ser os das versões 1, byte a byte, nesta malha com
+# blocos parciais nos três eixos (de 8 e de 6 pontos).
+for v1, v2, kernel in (("tc16", "tc16v2", "kernel_propagate_tensor_v2"),
+                       ("tci8fp64", "tci8fp64v2", "kernel_propagate_integer_tensor_v2"),
+                       ("tc16", "tc16v3", "kernel_propagate_tensor_v3"),
+                       ("tc16", "tc16v4", "kernel_propagate_tensor_v4"),
+                       ("tc16", "tc16v5", "kernel_propagate_tensor_v5")):
     b = fletcher(v2)
-    t.check(b["config"]["numerical_contract"]["kernel"].endswith("_v2"), v2 + ": the version 2 kernel ran")
+    t.check(b["config"]["numerical_contract"]["kernel"] == kernel, f"{v2}: {kernel} ran")
     for name in ("final_state.bin", "final_state_q.bin"):
         t.check(same_bytes(os.path.join(t.out, "f-" + v1, name), os.path.join(b["_dir"], name)), f"{v2}: {name} bitwise equals {v1}")
 

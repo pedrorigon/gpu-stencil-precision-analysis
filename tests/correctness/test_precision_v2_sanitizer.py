@@ -11,7 +11,7 @@ cs=os.path.join(os.environ.get("CUDA_BIN_DIR",""),"compute-sanitizer")
 cs=cs if os.access(cs,os.X_OK) else shutil.which("compute-sanitizer")
 if not cs:sys.exit(77)
 clean=re.compile(r"ERROR SUMMARY: 0 errors|RACECHECK SUMMARY: 0 hazards displayed \(0 errors, 0 warnings\)")
-for app,precisions in (("fletcher",("fp16ndsr","i16q12sr","tc16","tcbf16x9","bfp8tc16","tci8fp64","tci8crt","tc16v2","tci8fp64v2")),
+for app,precisions in (("fletcher",("fp16ndsr","i16q12sr","tc16","tcbf16x9","bfp8tc16","tci8fp64","tci8crt","tc16v2","tci8fp64v2","tc16v3","tc16v4","tc16v5")),
                        ("hotspot3d",("fp16c","fp16res","i16q12sr","tc16","tcbf16x9","tci8fp64","tci8crt","fp32t2","fp32t4","fp32dt4"))):
     for p in precisions:
         for tool in ("memcheck","initcheck","racecheck","synccheck"):
