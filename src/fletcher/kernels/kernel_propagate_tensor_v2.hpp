@@ -31,31 +31,41 @@
 // x, só as 192 linhas com z ou y dentro do bloco (eram 256); ao longo de y, só as 128 com x dentro do bloco (eram 256).
 // As outras gravavam em lugares do temporário que as varreduras seguintes não leem.
 //
-// Versão 6 (tc16v6; DEC-048): a versão 5 sem a divisão nem o desvio do fim de cada varredura, e com a carga do
-// ladrilho em leituras de 16 bytes. O momento das varreduras de 16 bits é a constante 1 - 2^-12, e o quociente sai de
-// um par de recíprocos com os mesmos bits da divisão IEEE (moment_division.hpp, com teste exaustivo dos 2^32 valores);
-// no perfil da versão 5 (tupi1, 16/11), o desvio que pulava o zero divergia quando parte das linhas era zero. Cada
-// thread lê 4 pontos vizinhos em x de uma vez, em vez de um: a fila de leituras globais saturava (lg_throttle) na carga
-// do ladrilho, que tinha 28,6% das amostras de espera.
+// Versão 6 (tc16v6; DEC-048): a versão 5 sem a divisão nem o desvio do fim de cada varredura, e com a carga do ladrilho
+// em leituras de 16 bytes. O momento das varreduras de 16 bits é a constante 1 - 2^-12, e o quociente sai de um par de
+// recíprocos com os mesmos bits da divisão IEEE (moment_division.hpp, com teste exaustivo dos 2^32 valores); no perfil
+// da versão 5 (tupi1, 16/11), o desvio que pulava o zero divergia quando parte das linhas era zero. Cada thread lê 4
+// pontos vizinhos em x de uma vez, em vez de um: a fila de leituras globais saturava (lg_throttle) na carga do
+// ladrilho, que tinha 28,6% das amostras de espera.
 //
 // Versão 7 (tc16v7; DEC-048): a versão 6 com o mínimo de um bloco por SM no __launch_bounds__. Sem ele, o ptxas (CUDA
 // 12.9) mira dois blocos de 512 threads e limita o kernel a 64 registradores, com 84 bytes de derramamento por thread,
 // embora a memória compartilhada já limite o SM a um bloco; com ele, 80 registradores e nenhum derramamento.
 //
+// Versão 8 (tc16v8; DEC-048): a versão 5 com dois blocos por SM (a 6 ficou mais lenta que a 5 na tupi1, e a 8 parte das
+// escolhas da 5). Até aqui, cada bloco usava 95 KB de memória compartilhada, e o SM só tinha um bloco: as barreiras e a
+// carga do ladrilho não se sobrepunham a nada (no perfil da versão 5, 28,6% das amostras de espera estavam na carga).
+// Agora o bloco usa 47.872 bytes. O ladrilho de entrada fica em FP16, exato porque o estado do tc16 já é FP16: os
+// mesmos floats que as outras versões guardavam saem da conversão na leitura. O temporário só guarda x em [4, 12), as
+// colunas que as varreduras largas gravam. Os passos dos dois vêm do modelo exato dos acessos (bank_model_v8.py): 1,65
+// acesso por instrução de memória compartilhada. O __launch_bounds__ pede dois blocos de 512 threads por SM, o que
+// limita o kernel a 64 registradores, e o driver pede a divisão do SM com o máximo de memória compartilhada.
+//
 // Versão 3 do kernel inteiro (tci8fp64v3; DEC-048): as mudanças das versões 3 a 5 do kernel de 16 bits aplicadas a ele,
-// com a aritmética de cada linha intacta. No perfil do tci8fp64v2 (tupi1, 16/11), a maior espera era a barreira (4,0 dos
-// 10,8 ciclos por instrução): o bloco tem 512 threads para 216 pontos, e as varreduras curtas (36 linhas por campo) só
-// ocupavam 6 dos 16 warps. Agora os coeficientes e o campo anterior do ponto são lidos antes do ladrilho, a carga dele
-// é desenrolada, as varreduras independentes rodam na mesma fase (6 barreiras, eram 9) e as varreduras largas só
+// com a aritmética de cada linha intacta. No perfil do tci8fp64v2 (tupi1, 16/11), a maior espera era a barreira (4,0
+// dos 10,8 ciclos por instrução): o bloco tem 512 threads para 216 pontos, e as varreduras curtas (36 linhas por campo)
+// só ocupavam 6 dos 16 warps. Agora os coeficientes e o campo anterior do ponto são lidos antes do ladrilho, a carga
+// dele é desenrolada, as varreduras independentes rodam na mesma fase (6 barreiras, eram 9) e as varreduras largas só
 // calculam as linhas que os termos cruzados leem (132 e 84 de 196). O terceiro buffer de saída pede o preenchimento
-// 14 x 199 (99.520 bytes): mais acessos por instrução de memória compartilhada (3,44 no modelo exato, eram 2,68), num
-// kernel em que essas instruções são menos de 1% das executadas. E o mínimo de um bloco por SM no __launch_bounds__: sem
-// ele, o ptxas (CUDA 12.9) mira dois blocos de 512 threads, limita o kernel a 64 registradores e derrama o resto na
+// (14, 199), com 99.520 bytes: mais acessos por instrução de memória compartilhada (3,44 no modelo exato, eram 2,68), num
+// kernel em que essas instruções são menos de 1% das executadas. E o mínimo de um bloco por SM no __launch_bounds__:
+// sem ele, o ptxas (CUDA 12.9) mira dois blocos de 512 threads, limita o kernel a 64 registradores e derrama o resto na
 // memória local (176 bytes de pilha nesta versão), embora a memória compartilhada já limite o SM a um bloco; com ele,
 // 109 registradores e nenhum derramamento.
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
+#include <cuda_fp16.h>
 #include "kernel_propagate_integer_tensor.hpp"
 #include "moment_division.hpp"
 
@@ -99,6 +109,51 @@ struct FloatLayout {
 struct FloatLayoutV4:FloatLayout {
     static constexpr size_t bytes=FloatLayout::bytes+2*size_t(N)*sizeof(float);
 };
+// A versão 8: o ladrilho de entrada em FP16 (passos em meias palavras), as linhas largas lidas depois sobre ele e o
+// temporário compacto (só x em [4, 12), em floats), com os passos do modelo exato dos acessos (bank_model_v8.py).
+using HalfTile=Tile<8,18,292>;
+template<class Base> struct NeededLines:Base {
+    template<int Axis> static constexpr int rows=Axis==0?192:128;
+    template<int Axis,bool Wide> __device__ static int line(int row) {
+        static_assert(Wide && (Axis==0 || Axis==1),"só as varreduras largas de x e de y alimentam termos cruzados");
+        if constexpr(Axis==0) {
+            if(row<128)return Base::at(4+row/16,row%16,0);
+            const int r=row-128,z=r/8;
+            return Base::at(z<4?z:z+8,4+r%8,0);
+        } else return Base::at(row/8,0,4+row%8);
+    }
+};
+using NeededHalfTile=NeededLines<HalfTile>;
+struct TempTileV8 {
+    static constexpr int W=16,PX=8,PP=132,plane=W*PP;
+    __host__ __device__ static constexpr int at(int z,int y,int xc){return z*PP+y*PX+xc;}
+    template<int Axis> static constexpr int stride=Axis==0?1:Axis==1?PX:PP;
+    // As varreduras curtas que leem o temporário (ao longo de y e de z): as linhas de Tile::line, com x deslocado de 4.
+    template<int Axis,bool Wide> __device__ static int line(int row) {
+        static_assert(!Wide && Axis!=0,"o temporário só é lido ao longo de y e de z");
+        const int a=row%8,b=row/8+4;
+        if constexpr(Axis==1)return at(b,0,a);
+        return at(0,b,a);
+    }
+    // Onde a varredura larga grava a linha row de NeededLines: o ponto 4 + col da linha fica na coluna col.
+    template<int Axis> __device__ static int wide_out(int row) {
+        if constexpr(Axis==0) {
+            if(row<128)return at(4+row/16,row%16,0);
+            const int r=row-128,z=r/8;
+            return at(z<4?z:z+8,4+r%8,0);
+        } else return at(row/8,4,row%8);
+    }
+};
+struct FloatLayoutV8 {
+    static constexpr int B=8,N=FloatTile::N,threads=N;
+    static constexpr size_t bytes=2*size_t(HalfTile::plane)*sizeof(__half)+2*size_t(TempTileV8::plane)*sizeof(float)+
+                                  3*2*size_t(N)*sizeof(float);
+};
+static_assert(FloatLayoutV8::bytes==47872 && 2*(FloatLayoutV8::bytes+1024)<=102400,"dois blocos por SM");
+
+// O valor do ladrilho como float: o FP16 da versão 8 vira o mesmo float que a carga das outras versões guardava.
+__device__ __forceinline__ float to_float(float v){return v;}
+__device__ __forceinline__ float to_float(__half v){return __half2float(v);}
 using IntegerTile=Tile<6,15,210>;
 struct IntegerLayout {
     static constexpr int B=6,N=IntegerTile::N,threads=512;
@@ -132,19 +187,22 @@ static_assert(FloatLayout::bytes<=101376 && FloatLayoutV4::bytes<=101376 && Inte
 // Tasked (versão 4): o warp faz só a tarefa dada (o campo task_field e os grupos de 16 linhas de task_first em diante, de
 // task_stride em task_stride) e não para na barreira do fim; quem chama reparte as tarefas e sincroniza. Needed (versão
 // 5, só nas varreduras largas): só as linhas que os termos cruzados leem (NeededFloatTile). PairDivision (versão 6): o
-// quociente pelo momento sem divisão nem desvio (stencil::moment_quotient).
+// quociente pelo momento sem divisão nem desvio (stencil::moment_quotient). InTile, OutTile e InElem (versão 8): o
+// ladrilho e o tipo da entrada (HalfTile em FP16 ou o temporário compacto) e onde a varredura larga grava (TempTileV8).
 template<int Axis,bool Wide,int Order,stencil::tensor::Kind K,bool Scalar,int Parts=1,bool SkipZero=false,bool Tasked=false,
-         bool Needed=false,bool PairDivision=false>
-__device__ void sweep(const float* input,float* output,int task_field=0,int task_first=0,int task_stride=0) {
+         bool Needed=false,bool PairDivision=false,class InTile=void,class OutTile=void,class InElem=float>
+__device__ void sweep(const InElem* input,float* output,int task_field=0,int task_first=0,int task_stride=0) {
     namespace T=stencil::tensor;
-    using L=std::conditional_t<Needed,NeededFloatTile,FloatTile>;
+    using L=std::conditional_t<std::is_void_v<InTile>,std::conditional_t<Needed,NeededFloatTile,FloatTile>,InTile>;
+    using O=std::conditional_t<std::is_void_v<OutTile>,L,OutTile>;
+    constexpr bool own_output=!std::is_void_v<OutTile>;
     constexpr int B=FloatLayout::B,W=L::W,E=Wide?W:B,KS=L::template stride<Axis>,KC=line_stride<B,Axis>;
     constexpr int rows=Needed?NeededFloatTile::rows<Axis>:E*E;
     constexpr bool all_lines=rows%16==0,all_columns=W>=16,all_outputs=B>=8;
     constexpr float ws=(K==stencil::tensor::Kind::E4M3 || K==stencil::tensor::Kind::E5M2)?128.0f:1.0f;
     const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=Tasked?task_field:warp&1,pairs=blockDim.x/64;
-    const float* in=input+field*L::plane;
-    float* out=output+field*(Wide?L::plane:FloatLayout::N);
+    const InElem* in=input+field*L::plane;
+    float* out=output+field*(Wide?O::plane:FloatLayout::N);
     float sum=0,moment=0;
     #pragma unroll
     for(int j=-4;j<=4;++j) {
@@ -164,7 +222,7 @@ __device__ void sweep(const float* input,float* output,int task_field=0,int task
         const int o0=line0?L::template line<Axis,Wide>(base+g):0,o1=line1?L::template line<Axis,Wide>(base+g+8):0;
         const auto get=[&](int r,int k) {
             if(!(r?line1:line0) || !(all_columns || k<W))return 0.0f;
-            return in[(r?o1:o0)+k*KS];
+            return to_float(in[(r?o1:o0)+k*KS]);
         };
         const float anchor0=get(0,4),anchor1=get(1,4);
         int e0=0,e1=0;
@@ -214,7 +272,13 @@ __device__ void sweep(const float* input,float* output,int task_field=0,int task
                 T::mma_fragments<K>(ar,br[0],d);
             }
         }
-        const int c0=Wide?o0:compact_index<B,Axis>(base+g,0),c1=Wide?o1:(line1?compact_index<B,Axis>(base+g+8,0):0);
+        int c0,c1;
+        if constexpr(own_output) {
+            c0=Wide?O::template wide_out<Axis>(base+g):compact_index<B,Axis>(base+g,0);
+            c1=line1?(Wide?O::template wide_out<Axis>(base+g+8):compact_index<B,Axis>(base+g+8,0)):0;
+        } else {
+            c0=Wide?o0:compact_index<B,Axis>(base+g,0);c1=Wide?o1:(line1?compact_index<B,Axis>(base+g+8,0):0);
+        }
         #pragma unroll
         for(int i=0;i<4;++i) {
             const int r=i>=2,col=2*t+(i&1);
@@ -228,7 +292,8 @@ __device__ void sweep(const float* input,float* output,int task_field=0,int task
                     if(numerator!=0.0f || !(moment>0.0f))v=numerator/moment;
                     else v=numerator;
                 } else v=(v-sum*(get(r,4+col)-(r?anchor1:anchor0)))/moment;
-                out[Wide?(r?c1:c0)+(4+col)*KS:(r?c1:c0)+col*KC]=v;
+                if constexpr(own_output)out[Wide?(r?c1:c0)+col*O::template stride<Axis>:(r?c1:c0)+col*KC]=v;
+                else out[Wide?(r?c1:c0)+(4+col)*KS:(r?c1:c0)+col*KC]=v;
             }
         }
     }
@@ -497,6 +562,87 @@ __global__ void __launch_bounds__(FloatLayout::threads) kernel_propagate_tensor_
 template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1>
 __global__ void __launch_bounds__(FloatLayout::threads,1) kernel_propagate_tensor_v7(FLETCHER_TENSOR_V3_PARAMETERS) {
     propagate_tensor_v3<7,Field,Model,K,Scalar,SR,Parts>(FLETCHER_TENSOR_V3_ARGUMENTS);
+}
+
+// A carga do ladrilho da versão 8: a da versão 3 (um ponto por volta, laço desenrolado), guardando o FP16 lido sem
+// conversão (o estado do tc16 já é FP16) nos planos de p e q; quem chama sincroniza. No perfil da versão 6 (tupi1,
+// 17/11), as leituras de 16 bytes deixaram a carga mais lenta que a ponto a ponto.
+template<class Field>
+__device__ __forceinline__ void load_tile_half(__half* input,const Field2<Field>* wc,int bord,int sx,int sy,int sz) {
+    static_assert(std::is_same_v<Field,__half>,"o ladrilho em FP16 só é exato com o estado em FP16");
+    using L=HalfTile;
+    constexpr int B=FloatLayoutV8::B,W=L::W,T=FloatLayoutV8::threads,V=W*W*W;
+    static_assert(V%T==0,"o ladrilho em voltas inteiras do bloco");
+    const Field2<__half> zero{__float2half(0.0f),__float2half(0.0f)};
+    #pragma unroll
+    for(int k=0;k<V/T;++k) {
+        const int t=threadIdx.x+k*T,tx=t%W,ty=(t/W)%W,tz=t/(W*W);
+        const int gx=blockIdx.x*B+tx+bord-4,gy=blockIdx.y*B+ty+bord-4,gz=blockIdx.z*B+tz+bord-4;
+        const Field2<__half> v=(gx>=0&&gx<sx&&gy>=0&&gy<sy&&gz>=0&&gz<sz)?wc[(gz*sy+gy)*sx+gx]:zero;
+        const int s=L::at(tz,ty,tx);input[s]=v.x;input[L::plane+s]=v.y;
+    }
+}
+
+// O corpo da versão 8: o da versão 5 (o desvio que pula o zero e a carga ponto a ponto, mais rápidos que os da versão
+// 6 nas cargas medidas), com o ladrilho de entrada em FP16 e o temporário compacto.
+template<class Field,class Model,stencil::tensor::Kind K,bool Scalar,bool SR,int Parts>
+__device__ __forceinline__ void propagate_tensor_v8(int bord,float dt,int sx,int sy,int sz,
+    float dxx,float dyy,float dzz,float dxy,float dxz,float dyz,
+    const Model* cxx,const Model* cyy,const Model* czz,const Model* cxy,const Model* cyz,const Model* cxz,
+    const Model* vpx,const Model* vpz,const Model* vsz,const Model* vpn,
+    const Field2<Field>* wc,Field2<Field>* wp,std::uint32_t key,stencil::NumericDiagnostics* diagnostics) {
+    using L=HalfTile;
+    constexpr int B=FloatLayoutV8::B,N=FloatLayoutV8::N,short_lines=B*B;  // linhas de uma varredura curta
+    static_assert(FloatLayoutV8::threads==N,"uma thread por ponto do bloco");
+    __half* input=dynamicShared<__half>();
+    float* temp=reinterpret_cast<float*>(input+2*L::plane);
+    float* d0=temp+2*TempTileV8::plane;float* d1=d0+2*N;float* d2=d1+2*N;
+    const float2* no_scales=nullptr;
+    const int n=threadIdx.x,lx=n%B,ly=(n/B)%B,lz=n/(B*B);
+    const int x=blockIdx.x*B+lx+bord,y=blockIdx.y*B+ly+bord,z=blockIdx.z*B+lz+bord;
+    const bool valid=x<sx-bord && y<sy-bord && z<sz-bord;
+    const int i=(z*sy+y)*sx+x;
+    float c[6]={},m[4]={};  // coeficientes na ordem dos termos (xx, yy, zz, xy, xz, yz); modelo (vpx, vpz, vsz, vpn)
+    Field2<float> old{0,0};
+    if(valid) {
+        c[0]=float(cxx[i]);c[1]=float(cyy[i]);c[2]=float(czz[i]);c[3]=float(cxy[i]);c[4]=float(cxz[i]);c[5]=float(cyz[i]);
+        m[0]=float(vpx[i]);m[1]=float(vpz[i]);m[2]=float(vsz[i]);m[3]=float(vpn[i]);
+        old=fletcher_bfp::load(wp,no_scales,x,y,z,sx,sy,sz,bord);
+    }
+    load_tile_half(input,wc,bord,sx,sy,sz);
+    __syncthreads();
+    float hp=0,hq=0,lp=0,lq=0;
+    // Entre o último termo que leu um buffer e a varredura que o reescreve, sempre há uma barreira.
+    share_short_sweeps<3>([&](int s,int field,int first) {
+        if(s==0)sweep<0,false,2,K,Scalar,Parts,true,true,false,false,L>(input,d0,field,first,short_lines);
+        else if(s==1)sweep<1,false,2,K,Scalar,Parts,true,true,false,false,L>(input,d1,field,first,short_lines);
+        else sweep<2,false,2,K,Scalar,Parts,true,true,false,false,L>(input,d2,field,first,short_lines);
+    });
+    add_loaded_term<B>(d0,hp,hq,lp,lq,c[0],dxx,0,true);
+    add_loaded_term<B>(d1,hp,hq,lp,lq,c[1],dyy,1,false);
+    add_loaded_term<B>(d2,hp,hq,lp,lq,c[2],dzz,2,false);
+    sweep<0,true,1,K,Scalar,Parts,true,false,true,false,NeededHalfTile,TempTileV8>(input,temp);
+    share_short_sweeps<2>([&](int s,int field,int first) {
+        if(s==0)sweep<1,false,1,K,Scalar,Parts,true,true,false,false,TempTileV8>(temp,d0,field,first,short_lines);
+        else sweep<2,false,1,K,Scalar,Parts,true,true,false,false,TempTileV8>(temp,d1,field,first,short_lines);
+    });
+    add_loaded_term<B>(d0,hp,hq,lp,lq,c[3],dxy,3,false);
+    add_loaded_term<B>(d1,hp,hq,lp,lq,c[4],dxz,4,false);
+    sweep<1,true,1,K,Scalar,Parts,true,false,true,false,NeededHalfTile,TempTileV8>(input,temp);
+    sweep<2,false,1,K,Scalar,Parts,true,false,false,false,TempTileV8>(temp,d2);
+    add_loaded_term<B>(d2,hp,hq,lp,lq,c[5],dyz,5,false);
+    if(!valid)return;
+    const int si=L::at(lz+4,ly+4,lx+4);
+    const float h2p=lp-hp,h2q=lq-hq;
+    const float rp=m[0]*h2p+m[1]*hq+m[2]*(hp-hq);
+    const float rq=m[3]*h2p+m[1]*hq-m[2]*(h2p-h2q);
+    const Field2<float> cur{__half2float(input[si]),__half2float(input[L::plane+si])};
+    const Field2<float> raw{2*cur.x-old.x+rp*dt*dt,2*cur.y-old.y+rq*dt*dt};
+    const auto stored=storeField<Field,SR>(raw,i,key);observe_field(diagnostics,raw,stored,cur);wp[i]=stored;
+}
+template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1>
+__global__ void __launch_bounds__(FloatLayoutV8::threads,2) kernel_propagate_tensor_v8(FLETCHER_TENSOR_V3_PARAMETERS) {
+    propagate_tensor_v8<Field,Model,K,Scalar,SR,Parts>(FLETCHER_TENSOR_V3_ARGUMENTS);
 }
 #undef FLETCHER_TENSOR_V3_ARGUMENTS
 #undef FLETCHER_TENSOR_V3_PARAMETERS
