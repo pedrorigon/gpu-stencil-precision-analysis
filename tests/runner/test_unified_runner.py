@@ -262,7 +262,9 @@ class ProfilerKernelFilter(unittest.TestCase):
             names = set()
             for path in files:
                 with open(path) as f:
-                    names |= set(re.findall(r"__global__\s+(?:inline\s+)?void\s+(\w+)\s*\(", f.read()))
+                    names |= set(re.findall(
+                        r"__global__\s+(?:inline\s+)?void\s+(?:__launch_bounds__\([^)]*\)\s+)?(\w+)\s*\(",
+                        f.read()))
             self.assertTrue(names, app)
             for name in names:
                 self.assertRegex(name, K.KERNEL[app], f"{app}: o kernel {name} não seria perfilado")
