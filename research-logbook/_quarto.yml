@@ -1,0 +1,13 @@
+project:
+  type: default
+  execute-dir: project
+  render:
+    - experiments/*.qmd
+
+format:
+  html:
+    toc: true
+    lang: pt-BR
+
+execute:
+  freeze: false

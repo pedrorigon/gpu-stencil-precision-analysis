@@ -62,6 +62,8 @@ Reprodução (build, testes, desenho, campanha local ou no PCAD, imagem do cont�
 | [`docs/05-metricas-e-validacao.md`](docs/05-metricas-e-validacao.md) | Métricas, instrumentação e validação |
 | [`docs/06-decisoes-e-pendencias.md`](docs/06-decisoes-e-pendencias.md) | Estado factual, decisões e questões abertas |
 | [`docs/09-plano-de-analise.md`](docs/09-plano-de-analise.md) | Plano de análise pré-registrado do fatorial v2 (DEC-041) |
+| [`docs/11-plano-execucao-pesquisa.md`](docs/11-plano-execucao-pesquisa.md) | Execução da pesquisa R0–R8, decisões, validação e retomada |
+| [`research-logbook/`](research-logbook/README.md) | Diário cronológico, pré-registros e análise reproduzível |
 | [`references/oficiais/`](references/oficiais/) | Enunciado e slides **atualizados** da Etapa 1 |
 | [`references/aulas/`](references/aulas/) | PDFs originalmente compartilhados das aulas |
 

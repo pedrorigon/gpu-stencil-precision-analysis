@@ -3,6 +3,10 @@
 > **Natureza:** documento vivo, voltado a distinguir o que foi **apresentado**, **proposto**, **validado** ou **não realizado**.  
 > **Não é um relato de experimentos já executados.** Preencher decisões apenas com evidências e identificação de quem as aprovou.
 
+**Atualização documental de 17/11/2026.** O roadmap aprovado e as decisões DEC-047 a DEC-050 têm seu ponto
+de retomada consolidado no [plano de execução da pesquisa](11-plano-execucao-pesquisa.md). O
+[diário de bordo](../research-logbook/README.md) liga os protocolos e os resultados às campanhas e suas revisões.
+
 ## Convenções de estado
 - **APRESENTADO:** consta no PDF atualizado da Etapa 1.
 - **PROPOSTO:** sugestão ainda não aprovada/executada.
