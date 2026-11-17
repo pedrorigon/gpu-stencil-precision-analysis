@@ -38,6 +38,8 @@
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 self="experiments/runner/slurm/campaign.sbatch"
+source environment/reprohpc_runtime.sh
+stencil_reprohpc_runtime
 
 if [[ "${1:-}" != --inner ]]; then
   design="${1:?uso: campaign.sbatch <desenho.csv> [plataforma.json] [opções do runner...]}"
@@ -79,12 +81,12 @@ print(" ".join(c.get("apply") or []))' "$platform")
         ncu_mount=(-v "$STENCIL_NCU_HOST:$STENCIL_NCU_HOST:ro" -e "STENCIL_NCU=$STENCIL_NCU_HOST/bin/ncu")
       fi
       podman run --rm --label "stencil.job=${SLURM_JOB_ID:-none}" --device nvidia.com/gpu=all --hostname "$(hostname -s)" \
-        -v "$PWD:/work" -w /work "${ncu_mount[@]}" \
+        -v "$PWD:/work" -w /work "${ncu_mount[@]}" "${reprohpc_podman_args[@]}" \
         -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e SLURM_JOB_NODELIST -e STENCIL_LIMITS_WORKLOADS -e STENCIL_JOB_END_EPOCH \
         -e STENCIL_STOP_MARGIN_S -e STENCIL_IMAGE_ID -e STENCIL_TESTED_BINARIES \
         "$image" "${inner[@]}" ;;
     apptainer:*)
-      apptainer exec --cleanenv --nv \
+      apptainer exec --cleanenv --nv "${reprohpc_apptainer_args[@]}" \
         --env "SLURM_JOB_ID=${SLURM_JOB_ID:-},SLURM_JOB_PARTITION=${SLURM_JOB_PARTITION:-},STENCIL_JOB_END_EPOCH=${STENCIL_JOB_END_EPOCH:-},STENCIL_STOP_MARGIN_S=${STENCIL_STOP_MARGIN_S:-1500}" \
         "${STENCIL_CONTAINER#apptainer:}" stencil-env "${inner[@]}" ;;
     "")

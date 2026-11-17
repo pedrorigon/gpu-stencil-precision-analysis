@@ -71,6 +71,8 @@ done
 die() { echo "ERRO: $*" >&2; exit 1; }
 log() { echo "[$(date -u +%H:%M:%S)] $*"; }
 cd "$repo" || die "repositório inacessível: $repo"
+source environment/reprohpc_runtime.sh
+stencil_reprohpc_runtime || die "cannot initialize the pinned ReproHPC worker"
 
 # ---------------- verificações (nada é alterado antes delas) ----------------
 [[ -f "$design" && -f "$platform" ]] || die "desenho ou plataforma inexistente: $design, ${platform:-(--platform)}"
@@ -125,7 +127,7 @@ trap 'log "interrompido: a conexão desta sessão caiu (SIGHUP)"; exit 129' HUP
 
 in_container() {
   podman run --rm --label "stencil.job=${SLURM_JOB_ID:-none}" --device nvidia.com/gpu=all --hostname "$node" \
-    -v "$PWD:/work" -w /work -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e STENCIL_IMAGE_ID "$image" "$@" 9>&-
+    -v "$PWD:/work" -w /work "${reprohpc_podman_args[@]}" -e SLURM_JOB_ID -e SLURM_JOB_PARTITION -e STENCIL_IMAGE_ID "$image" "$@" 9>&-
 }
 json_get() { python3 -c 'import json, sys; v = json.load(open(sys.argv[1])).get(sys.argv[2]); print("" if v is None else (",".join(map(str, v)) if isinstance(v, list) else v))' "$1" "$2"; }
 

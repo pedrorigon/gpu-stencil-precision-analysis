@@ -84,6 +84,11 @@ die() { log "ERRO: $*"; record_early_exit "$*"; exit 1; }
 JOB_START_EPOCH="$(date +%s)"
 
 SRC="${SLURM_SUBMIT_DIR:-$PWD}"
+runtime="${STENCIL_ORCH:-$SRC}/environment/reprohpc_runtime.sh"
+if [[ -r "$runtime" ]]; then
+  source "$runtime"
+  stencil_reprohpc_runtime || die "cannot initialize the pinned ReproHPC worker"
+fi
 # Avisos do Slurm antes da sessão (DEC-041, achado R6): um TERM encerra o job sem medir, registrando-o no livro da
 # cadeia (com no máximo 20 s, dentro dos 30 s até o KILL); um USR1 fica guardado e vira o pedido de parada quando a
 # sessão começar. Os avisos durante a sessão são tratados mais abaixo.

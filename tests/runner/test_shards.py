@@ -21,6 +21,8 @@ import types
 import unittest
 from unittest import mock
 
+from reprohpc import __file__ as reprohpc_file
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "runner", "slurm"))
 import shards as S  # noqa: E402
@@ -499,7 +501,9 @@ class Chain(FakeCluster):
         S.write_json(self.ledger["path"], {**self.ledger, "commit": "naoexiste",
                                            "jobs": [{"shard": 1, "job_id": "1001", "state": "queued"}]})
         env = {k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "STENCIL_"))}
-        env.update(SLURM_JOB_ID="1001", STENCIL_SHARD_LEDGER=self.ledger["path"], HOME=self.tmp.name)
+        runtime = os.path.dirname(os.path.dirname(reprohpc_file))
+        env.update(SLURM_JOB_ID="1001", STENCIL_SHARD_LEDGER=self.ledger["path"], HOME=self.tmp.name,
+                   PYTHONPATH=os.pathsep.join(filter(None, (runtime, env.get("PYTHONPATH")))))
         p = subprocess.run(["bash", FACTORIAL], capture_output=True, text=True, env=env, cwd=ROOT, timeout=120)
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("commit naoexiste inexistente", p.stdout + p.stderr)

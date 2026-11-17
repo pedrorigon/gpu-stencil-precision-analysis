@@ -15,12 +15,15 @@ import argparse
 import copy
 import json
 import os
+from pathlib import Path
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+
+from reprohpc import __file__ as reprohpc_file
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RUNNER = os.path.join(ROOT, "experiments", "runner")
@@ -75,7 +78,9 @@ def common_cli(*args, env=None):
 
 def clean_env(home, **extra):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("SLURM_", "STENCIL_"))}
-    return {**env, "HOME": home, **extra}
+    runtime = str(Path(reprohpc_file).parents[1])
+    paths = os.pathsep.join(filter(None, (runtime, env.get("PYTHONPATH"))))
+    return {**env, "HOME": home, "PYTHONPATH": paths, **extra}
 
 
 def created(home):

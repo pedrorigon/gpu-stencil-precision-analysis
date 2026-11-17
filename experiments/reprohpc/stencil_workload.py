@@ -102,6 +102,13 @@ def prepare(args) -> None:
     write_json(output / BUILD_RECORD, record)
 
 
+def native_selection(application: str | None, precision: str | None) -> list[str]:
+    require(bool(application) == bool(precision), "Select both application and precision, or run the whole design")
+    if not application:
+        return []
+    return ["--select", f"application={application}", "--select", f"precision={precision}", "--select", "replicate=1"]
+
+
 def measure(args) -> None:
     workspace = Path(os.environ["REPROHPC_WORKSPACE"])
     output = Path(os.environ["REPROHPC_OUTPUT_DIR"])
@@ -117,9 +124,7 @@ def measure(args) -> None:
     command = ["python3", "experiments/runner/run_experiment.py", "--design", build["design"],
                "--build-dir", build["build"], "--platform", "/measurements/platform.json",
                "--output-root", "/measurements", "--campaign-id", "stencil"]
-    if args.application and args.precision:
-        command += ["--select", f"application={args.application}", "--select", f"precision={args.precision}"]
-    require(bool(args.application) == bool(args.precision), "Select both application and precision, or run the whole design")
+    command += native_selection(args.application, args.precision)
     checked(container + command)
     with (output / "stencil" / "runs.csv").open(newline="") as stream:
         rows = list(csv.DictReader(stream))

@@ -15,6 +15,11 @@ job="${SLURM_JOB_ID:?execute a coleta em uma alocação do PCAD}"
 [[ "$(squeue -h -j "$job" -t R -o %N)" == "$node" ]] || { echo "job $job fora de $node" >&2; exit 2; }
 part="${SLURM_JOB_PARTITION:?partição da alocação ausente}"
 source_repo="${STENCIL_SOURCE:-$HOME/gpu-stencil-precision-analysis}"
+reprohpc_podman_args=()
+if [[ -r "$source_repo/environment/reprohpc_runtime.sh" ]]; then
+  source "$source_repo/environment/reprohpc_runtime.sh"
+  stencil_reprohpc_runtime
+fi
 commit="${STENCIL_COMMIT:?indique a revisão da coleta}"
 platform="experiments/platforms/pcad-$part-factorial.json"
 common="experiments/runner/common.py"
@@ -52,7 +57,7 @@ STENCIL_IMAGE_ID="$(podman image inspect --format '{{.Id}}' "$image")"
 export STENCIL_IMAGE_ID
 in_container() {
   podman run --rm --label "stencil.job=$job" --device nvidia.com/gpu=all --hostname "$node" \
-    -v "$PWD:/work" -w /work -e STENCIL_IMAGE_ID -e SLURM_JOB_ID "$image" "$@"
+    -v "$PWD:/work" -w /work "${reprohpc_podman_args[@]}" -e STENCIL_IMAGE_ID -e SLURM_JOB_ID "$image" "$@"
 }
 
 id="${commit:0:7}-refinement-$node-$job"

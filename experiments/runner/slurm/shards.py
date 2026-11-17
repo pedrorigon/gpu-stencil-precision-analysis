@@ -822,7 +822,7 @@ def submit_env(a):
         if not eq or not re.fullmatch(r"[A-Z][A-Z0-9_]*", key) or "," in value:
             sys.exit(f"--env espera NOME=VALOR, sem vírgulas: {item}")
         env[key] = value
-    for key in ("STENCIL_CLOCK_MHZ", "STENCIL_PLATFORM"):  # o que a execução completa lê do ambiente de quem submete
+    for key in ("STENCIL_CLOCK_MHZ", "STENCIL_PLATFORM", "STENCIL_REPROHPC_WORKER"):  # o que a execução completa lê do ambiente de quem submete
         if os.environ.get(key) and key not in env:
             env[key] = os.environ[key]
     return env

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/pedrorigon/reprohpc",
-  "revision": "6c6c2f6140061e49c27542beef381fe66f457523",
+  "revision": "3b130b0fb84c4a83dc908e7961e2c962237bbf2e",
   "version": "0.1.0",
-  "worker_sha256": "2cbbf65449c6df05d94343cb8ab06cd28700ac5edefe617846ba28960abefc39"
+  "worker_sha256": "6a7f98028d7fd31a563e90a0ffa0dfd0cfe66e84d0f7ddee6732a0c1ee83d72a"
 }
