@@ -38,16 +38,18 @@ def main():
             parser.error("Choose either a shared --bundle or --embedded-bundle")
         adapter_source = Path(args.adapter).read_bytes()
         bundle = args.embedded_bundle.read_bytes()
-        if len(bundle) > 65000:
-            parser.error("Stage a bundle larger than 65,000 bytes on a compute node")
+        if len(bundle) > 1_000_000:
+            parser.error("Stage a bundle larger than one megabyte on a compute node")
         bundle_hash = hashlib.sha256(bundle).hexdigest()
         stage_code = (
             "from pathlib import Path; from base64 import b64decode; import sys; "
-            "root=Path(sys.argv[1]); (root/'stencil.bundle').write_bytes(b64decode(sys.argv[2])); "
-            "(root/'stencil_workload.py').write_bytes(b64decode(sys.argv[3]))"
+            "root=Path(sys.argv[1]); (root/'stencil.bundle').write_bytes(b64decode(''.join(sys.argv[3:]))); "
+            "(root/'stencil_workload.py').write_bytes(b64decode(sys.argv[2]))"
         )
-        preparation.append(["python3", "-c", stage_code, "{workspace}", base64.b64encode(bundle).decode(),
-                            base64.b64encode(adapter_source).decode()])
+        encoded = base64.b64encode(bundle).decode()
+        chunks = [encoded[index:index + 60000] for index in range(0, len(encoded), 60000)]
+        preparation.append(["python3", "-c", stage_code, "{workspace}", base64.b64encode(adapter_source).decode(),
+                            *chunks])
         adapter = "{workspace}/stencil_workload.py"
         args.bundle = "{workspace}/stencil.bundle"
     setup = ["python3", adapter, "prepare", "--source", args.source, "--revision", args.revision, "--image", args.image]
