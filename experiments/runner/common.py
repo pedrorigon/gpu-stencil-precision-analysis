@@ -63,7 +63,14 @@ def active_precisions(application):
 
 
 def strategy_info(application, precision):
-    return next(r for r in strategy_registry()[application] if r["id"] == precision)
+    registry = strategy_registry()[application]
+    row = next((r for r in registry if r["id"] == precision), None)
+    if row is not None:
+        return row
+    import strategy_registry as V2
+    strategy, binary = V2.resolve(application, precision)
+    default = next(r for r in registry if r["id"] == strategy["default_implementation"])
+    return dict(default, id=binary["id"], minimum_compute_capability=binary["minimum_compute_capability"])
 
 
 UNIFIED_SCHEMAS = ("unified_stencil_experiment/1", "unified_stencil_experiment/2")  # v2: DEC-041

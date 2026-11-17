@@ -7,6 +7,8 @@
 # validação de campos, perfil, limites temporais e passos fixos viram experimentos à parte.
 #
 # Uso: Rscript experiments/design/precision_factorial.R [--set full|smoke|validation|acceptance] [--replicates R] [saida.csv]
+# DEC-049: --catalog-v2 seleciona o catálogo canônico. --implementations CSV fixa alternativas com as colunas
+# application,strategy_id,implementation_id. Cada desenho usa uma implementação por estratégia.
 #   full: todas as estratégias ativas. HotSpot3D nas oito cargas de chip; Fletcher nos domínios cúbicos de COMMON_N.
 #   smoke: todas as estratégias ativas em domínios pequenos, para testar a automação.
 #          Os dados de um teste não entram na análise científica.
@@ -29,7 +31,7 @@ suppressPackageStartupMessages({
 })
 
 args <- commandArgs(trailingOnly = TRUE)
-known_options <- c("--set", "--replicates")
+known_options <- c("--set", "--replicates", "--catalog-v2", "--implementations")
 unknown_options <- args[startsWith(args, "--") & !args %in% known_options]
 if (length(unknown_options)) stop("Opções desconhecidas: ", paste(unknown_options, collapse = ", "))
 opt <- function(name, default = NULL) {
@@ -43,11 +45,15 @@ stopifnot(set_name %in% c("full", "smoke", "validation", "acceptance"))
 replicas <- as.integer(opt("--replicates", c(full = "15", smoke = "2", validation = "10", acceptance = "1")[[set_name]]))
 stopifnot(!is.na(replicas), replicas >= 1L)
 graph_levels <- 0L  # DEC-038: fixed OFF; launch mode is a constant, not an experimental factor.
-positional <- args[!args %in% c("--set", "--replicates") & !args %in% c(opt("--set"), opt("--replicates"))]
+canonical <- "--catalog-v2" %in% args
+implementations <- opt("--implementations")
+stopifnot(canonical || is.null(implementations))
+positional <- args[!args %in% known_options & !args %in% c(opt("--set"), opt("--replicates"), implementations)]
 stopifnot(length(positional) <= 1L)
 script <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)))
+stem <- if (set_name == "full") "precision_factorial" else sprintf("precision_factorial_%s", set_name)
 out <- if (length(positional) >= 1) positional[1] else
-  file.path(dirname(script), if (set_name == "full") "precision_factorial.csv" else sprintf("precision_factorial_%s.csv", set_name))
+  file.path(dirname(script), paste0(stem, if (canonical) "_catalog_v2" else "", ".csv"))
 
 RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
 seed <- 20261110L
@@ -55,6 +61,31 @@ set.seed(seed)
 
 registry_path <- file.path(dirname(dirname(script)), "strategies.json")
 registry <- fromJSON(registry_path)$applications
+if (canonical) {
+  catalog_path <- file.path(dirname(registry_path), "strategy-catalog.json")
+  catalog <- fromJSON(catalog_path, simplifyVector = FALSE)
+  stopifnot(catalog$schema == "stencil_strategy_registry/2",
+            catalog$legacy_catalog$sha256 == digest(file = registry_path, algo = "sha256"))
+  overrides <- if (is.null(implementations)) tibble(application = character(), strategy_id = character(),
+                                                     implementation_id = character()) else
+    read_csv(implementations, col_types = cols(.default = col_character()), show_col_types = FALSE)
+  keys <- c("application", "strategy_id", "implementation_id")
+  stopifnot(all(keys %in% names(overrides)), !anyNA(overrides[keys]),
+            !anyDuplicated(overrides[c("application", "strategy_id")]))
+  registry <- setNames(lapply(names(catalog$applications), function(app) {
+    bind_rows(lapply(catalog$applications[[app]], function(strategy) {
+      override <- overrides$implementation_id[overrides$application == app & overrides$strategy_id == strategy$id]
+      selected <- if (length(override)) override else strategy$default_implementation
+      matches <- Filter(function(x) x$id == selected, strategy$implementations)
+      if (length(matches) != 1) stop("Implementação incompatível: ", app, "/", strategy$id, "/", selected)
+      tibble(id = selected, active = strategy$active, stochastic = strategy$numerical$rounding == "SR",
+             strategy_id = strategy$id, implementation_id = selected, kernel_version = matches[[1]]$kernel_version,
+             strategy_label = strategy$label)
+    }))
+  }), names(catalog$applications))
+  allowed <- bind_rows(registry, .id = "application") %>% filter(active)
+  stopifnot(nrow(anti_join(overrides, allowed, by = keys)) == 0)
+}
 HOTSPOT <- registry$hotspot3d$id[registry$hotspot3d$active]
 FLETCHER <- registry$fletcher$id[registry$fletcher$active]
 stopifnot(!anyDuplicated(HOTSPOT), !anyDuplicated(FLETCHER))
@@ -98,6 +129,11 @@ design <- grid %>%
   mutate(run_order = row_number(), seed = seed) %>%
   select(run_order, seed, application, precision, workload_id, cuda_graph, replicate, rounding_seed, stochastic, accuracy, expected_fit, design_row)
 
+if (canonical) {
+  identity <- allowed %>% transmute(application, precision = id, strategy_id, implementation_id, kernel_version, strategy_label)
+  design <- design %>% left_join(identity, by = c("application", "precision"))
+  stopifnot(!anyNA(design$strategy_id))
+}
 write_csv(design, out)
 meta <- list(
   generator = "experiments/design/precision_factorial.R",
@@ -140,5 +176,13 @@ meta <- list(
   blocking = "réplica: blocos completos em sequência",
   randomization = "completa dentro de cada réplica (slice_sample por bloco)",
   created_utc = format(Sys.time(), tz = "UTC", usetz = TRUE))
+if (canonical) {
+  meta$strategy_catalog <- "experiments/strategy-catalog.json"
+  meta$strategy_catalog_sha256 <- digest(file = catalog_path, algo = "sha256")
+  meta$factors$strategy <- lapply(applications, function(app) I(unique(design$strategy_id[design$application == app])))
+  names(meta$factors$strategy) <- applications
+  meta$factors$implementation <- lapply(applications, function(app) I(unique(design$implementation_id[design$application == app])))
+  names(meta$factors$implementation) <- applications
+}
 write_json(meta, sub("\\.csv$", ".meta.json", out), auto_unbox = TRUE, pretty = TRUE)
 cat(sprintf("%d execuções em %d réplicas (%d linhas por réplica; %d com acurácia) -> %s\n", nrow(design), replicas, nrow(cells), sum(design$accuracy), out))

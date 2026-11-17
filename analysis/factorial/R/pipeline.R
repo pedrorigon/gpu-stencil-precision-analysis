@@ -292,14 +292,16 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   wt(completion_report(ctx, plan), "criterios_conclusao")
 
   # ---- Figuras F1–F7 ----
+  labels <- strategy_labels(runs)
+  if (!is.null(labels) && nrow(labels)) wt(labels, "identidade_estrategias")
   if (figures) {
-    fig_index$f1 <- fig_ratios(t1, sizes, plan, figdir)
-    fig_index$f2 <- fig_distributions(all_valid, cv, inv, sizes, plan, figdir)
+    fig_index$f1 <- fig_ratios(t1, sizes, plan, figdir, labels = labels)
+    fig_index$f2 <- fig_distributions(all_valid, cv, inv, sizes, plan, figdir, labels = labels)
     fig_index$f3 <- fig_pareto(pareto, sizes, plan, figdir)
     fig_index$f4 <- fig_evolution(evo_p, attrs, sizes, figdir)
     fig_index$f5 <- fig_interaction(t1, attrs, sizes, plan, figdir)
     fig_index$f6 <- fig_rank_agreement(agree$ranks, agree$kendall, sizes, plan, figdir)
-    fig_index$f7 <- fig_dimension_contrasts(dimc, plan, figdir)
+    fig_index$f7 <- fig_dimension_contrasts(dimc, plan, figdir, labels = labels)
   }
   finish_outputs(out, tables, fig_index, list(plan = plan, out = out), paths, render = render)
 }

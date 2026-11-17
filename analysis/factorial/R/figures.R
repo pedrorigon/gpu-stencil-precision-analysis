@@ -16,6 +16,28 @@ METRIC_LABELS <- c(max_abs_error = "erro absoluto máximo (K)",
                    relative_l2_error = "erro L2 relativo")
 metric_label <- function(x) ifelse(x %in% names(METRIC_LABELS), METRIC_LABELS[x], x)
 
+strategy_labels <- function(runs) {
+  fields <- c("application", "precision", "strategy_id", "strategy_label", "implementation_id", "kernel_version")
+  if (!all(fields %in% names(runs))) return(NULL)
+  l <- runs %>% select(all_of(fields)) %>% filter(!is.na(strategy_id), !is.na(strategy_label)) %>% distinct()
+  if (anyDuplicated(l[c("application", "precision")])) stop("Rótulos incompatíveis da mesma implementação em runs_all.csv")
+  l %>% group_by(application, strategy_id) %>%
+    mutate(label = case_when(
+      n() > 1 ~ paste0(strategy_label, " (", implementation_id, ")"),
+      kernel_version != "1" ~ paste0(strategy_label, " (kernel v", kernel_version, ")"),
+      TRUE ~ strategy_label)) %>% ungroup()
+}
+
+strategy_axis <- function(labels, app) {
+  if (is.null(labels)) return(identity)
+  index <- labels$application == app
+  lookup <- setNames(labels$label[index], labels$precision[index])
+  function(keys) {
+    keys <- as.character(keys)
+    ifelse(keys %in% names(lookup), unname(lookup[keys]), keys)
+  }
+}
+
 # "hs3d-1024x1024x64-s5000" -> "1024×1024×64"; "fl-tti-c248-a16-t0.5" e "hs3d-c248" -> "248×248×248"; outros: o id.
 workload_short <- function(id) {
   id <- as.character(id)
@@ -44,7 +66,7 @@ save_fig <- function(plot, name, width, height, dir) {
 }
 
 # F1: razão contra uma referência por estratégia, carga e nó, com o IC de 95% do modelo misto.
-fig_ratios <- function(t1, sizes, plan, dir) {
+fig_ratios <- function(t1, sizes, plan, dir, labels = NULL) {
   sesoi <- plan$sesoi$time_ratio
   out <- list()
   for (app in sort(unique(t1$application))) {
@@ -63,6 +85,7 @@ fig_ratios <- function(t1, sizes, plan, dir) {
         geom_hline(yintercept = c(1 - sesoi, 1 + sesoi), linetype = "dashed", linewidth = 0.25, colour = "grey50") +
         geom_errorbar(aes(ymin = ic95_inf, ymax = ic95_sup), width = 0, linewidth = 0.35, position = position_dodge(width = 0.6)) +
         geom_point(size = 0.8, position = position_dodge(width = 0.6)) +
+        scale_x_discrete(labels = strategy_axis(labels, app)) +
         scale_y_log10(labels = num_br()) + node_scale(nodes) + coord_flip() +
         facet_wrap(~ carga, ncol = ncol) +
         labs(x = NULL, y = sprintf("Razão do tempo de kernels por simulação contra %s (IC de 95%%)", toupper(ref)))
@@ -76,7 +99,7 @@ fig_ratios <- function(t1, sizes, plan, dir) {
 
 # F2: distribuições completas (todas as tentativas válidas) num subconjunto de células: referências e as estratégias de
 # maior CV (ou marcadas para investigação) na menor e na maior carga de cada aplicação.
-fig_distributions <- function(all_valid, cv, investigation, sizes, plan, dir, n_extra = 4) {
+fig_distributions <- function(all_valid, cv, investigation, sizes, plan, dir, n_extra = 4, labels = NULL) {
   out <- list()
   for (app in sort(unique(all_valid$application))) {
     a <- all_valid %>% filter(application == app)
@@ -102,6 +125,7 @@ fig_distributions <- function(all_valid, cv, investigation, sizes, plan, dir, n_
       scale_shape_manual(values = c("normal" = 16, "atípica" = 17)) +
       facet_grid(node ~ carga, scales = "free_y") +
       labs(x = NULL, y = "Desvio em relação à mediana da célula (%)") +
+      scale_x_discrete(labels = strategy_axis(labels, app)) +
       theme(axis.text.x = element_text(angle = 45, hjust = 1))
     name <- sprintf("f2_distribuicao_tempo_celulas_%s", app)
     save_fig(p, name, FIG_W2, 1.2 + 1.4 * n_distinct(d$node), dir)
@@ -217,7 +241,7 @@ fig_rank_agreement <- function(ranks, kendall, sizes, plan, dir) {
 
 # F7: contrastes de uma dimensão (média geométrica das razões entre as cargas), por dimensão e nó. Com muitos pares
 # (mais de max_pairs na aplicação), uma figura por dimensão, para os rótulos continuarem legíveis.
-fig_dimension_contrasts <- function(dimc, plan, dir, max_pairs = 60) {
+fig_dimension_contrasts <- function(dimc, plan, dir, max_pairs = 60, labels = NULL) {
   d <- dimc %>% filter(workload_id == "todas", !is.na(razao))
   if (!nrow(d)) return(tibble())
   sesoi <- plan$sesoi$time_ratio
@@ -237,7 +261,9 @@ fig_dimension_contrasts <- function(dimc, plan, dir, max_pairs = 60) {
     figure_entry("F7", name, description)
   }
   for (app in sort(unique(d$application))) {
-    a <- d %>% filter(application == app) %>% mutate(par = sprintf("%s → %s", a, b), rotulo = dimension_label(dimensao))
+    label <- strategy_axis(labels, app)
+    a <- d %>% filter(application == app) %>% mutate(par = sprintf("%s → %s", label(a), label(b)),
+                                                    rotulo = dimension_label(dimensao))
     desc <- sprintf("%s: efeito de cada dimensão em pares que diferem só nela", app_label_v2(app))
     if (n_distinct(a$par) <= max_pairs) {
       out[[length(out) + 1]] <- draw(a, sprintf("f7_contrastes_uma_dimensao_%s", app), desc)

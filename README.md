@@ -28,6 +28,8 @@ Em 08/11/2026: campanha do estudo principal na RTX 4090 (dados aguardando valida
 formatos de 4 a 8 bits em software, ponto fixo, arredondamento estocástico e FP64 emulado (Ozaki e pares de FP32; DEC-028), varredura de
 malhas cúbicas até encher a GPU, e vídeos e histogramas por estratégia (DEC-029). Lista completa em
 [`docs/07-catalogo-estrategias-metricas.md`](docs/07-catalogo-estrategias-metricas.md).
+O catálogo canônico e a seleção das versões dos kernels são descritos em
+[`docs/10-catalogo-de-estrategias.md`](docs/10-catalogo-de-estrategias.md).
 
 ## Estrutura do código e da coleta
 | Caminho | Conteúdo |

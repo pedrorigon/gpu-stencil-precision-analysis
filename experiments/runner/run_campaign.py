@@ -34,6 +34,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
 import rowstate as S  # noqa: E402
+import strategy_registry as V2  # noqa: E402
 
 # 2: aquecimento por tempo (DEC-020), afinidade de CPU, controles (DEC-021)
 # 3: Fletcher e estratégias de 8/16 bits (DEC-004, DEC-019), acurácia pelo descritor do estado, árvore limpa
@@ -137,7 +138,12 @@ def validate_design(design, workloads):
             raise SystemExit(f"workload desconhecido: {r['workload_id']}")
         if w["application"] != r["application"]:
             raise SystemExit(f"aplicação do desenho difere da do workload na linha {r['run_order']}")
-        if r["precision"] not in C.ALL_PRECISIONS[r["application"]]:
+        if r.get("strategy_id"):
+            try:
+                V2.design_strategy(r)
+            except ValueError as error:
+                raise SystemExit(f"linha {r['run_order']}: {error}") from error
+        elif r["precision"] not in C.ALL_PRECISIONS[r["application"]]:
             raise SystemExit(f"estratégia não implementada em {r['application']}: {r['precision']}")
 
 
@@ -178,6 +184,9 @@ class Campaign:
         self.catalogs = args.workloads or C.workload_catalogs()
         self.workloads = C.load_workloads(self.catalogs)
         validate_design(self.design, self.workloads)
+        self.canonical_catalog = any(r.get("strategy_id") for r in self.design)
+        if self.canonical_catalog:
+            V2.verify_legacy()
         self.design.sort(key=lambda r: int(r["run_order"]))
         self.selection = {}
         for s in args.select:
@@ -272,6 +281,8 @@ class Campaign:
         inputs = os.path.join(self.dir, "inputs")
         sidecar = os.path.splitext(self.args.design)[0] + ".meta.json"
         sources = [s for s in (self.args.design, sidecar, *self.catalogs, self.args.platform) if os.path.exists(s)]
+        if self.canonical_catalog:
+            sources.append(str(V2.CATALOG))
         names = [self.input_name(src) for src in sources]
         if len(set(names)) != len(names):
             raise SystemExit(f"entradas com o mesmo nome: {names}")
@@ -300,6 +311,8 @@ class Campaign:
             "device_index": self.device, "device_uuid": self.uuid,
             "selection": self.selection, "fixed_env": C.BASE_ENV, "argv": sys.argv, "cpu_affinity": self.cpus,
             "sessions": []}
+        if self.canonical_catalog:
+            meta["strategy_catalog_sha256"] = C.sha256(V2.CATALOG)
         if meta["runner_version"] != RUNNER_VERSION:
             raise SystemExit(f"--resume de campanha criada pelo runner {meta['runner_version']} (atual {RUNNER_VERSION})")
         # Uma retomada tem de usar os mesmos binários (o mesmo build) da sessão original.

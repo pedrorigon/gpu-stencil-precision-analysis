@@ -1,0 +1,4019 @@
+{
+  "schema": "stencil_strategy_registry/2",
+  "decision": "DEC-049",
+  "legacy_catalog": {
+    "tag": "catalog-v1",
+    "sha256": "cd0963da8cdf03cb49302974a0c1e288c0cd17834f2504ad447f62c4f55d41d0"
+  },
+  "applications": {
+    "hotspot3d": [
+      {
+        "id": "fp64",
+        "label": "FP64 nativo",
+        "active": true,
+        "default_implementation": "fp64",
+        "numerical": {
+          "storage": "fp64",
+          "state_bits_per_value": 64,
+          "coefficients": "fp64",
+          "calculation": "fp64",
+          "accumulation": "fp64",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp64",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp64",
+            "accumulation": "fp64",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32",
+        "label": "FP32 nativo",
+        "active": true,
+        "default_implementation": "fp32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-state",
+        "label": "FP16 · estado",
+        "active": true,
+        "default_implementation": "fp16s",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-state",
+        "label": "BF16 · estado",
+        "active": true,
+        "default_implementation": "bf16s",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16",
+        "label": "FP16",
+        "active": true,
+        "default_implementation": "fp16",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp16",
+          "calculation": "fp16",
+          "accumulation": "fp16",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-fp32-accumulator",
+        "label": "FP16 com acumulação FP32",
+        "active": true,
+        "default_implementation": "fp16a32",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp16",
+          "calculation": "fp16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16a32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16",
+        "label": "BF16",
+        "active": true,
+        "default_implementation": "bf16",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "bf16",
+          "accumulation": "bf16",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-fp32-accumulator",
+        "label": "BF16 com acumulação FP32",
+        "active": true,
+        "default_implementation": "bf16a32",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "bf16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16a32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-state",
+        "label": "E4M3 · estado",
+        "active": true,
+        "default_implementation": "fp8e4m3s",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e4m3s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-state",
+        "label": "E5M2 · estado",
+        "active": true,
+        "default_implementation": "fp8e5m2s",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e5m2s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-increment",
+        "label": "FP32 · incremento",
+        "active": true,
+        "default_implementation": "fp32d",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          },
+          {
+            "id": "fp32dt2",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "temporal-tile",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true,
+            "steps_per_tile": 2
+          },
+          {
+            "id": "fp32dt4",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "temporal-tile",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true,
+            "steps_per_tile": 4
+          }
+        ],
+        "equivalence_evidence": "cc3ece1"
+      },
+      {
+        "id": "fp32-increment-sr",
+        "label": "FP32 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp32dsr",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "none",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-increment",
+        "label": "FP16 · incremento",
+        "active": true,
+        "default_implementation": "fp16d",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-increment-sr",
+        "label": "FP16 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp16dsr",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-increment",
+        "label": "BF16 · incremento",
+        "active": true,
+        "default_implementation": "bf16d",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-increment-sr",
+        "label": "BF16 · incremento com SR",
+        "active": true,
+        "default_implementation": "bf16dsr",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-increment",
+        "label": "E4M3 · incremento",
+        "active": true,
+        "default_implementation": "fp8e4m3d",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e4m3d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-increment-sr",
+        "label": "E4M3 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp8e4m3dsr",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e4m3dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-increment",
+        "label": "E5M2 · incremento",
+        "active": true,
+        "default_implementation": "fp8e5m2d",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e5m2d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-increment-sr",
+        "label": "E5M2 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp8e5m2dsr",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e5m2dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m3-increment",
+        "label": "E3M3 · incremento",
+        "active": true,
+        "default_implementation": "fp7e3m3d",
+        "numerical": {
+          "storage": "fp7-e3m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp7e3m3d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m3-increment-sr",
+        "label": "E3M3 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp7e3m3dsr",
+        "numerical": {
+          "storage": "fp7-e3m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp7e3m3dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m3-increment",
+        "label": "E2M3 · incremento",
+        "active": true,
+        "default_implementation": "fp6e2m3d",
+        "numerical": {
+          "storage": "fp6-e2m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e2m3d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m3-increment-sr",
+        "label": "E2M3 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp6e2m3dsr",
+        "numerical": {
+          "storage": "fp6-e2m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e2m3dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m2-increment",
+        "label": "E3M2 · incremento",
+        "active": true,
+        "default_implementation": "fp6e3m2d",
+        "numerical": {
+          "storage": "fp6-e3m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e3m2d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m2-increment-sr",
+        "label": "E3M2 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp6e3m2dsr",
+        "numerical": {
+          "storage": "fp6-e3m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e3m2dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m2-increment",
+        "label": "E2M2 · incremento",
+        "active": true,
+        "default_implementation": "fp5e2m2d",
+        "numerical": {
+          "storage": "fp5-e2m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e2m2d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m2-increment-sr",
+        "label": "E2M2 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp5e2m2dsr",
+        "numerical": {
+          "storage": "fp5-e2m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e2m2dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m1-increment",
+        "label": "E3M1 · incremento",
+        "active": true,
+        "default_implementation": "fp5e3m1d",
+        "numerical": {
+          "storage": "fp5-e3m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e3m1d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m1-increment-sr",
+        "label": "E3M1 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp5e3m1dsr",
+        "numerical": {
+          "storage": "fp5-e3m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e3m1dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m1-increment",
+        "label": "E2M1 · incremento",
+        "active": true,
+        "default_implementation": "fp4e2m1d",
+        "numerical": {
+          "storage": "fp4-e2m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp4e2m1d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m1-increment-sr",
+        "label": "E2M1 · incremento com SR",
+        "active": true,
+        "default_implementation": "fp4e2m1dsr",
+        "numerical": {
+          "storage": "fp4-e2m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp4e2m1dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q32-increment",
+        "label": "Q32 · incremento",
+        "active": true,
+        "default_implementation": "q32d",
+        "numerical": {
+          "storage": "q32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q32d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q16-increment",
+        "label": "Q16 · incremento",
+        "active": true,
+        "default_implementation": "q16d",
+        "numerical": {
+          "storage": "q16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q16d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q16-increment-sr",
+        "label": "Q16 · incremento com SR",
+        "active": true,
+        "default_implementation": "q16dsr",
+        "numerical": {
+          "storage": "q16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q16dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q12-increment-sr",
+        "label": "Q12 · incremento com SR",
+        "active": true,
+        "default_implementation": "q12dsr",
+        "numerical": {
+          "storage": "q12",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q12dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q8-increment",
+        "label": "Q8 · incremento",
+        "active": true,
+        "default_implementation": "q8d",
+        "numerical": {
+          "storage": "q8",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q8d",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q8-increment-sr",
+        "label": "Q8 · incremento com SR",
+        "active": true,
+        "default_implementation": "q8dsr",
+        "numerical": {
+          "storage": "q8",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q8dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q6-increment-sr",
+        "label": "Q6 · incremento com SR",
+        "active": true,
+        "default_implementation": "q6dsr",
+        "numerical": {
+          "storage": "q6",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q6dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q5-increment-sr",
+        "label": "Q5 · incremento com SR",
+        "active": true,
+        "default_implementation": "q5dsr",
+        "numerical": {
+          "storage": "q5",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q5dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q4-increment-sr",
+        "label": "Q4 · incremento com SR",
+        "active": true,
+        "default_implementation": "q4dsr",
+        "numerical": {
+          "storage": "q4",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q4dsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp64-ozaki",
+        "label": "FP64 emulado por Ozaki",
+        "active": true,
+        "default_implementation": "oz64",
+        "numerical": {
+          "storage": "fp64",
+          "state_bits_per_value": 64,
+          "coefficients": "fp32_slices",
+          "calculation": "fp32_split",
+          "accumulation": "int64_exact_bounded",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "ozaki"
+        },
+        "implementations": [
+          {
+            "id": "oz64",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32_split",
+            "accumulation": "int64_exact_bounded",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-temporal-tile",
+        "label": "FP32 com fusão temporal",
+        "active": true,
+        "default_implementation": "fp32t2",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "absolute",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32t2",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "temporal-tile",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true,
+            "steps_per_tile": 2
+          },
+          {
+            "id": "fp32t4",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "temporal-tile",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true,
+            "steps_per_tile": 4
+          }
+        ],
+        "equivalence_evidence": "cc3ece1"
+      },
+      {
+        "id": "fp16-compensated-increment",
+        "label": "Incremento FP16 compensado",
+        "active": true,
+        "default_implementation": "fp16c",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp16",
+          "calculation": "fp16",
+          "accumulation": "fp16",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "kahan",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16c",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-compensated-increment",
+        "label": "Incremento BF16 compensado",
+        "active": true,
+        "default_implementation": "bf16c",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "bf16",
+          "accumulation": "bf16",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "kahan",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16c",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "i16q12-integer",
+        "label": "Ponto fixo I16Q12",
+        "active": true,
+        "default_implementation": "i16q12",
+        "numerical": {
+          "storage": "i16q12",
+          "state_bits_per_value": 16,
+          "coefficients": "i32q24",
+          "calculation": "i32q24",
+          "accumulation": "i32q24",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "i16q12",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_integer",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "i32q24",
+            "accumulation": "i32q24",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "i32q24-integer",
+        "label": "Ponto fixo I32Q24",
+        "active": true,
+        "default_implementation": "i32q24",
+        "numerical": {
+          "storage": "i32q24",
+          "state_bits_per_value": 32,
+          "coefficients": "i32q24",
+          "calculation": "i32q24",
+          "accumulation": "i32q24",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "i32q24",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_integer",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "i32q24",
+            "accumulation": "i32q24",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "i16q12-integer-sr",
+        "label": "Ponto fixo I16Q12 com SR",
+        "active": true,
+        "default_implementation": "i16q12sr",
+        "numerical": {
+          "storage": "i16q12",
+          "state_bits_per_value": 16,
+          "coefficients": "i32q24",
+          "calculation": "i32q24",
+          "accumulation": "i32q24",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "i16q12sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_integer",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "i32q24",
+            "accumulation": "i32q24",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-residual-state",
+        "label": "Estado em dois FP16",
+        "active": true,
+        "default_implementation": "fp16res",
+        "numerical": {
+          "storage": "fp16+fp16-residual",
+          "state_bits_per_value": 32,
+          "coefficients": "fp16",
+          "calculation": "fp16",
+          "accumulation": "fp16_stencil; fp32_temporal_compensation",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "residual-state",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16res",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_half_temporal_residual",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16_stencil; fp32_temporal_compensation",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-software-arithmetic",
+        "label": "Aritmética E4M3 em software",
+        "active": true,
+        "default_implementation": "emue4m3",
+        "numerical": {
+          "storage": "logical-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "logical_minifloat_emulated_on_fp32",
+          "calculation": "logical_minifloat_emulated_on_fp32",
+          "accumulation": "logical_minifloat_emulated_on_fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emue4m3",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "logical_minifloat_emulated_on_fp32",
+            "accumulation": "logical_minifloat_emulated_on_fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-software-arithmetic",
+        "label": "Aritmética E5M2 em software",
+        "active": true,
+        "default_implementation": "emue5m2",
+        "numerical": {
+          "storage": "logical-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "logical_minifloat_emulated_on_fp32",
+          "calculation": "logical_minifloat_emulated_on_fp32",
+          "accumulation": "logical_minifloat_emulated_on_fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emue5m2",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "logical_minifloat_emulated_on_fp32",
+            "accumulation": "logical_minifloat_emulated_on_fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m2-software-arithmetic",
+        "label": "Aritmética E3M2 em software",
+        "active": true,
+        "default_implementation": "emufp6",
+        "numerical": {
+          "storage": "logical-e3m2",
+          "state_bits_per_value": 8,
+          "coefficients": "logical_minifloat_emulated_on_fp32",
+          "calculation": "logical_minifloat_emulated_on_fp32",
+          "accumulation": "logical_minifloat_emulated_on_fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emufp6",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "logical_minifloat_emulated_on_fp32",
+            "accumulation": "logical_minifloat_emulated_on_fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m1-software-arithmetic",
+        "label": "Aritmética E2M1 em software",
+        "active": true,
+        "default_implementation": "emufp4",
+        "numerical": {
+          "storage": "logical-e2m1",
+          "state_bits_per_value": 8,
+          "coefficients": "logical_minifloat_emulated_on_fp32",
+          "calculation": "logical_minifloat_emulated_on_fp32",
+          "accumulation": "logical_minifloat_emulated_on_fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emufp4",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "logical_minifloat_emulated_on_fp32",
+            "accumulation": "logical_minifloat_emulated_on_fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-tensor",
+        "label": "FP16 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tc16",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tc16",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-tensor",
+        "label": "BF16 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tcbf16",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "bf16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tcbf16",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "bf16",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-tensor",
+        "label": "E4M3 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tce4m3",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp8-e4m3",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tce4m3",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 89,
+            "calculation": "fp8-e4m3",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-tensor",
+        "label": "E5M2 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tce5m2",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp8-e5m2",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tce5m2",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 89,
+            "calculation": "fp8-e5m2",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-bf16-expansion",
+        "label": "Expansão em BF16 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tcbf16x9",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "bf16_3_input_components; exact_integer_weights; 3_nonzero_MMA_of_9",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "bf16-expansion"
+        },
+        "implementations": [
+          {
+            "id": "tcbf16x9",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "bf16_3_input_components; exact_integer_weights; 3_nonzero_MMA_of_9",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp64-int8-emulated",
+        "label": "FP64 por componentes INT8",
+        "active": true,
+        "default_implementation": "tci8fp64",
+        "numerical": {
+          "storage": "fp64",
+          "state_bits_per_value": 64,
+          "coefficients": "fp64",
+          "calculation": "int8_signed_components",
+          "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "int8-components"
+        },
+        "implementations": [
+          {
+            "id": "tci8fp64",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "int8-expansion",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": true
+          },
+          {
+            "id": "tci8crt",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "crt",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_modular; uint128_CRT; fp64_reconstruction_and_epilogue",
+            "legacy": true
+          },
+          {
+            "id": "dp4afp64",
+            "kernel_version": 1,
+            "unit": "dp4a",
+            "algorithm": "int8-expansion",
+            "fmad": true,
+            "minimum_compute_capability": 61,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": true
+          }
+        ],
+        "equivalence_evidence": "cc3ece1"
+      }
+    ],
+    "fletcher": [
+      {
+        "id": "fp64",
+        "label": "FP64 nativo",
+        "active": true,
+        "default_implementation": "fp64",
+        "numerical": {
+          "storage": "fp64",
+          "state_bits_per_value": 64,
+          "coefficients": "fp64",
+          "calculation": "fp64",
+          "accumulation": "fp64",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp64",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp64",
+            "accumulation": "fp64",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32",
+        "label": "FP32 nativo",
+        "active": true,
+        "default_implementation": "fp32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-state",
+        "label": "FP16 · estado",
+        "active": true,
+        "default_implementation": "fp16s",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-state",
+        "label": "BF16 · estado",
+        "active": true,
+        "default_implementation": "bf16s",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-difference",
+        "label": "Diferenças em BF16",
+        "active": true,
+        "default_implementation": "bf16",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "bf16",
+          "accumulation": "bf16",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16",
+            "legacy": true
+          },
+          {
+            "id": "bf16diff",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16",
+            "legacy": true
+          }
+        ],
+        "equivalence_evidence": "cc3ece1"
+      },
+      {
+        "id": "e4m3-state",
+        "label": "E4M3 · estado",
+        "active": true,
+        "default_implementation": "fp8e4m3s",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e4m3s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-state",
+        "label": "E5M2 · estado",
+        "active": true,
+        "default_implementation": "fp8e5m2s",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e5m2s",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-bf16-coefficients",
+        "label": "FP32 com coeficientes BF16",
+        "active": true,
+        "default_implementation": "fp32mbf16",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "bf16",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32mbf16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-state-bf16-coefficients",
+        "label": "Estado FP16 e coeficientes BF16",
+        "active": true,
+        "default_implementation": "fp16smbf16",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16smbf16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-state-bf16-coefficients",
+        "label": "Estado e coeficientes BF16",
+        "active": true,
+        "default_implementation": "bf16smbf16",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16smbf16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-state-sr",
+        "label": "FP16 · estado com SR",
+        "active": true,
+        "default_implementation": "fp16ssr",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16ssr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-state-sr",
+        "label": "BF16 · estado com SR",
+        "active": true,
+        "default_implementation": "bf16ssr",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16ssr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-scaled-state",
+        "label": "E4M3 · estado com escala",
+        "active": true,
+        "default_implementation": "fp8e4m3z",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e4m3z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-scaled-state-sr",
+        "label": "E4M3 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp8e4m3zsr",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e4m3zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-scaled-state",
+        "label": "E5M2 · estado com escala",
+        "active": true,
+        "default_implementation": "fp8e5m2z",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e5m2z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-scaled-state-sr",
+        "label": "E5M2 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp8e5m2zsr",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp8e5m2zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m3-scaled-state",
+        "label": "E3M3 · estado com escala",
+        "active": true,
+        "default_implementation": "fp7e3m3z",
+        "numerical": {
+          "storage": "fp7-e3m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp7e3m3z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m3-scaled-state-sr",
+        "label": "E3M3 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp7e3m3zsr",
+        "numerical": {
+          "storage": "fp7-e3m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp7e3m3zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m3-scaled-state",
+        "label": "E2M3 · estado com escala",
+        "active": true,
+        "default_implementation": "fp6e2m3z",
+        "numerical": {
+          "storage": "fp6-e2m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e2m3z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m3-scaled-state-sr",
+        "label": "E2M3 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp6e2m3zsr",
+        "numerical": {
+          "storage": "fp6-e2m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e2m3zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m2-scaled-state",
+        "label": "E3M2 · estado com escala",
+        "active": true,
+        "default_implementation": "fp6e3m2z",
+        "numerical": {
+          "storage": "fp6-e3m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e3m2z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m2-scaled-state-sr",
+        "label": "E3M2 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp6e3m2zsr",
+        "numerical": {
+          "storage": "fp6-e3m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp6e3m2zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m2-scaled-state",
+        "label": "E2M2 · estado com escala",
+        "active": true,
+        "default_implementation": "fp5e2m2z",
+        "numerical": {
+          "storage": "fp5-e2m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e2m2z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m2-scaled-state-sr",
+        "label": "E2M2 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp5e2m2zsr",
+        "numerical": {
+          "storage": "fp5-e2m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e2m2zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m1-scaled-state",
+        "label": "E3M1 · estado com escala",
+        "active": true,
+        "default_implementation": "fp5e3m1z",
+        "numerical": {
+          "storage": "fp5-e3m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e3m1z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m1-scaled-state-sr",
+        "label": "E3M1 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp5e3m1zsr",
+        "numerical": {
+          "storage": "fp5-e3m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp5e3m1zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m1-scaled-state",
+        "label": "E2M1 · estado com escala",
+        "active": true,
+        "default_implementation": "fp4e2m1z",
+        "numerical": {
+          "storage": "fp4-e2m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp4e2m1z",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m1-scaled-state-sr",
+        "label": "E2M1 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "fp4e2m1zsr",
+        "numerical": {
+          "storage": "fp4-e2m1",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp4e2m1zsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q32-scaled-state",
+        "label": "Q32 · estado com escala",
+        "active": true,
+        "default_implementation": "q32",
+        "numerical": {
+          "storage": "q32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q16-scaled-state",
+        "label": "Q16 · estado com escala",
+        "active": true,
+        "default_implementation": "q16",
+        "numerical": {
+          "storage": "q16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q16-scaled-state-sr",
+        "label": "Q16 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "q16sr",
+        "numerical": {
+          "storage": "q16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q16sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q12-scaled-state-sr",
+        "label": "Q12 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "q12sr",
+        "numerical": {
+          "storage": "q12",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q12sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q8-scaled-state",
+        "label": "Q8 · estado com escala",
+        "active": true,
+        "default_implementation": "q8",
+        "numerical": {
+          "storage": "q8",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q8",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q8-scaled-state-sr",
+        "label": "Q8 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "q8sr",
+        "numerical": {
+          "storage": "q8",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q8sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q6-scaled-state-sr",
+        "label": "Q6 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "q6sr",
+        "numerical": {
+          "storage": "q6",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q6sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q5-scaled-state-sr",
+        "label": "Q5 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "q5sr",
+        "numerical": {
+          "storage": "q5",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q5sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "q4-scaled-state-sr",
+        "label": "Q4 · estado com escala com SR",
+        "active": true,
+        "default_implementation": "q4sr",
+        "numerical": {
+          "storage": "q4",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "q4sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-double-word",
+        "label": "Palavra dupla em FP32",
+        "active": true,
+        "default_implementation": "dw32",
+        "numerical": {
+          "storage": "dw32",
+          "state_bits_per_value": 64,
+          "coefficients": "fp32",
+          "calculation": "fp32_components",
+          "accumulation": "dw32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "double-word-fp32"
+        },
+        "implementations": [
+          {
+            "id": "dw32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_expansion",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32_components",
+            "accumulation": "dw32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-historical",
+        "label": "BF16 anterior à correção",
+        "active": false,
+        "default_implementation": "bf16legacy",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "bf16",
+          "accumulation": "bf16",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16legacy",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-difference",
+        "label": "Diferenças em FP32",
+        "active": true,
+        "default_implementation": "fp32diff",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32diff",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp64-difference",
+        "label": "Diferenças em FP64",
+        "active": true,
+        "default_implementation": "fp64diff",
+        "numerical": {
+          "storage": "fp64",
+          "state_bits_per_value": 64,
+          "coefficients": "fp64",
+          "calculation": "fp64",
+          "accumulation": "fp64",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp64diff",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp64",
+            "accumulation": "fp64",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-dt2-difference",
+        "label": "Diferenças em FP32 com coeficientes em Δt²",
+        "active": true,
+        "default_implementation": "fp32nd",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32-dt2",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32nd",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-dt2-difference",
+        "label": "Diferenças em FP16 com coeficientes em Δt²",
+        "active": true,
+        "default_implementation": "fp16nd",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp16-dt2",
+          "calculation": "fp16",
+          "accumulation": "fp16",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16nd",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_simd",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "bf16-dt2-difference",
+        "label": "Diferenças em BF16 com coeficientes em Δt²",
+        "active": true,
+        "default_implementation": "bf16nd",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16-dt2",
+          "calculation": "bf16",
+          "accumulation": "bf16",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16nd",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_simd",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-dt2-difference-sr",
+        "label": "Diferenças em FP16 com coeficientes em Δt² e SR",
+        "active": true,
+        "default_implementation": "fp16ndsr",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp16-dt2",
+          "calculation": "fp16",
+          "accumulation": "fp16_spatial_and_rhs; fp32_temporal_sum",
+          "rounding": "SR",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16ndsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_simd",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16_spatial_and_rhs; fp32_temporal_sum",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "i16q12-integer",
+        "label": "Ponto fixo I16Q12",
+        "active": true,
+        "default_implementation": "i16q12",
+        "numerical": {
+          "storage": "i16q12",
+          "state_bits_per_value": 16,
+          "coefficients": "i32q24-dt2",
+          "calculation": "i32q24",
+          "accumulation": "i32q24",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "i16q12",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_integer",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "i32q24",
+            "accumulation": "i32q24",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "i32q24-integer",
+        "label": "Ponto fixo I32Q24",
+        "active": true,
+        "default_implementation": "i32q24",
+        "numerical": {
+          "storage": "i32q24",
+          "state_bits_per_value": 32,
+          "coefficients": "i32q24-dt2",
+          "calculation": "i32q24",
+          "accumulation": "i32q24",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "i32q24",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_integer",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "i32q24",
+            "accumulation": "i32q24",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "i16q12-integer-sr",
+        "label": "Ponto fixo I16Q12 com SR",
+        "active": true,
+        "default_implementation": "i16q12sr",
+        "numerical": {
+          "storage": "i16q12",
+          "state_bits_per_value": 16,
+          "coefficients": "i32q24-dt2",
+          "calculation": "i32q24",
+          "accumulation": "i32q24",
+          "rounding": "SR",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "i16q12sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_integer",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "i32q24",
+            "accumulation": "i32q24",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-software-arithmetic",
+        "label": "Aritmética E4M3 em software",
+        "active": true,
+        "default_implementation": "emue4m3",
+        "numerical": {
+          "storage": "logical-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "logical-e4m3",
+          "calculation": "logical-e4m3",
+          "accumulation": "logical-e4m3",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emue4m3",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_low_precision_emulation_on_fp32",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "logical-e4m3",
+            "accumulation": "logical-e4m3",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-software-arithmetic",
+        "label": "Aritmética E5M2 em software",
+        "active": true,
+        "default_implementation": "emue5m2",
+        "numerical": {
+          "storage": "logical-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "logical-e5m2",
+          "calculation": "logical-e5m2",
+          "accumulation": "logical-e5m2",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emue5m2",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_low_precision_emulation_on_fp32",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "logical-e5m2",
+            "accumulation": "logical-e5m2",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e3m2-software-arithmetic",
+        "label": "Aritmética E3M2 em software",
+        "active": true,
+        "default_implementation": "emufp6",
+        "numerical": {
+          "storage": "logical-e3m2",
+          "state_bits_per_value": 8,
+          "coefficients": "logical-e3m2",
+          "calculation": "logical-e3m2",
+          "accumulation": "logical-e3m2",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emufp6",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_low_precision_emulation_on_fp32",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "logical-e3m2",
+            "accumulation": "logical-e3m2",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e2m1-software-arithmetic",
+        "label": "Aritmética E2M1 em software",
+        "active": true,
+        "default_implementation": "emufp4",
+        "numerical": {
+          "storage": "logical-e2m1",
+          "state_bits_per_value": 8,
+          "coefficients": "logical-e2m1",
+          "calculation": "logical-e2m1",
+          "accumulation": "logical-e2m1",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "minifloat"
+        },
+        "implementations": [
+          {
+            "id": "emufp4",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_low_precision_emulation_on_fp32",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "logical-e2m1",
+            "accumulation": "logical-e2m1",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-tiled-scalar",
+        "label": "FP32 escalar com ladrilhos",
+        "active": true,
+        "default_implementation": "tc32control",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tc32control",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_tensor_layout",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp32",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp16-tensor",
+        "label": "FP16 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tc16",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tc16",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": true
+          },
+          {
+            "id": "tc16v2",
+            "kernel_version": 2,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v3",
+            "kernel_version": 3,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v4",
+            "kernel_version": 4,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v5",
+            "kernel_version": 5,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v6",
+            "kernel_version": 6,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v7",
+            "kernel_version": 7,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v8",
+            "kernel_version": 8,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v9",
+            "kernel_version": 9,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tc16v10",
+            "kernel_version": 10,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": false,
+            "evidence": "DEC-048"
+          }
+        ],
+        "equivalence_evidence": "DEC-048"
+      },
+      {
+        "id": "bf16-tensor",
+        "label": "BF16 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tcbf16",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "bf16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tcbf16",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "bf16",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-tensor",
+        "label": "E4M3 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tce4m3",
+        "numerical": {
+          "storage": "fp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp8-e4m3",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tce4m3",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 89,
+            "calculation": "fp8-e4m3",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e5m2-tensor",
+        "label": "E5M2 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tce5m2",
+        "numerical": {
+          "storage": "fp8-e5m2",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp8-e5m2",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "global",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tce5m2",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 89,
+            "calculation": "fp8-e5m2",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp32-bf16-expansion",
+        "label": "Expansão em BF16 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tcbf16x9",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "bf16_3_components_9_mma",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "bf16-expansion"
+        },
+        "implementations": [
+          {
+            "id": "tcbf16x9",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "bf16_3_components_9_mma",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "fp64-int8-emulated",
+        "label": "FP64 por componentes INT8",
+        "active": true,
+        "default_implementation": "tci8fp64",
+        "numerical": {
+          "storage": "fp64",
+          "state_bits_per_value": 64,
+          "coefficients": "fp64",
+          "calculation": "int8_signed_components",
+          "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "int8-components"
+        },
+        "implementations": [
+          {
+            "id": "tci8fp64",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "int8-expansion",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": true
+          },
+          {
+            "id": "tci8crt",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "crt",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_modular; uint128_CRT; fp64_reconstruction_and_epilogue",
+            "legacy": true
+          },
+          {
+            "id": "dp4afp64",
+            "kernel_version": 1,
+            "unit": "dp4a",
+            "algorithm": "int8-expansion",
+            "fmad": false,
+            "minimum_compute_capability": 61,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": true
+          },
+          {
+            "id": "tci8fp64v2",
+            "kernel_version": 2,
+            "unit": "tensor-cores",
+            "algorithm": "int8-expansion",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tci8fp64v3",
+            "kernel_version": 3,
+            "unit": "tensor-cores",
+            "algorithm": "int8-expansion",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tci8fp64v4",
+            "kernel_version": 4,
+            "unit": "tensor-cores",
+            "algorithm": "int8-expansion",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": false,
+            "evidence": "DEC-048"
+          },
+          {
+            "id": "tci8fp64v5",
+            "kernel_version": 5,
+            "unit": "tensor-cores",
+            "algorithm": "int8-expansion",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "int8_signed_components",
+            "accumulation": "int32_partial; int128_exact; fp64_reconstruction_and_epilogue",
+            "legacy": false,
+            "evidence": "DEC-048"
+          }
+        ],
+        "equivalence_evidence": "cc3ece1 and DEC-048"
+      },
+      {
+        "id": "fp16-block-scaled-tensor",
+        "label": "FP16 com escala por bloco e Tensor Cores",
+        "active": true,
+        "default_implementation": "bfp16tc16",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "block",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bfp16tc16",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-block-scaled-fp16-tensor",
+        "label": "Estado E4M3 por bloco e Tensor Cores FP16",
+        "active": true,
+        "default_implementation": "bfp8tc16",
+        "numerical": {
+          "storage": "bfp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp16",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "block",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bfp8tc16",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      },
+      {
+        "id": "e4m3-block-scaled-tensor",
+        "label": "E4M3 com escala por bloco e Tensor Cores",
+        "active": true,
+        "default_implementation": "bfp8tce4m3",
+        "numerical": {
+          "storage": "bfp8-e4m3",
+          "state_bits_per_value": 8,
+          "coefficients": "fp32",
+          "calculation": "fp8-e4m3",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "block",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bfp8tce4m3",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 89,
+            "calculation": "fp8-e4m3",
+            "accumulation": "fp32",
+            "legacy": true
+          }
+        ]
+      }
+    ]
+  }
+}

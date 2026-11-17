@@ -134,14 +134,15 @@ def stratified_precisions(app, path, top):
     return always + ranked[:top]
 
 
-def stratified_pairs(path, top, workloads, catalog, power_fraction=0.9):
+def stratified_pairs(path, top, workloads, catalog, power_fraction=0.9, selected=None):
     """Pares (carga, estratégia) da verificação: os kernels Tensor Core e DP4A nas cargas dadas (uma por aplicação) e, de
     um CSV de execuções (probe.csv da varredura ou runs.csv da campanha), todo par que limitou por potência ou
     temperatura ou passou de power_fraction do limite de potência, e o par de maior potência das `top` estratégias de
     maior potência de cada aplicação. Em ordem de potência decrescente (o primeiro serve de aquecimento)."""
+    active = selected if selected is not None else {app: C.active_precisions(app) for app in ("hotspot3d", "fletcher")}
     pairs, power = {}, {}
     for app in ("hotspot3d", "fletcher"):
-        always = [p for p in C.active_precisions(app) if C.strategy_info(app, p)["family"] in ALWAYS_FAMILIES]
+        always = [p for p in active[app] if C.strategy_info(app, p)["family"] in ALWAYS_FAMILIES]
         for w in (w for w in workloads if catalog[w]["application"] == app):
             for p in always:
                 pairs[(w, p)] = 0.0
@@ -152,7 +153,7 @@ def stratified_pairs(path, top, workloads, catalog, power_fraction=0.9):
         if w not in catalog:
             continue
         app = catalog[w]["application"]
-        if p not in C.active_precisions(app):
+        if p not in active[app]:
             continue
         try:
             watts = float(r.get("nvml_power_max_mw") or r.get("power_max_mw") or "")
@@ -212,7 +213,12 @@ def main():
 
     catalogs = args.workloads or C.workload_catalogs()
     catalog = C.load_workloads(catalogs)
-    design_wids = {r["workload_id"] for r in C.read_csv(args.design)} if args.design else set()
+    design_rows = C.read_csv(args.design) if args.design else []
+    design_wids = {r["workload_id"] for r in design_rows}
+    selected = None
+    if any(r.get("strategy_id") for r in design_rows):
+        selected = {app: sorted({r["precision"] for r in design_rows if r["application"] == app})
+                    for app in ("hotspot3d", "fletcher")}
     wids = args.workload_id or C.calibration_workloads(STRATIFIED_WORKLOADS if args.stratified else DEFAULT_WORKLOADS,
                                                        design_wids, catalog)
     missing = [w for w in wids if w not in catalog]
@@ -221,10 +227,10 @@ def main():
     plan = None
     if args.stratified:
         strata = None if args.stratified == "none" else args.stratified
-        plan = stratified_pairs(strata, args.top_power, wids, catalog, args.power_fraction)
+        plan = stratified_pairs(strata, args.top_power, wids, catalog, args.power_fraction, selected)
         chosen = {app: sorted({p for w, p in plan if catalog[w]["application"] == app}) for app in ("hotspot3d", "fletcher")}
     elif args.precisions == "active":
-        chosen = {app: list(C.active_precisions(app)) for app in ("hotspot3d", "fletcher")}
+        chosen = selected if selected is not None else {app: list(C.active_precisions(app)) for app in ("hotspot3d", "fletcher")}
     elif args.precisions == "all":
         chosen = {app: list(C.PRECISIONS[app]) for app in ("hotspot3d", "fletcher")}
     else:

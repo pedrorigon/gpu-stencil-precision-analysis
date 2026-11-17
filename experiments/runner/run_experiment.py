@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C
 import rowstate as S
 import run_campaign as R
+import strategy_registry as V2
 from unified_evidence import Evidence, drop_samples, error_evolution, keep_samples, truth
 
 
@@ -100,10 +101,16 @@ class UnifiedCampaign(R.Campaign):
             self.sentinel_spec = self.design_meta.get("sentinel")
         if self.design_meta["registry_sha256"] != C.sha256(C.STRATEGY_REGISTRY):
             raise SystemExit("Strategy catalog changed: regenerate the design before collection")
+        canonical_sha = self.design_meta.get("strategy_catalog_sha256")
+        if self.canonical_catalog != bool(canonical_sha) or (canonical_sha and canonical_sha != C.sha256(V2.CATALOG)):
+            raise SystemExit("O desenho não confere com a revisão do catálogo canônico")
         if self.design_meta.get("constants", {}).get("cuda_graph") is not False:
             raise SystemExit("The approved experiment fixes CUDA Graphs OFF for every treatment")
         for row in self.design:
-            if row["precision"] not in C.active_precisions(row["application"]):
+            if canonical_sha:
+                if not row.get("strategy_id") or not V2.design_strategy(row)[0]["active"]:
+                    raise SystemExit("Estratégia canônica ausente ou inativa: " + row["precision"])
+            elif row["precision"] not in C.active_precisions(row["application"]):
                 raise SystemExit("Inactive strategy in primary design: " + row["precision"])
             if row.get("cuda_graph") != "0":
                 raise SystemExit("CUDA Graphs must be OFF (cuda_graph=0) in every design row")
