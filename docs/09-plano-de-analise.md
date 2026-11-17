@@ -35,6 +35,9 @@ A ordem de classificação entre nós (H4) é lida com o ponto de operação ao 
   q (DEC-046: o critério de `compare_fp.py` sem o halo e a camada absorvente, onde a referência tem valores ínfimos).
 - **Evolução do erro:** métricas nas amostras do campo a cada 1/10 dos passos (`evolution_all.csv`).
 
+A DEC-050 define um protocolo de adequação para o artigo de caracterização. Sua reanálise tem saídas próprias
+e registra os resultados da DEC-046 conforme gravados na campanha. Ver a seção de adequação em `docs/05`.
+
 ## 3. Regra de validade (única, gravada pelo executor)
 
 Uma execução entra na análise de desempenho só com `valid = true`. A coluna `invalid_reasons` traz os motivos:

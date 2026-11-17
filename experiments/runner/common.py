@@ -166,6 +166,7 @@ def load_json(path):
 
 def write_json(path, obj):
     """Grava num temporário, força o disco e só então troca: uma queda no meio deixa o arquivo anterior inteiro."""
+    path = os.fspath(path)
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(obj, f, indent=2, sort_keys=True)
@@ -703,9 +704,9 @@ def compare_flat(build_dir, ref, ref_dtype, cand, cand_dtype, out_json):
     return load_json(out_json)
 
 
-def compare_states(build_dir, ref, cand, out_json, reference_scale=None):
+def compare_states(build_dir, ref, cand, out_json, reference_scale=None, *, candidate_scale=None):
     """Métricas de acurácia (stencil_compare) entre dois estados; formato, escala, deslocamento e forma vêm dos
-    descritores. reference_scale: escala extra da referência (valor = armazenado / escala; DEC-024)."""
+    descritores. As escalas opcionais dividem a amplitude de estados sem codificação (DEC-024 e DEC-050)."""
     try:
         dr, dc = state_descriptor(ref), state_descriptor(cand)
     except (OSError, ValueError) as e:
@@ -720,11 +721,11 @@ def compare_states(build_dir, ref, cand, out_json, reference_scale=None):
            "--output", out_json]
     if border:  # Fletcher: o critério de aceitação no domínio físico, sem halo e camada absorvente (DEC-046)
         cmd += ["--interior-border", str(int(border))]
-    if reference_scale is not None:
-        if "scale" in dr:
-            return {"error": "referência já codificada com escala"}
-        dr = dict(dr, scale=reference_scale, offset=0.0)
-    for side, d in (("reference", dr), ("candidate", dc)):
+    for side, d, scale in (("reference", dr, reference_scale), ("candidate", dc, candidate_scale)):
+        if scale is not None:
+            if "scale" in d:
+                return {"error": f"{side}: estado já codificado com escala"}
+            d = dict(d, scale=scale, offset=0.0)
         if "scale" in d:
             cmd += [f"--{side}-scale", repr(float(d["scale"])), f"--{side}-offset", repr(float(d["offset"]))]
     p = subprocess.run(cmd, capture_output=True, text=True, env=run_env())

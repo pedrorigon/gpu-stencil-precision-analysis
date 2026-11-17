@@ -147,12 +147,30 @@ c = compare_ext(p, "f64", q, "f64", "--shape", "3,3,3", "--interior-border", "1"
 t.check(c["max_abs_error_rel_running_plane_max"] == 1.0 and c["max_abs_error_rel_running_plane_max_interior"] == 0.0625
         and c["interior_border"] == 1 and c["n_compared_interior"] == 1,
         "Fletcher: a borda zerada dá 1 no critério original e fica fora do critério do domínio físico (0,0625)")
+t.check(c["reference_l2_norm_interior"] == 1.0 and c["diff_l2_norm_interior"] == 0.0625
+        and c["relative_l2_error_interior"] == 0.0625 and c["rmse_interior"] == 0.0625
+        and c["mean_signed_error_interior"] == 0.0625,
+        "DEC-050: normas, RMSE e erro assinado do único ponto interior")
 c = compare_ext(p, "f64", q, "f64", "--shape", "3,3,3")
 t.check("max_abs_error_rel_running_plane_max_interior" not in c, "sem --interior-border, só o critério original")
 for extra in (("--shape", "3,3,3", "--interior-border", "2"), ("--interior-border", "1"),
               ("--shape", "3,3,3", "--interior-border", "-1")):
     r = compare_ext(p, "f64", q, "f64", *extra, expect=2)
     t.check(r.returncode == 2, f"uso inválido de --interior-border ({' '.join(extra)}): código 2")
+
+ref_cube[13], cand_cube[13] = 0, -0.125
+p = write("zero_interior_ref.bin", ref_cube, "d")
+q = write("zero_interior_cand.bin", cand_cube, "d")
+c = compare_ext(p, "f64", q, "f64", "--shape", "3,3,3", "--interior-border", "1")
+t.check(c["relative_l2_error_interior"] is None and c["rmse_interior"] == 0.125
+        and c["mean_signed_error_interior"] == -0.125 and c["mean_signed_error"] < 0,
+        "DEC-050: referência interna nula, com RMSE e sinal preservados")
+cand_cube[13] = float("nan")
+q = write("nan_interior_cand.bin", cand_cube, "d")
+c = compare_ext(p, "f64", q, "f64", "--shape", "3,3,3", "--interior-border", "1")
+t.check(c["n_compared_interior"] == 0 and c["nonfinite_candidate"] == 1
+        and c["rmse_interior"] is None and c["mean_signed_error_interior"] is None,
+        "DEC-050: nenhum ponto interno finito dá RMSE ausente")
 
 # 8. nada comparado (todos os elementos não finitos): as métricas de erro são null, não 0 (DEC-041, M6)
 p = write("all_nan_ref.bin", [1.0, 2.0], "f")

@@ -151,6 +151,39 @@ que a simulação extra terminou no estado medido (`acc_checksum_match`). As mé
 
 ## 5. Validação científico-numérica
 
+### Adequação para o artigo de caracterização (DEC-050, R1)
+
+O comparador registra RMSE, norma L2 e média do erro assinado. Para o Fletcher, o cálculo de adequação
+usa o interior definido pelo descritor de cada campo, sem o halo e a camada absorvente. Para o HotSpot3D,
+usa o campo térmico completo e mantém o erro máximo em K entre os diagnósticos. As colunas do critério
+anterior continuam identificando as avaliações feitas segundo a DEC-046.
+
+A coleta `experiments/runner/collect_refinement.py` compara três níveis FP64 com o mesmo tempo final.
+No Fletcher, divide o campo de cada nível temporal pela amplitude que resulta da convenção de injeção
+da fonte (DEC-024). No piloto do HotSpot3D, refina x e y por fatores 3 e 9, com quatro camadas fixas
+e a mesma condição inicial suave amostrada em centros coincidentes. As comparações espaciais usam o
+passo da referência temporal mais fina.
+
+`analysis/numerical_adequacy.py` estima a ordem com diferenças em RMSE sobre os mesmos pontos.
+A extrapolação exige diferenças decrescentes acima de 32 ε de FP64 vezes a maior amplitude RMS
+de referência e cosseno de pelo menos 0,95 entre diferenças consecutivas. Esses parâmetros ficam na
+proveniência. A estimativa do erro de discretização combina as correções de Richardson como vetores,
+incluindo o produto interno entre elas. Cancelamentos abaixo da resolução desse cálculo ficam indeterminados.
+O valor obtido estima o erro da discretização estudada, com incerteza por termos de ordem superior.
+
+Para cada campo, κ é o RMSE de precisão dividido pelo RMSE de discretização, com limiar 0,1.
+O pareamento exige a mesma carga, o mesmo suporte e o SHA-256 do estado FP64 correspondente.
+No Fletcher, a decisão da execução exige ambos os campos. Ausência de métrica, referência incompatível
+ou falta de convergência deixam a decisão indeterminada. Valores não finitos no candidato reprovam a
+adequação quando a referência é finita. A validade das medições de tempo é registrada independentemente.
+
+**[PENDENTE]** O piloto térmico estima discretização no plano e no tempo para a configuração de camadas fixas.
+As cargas históricas de ruído sintético usam entradas indexadas pela malha. Um refinamento espacial
+equivalente precisa de entradas comuns no espaço físico. No Fletcher, a camada de velocidades aleatórias
+e a injeção pontual também precisam de tratamento físico comum para o refinamento. Estimativas só no tempo
+permanecem como diagnóstico. As métricas físicas e a dinâmica do erro entre sementes dependem de coletas
+com os observáveis correspondentes.
+
 ### 5.1 Corretude de implementação
 - Entradas e formatos idênticos, mesma discretização e coeficientes físicos; tipos e arredondamentos declarados.
 - Buffers e troca de estados corretos após timesteps ímpares/pares; output final corresponde ao estado desejado.

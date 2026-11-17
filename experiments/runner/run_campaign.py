@@ -100,7 +100,9 @@ ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "mean_abs_erro
                     "max_abs_error_rel_reference_max", "max_abs_error_rel_running_plane_max",
                     "max_abs_error_rel_running_plane_max_interior", "ulp_max", "ulp_mean",
                     "ulp_p50", "ulp_p95", "ulp_p99", "ulp_percentiles_exact", "ulp_zero_count", "bitwise_equal",
-                    "nonfinite_candidate", "nonfinite_reference", "n_compared", "error"]
+                    "nonfinite_candidate", "nonfinite_reference", "n_compared", "error",
+                    "n_compared_interior", "reference_l2_norm_interior", "diff_l2_norm_interior",
+                    "relative_l2_error_interior", "rmse_interior", "mean_signed_error", "mean_signed_error_interior"]
 
 
 def log(msg):
@@ -472,6 +474,7 @@ class Campaign:
             "run_dir": os.path.relpath(rdir, self.dir),
             "final_state_sha256": digest, "final_state_kept": kept, "sm_clock_as_expected": clock_ok,
             "reference_sha256": self.ref_digest(r["workload_id"], ref) if ref else "",
+            "reference_q_sha256": self.ref_digest((r["workload_id"], "q"), ref_q) if acc_q else "",
         })
         row.update(flatten_result(res))
         per_simulation(row)

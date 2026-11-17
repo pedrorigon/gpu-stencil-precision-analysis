@@ -6,7 +6,7 @@
 #   CUDA_HOME   toolkit a usar (senão: nvcc no PATH, depois /usr/local/cuda)
 #   CUDA_ARCH   capacidades de computação, ex. "86" ou "80;90" (senão: detectadas via nvidia-smi)
 #   BUILD_DIR, BUILD_TYPE (Release), BUILD_JOBS, STENCIL_ENV_TAG (sufixo do diretório; o shell Nix usa "nix")
-# Imprime o diretório de build na última linha da saída.
+# Argumentos posicionais opcionais selecionam alvos CMake. Imprime o diretório de build na última linha.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,5 +37,7 @@ platform="$(uname -m)-sm${arch//;/_}${STENCIL_ENV_TAG:+-$STENCIL_ENV_TAG}"
 build_dir="${BUILD_DIR:-$root/build/$platform}"
 cmake -S "$root" -B "$build_dir" -DCMAKE_BUILD_TYPE="${BUILD_TYPE:-Release}" \
       -DCMAKE_CUDA_COMPILER="$nvcc" -DCMAKE_CUDA_ARCHITECTURES="$arch" >&2
-cmake --build "$build_dir" -j "${BUILD_JOBS:-$(nproc)}" >&2
+targets=()
+if (( $# )); then targets=(--target "$@"); fi
+cmake --build "$build_dir" -j "${BUILD_JOBS:-$(nproc)}" "${targets[@]}" >&2
 echo "$build_dir"
