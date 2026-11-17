@@ -58,6 +58,8 @@ Numeração de marcos desta sessão: a da solicitação de 30/10 (ver DEC-013 pa
 | Propagação, vídeos e histogramas (DEC-029) | IMPLEMENTADOS em 08/11 (aprovação humana pendente) | `run_propagation.py`, `render_propagation.py`, `propagation_figures.R`, `performance_histograms.R` |
 | Validação das estratégias (DEC-045) | IMPLEMENTADA, COLETADA (grace2 e tupi6, 1.280 de 1.280 em cada) e ANALISADA em 12/11; achados investigados e decididos em 13/11 (DEC-046) | `experiments/design/precision_factorial_validation.csv`, `analysis/strategy_validation.py`, `analysis/strategy_validation_figures.R` |
 | Aceitação e validade depois da validação (DEC-046) | IMPLEMENTADA em 13/11 (pedido do usuário), com testes locais e compilação para sm_89, e versionada no mesmo dia; CONFERIDA NA GPU em 13/11 (job 837807, tupi4, conjunto `acceptance`): seis de seis linhas como esperado; os dois desvios (sentinela e `STATUS.txt`) corrigidos em 16/11, a conferir na próxima coleta [PENDENTE] | `src/common/stencil_compare.cpp`, `experiments/runner/rowstate.py`, `src/fletcher/include/model_setup.hpp`, `experiments/design/precision_factorial_acceptance.csv` |
+| Campanha completa (DEC-047) | CADEIAS EM ANDAMENTO desde 16/11 (decisão do usuário): commit d285fc3, tupi6 (RTX 4090) desde 12:04 e grace2 (L40S) desde 15:05; poti fora (DIFF-57); coleta [PENDENTE] | `experiments/design/precision_factorial.csv`; no PCAD, `~/stencil-plans-full/` e `~/stencil-factorial-full/d285fc3/<nó>/` |
+| Kernels de Tensor Core novos (DEC-048): `tc16v2` a `tc16v10`, `tci8fp64v2` a `tci8fp64v5` | IMPLEMENTADOS de 16 a 17/11 (decisões do usuário) no branch local `perf/tensor-v2` (a9fd437 a e7aab48, sem push), fora do catálogo e da campanha; mesmos bits das versões 1 em todas as conferências (RTX 3070 local e RTX 4090 no PCAD: testes, igualdade na c248 e perfis); `tc16v8` empata com o `fp32` (jobs 838375 e 838392) e `tci8fp64v5` leva 0,96 do tempo do `fp64` em 500 passos (job 838424, tupi4); L40S pendente (838393) | `src/fletcher/kernels/kernel_propagate_tensor_v2.hpp`, `src/common/integer_rounding.hpp`, `tests/correctness/test_precision_v2*.py`, `tests/numerical/integer_rounding_check.cpp`; no Ubuntu, `~/stencil-validacao/tensor-v2/` |
 | Pré-relatório da Etapa 2 (pedido do usuário em 08/11) | ENVIADO em 08/11 às 23:31 (Etapa 2). Quinta versão gerada em 09/11, com resultados aguardando a validação do autor | `report/etapa2/pre_relatorio.tex`, `analysis/etapa2_analise.ipynb`, `analysis/etapa2_lib.R`, `analysis/pointwise_error_quantiles.py`, `report/etapa2/build.sh`; pacote até 16 MB em `dist/`, regenerado com os dados que chegarem e verificado por reexecução isolada (macros idênticas). A revisão acrescentou: medidas absolutas antes das derivadas; análise de gargalo (banda efetiva contra o pico da DRAM no clock de memória observado, speedup contra redução de bytes, sensibilidade ao clock entre as travas de 2760 e 2535 MHz); escalabilidade, transferências e capacidade em função da malha; custo fixo do contexto no pico NVML (regressão); distribuições (boxplots, densidades, IC em função de k); ULP só entre formatos nativos; quantis exatos do erro por ponto; tabelas de desenho, controles, proveniência e ferramentas lidas dos registros. A evolução temporal do erro do HotSpot3D foi medida com `accuracy_evolution.py` em 36 s de pausa registrada dos histogramas. `sync_data.sh` passou a ler nó, usuário e caminhos de `report/etapa2/sync.local.env` (fora do Git e do pacote). **Terceira versão (08/11, pedido do usuário, validado):** só execuções do tupi5 (RTX 3070 fora por ora); experimentos consolidados num único conjunto derivado, `data/tupi5/` (`analysis/consolidate_tupi5.R`: execuções selecionadas, tentativas, desenho com o estado de cada linha, tabelas de acurácia, ambiente, proveniência e manifesto; `data/raw/` intacto); texto reescrito como artigo (hipóteses H1 a H4, decisões explicadas no ponto em que ocorreram, sem jargão interno nem tabela de critérios), três diagramas TikZ (projeto experimental, fases de uma execução, fluxo dos dados) e dez figuras, sempre com medidas absolutas antes das razões; análise de sensibilidade dos atípicos; `propagation_figures.R` ganhou `--strategies` para a figura com seis estratégias. Constatado: no HotSpot3D cúbico a extrapolação de Richardson não define limite (diferenças no nível do arredondamento do FP64, ordem negativa). **Quarta versão (08/11, pedido do usuário):** explicações só com domínios em que todas as estratégias foram executadas (e, na acurácia, medidas); boxplots no erro entre domínios, no erro por ponto e na repetibilidade das 80 estratégias; discussão das imagens da propagação; sem o quadro de situação, sem a data e sem a seção de declaração de IA: o uso do Claude Opus 5.5 é descrito na metodologia, nas palavras do autor; scripts de operação do nó incluídos em versão parametrizada (`experiments/runner/pcad_operacao/`). **Quinta versão (09/11, depois do envio de 08/11 às 23:31, sem prazo):** aplicados os 33 pontos da revisão do autor. Tabelas de desenhos, de métricas de acurácia, de controles e o catálogo viraram diagramas ou figuras (projeto experimental, protocolo de acurácia, controles com a evidência de cada um e matriz formato × tipo de atualização com os identificadores). Figuras em escala 1:1 com rótulos maiores, malhas escritas por extenso nos gráficos (o glifo ³ da fonte não aparece em alguns leitores de PDF) e grupos de cores alinhados às faixas de bits. Com poucas réplicas, o traço das figuras é a amplitude das execuções, e não o IC de t com 1 ou 2 graus de liberdade. **Correções de leitura feitas com os dados:** a tolerância de 0,001 K do HotSpot3D é atendida nos 15 domínios cúbicos medidos por FP64 + Emu (Ozaki), Q32 + Inc, FP32 + Inc e FP32 + Inc + SR, em 13 deles pelo FP32 uniforme e em nenhum abaixo de 32 bits (a frase anterior, de que nenhuma estratégia atendia, só valia para as cargas de referência); o FP16 + Inc + SR só fica abaixo do FP32 na carga longa de 512×512×8, não nos domínios cúbicos (causa não isolada); o BF16 uniforme não está na fronteira do Fletcher. **Guarda nova:** o caderno confere as afirmações qualitativas do texto (`results/etapa2/tables/text_claims.csv`), e `report/etapa2/build.sh` avisa quando alguma deixa de valer. **Pendente:** evolução temporal do erro do HotSpot3D com as 26 estratégias que faltam (41 no total) e imagens do campo do HotSpot3D, cobertas pela etapa de acurácia do novo experimento (DEC-031), ainda não executado. |
 
 ## 2. Decisões apresentadas na Etapa 1 (não confundidas com validação)
@@ -1531,9 +1533,8 @@ decisão do usuário, a calibração roda no primeiro job da campanha v2 na tupi
 - **poti1 (preparo 836224 às 22:20:11):** o preparo funcionou (avançou o clone para `c2709124` a partir da poti1), mas os jobs 1 e 2 pararam na verificação prévia pelo controle do turbo (DIFF-57). A cadeia registrou as duas saídas antecipadas com o motivo, interrompeu-se e cancelou os jobs 3 e 4, sem medir nada nem alterar o nó: o caminho das saídas antecipadas (DIFF-52) validado no cluster.
 - **Fim do job 1 depois do TERM:** o log da sessão do job 1 ficou no disco de cada nó e não chegou ao `/home`, então as mensagens de restauração dos controles e de parada dos contêineres não foram lidas. Evidência indireta, nos dois nós: na partida do job 2 a GPU estava em repouso (225 MHz na grace2, 210 MHz na tupi5), e nenhuma medição posterior saiu contaminada.
 
-**[PENDENTE]:**
-- decisão do usuário sobre as poti (DIFF-57): pedir ao suporte do PCAD a escrita no `no_turbo` ou deixá-las fora da campanha;
-- planos da campanha completa com os custos medidos no tipo de nó de cada cadeia.
+**Pendências resolvidas em 16/11 (DEC-047):** as poti ficam fora da campanha completa (DIFF-57), e os planos dela foram
+feitos com custos estimados por tipo de GPU.
 
 ### DEC-045: validação das estratégias na grace2 e na tupi6 (10 execuções por estratégia, vídeos e histogramas)
 **Status:** DECISÃO DO USUÁRIO em 12/11/2026, sobre a proposta apresentada no chat. Pedido: "Agora vamos usar a tupis e graces para validar todas as nossas estratégias [...] vai rodar 10x cada estratégia que temos implementada e gerar aquele video da imagem da dif e da progagação de erros que já geramos um vez, além disso também vai gerar um gráfico de tempo de execução de cada uma, histograma do tempo de execução de cada repetição para ver se não há binomialidade em nenhuma estrategia". Nós: "Pode fazer na tupi5 e na grace2 para já validar a execução em duas GPUs!"; depois da submissão, a tupi5 estava ocupada até 13/11 por volta das 10 h, e a tupi6, com o mesmo hardware, era a primeira tupi a liberar (estimativa do Slurm: 17h06 de 12/11): "faz com a tupi6 entao!". Os tamanhos são os propostos (sem objeção do usuário). Implementado e testado localmente; coletado e analisado em 12/11 (resultado abaixo).
@@ -1846,6 +1847,334 @@ que 0,5% do maior valor lido na região. Isso não muda o nome nem o papel da re
 **[PENDENTE]:** na primeira sessão de coleta com estes commits, conferir a sentinela com código 0 no log e a contagem do
 `STATUS.txt`.
 
+### DEC-047: campanha completa na tupi6 e na grace2 (commit d285fc3)
+**Status:** DECISÃO DO USUÁRIO em 16/11/2026: "Pode seguir os proximos passos tal qual o recomendado!" (correções da
+DEC-046 e planos da campanha completa), "Perfeito, aprovado, pode submeter na grace e na tupi!" e, sobre o intervalo do
+planejador, "Siga a recomendação!". Preparos submetidos em 16/11 às 11:55; coleta [PENDENTE].
+
+**Decisões:**
+- **Nós:** a tupi6 (RTX 4090) e a grace2 (L40S), os mesmos da DEC-045 e os de início estimado mais cedo pelo
+  `sbatch --test-only` em 16/11 (13:42 e 16:58). Cada nó roda o desenho completo na sua cadeia (DEC-033: o nó é fator).
+- **Poti fora (DIFF-57):** além do `no_turbo` sem permissão de escrita, a RTX 4070 tem 12 GB, e a maior carga do Fletcher
+  (c536) precisa de cerca de 20,6 GB nas estratégias da família FP64 (`mem_app_device_bytes` da DEC-045, escalado pelas
+  células), que sairiam como `resource_unavailable`. A RTX 4090 e a L40S já dão dois modelos de GPU.
+- **Commit:** d285fc3, com as regras da DEC-046 e as correções da conferência.
+- **Intervalo do planejador mantido em 5 s:**
+  - `step_cost_function` (`shards.py`) soma 5 s por execução para o trabalho do executor entre uma execução e a
+    seguinte; não é pausa nem entra na medição;
+  - na DEC-045, esse intervalo foi de 0,55 s nas linhas sem acurácia (quase só a pausa de 0,5 s da plataforma) e de
+    1,6 a 6,3 s nas de acurácia do Fletcher c248, porque a comparação dos estados roda entre as execuções e cresce com a
+    malha;
+  - o bloco 1 do desenho completo é todo de acurácia, então um valor fixo menor subestimaria esse bloco; com 5 s, os
+    blocos 2 a 15 ficam superestimados, o que só gera mais jobs, mais curtos;
+  - a correção, com custos separados para linhas com e sem acurácia, fica para campanhas futuras.
+
+**Planos e custos:**
+- Desenho completo: 15.360 execuções por nó (64 estratégias e 8 cargas por aplicação, 15 réplicas), 5.056 de acurácia.
+- Custos por tipo de GPU, a partir das medianas da DEC-045 por estratégia nas duas cargas medidas, extrapoladas para as
+  outras 14 cargas pelo número de atualizações de células. Dois fatores vêm das 649 execuções cronometradas do 58f44a5
+  na tupi5, como razões entre cargas medidas com os mesmos kernels:
+  - o tempo por atualização do Fletcher em cada tamanho, relativo à c248 (de 0,80 a 1,19);
+  - a perda do HotSpot3D fora da cache L2, de 0,74 a 0,99 nas estratégias pesadas (pelo menos 1,5 vez o custo do `fp32`)
+    e de 0,86 a 3,4 nas leves (mediana 1,2).
+- O custo de cada tratamento é a média das suas 15 linhas, com a simulação extra e o estado gravado nas de acurácia.
+- Estimativa (plano local, com a QoS short lida em 16/11: 4 h por job, 10 jobs, 25 submetidos):
+  - RTX 4090: 31 jobs e 89 h (bloco 1 em 3 jobs, com as referências FP64; os outros em 2);
+  - L40S: 45 jobs e 97 h (3 jobs por bloco); com as cargas maiores, a trava pode sair abaixo dos 1980 MHz da DEC-045, e
+    a coleta fica mais longa;
+  - a revisão depois do bloco 1 (DEC-044) troca as estimativas pelas durações medidas no nó.
+- Arquivos:
+  - no PCAD, `~/stencil-plans-full/` (`custos-full-rtx4090.csv`, `custos-full-l40s.csv`, o modelo `costs_model.py` e
+    `costs-report.json`) e os preparos `~/stencil-jobs/full-d285fc3-<nó>-start.sbatch`, com o pacote `d285fc3.bundle`
+    de reserva;
+  - no Ubuntu, a mesma proveniência em `~/stencil-validacao/full-plan-d285fc3/`, com o log do 58f44a5 usado.
+- Preparo de cada nó, como na DEC-045: avança o clone a partir do nó, faz o plano com a QoS lida no cluster, confere com
+  `submit --dry-run` e submete a cadeia (3 jobs encadeados; cada job repõe a fila).
+
+**Submissão (16/11, 11:55):** preparos 838162 (tupi6) e 838163 (grace2), os dois COMPLETED, com o plano feito no nó e a
+cadeia submetida:
+- tupi6: preparo às 12:04 (31 linhas, 89,3 h estimadas); cadeia 838166, 838167 e 838168, com o job 1 medindo desde 12:04;
+- grace2: preparo às 15:04 (45 linhas, 3 por bloco); cadeia 838218, 838219 e 838220, com o job 1 medindo desde 15:05.
+
+**[PENDENTE]:**
+- a coleta das duas cadeias;
+- na primeira sessão de cada nó, a sentinela com código 0 e a contagem do `STATUS.txt` (DEC-046);
+- a correção do intervalo do planejador, para campanhas futuras.
+
+### DEC-048: versões novas dos kernels de Tensor Core do Fletcher, com os mesmos bits e menos tempo
+**Status:** DECISÃO DO USUÁRIO em 16/11/2026: "Sim pode fazer isso de acordo com o que achas recomendado!" (versões novas
+para os conflitos de banco e os warps por SM, com as antigas intactas; perfis de cada iteração na tupi1 ou na tupi3;
+desenvolvimento num branch fora do `main`) e, à noite, "pode seguir as recomendaçoes!" (conferência local na RTX 3070 e o
+passo seguinte, porque o ganho da versão 2 foi pequeno). Código no branch local `perf/tensor-v2`: a9fd437 (versão 2) e
+680fcfa (versões 3 a 5), sem push; depois, be0ebfe, ab77c31, 15f5f3a e e7aab48 (seções abaixo). As versões novas
+ficam fora do catálogo e da campanha até decisão do usuário [PENDENTE].
+
+**Origem [VALIDADO]:** o perfil do ncu da versão 1 na tupi3 (job 838193, 16/11; `~/stencil-validacao/profile-tc-d285fc3/`).
+Na c248, o `tc16` levava 8,1 ms por passo, contra 2,5 ms do `fp32`, com a memória quase ociosa (DRAM ocupada 15% do
+tempo) e 111 instruções de warp por ponto, contra 34. A emissão ficava em 26% do pico, à espera de barreiras, da memória
+global, de dependências e de desvios. A visão por instrução, exportada no Ubuntu dos relatórios da tupi3 com o ncu
+2024.3 (`~/stencil-validacao/tensor-v2/ncu-v1-source/`), mostrou quatro desperdícios:
+- 24% das instruções executadas estavam na rotina lenta da divisão do compilador. O dividendo zero reprova o teste rápido
+  (FCHK), e o campo de ondas é zero na maior parte da malha, então quase toda divisão pelo momento, no fim de cada
+  varredura, ia para o caminho lento;
+- cerca de um terço das amostras de espera estava nas leituras dos coeficientes, a cada termo, e no fim do kernel;
+- 9% das amostras estavam na carga do ladrilho, que fazia uma leitura por volta de laço;
+- nas três varreduras curtas, só metade dos warps tinha linhas.
+
+**Versões:** todas dão p e q finais idênticos, byte a byte, aos do `tc16`; o `tci8fp64v2` dá os do `tci8fp64`.
+
+| Estratégia | O que muda em relação à anterior | Barreiras por bloco |
+|---|---|---|
+| `tc16v2` e `tci8fp64v2` | planos de p e q separados e preenchidos contra conflitos de banco (modelo exato dos acessos); acumuladores em registradores; saída das varreduras alternada em dois buffers | 9 |
+| `tc16v3` | a divisão deixa o zero de fora (0/m é o próprio dividendo para m > 0); coeficientes, modelo e campo anterior do ponto lidos antes do ladrilho; carga do ladrilho desenrolada | 9 |
+| `tc16v4` | varreduras independentes na mesma fase, repartidas entre todos os warps (as três segundas derivadas; depois, as duas sobre o primeiro temporário); terceiro buffer de saída (4 KB) | 6 |
+| `tc16v5` | as varreduras largas só com as linhas que os termos cruzados leem: 192 de 256 ao longo de x, 128 de 256 ao longo de y | 6 |
+
+As chaves novas da varredura vêm desligadas por padrão, e o código de máquina do `tc16v2` e do `tci8fp64v2` no 680fcfa é
+idêntico ao do a9fd437 (`cuobjdump`, sm_89). Duas formas de escrever o corte de linhas mudavam a alocação de registradores
+da versão 2 e foram descartadas.
+
+**Conferências [VALIDADO na RTX 3070 local, sm_86, com o código do 680fcfa]:**
+- igualdade byte a byte com o `tc16` na malha do `test_precision_v2` (24x20x18, blocos parciais nos três eixos) e na c248
+  em 16 passos, para as versões 2 a 5; igualdade do `tci8fp64v2` com o `tci8fp64` nas mesmas cargas (com o a9fd437);
+- compute-sanitizer limpo (memcheck, initcheck, racecheck e synccheck) para `tc16v2` a `tc16v5` e `tci8fp64v2`;
+- teste de ISA com 29 verificações (MMA certa, só o kernel da versão pedida no PTX, nenhuma conta em FP64 nas de 16 bits);
+- o projeto inteiro compila para sm_89.
+Os testes `test_precision_v2*` completos rodaram com as versões 3 a 5 na RTX 4090 (job 838294, abaixo).
+
+**Tempo indicativo [não é medição]:** RTX 3070 local, que também desenha a tela, sem trava de relógio; c248 em 100 passos;
+tempo de kernel por simulação, mediana de 3 réplicas em ordem sorteada, todas na mesma sessão
+(`~/stencil-validacao/tensor-v2/local-rtx3070/local-out-v5/`):
+
+| Estratégia | Mediana | Em relação ao `tc16` | Em relação ao `fp32` |
+|---|---|---|---|
+| `fp32` | 0,769 s | | 1,00 |
+| `tc16` | 2,603 s | 1,00 | 3,38 |
+| `tc16v2` | 2,268 s | 1,15 vez mais rápido | 2,95 |
+| `tc16v3` | 1,445 s | 1,80 | 1,88 |
+| `tc16v4` | 1,244 s | 2,09 | 1,62 |
+| `tc16v5` | 1,204 s | 2,16 | 1,57 |
+
+Na primeira sessão (só a9fd437), o `tci8fp64v2` levou 14,5 s; o `tci8fp64`, 18,2 s; o `fp64` nativo, 7,55 s. Na versão 3,
+a carga desenrolada sozinha tirou 18% (1,76 s para 1,44 s); a divisão sem o zero e as leituras adiantadas, juntas, 23%
+(2,27 s para 1,76 s).
+
+**Leitura [PROPOSTA]:** o kernel de 16 bits é limitado pela latência dentro do chip e pelas instruções em volta das MMAs,
+não pelas unidades de Tensor Core nem pela memória. Cada desperdício tirado rendeu tempo sem mudar nenhum bit, mas a
+versão 5 ainda leva 1,57 vez o tempo do `fp32` na RTX 3070. O que resta de maior: um só bloco por SM (91 KB de memória
+compartilhada), com as barreiras e a carga do ladrilho sem sobreposição. Como o estado do `tc16` já é FP16, um ladrilho de
+entrada em FP16 seria exato, e com um temporário compacto caberiam 2 blocos por SM. No kernel inteiro (`tci8fp64`), o
+custo está nas operações inteiras da expansão em int8 e no código de 17 mil instruções, que não cabe no cache de
+instruções (esperas `no_instruction`).
+
+**Versão 2 na RTX 4090 [VALIDADO]:** job 838256 (tupi1, a9fd437; 16/11, das 21:06 às 21:18, COMPLETED). Os três testes
+`test_precision_v2*` passaram, com o sanitizer; na c248 em 16 passos, p e q do `tc16v2` e do `tci8fp64v2` são iguais aos
+das versões 1 (SHA-256). Os perfis (`~/stencil-validacao/tensor-v2/tupi1-838256-extraido/`, analisados com
+`scripts/analyze_nsys.py` e `analyze_ncu.py`):
+
+| Estratégia | nsys, 100 passos | Em relação ao `fp32` | ncu, 1 passo (relógio base) | Versão 2 / versão 1 (ncu) |
+|---|---|---|---|---|
+| `fp32` | 2,375 ms | 1,00 | 2,364 ms | |
+| `tc16` | 7,346 ms | 3,09 | 7,307 ms | |
+| `tc16v2` | 6,362 ms | 2,68 | 6,348 ms | 0,87 |
+| `tci8fp64` | 52,84 ms | 22,2 | 42,33 ms | |
+| `tci8fp64v2` | 42,63 ms | 17,9 | 33,79 ms | 0,80 |
+
+- Os ganhos repetem os da RTX 3070 (1,15 e 1,25 vez), e a RTX 3070 serve de prévia das razões entre versões.
+- Conflitos de banco: as frentes de onda por instrução de memória compartilhada caem de 4,26 para 1,84 no `tc16v2` e de
+  5,79 para 3,35 no `tci8fp64v2`.
+- As instruções executadas por ponto não caem no `tc16v2` (111): a divisão no caminho lento continua ali, e é o que a
+  versão 3 tira.
+- O `tci8fp64v2` dobra a ocupação (de 16,6% para 32,5% dos warps), mas a maior espera passa a ser a barreira (4,0 ciclos
+  por instrução): o bloco tem 512 threads para 216 pontos.
+- Referência da emulação: o `fp64` nativo levou 23,6 ms por passo no nsys da tupi3 (job 838193); o `tci8fp64v2` ainda
+  leva 1,8 vez esse tempo.
+
+**Versões 3 a 5 na RTX 4090 [VALIDADO]:** job 838294 (tupi1, 680fcfa; submetido em 16/11 às 21:28, rodou das 21:45 às
+21:57, COMPLETED). Os três testes `test_precision_v2*` passaram com as versões 3 a 5 (igualdade byte a byte na malha do
+teste, ISA, sanitizer); na c248 em 16 passos, p e q das versões 2 a 5 são iguais aos do `tc16` (SHA-256). Os perfis estão
+em `~/stencil-validacao/tensor-v2/tupi1-838294-extraido/`, com a visão por instrução e a contagem por opcode:
+
+| Estratégia | nsys, 100 passos | Em relação ao `fp32` | ncu, 1 passo | Instruções de warp por ponto | DRAM ocupada |
+|---|---|---|---|---|---|
+| `fp32` | 2,375 ms | 1,00 | 2,364 ms | 34 | 62% |
+| `tc16` | 7,349 ms | 3,09 | 7,311 ms | 111 | 16% |
+| `tc16v2` | 6,361 ms | 2,68 | 6,341 ms | 111 | 19% |
+| `tc16v3` | 4,197 ms | 1,77 | 4,148 ms | 70 | 29% |
+| `tc16v4` | 3,544 ms | 1,49 | 3,487 ms | 66 | 34% |
+| `tc16v5` | 3,439 ms | 1,45 | 3,396 ms | 60 | 35% |
+
+O `tc16v5` é 2,14 vezes mais rápido que o `tc16` (a RTX 3070 indicou 2,16) e ainda leva 1,45 vez o tempo do `fp32`.
+
+**Onde o `tc16v5` perde tempo [VALIDADO]** (ncu, amostras de espera por trecho entre barreiras,
+`scripts/sass_phases.py`):
+- 28,6% na leitura do ponto e na carga do ladrilho, com a fila de leituras globais saturada (`lg_throttle`, 47% do
+  trecho): são 19 leituras seguidas por thread, e com um bloco por SM nada cobre essa espera;
+- 27,3% na fase das três segundas derivadas, 37% dela em `branch_resolving`: o desvio que pula o zero diverge quando parte
+  das linhas é zero;
+- a rotina lenta da divisão não executa mais (0% das instruções).
+
+**Divisão sem desvio [VALIDADO na CPU; PROPOSTA para o kernel]:** o momento das duas ordens é a constante 0,999755859375
+(1 − 2⁻¹², `0x3f7ff000`). Teste exaustivo dos 2³² valores de `float` (`~/stencil-validacao/tensor-v2/scripts/divall.c`,
+gcc 14 com `fmaf`): `copysignf(fmaf(zh, x, zl·x), x)`, com `zh = 0x3f800801` e `zl = 0xb37fefff`, dá os mesmos bits que
+`x/m` para todo `x` finito com |x| ≥ 2⁻¹⁰⁰ e para os dois zeros. Diferem só os |x| < 2⁻¹⁰⁰ não nulos e os infinitos, que
+um teste de faixa mandaria para a divisão IEEE; no `tc16`, cujo estado é FP16, esses valores não aparecem.
+
+**Opções 1 a 3 (17/11) [DECISÃO DO USUÁRIO]:** "validar tudo isso em uma tupi ou grace" e, perguntado, "Implementar 1 a 3
+(Recomendado)": implementar as três propostas como versões novas e validar cada uma no PCAD, sem a GPU local. Todas dão p e
+q iguais byte a byte aos das versões 1; cada commit conserva o código de máquina das versões anteriores (`cuobjdump`,
+sm_89, contra os SASS de referência em `~/stencil-validacao/tensor-v2/sass-ref680/`).
+
+| Commit | Estratégia | Mudança |
+|---|---|---|
+| 710fc20 | `tc16v6` | opção 1: o quociente pelo momento sem divisão nem desvio (par de recíprocos de Brisebarre, Muller e Raina; teste exaustivo dos 2³² valores no CTest, `test_precision_v2_moment_division`) e a carga do ladrilho em leituras de 16 bytes |
+| be0ebfe | `tci8fp64v3` | opção 3: as mudanças das versões 3 a 5 do `tc16` no kernel inteiro (leituras adiantadas, carga desenrolada, fases fundidas com 6 barreiras, só as linhas largas lidas; ladrilho 14 x 199 com três buffers) e um bloco por SM no `__launch_bounds__` |
+| be0ebfe | `tc16v7` | a versão 6 com um bloco por SM no `__launch_bounds__` |
+| ab77c31 | `tc16v8` | opção 2: a versão 5 com dois blocos por SM (ladrilho de entrada em FP16, exato porque o estado do `tc16` é FP16; temporário compacto; 47.872 bytes por bloco; passos do modelo `bank_model_v8.py`; 64 registradores) |
+
+Achado de compilação [VALIDADO]: sem o mínimo de blocos por SM no `__launch_bounds__`, o ptxas do CUDA 12.9 mira dois blocos
+de 512 threads e limita os kernels a 64 registradores, com derramamento na memória local, mesmo quando a memória
+compartilhada já limita o SM a um bloco (todas as versões de 2 a 6). Com um bloco por SM: 80 registradores no `tc16v7` e
+109 no `tci8fp64v3`, sem derramamento.
+
+Validação na RTX 4090 da tupi1 [VALIDADO]: jobs 838370 (710fc20) e 838373 (be0ebfe), COMPLETED: os testes
+`test_precision_v2*` (agora quatro, com o da divisão) passaram, e na c248 em 16 passos p e q das versões novas são iguais
+aos das versões 1 (SHA-256). Perfis em `~/stencil-validacao/tensor-v2/tupi1-838370-extraido/` e `tupi1-838373-extraido/`:
+
+| Estratégia | nsys, 100 passos | ncu, passo 11 (relógio base) | Registradores |
+|---|---|---|---|
+| `fp32` | 2,374 ms | 2,382 ms | 126 |
+| `tc16v5` | 3,416 ms | 3,391 ms | 64 |
+| `tc16v6` | 3,814 ms | 3,723 ms | 64 |
+| `tc16v7` | 3,705 ms | 3,680 ms | 80 |
+| `fp64` | 24,651 ms | 24,637 ms | 127 |
+| `tci8fp64` | 52,841 ms | 42,325 ms | 70 |
+| `tci8fp64v2` | 42,624 ms | 33,793 ms | 64 |
+| `tci8fp64v3` | 30,706 ms | 24,486 ms | 109 |
+
+- A versão 6 ficou 10 a 12% mais lenta que a 5: com o campo quase todo zero nessas cargas, o desvio da 5 pula a divisão na
+  maior parte dos pontos, e o par de recíprocos sempre calcula; as leituras de 16 bytes deixaram a carga do ladrilho mais
+  lenta (mais espera de memória, `long_scoreboard`), apesar de metade das instruções. A versão 8 parte das escolhas da 5.
+- Sem o derramamento, a versão 7 ganhou 1 a 3% sobre a 6.
+- O `tci8fp64v3` é 1,4 vez mais rápido que o `tci8fp64v2` e 1,7 vez mais rápido que o `tci8fp64`. No passo perfilado, com
+  relógio base, empata com o FP64 nativo (24,49 contra 24,64 ms); na média de 100 passos, leva 1,25 vez o tempo dele. A
+  diferença entre nsys e ncu só aparece nos kernels inteiros [PENDENTE: medir em 500 passos].
+- Onde o `tci8fp64v3` ainda espera: barreiras nas fases em que as tarefas não fecham voltas inteiras dos 16 warps, o cache
+  de instruções na fase das três segundas derivadas (21% de `no_instruction`) e o fim do kernel em FP64 (11,5%).
+
+Versão 8 na RTX 4090 [VALIDADO]: job 838375 (tupi1, ab77c31; 17/11, das 10:54 às 11:07, COMPLETED). Os quatro testes
+passaram, e na c248 p e q do `tc16v8` são iguais aos do `tc16`. Perfis em `~/stencil-validacao/tensor-v2/tupi1-838375-extraido/`,
+agora na carga inteira (nsys em 500 passos) e no passo 301 (ncu), com o campo já espalhado:
+
+| Estratégia | nsys, 500 passos | Em relação ao `fp32` | ncu, passo 301 | Ocupação real | Blocos por SM | DRAM ocupada |
+|---|---|---|---|---|---|---|
+| `fp32` | 2,373 ms | 1,00 | 2,371 ms | 29,6% | 5 | 62,0% |
+| `tc16` | 7,166 ms | 3,02 | 7,123 ms | 32,9% | 1 | 16,8% |
+| `tc16v5` | 3,459 ms | 1,46 | 3,393 ms | 33,2% | 1 | 35,3% |
+| `tc16v7` | 3,722 ms | 1,57 | 3,705 ms | 33,0% | 1 | 32,3% |
+| `tc16v8` | 2,415 ms | 1,02 | 2,394 ms | 65,7% | 2 | 50,1% |
+
+- Com dois blocos por SM, o kernel de Tensor Core de 16 bits empata com o FP32 escalar na carga de produção (1,02 vez o
+  tempo) e é 2,97 vezes mais rápido que o `tc16`; a emissão sobe de 31% para 46% do pico. As esperas que restam são a
+  barreira (3,0 ciclos por instrução) e a fila da memória compartilhada (`mio_throttle`, 2,3).
+- Nos kernels de 16 bits, a média de 500 passos fica a até 2,5% da de 100 passos: pouca dependência dos dados.
+
+**Próximos passos (17/11) [DECISÃO DO USUÁRIO]:** "Pode fazer os proximos passos!". Commit 15f5f3a (local), com os mesmos
+bits das versões 1 e o código de máquina das anteriores intacto:
+- `tc16v9`: a versão 8 com os coeficientes, o modelo e o campo anterior lidos onde são usados. No perfil da 8, os 11
+  valores lidos antes do ladrilho não cabiam nos 64 registradores, e o derramamento respondia por 22% das esperas da
+  fila de memória; agora a pilha tem 8 bytes (eram 56);
+- `tc16v10`: a 9 com a carga do ladrilho em pares de pontos (metade das gravações de FP16 na memória compartilhada);
+- `tci8fp64v4`: a versão 3 do kernel inteiro com um temporário compacto para cada varredura larga (só x em [4, 10)): as
+  duas varreduras largas numa fase e as três derivadas sobre os temporários em outra, 4 barreiras (eram 6), e o ladrilho
+  de volta ao preenchimento 15 x 210 (89.216 bytes por bloco; 110 registradores, sem derramamento).
+
+Validação na RTX 4090 da tupi2 [VALIDADO]: job 838392 (15f5f3a; 17/11, das 12:22 às 12:41, COMPLETED). Os quatro testes
+passaram, e na c248 p e q de `tc16v9`, `tc16v10` e `tci8fp64v4` são iguais aos das versões 1. Perfis em
+`~/stencil-validacao/tensor-v2/tupi2-838392-extraido/`, com a carga inteira (nsys em 500 passos) e o passo 301 (ncu). A
+RTX 4090 da tupi2 é um pouco mais rápida que a da tupi1 nos mesmos kernels (o `fp32` levou 2,268 contra 2,373 ms), e as
+comparações valem dentro de cada job:
+
+| Estratégia | nsys, 500 passos | Em relação ao `fp32` | Em relação ao `fp64` | Instruções por ponto (passo 301) |
+|---|---|---|---|---|
+| `fp32` | 2,268 ms | 1,00 | | 34 |
+| `tc16` | 6,594 ms | 2,91 | | 109 |
+| `tc16v8` | 2,275 ms | 1,00 | | 65 |
+| `tc16v9` | 2,577 ms | 1,14 | | 64 |
+| `tc16v10` | 2,651 ms | 1,17 | | 61 |
+| `fp64` | 22,114 ms | | 1,00 | 36 |
+| `tci8fp64` | 50,746 ms | | 2,29 | 999 |
+| `tci8fp64v3` | 29,429 ms | | 1,33 | 770 |
+| `tci8fp64v4` | 27,612 ms | | 1,25 | 747 |
+
+- O `tc16v8` continua o melhor kernel de 16 bits: empata com o `fp32` também nesta tupi. As versões 9 e 10 ficaram mais
+  lentas: ler os coeficientes onde são usados expôs mais espera de memória (`long_scoreboard`) do que o derramamento que
+  evitava, e a carga em pares repetiu o que a versão 6 já mostrara, as leituras globais mais largas voltam mais tarde
+  neste padrão de acesso.
+- O `tci8fp64v4` é 1,07 vez mais rápido que o `tci8fp64v3` e 1,84 vez mais rápido que o `tci8fp64`, e leva 1,25 vez o
+  tempo do FP64 nativo na carga inteira.
+- O custo do kernel inteiro cresce com o campo: no passo 301, o `tci8fp64` executa 999 instruções por ponto, contra 667
+  no passo 11 (perfil da tupi3); o FP64 nativo executa 36 em qualquer passo. Por isso o empate do `tci8fp64v3` com o FP64
+  no passo 11 não se mantém na média da carga.
+
+Job 838393 na grace1 (L40S) [PENDENTE]: início estimado em 18/11 às 02:39, depois do job de outro usuário; todas as
+versões novas contra as versões 1 e os perfis. A grace2 é da campanha e não entra.
+
+**Versão 5 do kernel inteiro (17/11) [DECISÃO DO USUÁRIO]:** "Pode otimizar a parte da emulação que cresce com o
+campo?".
+- Diagnóstico [VALIDADO]: o SASS dos perfis da tupi1 (passo 11, job 838373) e da tupi2 (passo 301, job 838392) é o mesmo
+  do binário local de mesmo commit, e um cubin local com `-lineinfo` (o mesmo SASS) liga cada instrução medida a uma
+  linha do código. Do passo 11 ao 301, o `tci8fp64v3` passa de 529 a 770 instruções por ponto, e o crescimento vem só de
+  duas funções de `integer_tensor.cuh`: `quotient_rn`, de 13,7 para 198,8 (a divisão longa, em 8 passos de 16 bits, de
+  cada saída não nula), e `quantize56`, de 58,0 para 114,3 (deslocamento e arredondamento, dois caminhos que divergem no
+  warp). O resto fica constante; o maior trecho constante é a extração dos dígitos de 7 bits (205 instruções por ponto).
+- Implementação, commit e7aab48 (local, sem push): `src/common/integer_rounding.hpp`, em C++ comum ao host e à GPU.
+  `try_scaled_quotient` arredonda m a 53 bits com deslocamentos de 32 bits e divide pela parte ímpar do divisor (105 ou
+  315) com o número mágico de Granlund e Montgomery; com divisor ímpar e o dividendo com ao menos 10 zeros no fim, o
+  quociente nunca empata, e o arredondamento é floor(x + 1/2). `try_quantize56` arredonda ao par por (M + 2^(s-1) - 1 +
+  bit s) >> s, num caminho só. Fora do domínio em que a conta vale, as duas devolvem false, e vale a função da versão 1.
+  O `tci8fp64v5` é o `tci8fp64v4` com essas duas funções (chave `Fast` em `expansion_line` e `sweep_integer`).
+- Conferido localmente, sem GPU [VALIDADO]: o teste novo `test_precision_v2_integer_rounding` (no host: 4,98 milhões de
+  quantizações, 33,9 milhões de quocientes, as bordas do domínio e o número mágico, contra as expressões de referência)
+  passa, com 100% das linhas e dos desvios do cabeçalho cobertos (gcov) e os cinco defeitos plantados de propósito
+  detectados; `test_precision_v2_isa` passa com a v5. O SASS dos 80 binários anteriores (todas as estratégias do
+  Fletcher e o HotSpot3D) ficou idêntico. A v5 usa 110 registradores, sem derramamento, e tem 10.944 instruções de SASS
+  (a v4, 16.840). Por saída não nula, o quociente leva 51 instruções sem desvio (eram cerca de 160); a quantização,
+  cerca de 31 por valor, com ou sem campo (a versão 1: cerca de 26 com zeros e cerca de 50 com o campo cheio).
+- Validação na GPU [VALIDADO]: job 838424 (e7aab48; tupi4, RTX 4090; 17/11, das 15:24 às 15:33, COMPLETED), submetido às
+  14:49 com a autorização do usuário ("pode submeter"), depois de a primeira tentativa ter sido bloqueada pelo controle
+  de permissões da sessão. Os seis testes passaram: `test_precision_v2`, o sanitizer, o de ISA, o da divisão pelo
+  momento, o teste novo no host e o `test_integer_tensor`, que compara na GPU as funções novas com as da versão 1. Na
+  c248, p e q do `tci8fp64v5` são iguais aos do `tci8fp64`. Resultados em
+  `~/stencil-validacao/tensor-v2/tupi4-838424-extraido/` (cópia em 17/11, depois do "Sim, pode fazer o recomendado!" do
+  usuário). Na mesma sessão:
+
+| Estratégia | nsys, 500 passos | Em relação ao `fp64` | ncu, passo 301 | Instruções por ponto (passo 11 / 301) |
+|---|---|---|---|---|
+| `fp64` | 23,594 ms | 1,00 | 27,963 ms | 36 (passo 301) |
+| `tci8fp64v4` | 29,325 ms | 1,24 | 34,725 ms | 506 / 747 |
+| `tci8fp64v5` | 22,765 ms | 0,96 | 26,615 ms | 526 / 581 |
+
+- Leitura do job 838424:
+  - Na carga inteira, a versão 5 é 1,29 vez mais rápida que a 4 e 3,5% mais rápida que o FP64 nativo: é a primeira
+    emulação que passa o FP64 nativo nesta GPU. Na tupi4, o FP64 nativo levou 23,594 ms, contra 22,114 ms na tupi2 (job
+    838392): as comparações valem dentro de cada job.
+  - Por trecho (cubin local do e7aab48 com `-lineinfo`, o mesmo SASS do perfil): a quantização nova fica em 78,0
+    instruções por ponto nos dois passos (a da v4 ia de 58,0 a 113,5); o quociente novo vai de 2,6 a 54,5 (o da v4, de
+    13,6 a 199,0), mais 7,5 dos invólucros. O que ainda cresce do passo 11 ao 301 (55 instruções por ponto, eram 241) é
+    o quociente das saídas não nulas. O maior trecho, constante, segue sendo a extração dos dígitos de 7 bits (204,7).
+  - O kernel segue limitado pela emissão de instruções inteiras (ALU a 52% do pico, emissão a 42%, 9,1 ciclos por
+    instrução), sem conflito novo na memória compartilhada.
+  - Ressalva: perfis de uma sessão (n = 1), não medida do desenho experimental. A palavra dupla em FP32 (`dw32`) era
+    mais rápida na validação da DEC-045 (0,647 do tempo do FP64 na tupi6), mas não foi medida nesta sessão.
+
+**[PENDENTE]:**
+- a decisão do usuário sobre as versões novas (catálogo, experimento, merge no `main`);
+- o job 838393 na grace1 (L40S), com as versões até a 4 do kernel inteiro (a 5 não está nele);
+- próximos passos possíveis: no kernel inteiro, a extração dos dígitos de 7 bits (o maior trecho, 205 instruções por
+  ponto) e a divisão das tarefas entre os warps (18 tarefas para 16 warps em cada fase curta; a espera em barreira é
+  cerca de um quarto das amostras); no `tc16v8`, menos instruções de memória compartilhada e menos esperas em barreira.
+
 ### DEC-049: catálogo para a caracterização sistemática de precisão
 
 **Status:** DECISÃO DO USUÁRIO em 17/11/2026, com a aprovação das fases R0–R8 e da revisão de nomenclatura. R0
@@ -2014,7 +2343,7 @@ Nenhum experimento foi realizado na geração deste pacote. **Não listar dificu
 | DIFF-54 | 11/11 | revisão da cadeia: `shards.py costs` não achava as campanhas numa pasta do layout `results/raw` (DEC-041) | a busca exigia pastas com o nome antigo (`factorial_*`); no layout novo, o identificador começa pelo commit | campanhas reconhecidas pelo `campaign.json` com o desenho, como na consolidação (DIFF-46) | `test_shards`: custos lidos de um `results/raw` com uma sessão ao lado |
 | DIFF-55 | 11/11 | revisão da cadeia: sem `sacctmgr` ou `scontrol` no PATH (fora do cluster, como no Mac), as consultas da cadeia terminavam em `FileNotFoundError` | `subprocess.run` levanta a exceção antes de existir um código de saída | consulta vazia; nos comandos obrigatórios, uma mensagem com o nome do programa (DEC-044) | `test_shards` |
 | DIFF-56 | 11/11 | validação da DEC-044 na tupi2: o vigia da queda proposital, rodando no Ubuntu, não conseguiu ler o disco da tupi2 (`Host key verification failed`), e o job 1 terminou a linha 1 sem a queda | o Ubuntu nunca tinha acessado a tupi2, e o SSH sem interação (`BatchMode`) recusa uma chave desconhecida. As chaves que a tupi2 apresenta hoje (ED25519 `SHA256:zi0JpCTI4dKe+Scj/DmSXAJ2q8SiVwznzrcc5gl0gl8`) diferem das registradas no `~/.ssh/known_hosts` do frontend numa conexão anterior (ED25519 `SHA256:ip63Vbvviof5VpIlTLKnK8jbDlSC33Wa8nnKHDDjl9s`); as da tupi1 coincidem nos três registros. Provável reinstalação da tupi2, não confirmada. O vigia também supunha as CPUs de medição da tupi1 (12 e 13), e a tupi2 usou 14 e 15 | chave resolvida em 11/11: o usuário aceitou a chave nova no frontend (as antigas removidas com `ssh-keygen -R`), e ela foi aceita no Ubuntu com a mesma impressão digital, conferida. A causa segue não confirmada: o aviso do suporte de 11/11 diz que tupi1 e tupi2 não foram afetados pela atualização de BIOS. Num novo teste, o vigia lê as CPUs de fundo no `preflight_<nó>_<job>.txt` da cadeia | nenhum (vigia fora do repositório) |
-| DIFF-57 | 12/11 | queda proposital da DEC-044 na poti1: os jobs 1 e 2 da cadeia pararam na verificação prévia, com "BLOQUEIO boost: /sys/devices/system/cpu/intel_pstate/no_turbo existe, mas sem permissão de escrita" | na poti1 (i7-14700KF) o kernel usa o driver `intel_pstate`, cujo `no_turbo` o usuário não pode gravar; na tupi2 e na tupi5 o driver é o `acpi-cpufreq`, com `/sys/devices/system/cpu/cpufreq/boost` gravável, e na grace2 o `cppc_cpufreq`, também gravável. Não vem da atualização de BIOS (a tupi5, atualizada, passou) | a verificação prévia barrou antes de qualquer alteração, como deve; a cadeia registrou as duas saídas antecipadas, interrompeu-se e cancelou o resto da fila (DIFF-52 validado no cluster). Pendente: decisão do usuário (pedir ao suporte do PCAD a escrita no `no_turbo` das poti ou deixá-las fora da campanha) | nenhum (ambiente do nó) |
+| DIFF-57 | 12/11 | queda proposital da DEC-044 na poti1: os jobs 1 e 2 da cadeia pararam na verificação prévia, com "BLOQUEIO boost: /sys/devices/system/cpu/intel_pstate/no_turbo existe, mas sem permissão de escrita" | na poti1 (i7-14700KF) o kernel usa o driver `intel_pstate`, cujo `no_turbo` o usuário não pode gravar; na tupi2 e na tupi5 o driver é o `acpi-cpufreq`, com `/sys/devices/system/cpu/cpufreq/boost` gravável, e na grace2 o `cppc_cpufreq`, também gravável. Não vem da atualização de BIOS (a tupi5, atualizada, passou) | a verificação prévia barrou antes de qualquer alteração, como deve; a cadeia registrou as duas saídas antecipadas, interrompeu-se e cancelou o resto da fila (DIFF-52 validado no cluster). Decisão do usuário em 16/11 (DEC-047): as poti ficam fora da campanha completa | nenhum (ambiente do nó) |
 
 ## 7. Como manter este arquivo
 - Toda decisão importante deve ser assinada/aprovada por humano.
