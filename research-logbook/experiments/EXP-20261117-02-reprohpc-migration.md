@@ -16,4 +16,23 @@ Sources. [Scientific audit](../../docs/reprohpc-scientific-audit.md) · [Native 
 
 ## After execution
 
-Record scheduler ID and observed state, the tested hashes, results and remaining evidence after the attempts end or a resource blocker is established.
+### Local verification
+
+The ReproHPC suite passed 52 tests, including complete shell batch worker simulations for Slurm and OAR. Its installed wheel passed 339 consumer runner and analysis tests. The host comparator passed 26 checks. The standalone local example completed four counterbalanced blocks, eight trials and a verified archive with 102 files. These are software and synthetic scheduler checks.
+
+### PCAD submission and resource blocker
+
+Slurm 23.02.6 reported exclusive partitions with a 24-hour maximum and a four-hour maximum for short QoS. It accepted a 15-minute validation request in each family, with one GPU and two CPUs. The first validation submissions, 838474 and 838475, were replaced while still pending after the local contract check found two native rows per treatment. The corrected adapter selects the one native row with accuracy enabled. Both replaced jobs show CANCELLED and zero elapsed time. The pre-existing campaigns use their original checkout at d285fc3.
+
+The current validation targets use stencil commit `e148bdf549be362b39537afccbe89cabb31ecb7b` and ReproHPC commit `3b130b0fb84c4a83dc908e7961e2c962237bbf2e`. The worker SHA-256 is `6a7f98028d7fd31a563e90a0ffa0dfd0cfe66e84d0f7ddee6732a0c1ee83d72a`.
+
+| Family | Slurm job | Observed at 20:52 BRT on 2026-11-17 | Evidence still needed |
+|---|---|---|---|
+| Tupi | `838476` | PENDING (Resources), zero elapsed, no assigned node or start estimate | Full native validation and controls |
+| Grace | `838477` | PENDING (Resources), zero elapsed, no assigned node. Provisional Slurm estimate 21:51 BRT | Full native validation and controls |
+
+The workstation keeps the two submission receipts under `results/tmp/reprohpc-pcad/`. The controller state directories are named tupi-state and grace-state under the active path. On successful collection the worker publishes one archive, checksum and receipt under the configured durable results directory. The source sandbox and intermediate storage are on the allocated node.
+
+### Interpretation and next evidence
+
+Scheduler discovery and admission were observed directly. Zero GPU trials were observed in this audit window. Build, driver behavior, process placement, governor application and restoration, native accuracy, deterministic hash agreement and timing dispersion consequently await compute evidence. The prepared summary checks the archived native data without extracting the workspace. Inter-allocation repeatability and a paired legacy/new comparison need additional allocations and a separate protocol. [Integration report and artifact checks](../../docs/reprohpc-integration.md)

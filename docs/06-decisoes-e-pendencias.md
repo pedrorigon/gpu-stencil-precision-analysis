@@ -2267,6 +2267,13 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
   Os diagnósticos físicos dependem da coleta de seus observáveis. R3 permanece aberto, incluindo os testes
   de C1 e a validação dos candidatos em nós alocados.
 
+### DEC-051 — ReproHPC extraction and migration validation
+
+**Decision, 2026-11-17.** Develop the standalone infrastructure in the existing private ReproHPC repository and integrate it on `feat/reprohpc-implement`, based on `9fdd95d`. Use a pinned wheel and worker. Preserve native stencil calculations and the protocol of already submitted campaigns. PCAD validation is authorized for separate Tupi/Grace allocations. Grid'5000 field validation and public distribution await future authorization.
+
+**Evidence.** The consumer uses the ReproHPC execution, placement and provenance APIs. Its planned migration smoke uses two complete blocks of four deterministic treatments, one exclusive job per family and the appropriate CUDA 12.9 image. Job submission succeeded. The workers are waiting for eligible nodes, so operational correctness and any performance comparison remain pending. The R0–R8 continuation remains paused. [Implementation and tests](reprohpc-integration.md) · [Experimental record](../research-logbook/experiments/EXP-20261117-02-reprohpc-migration.md)
+
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
