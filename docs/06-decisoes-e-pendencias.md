@@ -1865,16 +1865,35 @@ inadequação. Preservar dados brutos, testes, figuras e negativos.
 canônica verificável no runner e nos consumidores de figuras, e rastreabilidade até o binário. As consolidações
 exigem testes de equivalência onde houver troca de implementação. O inventário da auditoria orienta essa revisão.
 
+**R2, migração [VALIDADO localmente]:** `experiments/strategy-catalog.json` associa as 129 entradas
+históricas e as 13 versões da DEC-048 a 121 identidades por aplicação (120 ativas no desenho canônico).
+`docs/10-catalogo-de-estrategias.md` registra a convenção. `--catalog-v2` acrescenta os identificadores, rótulos
+e versões. A preparação da campanha confere o hash da revisão e congela o catálogo com o desenho, incluindo
+o vínculo com o binário. Testes do runner conferiram o comando, a cópia e a rejeição de divergência na retomada.
+Os quatro desenhos anteriores foram regenerados com CSV idêntico e o smoke canônico local foi gerado com
+240 linhas e `fp16-tensor` selecionando `tc16v8`. Conferência de rótulos em R executada para dados
+históricos e canônicos. Regressão de `tests/runner` e `tests/analysis` após a preparação de R4 passou em
+334 de 334 testes.
+Os checksums arquivados confirmam os grupos de equivalência registrados em `docs/10` nas 20 combinações
+de nó e réplica observadas para cada grupo comparado. O FP32 absoluto e sua versão de fusão temporal
+apresentam checksums diferentes nessas combinações. Seleção científica e smoke de R2 no PCAD [PENDENTE].
+
 **Escopo experimental:** CUDA 12.9 e ambiente reproduzível vigente. Priorizar Tupi e Grace do PCAD, com operações de
 leitura no frontend e build, teste e medição em alocação de computação. Preservar os jobs da DEC-047. A100 e H200 fazem
 parte do desenho futuro de quatro GPUs, com acesso e validação específicos [PENDENTE]. As fases locais e o piloto
 no PCAD podem progredir. C1 exige verificar a equivalência da formulação leapfrog, a camada absorvente e a referência
 FP64 antes de uso no artigo. ZFP fica fora desta etapa.
 
+**R4, preparação [VALIDADO localmente]:** `compute_preflight.py` e os perfis A100/H200 verificam alocação,
+compatibilidade declarada, arquitetura do build e CUDA 12.9. Os testes usam recibos controlados de Slurm,
+OAR e máquina dedicada. Smoke e checagem entre as quatro GPUs, microbenchmarks e validação de energia
+seguem [PENDENTE]. R5–R8 dependem das coletas, das estratégias e das validações anteriores.
+
 ### DEC-050: adequação numérica por campo e erro de discretização
 
-**Status:** DECISÃO DO USUÁRIO em 17/11/2026, na mesma aprovação de R0–R8. Implementação e reavaliação em R1
-[PENDENTE]. Os critérios registrados nas campanhas anteriores continuam associados às suas versões de protocolo.
+**Status:** DECISÃO DO USUÁRIO em 17/11/2026, na mesma aprovação de R0–R8. Métricas, coleta e análise de R1
+implementadas. A obtenção das estimativas para as cargas e a validação experimental seguem [PENDENTE].
+Os critérios registrados nas campanhas anteriores continuam associados às suas versões de protocolo.
 
 **Motivo:** na DEC-045, o máximo acumulado por plano pode transformar o desaparecimento de amplitudes pequenas do
 Fletcher em erro relativo igual a 1, mesmo em estratégias com L2 global baixo. No Rodinia, `PRECISION = 0.001`
@@ -1893,6 +1912,23 @@ variância e espectros como diagnósticos com o respectivo suporte de amostragem
 **Critério de aceitação de R1:** testes da métrica e da extrapolação com cobertura de pelo menos 95% do código novo
 de cálculo, evidência de convergência por carga e campo para estimativas utilizadas, e reavaliação auditável de
 `cc3ece1` onde os dados permitirem. Registrar as lacunas de estados ou de refinamento que exijam nova coleta.
+
+**R1, cálculo e reanálise [VALIDADO localmente]:**
+- O comparador passou em 26 de 26 verificações no host e as 16 linhas executáveis alteradas foram cobertas
+  (gcov). A coleta e a análise de refinamento passaram em 41 testes, com 307 de 310 instruções Python
+  cobertas (99%). Os testes de refinamento verificam respostas conhecidas, ausência de convergência,
+  cancelamento, pareamento por hash e registro de falhas.
+- A reanálise de `cc3ece1` processou as 2.561 tentativas de `runs_all.csv` (SHA-256
+  `173c5f94a1ca7377130fef498ebb43460deb57023ff62b353ac9929736902407`). Nas tentativas com acurácia, as
+  904 avaliações de p e q do Fletcher carecem da métrica interior e as 452 de temperatura do HotSpot3D
+  carecem de refinamento espacial pareado. Resultado indeterminado nessas avaliações. O acervo conferido
+  guarda hashes sem os estados finais completos. A saída local está em `results/tmp/cc3ece1-adequacy-r1/`.
+- **[PENDENTE] PCAD:** job `838455` na partição Tupi, fora da tupi6. O código da coleta é `44175d7`.
+  O job inclui a série temporal FP64 das cargas da DEC-045 e o piloto térmico com refinamento horizontal e
+  camadas fixas. Ele está pendente por recursos na consulta de 17/11. A ausência de escalas espaciais
+  para as cargas sintéticas e para a fonte e a borda do Fletcher impede classificar essas cargas por κ.
+  Os diagnósticos físicos dependem da coleta de seus observáveis. R3 permanece aberto, incluindo os testes
+  de C1 e a validação dos candidatos em nós alocados.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
