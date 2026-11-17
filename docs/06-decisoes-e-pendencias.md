@@ -1842,6 +1842,58 @@ que 0,5% do maior valor lido na região. Isso não muda o nome nem o papel da re
 **[PENDENTE]:** na primeira sessão de coleta com estes commits, conferir a sentinela com código 0 no log e a contagem do
 `STATUS.txt`.
 
+### DEC-049: catálogo para a caracterização sistemática de precisão
+
+**Status:** DECISÃO DO USUÁRIO em 17/11/2026, com a aprovação das fases R0–R8 e da revisão de nomenclatura. R0
+[VALIDADO]: a tag anotada `catalog-v1` aponta para `e7aab48`, base da branch `research/precision-characterization`.
+O `experiments/strategies.json` nessa tag tem SHA-256
+`cd0963da8cdf03cb49302974a0c1e288c0cd17834f2504ad447f62c4f55d41d0`, com 64 entradas do HotSpot3D, 65 do Fletcher
+e 128 ativas no total. A tag também fixa o código das versões de kernel da DEC-048.
+
+**Objetivo:** caracterizar mecanismos de custo e erro da precisão reduzida, mista e emulada nas duas aplicações. O
+modelo preditivo completo fica para o trabalho posterior. O catálogo deve distinguir as políticas numéricas dos
+kernels que as implementam e permitir reproduzir as medições da DEC-045, da DEC-047 e as anteriores.
+
+**Decisão:** usar identificadores canônicos descritivos, rótulos para apresentação e coordenadas estruturadas para
+estado, coeficientes, cálculo, acumulação, arredondamento, escala, formulação e unidade. Identificar a versão do kernel
+à parte e manter um mapeamento contextualizado por aplicação e versão de catálogo. Consolidar equivalências
+determinísticas com evidência bit a bit e preservar o identificador, o commit e a implementação de cada execução
+histórica. Reavaliar a cobertura do catálogo ativo com as métricas da DEC-050 antes de excluir estratégias por
+inadequação. Preservar dados brutos, testes, figuras e negativos.
+
+**Critério de aceitação de R2:** leitura dos CSVs, manifests e estados históricos com a identidade original, seleção
+canônica verificável no runner e nos consumidores de figuras, e rastreabilidade até o binário. As consolidações
+exigem testes de equivalência onde houver troca de implementação. O inventário da auditoria orienta essa revisão.
+
+**Escopo experimental:** CUDA 12.9 e ambiente reproduzível vigente. Priorizar Tupi e Grace do PCAD, com operações de
+leitura no frontend e build, teste e medição em alocação de computação. Preservar os jobs da DEC-047. A100 e H200 fazem
+parte do desenho futuro de quatro GPUs, com acesso e validação específicos [PENDENTE]. As fases locais e o piloto
+no PCAD podem progredir. C1 exige verificar a equivalência da formulação leapfrog, a camada absorvente e a referência
+FP64 antes de uso no artigo. ZFP fica fora desta etapa.
+
+### DEC-050: adequação numérica por campo e erro de discretização
+
+**Status:** DECISÃO DO USUÁRIO em 17/11/2026, na mesma aprovação de R0–R8. Implementação e reavaliação em R1
+[PENDENTE]. Os critérios registrados nas campanhas anteriores continuam associados às suas versões de protocolo.
+
+**Motivo:** na DEC-045, o máximo acumulado por plano pode transformar o desaparecimento de amplitudes pequenas do
+Fletcher em erro relativo igual a 1, mesmo em estratégias com L2 global baixo. No Rodinia, `PRECISION = 0.001`
+participa do cálculo do passo de tempo (ver `third_party/rodinia_3.1/cuda/hotspot3D/3D.cu`). A tolerância de adequação
+térmica precisa de derivação própria.
+
+**Decisão:** avaliar o erro de campo em norma L2 e estimar a escala de erro de discretização com referências FP64.
+Para o Fletcher, usar o domínio físico e avaliar p e q. Para o HotSpot3D, usar o campo térmico completo e relatar o
+erro máximo em K como diagnóstico. Usar a mesma região, unidade, instante e contrato numérico no numerador e no
+denominador de κ. O limiar inicial é κ ≤ 0,1 (DEC-024, orçamento de 10% do erro de discretização). Registrar as
+estimativas temporal e espacial separadamente, com malhas e passos refinados que representem o mesmo problema físico.
+A inferência requer uma faixa de convergência mensurável. Indicar adequação indeterminada quando faltar evidência e
+registrar valores não finitos separadamente. Tratar sismogramas, balanço térmico, energia discreta, estagnação, viés,
+variância e espectros como diagnósticos com o respectivo suporte de amostragem.
+
+**Critério de aceitação de R1:** testes da métrica e da extrapolação com cobertura de pelo menos 95% do código novo
+de cálculo, evidência de convergência por carga e campo para estimativas utilizadas, e reavaliação auditável de
+`cc3ece1` onde os dados permitirem. Registrar as lacunas de estados ou de refinamento que exijam nova coleta.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
