@@ -1,0 +1,99 @@
+"""Render the ReproHPC stencil validation experiment for a staged checkout."""
+
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--partition", required=True, choices=("tupi", "grace"))
+    parser.add_argument("--source", required=True, help="Absolute location of the original Git repository on the compute node")
+    parser.add_argument("--revision", required=True, help="Full consumer commit ID")
+    parser.add_argument("--adapter", required=True, help="Absolute location of stencil_workload.py on the compute node")
+    parser.add_argument("--bundle", help="Optional Git bundle containing the revision")
+    parser.add_argument("--image", required=True)
+    parser.add_argument("--embedded-bundle", type=Path, help="Bundle to stage inside a small Slurm validation job")
+    parser.add_argument("--archive")
+    parser.add_argument("--archive-sha256")
+    parser.add_argument("--node")
+    parser.add_argument("--exclude", action="append", default=[])
+    parser.add_argument("--walltime-s", type=int, default=1200)
+    parser.add_argument("--scratch", default="/scratch/$USER")
+    parser.add_argument("--results", default="~/reprohpc-results")
+    parser.add_argument("--governor", help="Explicit opt-in to the requested PCAD governor")
+    parser.add_argument("--gpu-clock", type=int, help="Optional preselected graphics clock on the tested device")
+    parser.add_argument("--numa", type=int, help="Optional process memory binding to one node")
+    parser.add_argument("--design", help="Run this pinned native design as one scheduled workload")
+    parser.add_argument("--platform", default="experiments/platforms/default.json")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    preparation = []
+    adapter = args.adapter
+    bundle_hash = None
+    if args.embedded_bundle:
+        if args.bundle:
+            parser.error("Choose either a shared --bundle or --embedded-bundle")
+        adapter_source = Path(args.adapter).read_bytes()
+        bundle = args.embedded_bundle.read_bytes()
+        if len(bundle) > 65000:
+            parser.error("Stage a bundle larger than 65,000 bytes on a compute node")
+        bundle_hash = hashlib.sha256(bundle).hexdigest()
+        stage_code = (
+            "from pathlib import Path; from base64 import b64decode; import sys; "
+            "root=Path(sys.argv[1]); (root/'stencil.bundle').write_bytes(b64decode(sys.argv[2])); "
+            "(root/'stencil_workload.py').write_bytes(b64decode(sys.argv[3]))"
+        )
+        preparation.append(["python3", "-c", stage_code, "{workspace}", base64.b64encode(bundle).decode(),
+                            base64.b64encode(adapter_source).decode()])
+        adapter = "{workspace}/stencil_workload.py"
+        args.bundle = "{workspace}/stencil.bundle"
+    setup = ["python3", adapter, "prepare", "--source", args.source, "--revision", args.revision, "--image", args.image]
+    for arg in ("bundle", "archive", "archive_sha256"):
+        if value := getattr(args, arg):
+            setup.extend(["--" + arg.replace("_", "-"), value])
+    if args.design:
+        setup.extend(["--design", args.design])
+    preparation.append(setup)
+    controls = {"affinity": "auto", "exclusive_gpu": True}
+    mutations = []
+    if args.governor:
+        mutations.append("governor")
+        controls["governor"] = args.governor
+    if args.gpu_clock:
+        mutations.append("gpu_clock_mhz")
+        controls["gpu_clock_mhz"] = {"value": args.gpu_clock, "baseline": "default", "required": False}
+    if args.numa is not None:
+        controls["numa_nodes"] = {"value": [args.numa], "required": False}
+    arm = args.partition == "grace"
+    command = ["python3", adapter, "measure", "--platform", args.platform]
+    design = {"order": "ordered"}
+    if not args.design:
+        command += ["{application}", "{precision}"]
+        design = {"factors": {"application": ["fletcher", "hotspot3d"], "precision": ["fp32", "fp64"]},
+                  "replicates": 2, "seed": 20261117, "order": "shuffle"}
+    config = {
+        "schema": 1, "name": f"stencil-smoke-{args.partition}",
+        "profile": {"name": f"pcad-{args.partition}", "scheduler": "slurm", "partition": args.partition,
+                    "backend": "pcad", "allow_mutation": mutations},
+        "resources": {"walltime_s": args.walltime_s, "flush_margin_s": 60, "exclusive": True, "cpus": 2,
+                      "gpus": 1, "gpu_model": "L40S" if arm else "RTX 4090", "architecture": "aarch64" if arm else "x86_64",
+                      "qos": "short", "hosts": [args.node] if args.node else [], "exclude": args.exclude},
+        "workload": {
+            "cwd": "~", "prepare": preparation, "prepare_timeout_s": args.walltime_s - 180, "timeout_s": args.walltime_s - 180 if args.design else 120,
+            "command": command,
+            "artifacts": ["stencil/runs.csv", "stencil/campaign.json", "stencil/MANIFEST.sha256"],
+            "software": {"stencil_source": args.revision, "container": args.image, "cuda": "12.9",
+                         **({"bundle_sha256": bundle_hash} if bundle_hash else {})},
+        },
+        "design": design,
+        "monitor_interval_s": 0.5, "controls": controls, "results_dir": args.results, "scratch_dir": args.scratch,
+        "metadata": {"measurement_use": "native_design" if args.design else "migration_validation_only", "primary_metric": "native CUDA kernel timing"},
+    }
+    args.output.write_text(json.dumps(config, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

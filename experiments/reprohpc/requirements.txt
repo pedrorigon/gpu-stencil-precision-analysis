@@ -1,0 +1,2 @@
+# Install from the wheelhouse built at the Git revision in reprohpc.lock.json.
+reprohpc==0.1.0

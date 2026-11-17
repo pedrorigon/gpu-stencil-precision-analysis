@@ -29,6 +29,8 @@ Este repositório foi inicialmente preparado como **pacote documental**; não pr
 - Não declarar significância, causalidade, ganhos ou aprovação de testes sem evidência.
 - Evitar modificações externas destrutivas e commits automáticos sem solicitação. Se alguma validação não puder ocorrer, documentar a limitação.
 
+- For ReproHPC work, omit co-author attribution and `Co-authored-by` trailers from commits in both repositories.
+
 ## Procedimento de conclusão
 Ao finalizar trabalho técnico, informar: (1) mudanças e arquivos; (2) testes realmente executados; (3) resultados verificados; (4) o que segue pendente; (5) decisões a registrar. Atualizar `docs/06-decisoes-e-pendencias.md` quando houver mudança real.
 

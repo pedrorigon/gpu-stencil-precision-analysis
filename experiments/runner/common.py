@@ -1,6 +1,6 @@
 """Funções compartilhadas pelos scripts da Fase 1 (controle e coleta).
 
-Somente biblioteca padrão (Python >= 3.8), para rodar em nós de cluster sem dependências extras.
+Python 3.10+ with ReproHPC for process supervision, placement and provenance primitives.
 Nenhuma característica de GPU é suposta: dispositivo, UUID e processos concorrentes são consultados.
 """
 import copy
@@ -17,7 +17,12 @@ import struct
 import subprocess
 import time
 
+from reprohpc.environment import cpu_list as _cpu_list, gpu_local_cpus as parse_gpu_local_cpus, select_cpus
+from reprohpc.io import sha256, write_json
+from reprohpc.process import Placement, run_process as execute_process
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 # Estratégias de precisão implementadas por aplicação (DEC-004; --help do HotSpot3D, precision.hpp do Fletcher).
 # A referência das métricas de acurácia é sempre fp64, executada no mesmo nó.
 PRECISIONS = {
@@ -153,14 +158,6 @@ def design_experiment(design):
     return design_meta(design).get("experiment") or os.path.splitext(os.path.basename(design))[0]
 
 
-def sha256(path, chunk=1 << 22):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(chunk), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def read_csv(path):
     with open(path, newline="") as f:
         return list(csv.DictReader(f))
@@ -169,18 +166,6 @@ def read_csv(path):
 def load_json(path):
     with open(path) as f:
         return json.load(f)
-
-
-def write_json(path, obj):
-    """Grava num temporário, força o disco e só então troca: uma queda no meio deixa o arquivo anterior inteiro."""
-    path = os.fspath(path)
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(obj, f, indent=2, sort_keys=True)
-        f.write("\n")
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
 
 
 def repair_csv_tail(path, log=print):
@@ -384,36 +369,10 @@ def wait_for_exclusive_gpu(uuid, policy, max_wait_s, poll_s, log):
         time.sleep(poll_s)
 
 
-def _cpu_list(text):
-    cpus = set()
-    for part in text.split(","):
-        part = part.strip()
-        if "-" in part:
-            a, b = part.split("-", 1)
-            cpus.update(range(int(a), int(b) + 1))
-        elif part:
-            cpus.add(int(part))
-    return cpus
-
-
 def gpu_local_cpus(index):
-    """CPUs com afinidade à GPU `index` (coluna "CPU Affinity" de `nvidia-smi topo -m`) ou None."""
-    out, _ = nvidia_smi(["topo", "-m"])
-    if not out:
-        return None
-    lines = [re.sub(r"\x1b\[[0-9;]*m", "", line) for line in out.splitlines()]
-    header = next((line.split("\t") for line in lines if "CPU Affinity" in line), None)
-    if header is None:
-        return None
-    col = [h.strip() for h in header].index("CPU Affinity")
-    for line in lines:
-        cols = line.split("\t")
-        if cols and cols[0].strip() == f"GPU{index}" and len(cols) > col:
-            try:
-                return _cpu_list(cols[col])
-            except ValueError:
-                return None
-    return None
+    """Return the GPU-local CPUs reported by the driver."""
+    output, _ = nvidia_smi(["topo", "-m"])
+    return parse_gpu_local_cpus(output or "", index)
 
 
 def _core_of(cpu):
@@ -447,16 +406,9 @@ def resolve_cpus(spec, device_index):
     if isinstance(spec, list):
         return sorted(int(c) for c in spec)
     allowed = os.sched_getaffinity(0)
-    candidates = sorted(((gpu_local_cpus(device_index) or allowed) & allowed) - {0}) or sorted(allowed)
-    candidates = sorted(performance_cpus() & set(candidates)) or candidates
-    chosen, cores = [], set()
-    for cpu in reversed(candidates):
-        if _core_of(cpu) not in cores:
-            cores.add(_core_of(cpu))
-            chosen.append(cpu)
-        if len(chosen) == 2:
-            break
-    return sorted(chosen)
+    local = (gpu_local_cpus(device_index) or allowed) & allowed
+    candidates = (local - {0}) or allowed
+    return select_cpus(candidates, None, performance_cpus(), 2, _core_of)
 
 
 def background_cpus(measured, allowed=None, perf=None, core_of=None):
@@ -665,25 +617,10 @@ def command(build_dir, w, precision, outdir, run_id, device, mode="benchmark", n
 
 
 def run_process(cmd, run_dir, timeout_s, env, cpus=None):
-    """Executa cmd gravando stdout/stderr em run_dir, fixado nas CPUs `cpus` (se dadas); nunca levanta
-    exceção por falha do processo."""
-    os.makedirs(run_dir, exist_ok=True)
-    rec = {"command": cmd, "start_utc": utcnow(), "timed_out": False, "cpus": cpus}
-    pin = (lambda: os.sched_setaffinity(0, cpus)) if cpus else None
-    t0 = time.monotonic()
-    with open(os.path.join(run_dir, "stdout.txt"), "w") as out, open(os.path.join(run_dir, "stderr.txt"), "w") as err:
-        try:
-            p = subprocess.run(cmd, stdout=out, stderr=err, env=env, timeout=timeout_s, preexec_fn=pin)
-            rec["exit_code"] = p.returncode
-        except subprocess.TimeoutExpired:
-            rec["exit_code"] = None
-            rec["timed_out"] = True
-        except OSError as e:
-            rec["exit_code"] = None
-            rec["launch_error"] = str(e)
-    rec["runner_wall_s"] = time.monotonic() - t0
-    rec["end_utc"] = utcnow()
-    return rec
+    """Keep the campaign record schema while using ReproHPC process supervision."""
+    record = execute_process(cmd, run_dir, timeout_s, env, placement=Placement(cpus))
+    record.pop("interrupted")
+    return record
 
 
 def state_descriptor(state_path):

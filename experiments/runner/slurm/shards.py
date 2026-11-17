@@ -37,7 +37,6 @@ import datetime
 import fcntl
 import getpass
 import glob
-import hashlib
 import json
 import math
 import os
@@ -55,6 +54,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 PLAN_SCHEMA = "stencil_shard_plan/2"
 LEDGER_SCHEMA = "stencil_shard_ledger/2"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from reprohpc.io import sha256, write_json
+
 import rowstate as S  # noqa: E402  (regra única de validade e de linha concluída; só biblioteca padrão)
 
 DONE_ROW = ("resource_unavailable", "domain_unsupported")  # resultados da linha, não falhas (DEC-028/038)
@@ -67,14 +68,6 @@ def now():
     return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 22), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def read_csv(path):
     with open(path, newline="") as f:
         return list(csv.DictReader(f))
@@ -83,16 +76,6 @@ def read_csv(path):
 def load_json(path):
     with open(path) as f:
         return json.load(f)
-
-
-def write_json(path, obj):
-    tmp = f"{path}.tmp{os.getpid()}"
-    with open(tmp, "w") as f:
-        json.dump(obj, f, indent=2, sort_keys=True, ensure_ascii=False)
-        f.write("\n")
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
 
 
 def seconds(text):
