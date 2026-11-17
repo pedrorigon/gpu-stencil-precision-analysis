@@ -42,7 +42,8 @@ struct ConventionalPolicy {
     static constexpr bool block_scaled=false;
     static constexpr bool tensor_integer=false,integer_crt=false,integer_dp4a=false;
     static constexpr bool tensor_v2=false;  // kernels de kernel_propagate_tensor_v2.hpp (DEC-048)
-    static constexpr int tensor_float_version=2;  // com tensor_v2: o kernel de ponto flutuante (2 a 6; DEC-048)
+    static constexpr int tensor_float_version=2;  // com tensor_v2: o kernel de ponto flutuante (2 a 7; DEC-048)
+    static constexpr int tensor_integer_version=2;  // com tensor_v2: o kernel inteiro (2 ou 3; DEC-048)
     static constexpr int tensor_tile=8;
     static constexpr int minimum_cc=0,tensor_parts=1;
 #if defined(__CUDACC__)
@@ -261,6 +262,9 @@ struct Tci8crt:IntegerTensorPolicy<true,false> {
 // DEC-048: a mesma aritmética de Tc16 e de Tci8fp64, com a memória compartilhada reorganizada (kernel_propagate_tensor_v2.hpp).
 struct Tc16v2:Tc16 {static constexpr const char* id="tc16v2";static constexpr bool tensor_v2=true;};
 struct Tci8fp64v2:Tci8fp64 {static constexpr const char* id="tci8fp64v2";static constexpr bool tensor_v2=true;};
+// DEC-048: a versão 2 de Tci8fp64 com as leituras do ponto antes do ladrilho, as varreduras independentes na mesma
+// fase e as varreduras largas só com as linhas lidas depois; os mesmos bits.
+struct Tci8fp64v3:Tci8fp64v2 {static constexpr const char* id="tci8fp64v3";static constexpr int tensor_integer_version=3;};
 // DEC-048: a versão 2 de Tc16 com a divisão sem o zero, as leituras do ponto antes do ladrilho e a carga dele
 // desenrolada; os mesmos bits.
 struct Tc16v3:Tc16v2 {static constexpr const char* id="tc16v3";static constexpr int tensor_float_version=3;};
@@ -271,6 +275,8 @@ struct Tc16v5:Tc16v4 {static constexpr const char* id="tc16v5";static constexpr 
 // DEC-048: a versão 5 com o quociente pelo momento sem divisão nem desvio e a carga do ladrilho em leituras de 16
 // bytes; os mesmos bits.
 struct Tc16v6:Tc16v5 {static constexpr const char* id="tc16v6";static constexpr int tensor_float_version=6;};
+// DEC-048: a versão 6 com o mínimo de um bloco por SM no __launch_bounds__ (sem derramamento de registradores).
+struct Tc16v7:Tc16v6 {static constexpr const char* id="tc16v7";static constexpr int tensor_float_version=7;};
 struct Dp4afp64:IntegerTensorPolicy<false,true> {
     static constexpr int minimum_cc=61;
     static constexpr const char* id="dp4afp64";static constexpr const char* names[4]={"fp64","fp64","int8_dp4a_fp64_reconstruction","fp64"};

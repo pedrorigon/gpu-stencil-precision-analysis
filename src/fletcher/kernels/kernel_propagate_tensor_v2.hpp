@@ -37,6 +37,22 @@
 // no perfil da versão 5 (tupi1, 16/11), o desvio que pulava o zero divergia quando parte das linhas era zero. Cada
 // thread lê 4 pontos vizinhos em x de uma vez, em vez de um: a fila de leituras globais saturava (lg_throttle) na carga
 // do ladrilho, que tinha 28,6% das amostras de espera.
+//
+// Versão 7 (tc16v7; DEC-048): a versão 6 com o mínimo de um bloco por SM no __launch_bounds__. Sem ele, o ptxas (CUDA
+// 12.9) mira dois blocos de 512 threads e limita o kernel a 64 registradores, com 84 bytes de derramamento por thread,
+// embora a memória compartilhada já limite o SM a um bloco; com ele, 80 registradores e nenhum derramamento.
+//
+// Versão 3 do kernel inteiro (tci8fp64v3; DEC-048): as mudanças das versões 3 a 5 do kernel de 16 bits aplicadas a ele,
+// com a aritmética de cada linha intacta. No perfil do tci8fp64v2 (tupi1, 16/11), a maior espera era a barreira (4,0 dos
+// 10,8 ciclos por instrução): o bloco tem 512 threads para 216 pontos, e as varreduras curtas (36 linhas por campo) só
+// ocupavam 6 dos 16 warps. Agora os coeficientes e o campo anterior do ponto são lidos antes do ladrilho, a carga dele
+// é desenrolada, as varreduras independentes rodam na mesma fase (6 barreiras, eram 9) e as varreduras largas só
+// calculam as linhas que os termos cruzados leem (132 e 84 de 196). O terceiro buffer de saída pede o preenchimento
+// 14 x 199 (99.520 bytes): mais acessos por instrução de memória compartilhada (3,44 no modelo exato, eram 2,68), num
+// kernel em que essas instruções são menos de 1% das executadas. E o mínimo de um bloco por SM no __launch_bounds__: sem
+// ele, o ptxas (CUDA 12.9) mira dois blocos de 512 threads, limita o kernel a 64 registradores e derrama o resto na
+// memória local (176 bytes de pilha nesta versão), embora a memória compartilhada já limite o SM a um bloco; com ele,
+// 109 registradores e nenhum derramamento.
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -88,8 +104,28 @@ struct IntegerLayout {
     static constexpr int B=6,N=IntegerTile::N,threads=512;
     static constexpr size_t bytes=(2*2*size_t(IntegerTile::plane)+2*2*size_t(N))*sizeof(double);
 };
-static_assert(FloatLayout::bytes<=101376 && FloatLayoutV4::bytes<=101376 && IntegerLayout::bytes<=101376,
-              "memória compartilhada além do limite do sm_89");
+// O ladrilho da versão 3 do kernel inteiro (cabem três buffers de saída) e o mesmo só com as linhas largas que os termos
+// cruzados leem: ao longo de x, as 84 com z no bloco e as 48 com y no bloco e z no halo; ao longo de y, as 84 com x no
+// bloco.
+using IntegerTileV3=Tile<6,14,199>;
+struct NeededIntegerTileV3:IntegerTileV3 {
+    template<int Axis> static constexpr int rows=Axis==0?132:84;
+    template<int Axis,bool Wide> __device__ static int line(int row) {
+        static_assert(Wide && (Axis==0 || Axis==1),"só as varreduras largas de x e de y alimentam termos cruzados");
+        if constexpr(Axis==0) {
+            if(row<84)return at(4+row/14,row%14,0);
+            const int r=row-84,z=r/6;
+            return at(z<4?z:z+6,4+r%6,0);
+        } else return at(row/6,0,4+row%6);
+    }
+};
+struct IntegerLayoutV3 {
+    static constexpr int B=6,N=IntegerTileV3::N,threads=512;
+    // Entrada e temporário (dois planos cada) e três buffers de saída compacta.
+    static constexpr size_t bytes=(2*2*size_t(IntegerTileV3::plane)+3*2*size_t(N))*sizeof(double);
+};
+static_assert(FloatLayout::bytes<=101376 && FloatLayoutV4::bytes<=101376 && IntegerLayout::bytes<=101376 &&
+              IntegerLayoutV3::bytes<=101376,"memória compartilhada além do limite do sm_89");
 
 // sweep() da versão 1 com os endereços do ladrilho preenchido: input e output apontam para os dois planos (p, q) de
 // uma área; cada warp do par lê e escreve o plano do seu campo. SkipZero (versão 3) tira o dividendo zero da divisão.
@@ -199,13 +235,15 @@ __device__ void sweep(const float* input,float* output,int task_field=0,int task
     if constexpr(!Tasked)__syncthreads();
 }
 
-// sweep_integer() da versão 1 com os endereços do ladrilho preenchido (planos de doubles).
-template<int Axis,bool Wide,int Order,bool CRT,bool DP4A>
-__device__ void sweep_integer(const double* input,double* output) {
+// sweep_integer() da versão 1 com os endereços do ladrilho preenchido (planos de doubles). Tile, Tasked e Needed (versão
+// 3 do kernel inteiro): o ladrilho (IntegerTileV3), o modo por tarefas e as linhas largas lidas depois, como em sweep().
+template<int Axis,bool Wide,int Order,bool CRT,bool DP4A,bool Tasked=false,bool Needed=false,class Base=IntegerTile>
+__device__ void sweep_integer(const double* input,double* output,int task_field=0,int task_first=0,int task_stride=0) {
     namespace I=stencil::integer_tensor;
-    using L=IntegerTile;
+    using L=std::conditional_t<Needed,NeededIntegerTileV3,Base>;
     constexpr int B=IntegerLayout::B,W=L::W,E=Wide?W:B,divisor=Order==2?5040:840;
-    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=warp&1,pairs=blockDim.x/64;
+    constexpr int rows=Needed?NeededIntegerTileV3::rows<Axis>:E*E;
+    const int lane=threadIdx.x&31,g=lane/4,t=lane&3,warp=threadIdx.x/32,field=Tasked?task_field:warp&1,pairs=blockDim.x/64;
     const auto weights=[](int k,int col){return col<B?integer_weight(k-4-col,Order):0;};
     I::CrtWeights<11> residues;I::ExpansionWeights slices;
     if constexpr(CRT)I::crt_weights<11>(weights,residues);
@@ -213,8 +251,8 @@ __device__ void sweep_integer(const double* input,double* output) {
     constexpr int KS=L::template stride<Axis>,KC=line_stride<B,Axis>;
     const double* in=input+field*L::plane;
     double* out=output+field*(Wide?L::plane:IntegerLayout::N);
-    for(int base=(warp/2)*16;base<E*E;base+=16*pairs) {
-        const bool line0=base+g<E*E,line1=base+g+8<E*E;
+    for(int base=Tasked?task_first:(warp/2)*16;base<rows;base+=Tasked?task_stride:16*pairs) {
+        const bool line0=base+g<rows,line1=base+g+8<rows;
         const int o0=line0?L::template line<Axis,Wide>(base+g):0,o1=line1?L::template line<Axis,Wide>(base+g+8):0;
         double v[2][4];int f0=0,f1=0;
         #pragma unroll
@@ -237,7 +275,7 @@ __device__ void sweep_integer(const double* input,double* output) {
             if(col<B&&(r?line1:line0))out[Wide?(r?c1:c0)+(4+col)*KS:(r?c1:c0)+col*KC]=d[i];
         }
     }
-    __syncthreads();
+    if constexpr(!Tasked)__syncthreads();
 }
 
 // add_term() e add_integer_term() da versão 1 para o ponto desta thread: d são os dois planos (p, q) da saída compacta;
@@ -341,18 +379,20 @@ __device__ __forceinline__ void load_tile_wide(float* input,const Field2<Field>*
     }
 }
 
-// Reparte entre todos os warps do bloco as tarefas de Sweeps varreduras curtas (8x8 linhas por campo) e sincroniza: a
-// tarefa é (varredura, campo, grupo de 16 linhas), e run(s, field, first) faz uma.
-template<int Sweeps,class Run>
+// Reparte entre todos os warps do bloco as tarefas de Sweeps varreduras curtas (Lines linhas por campo: 8x8 no kernel de
+// 16 bits, 6x6 no inteiro) e sincroniza: a tarefa é (varredura, campo, grupo de 16 linhas), e run(s, field, first) faz
+// uma.
+template<int Sweeps,int Lines=FloatLayout::B*FloatLayout::B,class Run>
 __device__ __forceinline__ void share_short_sweeps(Run run) {
-    constexpr int groups=FloatLayout::B*FloatLayout::B/16,tasks=Sweeps*2*groups;
+    constexpr int groups=(Lines+15)/16,tasks=Sweeps*2*groups;
     for(int task=threadIdx.x/32;task<tasks;task+=blockDim.x/32)run(task/(2*groups),(task/groups)%2,(task%groups)*16);
     __syncthreads();
 }
 
-// O corpo das versões 3 a 6: kernel_propagate_tensor_v2 com as leituras do ponto antes do ladrilho, a carga dele
+// O corpo das versões 3 a 7: kernel_propagate_tensor_v2 com as leituras do ponto antes do ladrilho, a carga dele
 // desenrolada e as varreduras com SkipZero; da versão 4 em diante, as varreduras independentes na mesma fase; da 5 em
-// diante, as varreduras largas só com as linhas lidas depois; na 6, a divisão pelo par de recíprocos e a carga larga.
+// diante, as varreduras largas só com as linhas lidas depois; da 6 em diante, a divisão pelo par de recíprocos e a carga
+// larga. A 7 só muda o __launch_bounds__ do kernel.
 template<int Version,class Field,class Model,stencil::tensor::Kind K,bool Scalar,bool SR,int Parts>
 __device__ __forceinline__ void propagate_tensor_v3(int bord,float dt,int sx,int sy,int sz,
     float dxx,float dyy,float dzz,float dxy,float dxz,float dyz,
@@ -454,6 +494,10 @@ template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool 
 __global__ void __launch_bounds__(FloatLayout::threads) kernel_propagate_tensor_v6(FLETCHER_TENSOR_V3_PARAMETERS) {
     propagate_tensor_v3<6,Field,Model,K,Scalar,SR,Parts>(FLETCHER_TENSOR_V3_ARGUMENTS);
 }
+template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1>
+__global__ void __launch_bounds__(FloatLayout::threads,1) kernel_propagate_tensor_v7(FLETCHER_TENSOR_V3_PARAMETERS) {
+    propagate_tensor_v3<7,Field,Model,K,Scalar,SR,Parts>(FLETCHER_TENSOR_V3_ARGUMENTS);
+}
 #undef FLETCHER_TENSOR_V3_ARGUMENTS
 #undef FLETCHER_TENSOR_V3_PARAMETERS
 
@@ -493,6 +537,70 @@ __global__ void __launch_bounds__(IntegerLayout::threads) kernel_propagate_integ
     const double rp=double(vpx[i])*h2p+double(vpz[i])*hq+double(vsz[i])*(hp-hq);
     const double rq=double(vpn[i])*h2p+double(vpz[i])*hq-double(vsz[i])*(h2p-h2q);
     const auto old=convert<double>(wp[i]);
+    const Field2<double> cur{input[si],input[L::plane+si]};
+    const Field2<double> raw{2*cur.x-old.x+rp*dt*dt,2*cur.y-old.y+rq*dt*dt};
+    const auto stored=convert<Field>(raw);observe_field(diagnostics,raw,stored,cur);wp[i]=stored;
+}
+// Versão 3 do kernel inteiro: kernel_propagate_integer_tensor_v2 com as leituras do ponto antes do ladrilho, a carga dele
+// desenrolada, as varreduras independentes na mesma fase e as varreduras largas só com as linhas lidas depois.
+template<class Field,class Model,bool CRT=false,bool DP4A=false>
+__global__ void __launch_bounds__(IntegerLayoutV3::threads,1) kernel_propagate_integer_tensor_v3(int bord,double dt,int sx,int sy,int sz,
+    double dxx,double dyy,double dzz,double dxy,double dxz,double dyz,
+    const Model* cxx,const Model* cyy,const Model* czz,const Model* cxy,const Model* cyz,const Model* cxz,
+    const Model* vpx,const Model* vpz,const Model* vsz,const Model* vpn,
+    const Field2<Field>* wc,Field2<Field>* wp,std::uint32_t key,stencil::NumericDiagnostics* diagnostics=nullptr) {
+    using L=IntegerTileV3;
+    constexpr int B=IntegerLayoutV3::B,W=L::W,N=IntegerLayoutV3::N,V=W*W*W,T=IntegerLayoutV3::threads;
+    constexpr int short_lines=B*B;  // linhas de uma varredura curta, por campo
+    double* input=dynamicShared<double>();double* temp=input+2*L::plane;double* d0=temp+2*L::plane;double* d1=d0+2*N;
+    double* d2=d1+2*N;
+    const int n=threadIdx.x,lx=n%B,ly=(n/B)%B,lz=n/(B*B);
+    const int x=blockIdx.x*B+lx+bord,y=blockIdx.y*B+ly+bord,z=blockIdx.z*B+lz+bord;
+    const bool valid=n<N && x<sx-bord && y<sy-bord && z<sz-bord;
+    const int i=(z*sy+y)*sx+x;
+    double c[6]={},m[4]={};  // coeficientes na ordem dos termos (xx, yy, zz, xy, xz, yz); modelo (vpx, vpz, vsz, vpn)
+    Field2<double> old{0,0};
+    if(valid) {
+        c[0]=double(cxx[i]);c[1]=double(cyy[i]);c[2]=double(czz[i]);c[3]=double(cxy[i]);c[4]=double(cxz[i]);c[5]=double(cyz[i]);
+        m[0]=double(vpx[i]);m[1]=double(vpz[i]);m[2]=double(vsz[i]);m[3]=double(vpn[i]);
+        old=convert<double>(wp[i]);
+    }
+    // Passo fixo de T threads (o lançamento usa exatamente IntegerLayoutV3::threads): o laço desenrola.
+    #pragma unroll
+    for(int k=0;k<(V+T-1)/T;++k) {
+        const int t=threadIdx.x+k*T;
+        if(t<V) {
+            const int tx=t%W,ty=(t/W)%W,tz=t/(W*W);
+            const int gx=blockIdx.x*B+tx+bord-4,gy=blockIdx.y*B+ty+bord-4,gz=blockIdx.z*B+tz+bord-4;
+            const Field2<double> v=(gx>=0&&gx<sx&&gy>=0&&gy<sy&&gz>=0&&gz<sz)?convert<double>(wc[(gz*sy+gy)*sx+gx]):Field2<double>{0,0};
+            const int s=L::at(tz,ty,tx);input[s]=v.x;input[L::plane+s]=v.y;
+        }
+    }
+    __syncthreads();
+    double hp=0,hq=0,lp=0,lq=0;
+    // Entre o último termo que leu um buffer e a varredura que o reescreve, sempre há uma barreira.
+    share_short_sweeps<3,short_lines>([&](int s,int field,int first) {
+        if(s==0)sweep_integer<0,false,2,CRT,DP4A,true,false,L>(input,d0,field,first,short_lines);
+        else if(s==1)sweep_integer<1,false,2,CRT,DP4A,true,false,L>(input,d1,field,first,short_lines);
+        else sweep_integer<2,false,2,CRT,DP4A,true,false,L>(input,d2,field,first,short_lines);
+    });
+    add_loaded_term<B>(d0,hp,hq,lp,lq,c[0],dxx,0,true);
+    add_loaded_term<B>(d1,hp,hq,lp,lq,c[1],dyy,1,false);
+    add_loaded_term<B>(d2,hp,hq,lp,lq,c[2],dzz,2,false);
+    sweep_integer<0,true,1,CRT,DP4A,false,true,L>(input,temp);
+    share_short_sweeps<2,short_lines>([&](int s,int field,int first) {
+        if(s==0)sweep_integer<1,false,1,CRT,DP4A,true,false,L>(temp,d0,field,first,short_lines);
+        else sweep_integer<2,false,1,CRT,DP4A,true,false,L>(temp,d1,field,first,short_lines);
+    });
+    add_loaded_term<B>(d0,hp,hq,lp,lq,c[3],dxy,3,false);
+    add_loaded_term<B>(d1,hp,hq,lp,lq,c[4],dxz,4,false);
+    sweep_integer<1,true,1,CRT,DP4A,false,true,L>(input,temp);
+    sweep_integer<2,false,1,CRT,DP4A,false,false,L>(temp,d2);add_loaded_term<B>(d2,hp,hq,lp,lq,c[5],dyz,5,false);
+    if(!valid)return;
+    const int si=L::at(lz+4,ly+4,lx+4);
+    const double h2p=lp-hp,h2q=lq-hq;
+    const double rp=m[0]*h2p+m[1]*hq+m[2]*(hp-hq);
+    const double rq=m[3]*h2p+m[1]*hq-m[2]*(h2p-h2q);
     const Field2<double> cur{input[si],input[L::plane+si]};
     const Field2<double> raw{2*cur.x-old.x+rp*dt*dt,2*cur.y-old.y+rq*dt*dt};
     const auto stored=convert<Field>(raw);observe_field(diagnostics,raw,stored,cur);wp[i]=stored;

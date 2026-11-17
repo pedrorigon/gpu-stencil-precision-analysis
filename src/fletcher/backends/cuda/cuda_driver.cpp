@@ -42,7 +42,9 @@
 namespace {
 template<class P> auto tensorKernel() {
     if constexpr(P::tensor_v2) {
-        if constexpr(P::tensor_integer)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v2<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
+        if constexpr(P::tensor_integer && P::tensor_integer_version==3)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v3<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
+        else if constexpr(P::tensor_integer)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v2<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
+        else if constexpr(P::tensor_float_version==7)return fletcher_tensor::v2::kernel_propagate_tensor_v7<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else if constexpr(P::tensor_float_version==6)return fletcher_tensor::v2::kernel_propagate_tensor_v6<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else if constexpr(P::tensor_float_version==5)return fletcher_tensor::v2::kernel_propagate_tensor_v5<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else if constexpr(P::tensor_float_version==4)return fletcher_tensor::v2::kernel_propagate_tensor_v4<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
@@ -54,11 +56,13 @@ template<class P> auto tensorKernel() {
 // O nome do kernel da família da versão 2, para o contrato numérico (DEC-048).
 template<class P> constexpr const char* tensorV2KernelName() {
     constexpr const char* float_kernels[]={"kernel_propagate_tensor_v2","kernel_propagate_tensor_v3","kernel_propagate_tensor_v4",
-                                           "kernel_propagate_tensor_v5","kernel_propagate_tensor_v6"};
-    return P::tensor_integer?"kernel_propagate_integer_tensor_v2":float_kernels[P::tensor_float_version-2];
+                                           "kernel_propagate_tensor_v5","kernel_propagate_tensor_v6","kernel_propagate_tensor_v7"};
+    constexpr const char* integer_kernels[]={"kernel_propagate_integer_tensor_v2","kernel_propagate_integer_tensor_v3"};
+    return P::tensor_integer?integer_kernels[P::tensor_integer_version-2]:float_kernels[P::tensor_float_version-2];
 }
 template<class P> constexpr size_t tensorSharedBytes() {
-    if constexpr(P::tensor_v2)return P::tensor_integer?fletcher_tensor::v2::IntegerLayout::bytes:
+    if constexpr(P::tensor_v2)return P::tensor_integer?(P::tensor_integer_version==3?fletcher_tensor::v2::IntegerLayoutV3::bytes:
+                                                      fletcher_tensor::v2::IntegerLayout::bytes):
         P::tensor_float_version>=4?fletcher_tensor::v2::FloatLayoutV4::bytes:fletcher_tensor::v2::FloatLayout::bytes;
     else if constexpr(P::tensor_integer)return fletcher_tensor::IntegerLayout<6>::bytes;else return fletcher_tensor::Layout<8>::bytes;
 }
@@ -282,13 +286,16 @@ void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>
         const dim3 grid((sx-2*bord+b-1)/b,(sy-2*bord+b-1)/b,(sz-2*bord+b-1)/b);
         if constexpr(Precision::tensor_v2) {
             static_assert(!Precision::block_scaled,"as versões 2 não têm o estado com escala por bloco");
-            static_assert(Precision::tensor_float_version==2 || !Precision::tensor_integer,"as versões 3 a 6 são só do kernel de ponto flutuante");
-            if constexpr(Precision::tensor_integer)
-                fletcher_tensor::v2::kernel_propagate_integer_tensor_v2<Field,Model,Precision::integer_crt,Precision::integer_dp4a><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
+            static_assert(Precision::tensor_float_version==2 || !Precision::tensor_integer,"as versões 3 a 7 são só do kernel de ponto flutuante");
+            static_assert(Precision::tensor_integer_version==2 || Precision::tensor_integer,"a versão 3 do kernel inteiro é só dele");
+            if constexpr(Precision::tensor_integer) {
+                const auto kernel=tensorKernel<Precision>();  // versões 2 e 3 do kernel inteiro, mesma assinatura
+                kernel<<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                     bord,double(dt),sx,sy,sz,double(dxxinv),double(dyyinv),double(dzzinv),double(dxyinv),double(dxzinv),double(dyzinv),
                     dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,wc,wp,0u,diagnostics_);
+            }
             else {
-                const auto kernel=tensorKernel<Precision>();  // versões 2 a 6 do kernel de ponto flutuante, mesma assinatura
+                const auto kernel=tensorKernel<Precision>();  // versões 2 a 7 do kernel de ponto flutuante, mesma assinatura
                 kernel<<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                     bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
                     dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
