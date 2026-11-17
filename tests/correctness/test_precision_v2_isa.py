@@ -24,6 +24,7 @@ for policy,op,forbidden in (("Tc16","mma.sync.aligned.m16n8k16.row.col.f32.f16.f
                              ("Tc16v9","mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32","kernel_propagate_integer_tensor"),
                              ("Tc16v10","mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32","kernel_propagate_integer_tensor"),
                              ("Tci8fp64v4","mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32",None),
+                             ("Tci8fp64v5","mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32",None),
                              ("Fp16nd",".f16", "mma.sync")):
     ptx=t.device_ptx("src/fletcher/backends/cuda/cuda_driver.cpp",*flags,"-DFLETCHER_PRECISION="+policy)
     with open(os.path.join(t.out,policy+".ptx"),"w") as f:f.write(ptx)

@@ -42,7 +42,8 @@
 namespace {
 template<class P> auto tensorKernel() {
     if constexpr(P::tensor_v2) {
-        if constexpr(P::tensor_integer && P::tensor_integer_version==4)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v4<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
+        if constexpr(P::tensor_integer && P::tensor_integer_version==5)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v5<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
+        else if constexpr(P::tensor_integer && P::tensor_integer_version==4)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v4<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
         else if constexpr(P::tensor_integer && P::tensor_integer_version==3)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v3<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
         else if constexpr(P::tensor_integer)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v2<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
         else if constexpr(P::tensor_float_version==10)return fletcher_tensor::v2::kernel_propagate_tensor_v10<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
@@ -63,11 +64,11 @@ template<class P> constexpr const char* tensorV2KernelName() {
                                            "kernel_propagate_tensor_v5","kernel_propagate_tensor_v6","kernel_propagate_tensor_v7",
                                            "kernel_propagate_tensor_v8","kernel_propagate_tensor_v9","kernel_propagate_tensor_v10"};
     constexpr const char* integer_kernels[]={"kernel_propagate_integer_tensor_v2","kernel_propagate_integer_tensor_v3",
-                                             "kernel_propagate_integer_tensor_v4"};
+                                             "kernel_propagate_integer_tensor_v4","kernel_propagate_integer_tensor_v5"};
     return P::tensor_integer?integer_kernels[P::tensor_integer_version-2]:float_kernels[P::tensor_float_version-2];
 }
 template<class P> constexpr size_t tensorSharedBytes() {
-    if constexpr(P::tensor_v2)return P::tensor_integer?(P::tensor_integer_version==4?fletcher_tensor::v2::IntegerLayoutV4::bytes:
+    if constexpr(P::tensor_v2)return P::tensor_integer?(P::tensor_integer_version>=4?fletcher_tensor::v2::IntegerLayoutV4::bytes:
                                                       P::tensor_integer_version==3?fletcher_tensor::v2::IntegerLayoutV3::bytes:
                                                       fletcher_tensor::v2::IntegerLayout::bytes):
         P::tensor_float_version>=8?fletcher_tensor::v2::FloatLayoutV8::bytes:
@@ -297,9 +298,9 @@ void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>
         if constexpr(Precision::tensor_v2) {
             static_assert(!Precision::block_scaled,"as versões 2 não têm o estado com escala por bloco");
             static_assert(Precision::tensor_float_version==2 || !Precision::tensor_integer,"as versões 3 a 10 são só do kernel de ponto flutuante");
-            static_assert(Precision::tensor_integer_version==2 || Precision::tensor_integer,"as versões 3 e 4 do kernel inteiro são só dele");
+            static_assert(Precision::tensor_integer_version==2 || Precision::tensor_integer,"as versões 3 a 5 do kernel inteiro são só dele");
             if constexpr(Precision::tensor_integer) {
-                const auto kernel=tensorKernel<Precision>();  // versões 2 a 4 do kernel inteiro, mesma assinatura
+                const auto kernel=tensorKernel<Precision>();  // versões 2 a 5 do kernel inteiro, mesma assinatura
                 kernel<<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                     bord,double(dt),sx,sy,sz,double(dxxinv),double(dyyinv),double(dzzinv),double(dxyinv),double(dxzinv),double(dyzinv),
                     dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,wc,wp,0u,diagnostics_);

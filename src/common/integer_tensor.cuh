@@ -1,5 +1,6 @@
 #pragma once
 #include "tensor_mma.cuh"
+#include "integer_rounding.hpp"
 #include <cstdint>
 namespace stencil::integer_tensor {
 struct U128 {unsigned long long lo,hi;};
@@ -198,6 +199,20 @@ template<int Divisor> __device__ __forceinline__ double quotient_rn(U128 m,bool 
 template<int Divisor> __device__ __forceinline__ double scaled_quotient(U128 m,bool neg,int exponent) {
     return quotient_rn<Divisor>(m,neg,exponent);
 }
+// Version 5 of the integer kernel (DEC-048): quantize56() and scaled_quotient() through integer_rounding.hpp, with the
+// functions above where its paths do not apply (out of line: in the kernels, those paths cover every input).
+__device__ __noinline__ long long quantize56_reference(double value,int exponent){return quantize56(value,exponent);}
+__device__ __forceinline__ long long quantize56_fast(double value,int exponent) {
+    std::int64_t q;
+    if(try_quantize56(static_cast<std::uint64_t>(__double_as_longlong(value)),exponent,q))return q;
+    return quantize56_reference(value,exponent);
+}
+template<int Divisor> __device__ __forceinline__ double scaled_quotient_fast(U128 m,bool neg,int exponent) {
+    if(!m.hi&&!m.lo)return neg?-0.0:0.0;
+    double out;
+    if(try_scaled_quotient<Divisor>(m.hi,m.lo,neg,exponent,out))return out;
+    return reference_quotient(m,neg,exponent,Divisor);
+}
 
 // Common exponent of a line from the largest IEEE exponent field among its values (the same as the exponent field
 // of its largest magnitude). Balanced signed radix-128 requires |normalized| < 1/2: using +1 would permit a
@@ -280,17 +295,27 @@ template<bool DP4A,int Divisor> __device__ __forceinline__ void expansion_half(i
         for(int i=0;i<4;++i)acc[i]=acc[i]*128+(part[0][i]*128+part[1][i]);
     }
 }
+// The Q56 integer and the reconstructed quotient of expansion_line: those of version 1, or (Fast, version 5 of the
+// integer kernel) the same bits from integer_rounding.hpp.
+template<bool Fast> __device__ __forceinline__ long long line_quantize56(double value,int exponent) {
+    if constexpr(Fast)return quantize56_fast(value,exponent);
+    else return quantize56(value,exponent);
+}
+template<bool Fast,int Divisor> __device__ __forceinline__ double line_quotient(U128 m,bool neg,int exponent) {
+    if constexpr(Fast)return scaled_quotient_fast<Divisor>(m,neg,exponent);
+    else return scaled_quotient<Divisor>(m,neg,exponent);
+}
 // v[0][j], v[1][j]: column 4t+j of rows g and g+8. Eight balanced radix-128 slices = 56 significant places after
 // normalization; INT8 products and INT32 partial sums are exact. FP64 reconstruction/epilogue are explicit.
-template<bool DP4A,int Divisor> __device__ __forceinline__ void expansion_line(const double (&v)[2][4],const ExpansionWeights& w,
-                                                                             int e0,int e1,double (&out)[4]) {
+template<bool DP4A,int Divisor,bool Fast=false> __device__ __forceinline__ void expansion_line(const double (&v)[2][4],
+                                                                     const ExpansionWeights& w,int e0,int e1,double (&out)[4]) {
     // q = high·2^28 + low with |low| <= 2^27, so that the leading digit of each half fits in a signed byte.
     int low[2][4],high[2][4];
     #pragma unroll
     for(int r=0;r<2;++r)
     #pragma unroll
     for(int j=0;j<4;++j) {
-        const long long q=quantize56(v[r][j],r?e1:e0);
+        const long long q=line_quantize56<Fast>(v[r][j],r?e1:e0);
         const int l=int(q&0xfffffff),carry=l>>27;
         low[r][j]=l-(carry<<28);
         const long long h=(q>>28)+carry;
@@ -304,7 +329,7 @@ template<bool DP4A,int Divisor> __device__ __forceinline__ void expansion_line(c
     for(int i=0;i<4;++i) {
         const U128 x=combine28(upper[i],lower[i]);
         const bool neg=x.hi>>63;
-        out[i]=scaled_quotient<Divisor>(neg?sub({0,0},x):x,neg,i>=2?e1:e0);  // = reconstruct(x, e, Divisor)
+        out[i]=line_quotient<Fast,Divisor>(neg?sub({0,0},x):x,neg,i>=2?e1:e0);  // = reconstruct(x, e, Divisor)
     }
 }
 template<int Primes> struct CrtWeights {unsigned fragment[Primes];};

@@ -67,6 +67,12 @@
 // (só x em [4, 10)), e por isso as duas varreduras largas na mesma fase e as três derivadas sobre os temporários em outra:
 // 4 barreiras (eram 6) e 6 voltas das tarefas pelos 16 warps (eram 7). Com os temporários menores, o ladrilho volta ao
 // preenchimento 15 x 210 da versão 2, de menos conflitos de banco: 89.216 bytes por bloco.
+//
+// Versão 5 do kernel inteiro (tci8fp64v5; DEC-048): a versão 4 com a quantização Q56 e o quociente reconstruído de
+// integer_rounding.hpp, os mesmos bits por menos instruções. No perfil do tci8fp64v3 nos passos 11 e 301 da c248 (tupi1
+// e tupi2, 16 e 17/11), as instruções por ponto passavam de 529 a 770 conforme o campo de ondas se enchia, e o
+// crescimento vinha todo dessas duas funções: o quociente, de 13,7 para 198,8 (a divisão longa de cada valor não nulo),
+// e a quantização, de 58,0 para 114,3 (dois caminhos que divergem no warp).
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -351,9 +357,9 @@ __device__ void sweep(const InElem* input,float* output,int task_field=0,int tas
 // sweep_integer() da versão 1 com os endereços do ladrilho preenchido (planos de doubles). Tile, Tasked e Needed (versão
 // 3 do kernel inteiro): o ladrilho (IntegerTileV3), o modo por tarefas e as linhas largas lidas depois, como em sweep().
 // InTile e OutTile (versão 4): o ladrilho da entrada (com as linhas lidas depois ou um temporário compacto) e onde a
-// varredura larga grava.
+// varredura larga grava. Fast (versão 5): a quantização e o quociente de integer_rounding.hpp, com os mesmos bits.
 template<int Axis,bool Wide,int Order,bool CRT,bool DP4A,bool Tasked=false,bool Needed=false,class Base=IntegerTile,
-         class InTile=void,class OutTile=void>
+         class InTile=void,class OutTile=void,bool Fast=false>
 __device__ void sweep_integer(const double* input,double* output,int task_field=0,int task_first=0,int task_stride=0) {
     namespace I=stencil::integer_tensor;
     using L=std::conditional_t<std::is_void_v<InTile>,std::conditional_t<Needed,NeededIntegerTileV3,Base>,InTile>;
@@ -385,7 +391,7 @@ __device__ void sweep_integer(const double* input,double* output,int task_field=
         const int e0=I::line_exponent(stencil::tensor::group_max(f0)),e1=I::line_exponent(stencil::tensor::group_max(f1));
         double d[4]={};
         if constexpr(CRT)I::crt_line<11,divisor>(v,residues,e0,e1,d);
-        else I::expansion_line<DP4A,divisor>(v,slices,e0,e1,d);
+        else I::expansion_line<DP4A,divisor,Fast>(v,slices,e0,e1,d);
         int c0,c1;
         if constexpr(own_output) {
             c0=Wide?O::template wide_out<Axis>(base+g):compact_index<B,Axis>(base+g,0);
@@ -879,16 +885,18 @@ __device__ __forceinline__ void share_two_sweeps(Run run) {
     __syncthreads();
 }
 
-// Versão 4 do kernel inteiro: a 3 com os temporários compactos (as duas varreduras largas numa fase, as três derivadas
-// sobre os temporários em outra) e o ladrilho da versão 2.
-template<class Field,class Model,bool CRT=false,bool DP4A=false>
-__global__ void __launch_bounds__(IntegerLayoutV4::threads,1) kernel_propagate_integer_tensor_v4(int bord,double dt,int sx,int sy,int sz,
+// O corpo das versões 4 e 5 do kernel inteiro. A 4: a 3 com os temporários compactos (as duas varreduras largas numa
+// fase, as três derivadas sobre os temporários em outra) e o ladrilho da versão 2. A 5: a 4 com a quantização e o
+// quociente de integer_rounding.hpp (Fast em sweep_integer).
+template<int Version,class Field,class Model,bool CRT,bool DP4A>
+__device__ __forceinline__ void propagate_integer_tensor_v4(int bord,double dt,int sx,int sy,int sz,
     double dxx,double dyy,double dzz,double dxy,double dxz,double dyz,
     const Model* cxx,const Model* cyy,const Model* czz,const Model* cxy,const Model* cyz,const Model* cxz,
     const Model* vpx,const Model* vpz,const Model* vsz,const Model* vpn,
-    const Field2<Field>* wc,Field2<Field>* wp,std::uint32_t key,stencil::NumericDiagnostics* diagnostics=nullptr) {
+    const Field2<Field>* wc,Field2<Field>* wp,stencil::NumericDiagnostics* diagnostics) {
     using L=IntegerTile;
     using TX=IntegerTempX;using TY=IntegerTempY;
+    constexpr bool Fast=Version>=5;
     constexpr int B=IntegerLayoutV4::B,W=L::W,N=IntegerLayoutV4::N,V=W*W*W,T=IntegerLayoutV4::threads;
     constexpr int short_lines=B*B,x_rows=NeededIntegerTile::rows<0>,y_rows=NeededIntegerTile::rows<1>;
     double* input=dynamicShared<double>();double* tx=input+2*L::plane;double* ty=tx+2*TX::plane;
@@ -918,21 +926,21 @@ __global__ void __launch_bounds__(IntegerLayoutV4::threads,1) kernel_propagate_i
     double hp=0,hq=0,lp=0,lq=0;
     // Entre o último termo que leu um buffer e a varredura que o reescreve, sempre há uma barreira.
     share_short_sweeps<3,short_lines>([&](int s,int field,int first) {
-        if(s==0)sweep_integer<0,false,2,CRT,DP4A,true,false,L>(input,d0,field,first,short_lines);
-        else if(s==1)sweep_integer<1,false,2,CRT,DP4A,true,false,L>(input,d1,field,first,short_lines);
-        else sweep_integer<2,false,2,CRT,DP4A,true,false,L>(input,d2,field,first,short_lines);
+        if(s==0)sweep_integer<0,false,2,CRT,DP4A,true,false,L,void,void,Fast>(input,d0,field,first,short_lines);
+        else if(s==1)sweep_integer<1,false,2,CRT,DP4A,true,false,L,void,void,Fast>(input,d1,field,first,short_lines);
+        else sweep_integer<2,false,2,CRT,DP4A,true,false,L,void,void,Fast>(input,d2,field,first,short_lines);
     });
     add_loaded_term<B>(d0,hp,hq,lp,lq,c[0],dxx,0,true);
     add_loaded_term<B>(d1,hp,hq,lp,lq,c[1],dyy,1,false);
     add_loaded_term<B>(d2,hp,hq,lp,lq,c[2],dzz,2,false);
     share_two_sweeps<(x_rows+15)/16,(y_rows+15)/16>([&](int s,int field,int first) {
-        if(s==0)sweep_integer<0,true,1,CRT,DP4A,true,true,L,NeededIntegerTile,TX>(input,tx,field,first,x_rows);
-        else sweep_integer<1,true,1,CRT,DP4A,true,true,L,NeededIntegerTile,TY>(input,ty,field,first,y_rows);
+        if(s==0)sweep_integer<0,true,1,CRT,DP4A,true,true,L,NeededIntegerTile,TX,Fast>(input,tx,field,first,x_rows);
+        else sweep_integer<1,true,1,CRT,DP4A,true,true,L,NeededIntegerTile,TY,Fast>(input,ty,field,first,y_rows);
     });
     share_short_sweeps<3,short_lines>([&](int s,int field,int first) {
-        if(s==0)sweep_integer<1,false,1,CRT,DP4A,true,false,L,TX>(tx,d0,field,first,short_lines);
-        else if(s==1)sweep_integer<2,false,1,CRT,DP4A,true,false,L,TX>(tx,d1,field,first,short_lines);
-        else sweep_integer<2,false,1,CRT,DP4A,true,false,L,TY>(ty,d2,field,first,short_lines);
+        if(s==0)sweep_integer<1,false,1,CRT,DP4A,true,false,L,TX,void,Fast>(tx,d0,field,first,short_lines);
+        else if(s==1)sweep_integer<2,false,1,CRT,DP4A,true,false,L,TX,void,Fast>(tx,d1,field,first,short_lines);
+        else sweep_integer<2,false,1,CRT,DP4A,true,false,L,TY,void,Fast>(ty,d2,field,first,short_lines);
     });
     add_loaded_term<B>(d0,hp,hq,lp,lq,c[3],dxy,3,false);
     add_loaded_term<B>(d1,hp,hq,lp,lq,c[4],dxz,4,false);
@@ -946,4 +954,20 @@ __global__ void __launch_bounds__(IntegerLayoutV4::threads,1) kernel_propagate_i
     const Field2<double> raw{2*cur.x-old.x+rp*dt*dt,2*cur.y-old.y+rq*dt*dt};
     const auto stored=convert<Field>(raw);observe_field(diagnostics,raw,stored,cur);wp[i]=stored;
 }
+#define FLETCHER_INTEGER_TENSOR_V4_PARAMETERS int bord,double dt,int sx,int sy,int sz,double dxx,double dyy,double dzz, \
+    double dxy,double dxz,double dyz,const Model* cxx,const Model* cyy,const Model* czz,const Model* cxy,const Model* cyz, \
+    const Model* cxz,const Model* vpx,const Model* vpz,const Model* vsz,const Model* vpn,const Field2<Field>* wc, \
+    Field2<Field>* wp,std::uint32_t key,stencil::NumericDiagnostics* diagnostics=nullptr
+#define FLETCHER_INTEGER_TENSOR_V4_ARGUMENTS bord,dt,sx,sy,sz,dxx,dyy,dzz,dxy,dxz,dyz,cxx,cyy,czz,cxy,cyz,cxz,vpx,vpz,vsz, \
+    vpn,wc,wp,diagnostics
+template<class Field,class Model,bool CRT=false,bool DP4A=false>
+__global__ void __launch_bounds__(IntegerLayoutV4::threads,1) kernel_propagate_integer_tensor_v4(FLETCHER_INTEGER_TENSOR_V4_PARAMETERS) {
+    propagate_integer_tensor_v4<4,Field,Model,CRT,DP4A>(FLETCHER_INTEGER_TENSOR_V4_ARGUMENTS);
+}
+template<class Field,class Model,bool CRT=false,bool DP4A=false>
+__global__ void __launch_bounds__(IntegerLayoutV4::threads,1) kernel_propagate_integer_tensor_v5(FLETCHER_INTEGER_TENSOR_V4_PARAMETERS) {
+    propagate_integer_tensor_v4<5,Field,Model,CRT,DP4A>(FLETCHER_INTEGER_TENSOR_V4_ARGUMENTS);
+}
+#undef FLETCHER_INTEGER_TENSOR_V4_ARGUMENTS
+#undef FLETCHER_INTEGER_TENSOR_V4_PARAMETERS
 } // namespace fletcher_tensor::v2

@@ -43,7 +43,7 @@ struct ConventionalPolicy {
     static constexpr bool tensor_integer=false,integer_crt=false,integer_dp4a=false;
     static constexpr bool tensor_v2=false;  // kernels de kernel_propagate_tensor_v2.hpp (DEC-048)
     static constexpr int tensor_float_version=2;  // com tensor_v2: o kernel de ponto flutuante (2 a 10; DEC-048)
-    static constexpr int tensor_integer_version=2;  // com tensor_v2: o kernel inteiro (2 a 4; DEC-048)
+    static constexpr int tensor_integer_version=2;  // com tensor_v2: o kernel inteiro (2 a 5; DEC-048)
     static constexpr int tensor_tile=8;
     static constexpr int minimum_cc=0,tensor_parts=1;
 #if defined(__CUDACC__)
@@ -267,6 +267,8 @@ struct Tci8fp64v2:Tci8fp64 {static constexpr const char* id="tci8fp64v2";static 
 struct Tci8fp64v3:Tci8fp64v2 {static constexpr const char* id="tci8fp64v3";static constexpr int tensor_integer_version=3;};
 // DEC-048: a versão 3 de Tci8fp64 com os temporários compactos (4 barreiras); os mesmos bits.
 struct Tci8fp64v4:Tci8fp64v3 {static constexpr const char* id="tci8fp64v4";static constexpr int tensor_integer_version=4;};
+// DEC-048: a versão 4 de Tci8fp64 com a quantização e o quociente de integer_rounding.hpp; os mesmos bits.
+struct Tci8fp64v5:Tci8fp64v4 {static constexpr const char* id="tci8fp64v5";static constexpr int tensor_integer_version=5;};
 // DEC-048: a versão 2 de Tc16 com a divisão sem o zero, as leituras do ponto antes do ladrilho e a carga dele
 // desenrolada; os mesmos bits.
 struct Tc16v3:Tc16v2 {static constexpr const char* id="tc16v3";static constexpr int tensor_float_version=3;};

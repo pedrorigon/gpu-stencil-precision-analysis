@@ -60,7 +60,8 @@ for v1, v2, kernel in (("tc16", "tc16v2", "kernel_propagate_tensor_v2"),
                        ("tc16", "tc16v8", "kernel_propagate_tensor_v8"),
                        ("tc16", "tc16v9", "kernel_propagate_tensor_v9"),
                        ("tc16", "tc16v10", "kernel_propagate_tensor_v10"),
-                       ("tci8fp64", "tci8fp64v4", "kernel_propagate_integer_tensor_v4")):
+                       ("tci8fp64", "tci8fp64v4", "kernel_propagate_integer_tensor_v4"),
+                       ("tci8fp64", "tci8fp64v5", "kernel_propagate_integer_tensor_v5")):
     b = fletcher(v2)
     t.check(b["config"]["numerical_contract"]["kernel"] == kernel, f"{v2}: {kernel} ran")
     for name in ("final_state.bin", "final_state_q.bin"):
