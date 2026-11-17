@@ -466,3 +466,37 @@ Trabalho em `<scratch>/stencil-factorial-acceptance-<c7>` e cópia final em `~/s
 Esperado em `runs.csv`: `status` = `domain_unsupported` no `emufp4` e no `emufp6`; nas outras, `acc_criterion_metric` =
 `max_abs_error_rel_running_plane_max_interior`, com o critério da malha inteira gravado ao lado. A cadeia da seção 4.7
 também serve: o conjunto vem dos metadados do desenho.
+
+### 4.10 Refinamento FP64 (DEC-050)
+
+`experiments/runner/slurm/refinement.sbatch` é um job curto exclusivo de acurácia no PCAD. Ele usa o
+commit informado em `STENCIL_COMMIT`, uma cópia no disco do nó e a imagem da plataforma. O build inclui
+os alvos de referência e o comparador. O job executa os testes do comparador, as séries temporais
+FP64 das duas cargas de validação e o piloto térmico com malhas coincidentes. A cópia prevista em
+`~/stencil-refinement/<commit>/<nó>-<job>/` contém o tar conferido, logs e estimativas. Os estados binários
+e seus hashes ficam na origem. O experimento usa a configuração de acurácia fora das regiões cronometradas.
+
+Depois de conferir e extrair o tar, a análise cruza os dados só com referências de hashes compatíveis.
+
+```bash
+python3 analysis/numerical_adequacy.py --runs <consolidacao>/runs_all.csv \
+  --refinement <copia>/collection/refinement.json --output-dir <saidas>/adequacao
+```
+
+### 4.11 Verificação de portabilidade (R4)
+
+Os arquivos `experiments/platforms/a100-portability.json` e `experiments/platforms/h200-portability.json`
+preparam o smoke. Em um nó já alocado, `compute_preflight.py` registra a GPU e a alocação. O script
+usa a verificação de nó do Slurm ou o `OAR_NODEFILE` da sessão OAR. Em uma máquina dedicada, a opção
+`--scheduler standalone` registra o modo explicitamente. [Ambiente dos jobs OAR](https://oar.readthedocs.io/en/2.5/user/commands/oarsub.html)
+
+```bash
+python3 experiments/runner/compute_preflight.py --platform experiments/platforms/h200-portability.json \
+  --build-dir <build-da-imagem-cuda-12.9> --report <saida>/preflight.json
+```
+
+Com `--build-dir`, confere a arquitetura do build, a versão do compilador e o commit. A matriz do relatório
+usa a capacidade mínima registrada por implementação. O smoke e os checksums nos dispositivos continuam
+necessários para validar a execução. Para o build, usar a imagem do flake e o lançador disponível no nó
+(Apptainer com `--nv`, seção 4.1, ou a sessão Podman do PCAD). Os perfis de controle e os tetos medidos
+de A100 e H200 estão [PENDENTE] até o acesso.

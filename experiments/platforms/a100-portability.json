@@ -1,0 +1,8 @@
+{
+  "_doc": "Alvo de smoke R4. Acesso, controles e medição em GPU pendentes.",
+  "device": 0,
+  "require_clean_git": true,
+  "nvml_interval_ms": 20,
+  "controls": {"policy": "record", "expect": {}},
+  "portability": {"model": "A100", "sm": 80, "cuda": "12.9"}
+}
