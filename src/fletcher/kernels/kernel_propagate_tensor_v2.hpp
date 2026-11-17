@@ -30,8 +30,18 @@
 // Versão 5 (tc16v5; DEC-048): a versão 4 sem as linhas das varreduras largas que nenhum termo cruzado lê. Ao longo de
 // x, só as 192 linhas com z ou y dentro do bloco (eram 256); ao longo de y, só as 128 com x dentro do bloco (eram 256).
 // As outras gravavam em lugares do temporário que as varreduras seguintes não leem.
+//
+// Versão 6 (tc16v6; DEC-048): a versão 5 sem a divisão nem o desvio do fim de cada varredura, e com a carga do
+// ladrilho em leituras de 16 bytes. O momento das varreduras de 16 bits é a constante 1 - 2^-12, e o quociente sai de
+// um par de recíprocos com os mesmos bits da divisão IEEE (moment_division.hpp, com teste exaustivo dos 2^32 valores);
+// no perfil da versão 5 (tupi1, 16/11), o desvio que pulava o zero divergia quando parte das linhas era zero. Cada
+// thread lê 4 pontos vizinhos em x de uma vez, em vez de um: a fila de leituras globais saturava (lg_throttle) na carga
+// do ladrilho, que tinha 28,6% das amostras de espera.
+#include <cstdint>
+#include <cstring>
 #include <type_traits>
 #include "kernel_propagate_integer_tensor.hpp"
+#include "moment_division.hpp"
 
 namespace fletcher_tensor::v2 {
 // O ladrilho em memória compartilhada: o cubo de lado W (o bloco B e o halo de 4 de cada lado), um plano por campo, com
@@ -85,9 +95,10 @@ static_assert(FloatLayout::bytes<=101376 && FloatLayoutV4::bytes<=101376 && Inte
 // uma área; cada warp do par lê e escreve o plano do seu campo. SkipZero (versão 3) tira o dividendo zero da divisão.
 // Tasked (versão 4): o warp faz só a tarefa dada (o campo task_field e os grupos de 16 linhas de task_first em diante, de
 // task_stride em task_stride) e não para na barreira do fim; quem chama reparte as tarefas e sincroniza. Needed (versão
-// 5, só nas varreduras largas): só as linhas que os termos cruzados leem (NeededFloatTile).
+// 5, só nas varreduras largas): só as linhas que os termos cruzados leem (NeededFloatTile). PairDivision (versão 6): o
+// quociente pelo momento sem divisão nem desvio (stencil::moment_quotient).
 template<int Axis,bool Wide,int Order,stencil::tensor::Kind K,bool Scalar,int Parts=1,bool SkipZero=false,bool Tasked=false,
-         bool Needed=false>
+         bool Needed=false,bool PairDivision=false>
 __device__ void sweep(const float* input,float* output,int task_field=0,int task_first=0,int task_stride=0) {
     namespace T=stencil::tensor;
     using L=std::conditional_t<Needed,NeededFloatTile,FloatTile>;
@@ -173,7 +184,9 @@ __device__ void sweep(const float* input,float* output,int task_field=0,int task
             const int r=i>=2,col=2*t+(i&1);
             if((all_outputs || col<B) && (r?line1:line0)) {
                 float v=Scalar?d[i]:(normal?__fmul_rn(d[i],T::pow2(r?e1:e0)):T::scale_pow2(d[i],r?e1:e0))/ws;
-                if constexpr(SkipZero) {
+                if constexpr(PairDivision) {
+                    v=stencil::moment_quotient(v-sum*(get(r,4+col)-(r?anchor1:anchor0)),moment);
+                } else if constexpr(SkipZero) {
                     // Com m > 0, 0/m é o próprio dividendo, com o mesmo sinal; qualquer outro caso divide como antes.
                     const float numerator=v-sum*(get(r,4+col)-(r?anchor1:anchor0));
                     if(numerator!=0.0f || !(moment>0.0f))v=numerator/moment;
@@ -295,6 +308,39 @@ __global__ void __launch_bounds__(FloatLayout::threads) kernel_propagate_tensor_
     const auto stored=storeField<Field,SR>(raw,i,key);observe_field(diagnostics,raw,stored,cur);wp[i]=stored;
 }
 
+// A carga do ladrilho da versão 6: cada thread lê 4 pontos vizinhos em x de uma vez (16 bytes de Field2 de 16 bits),
+// quando o pedaço está dentro da malha e alinhado (bord e sx múltiplos de 4, wc alinhado a 16 bytes); senão, ponto a
+// ponto. Os mesmos valores nos mesmos lugares da carga da versão 3; quem chama sincroniza.
+template<class Field>
+__device__ __forceinline__ void load_tile_wide(float* input,const Field2<Field>* wc,int bord,int sx,int sy,int sz) {
+    using L=FloatTile;
+    constexpr int B=FloatLayout::B,W=L::W,T=FloatLayout::threads,row_chunks=W/4,chunks=W*W*row_chunks;
+    static_assert(sizeof(Field2<Field>)==4 && W%4==0 && chunks%T==0,"pedaços de 4 pontos de 4 bytes, em voltas inteiras");
+    const float2* no_scales=nullptr;
+    const bool aligned=bord%4==0 && sx%4==0 && (reinterpret_cast<std::uintptr_t>(wc)&15)==0;
+    #pragma unroll
+    for(int k=0;k<chunks/T;++k) {
+        const int t=threadIdx.x+k*T,tx=4*(t%row_chunks),ty=(t/row_chunks)%W,tz=t/(row_chunks*W);
+        const int gx=blockIdx.x*B+tx+bord-4,gy=blockIdx.y*B+ty+bord-4,gz=blockIdx.z*B+tz+bord-4;
+        const bool rows_inside=gy>=0 && gy<sy && gz>=0 && gz<sz;
+        Field2<float> v[4];
+        if(aligned && rows_inside && gx>=0 && gx+3<sx) {
+            const uint4 raw=*reinterpret_cast<const uint4*>(wc+(gz*sy+gy)*sx+gx);
+            Field2<Field> f[4];
+            memcpy(f,&raw,sizeof raw);
+            #pragma unroll
+            for(int e=0;e<4;++e)v[e]=convert<float>(f[e]);
+        } else {
+            #pragma unroll
+            for(int e=0;e<4;++e)
+                v[e]=rows_inside && gx+e>=0 && gx+e<sx?fletcher_bfp::load(wc,no_scales,gx+e,gy,gz,sx,sy,sz,bord):Field2<float>{0,0};
+        }
+        const int s=L::at(tz,ty,tx);
+        *reinterpret_cast<float4*>(input+s)=make_float4(v[0].x,v[1].x,v[2].x,v[3].x);
+        *reinterpret_cast<float4*>(input+L::plane+s)=make_float4(v[0].y,v[1].y,v[2].y,v[3].y);
+    }
+}
+
 // Reparte entre todos os warps do bloco as tarefas de Sweeps varreduras curtas (8x8 linhas por campo) e sincroniza: a
 // tarefa é (varredura, campo, grupo de 16 linhas), e run(s, field, first) faz uma.
 template<int Sweeps,class Run>
@@ -304,9 +350,9 @@ __device__ __forceinline__ void share_short_sweeps(Run run) {
     __syncthreads();
 }
 
-// O corpo das versões 3 a 5: kernel_propagate_tensor_v2 com as leituras do ponto antes do ladrilho, a carga dele
-// desenrolada e as varreduras com SkipZero; da versão 4 em diante, as varreduras independentes na mesma fase; na 5, as
-// varreduras largas só com as linhas lidas depois.
+// O corpo das versões 3 a 6: kernel_propagate_tensor_v2 com as leituras do ponto antes do ladrilho, a carga dele
+// desenrolada e as varreduras com SkipZero; da versão 4 em diante, as varreduras independentes na mesma fase; da 5 em
+// diante, as varreduras largas só com as linhas lidas depois; na 6, a divisão pelo par de recíprocos e a carga larga.
 template<int Version,class Field,class Model,stencil::tensor::Kind K,bool Scalar,bool SR,int Parts>
 __device__ __forceinline__ void propagate_tensor_v3(int bord,float dt,int sx,int sy,int sz,
     float dxx,float dyy,float dzz,float dxy,float dxz,float dyz,
@@ -318,7 +364,7 @@ __device__ __forceinline__ void propagate_tensor_v3(int bord,float dt,int sx,int
     static_assert(FloatLayout::threads==N,"uma thread por ponto do bloco");
     float* input=dynamicShared<float>();float* temp=input+2*L::plane;float* d0=temp+2*L::plane;float* d1=d0+2*N;
     float* d2=d1+2*N;  // da versão 4 em diante (FloatLayoutV4)
-    constexpr bool needed=Version>=5;
+    constexpr bool needed=Version>=5,pair=Version>=6;
     const float2* no_scales=nullptr;
     const int n=threadIdx.x,lx=n%B,ly=(n/B)%B,lz=n/(B*B);
     const int x=blockIdx.x*B+lx+bord,y=blockIdx.y*B+ly+bord,z=blockIdx.z*B+lz+bord;
@@ -335,34 +381,37 @@ __device__ __forceinline__ void propagate_tensor_v3(int bord,float dt,int sx,int
     // cada thread saem juntas, em vez de uma por volta.
     constexpr int T=FloatLayout::threads;
     static_assert(V%T==0,"o ladrilho em voltas inteiras do bloco");
-    #pragma unroll
-    for(int k=0;k<V/T;++k) {
-        const int t=threadIdx.x+k*T,tx=t%W,ty=(t/W)%W,tz=t/(W*W);
-        const int gx=blockIdx.x*B+tx+bord-4,gy=blockIdx.y*B+ty+bord-4,gz=blockIdx.z*B+tz+bord-4;
-        const Field2<float> v=(gx>=0&&gx<sx&&gy>=0&&gy<sy&&gz>=0&&gz<sz)?fletcher_bfp::load(wc,no_scales,gx,gy,gz,sx,sy,sz,bord):Field2<float>{0,0};
-        const int s=L::at(tz,ty,tx);input[s]=v.x;input[L::plane+s]=v.y;
+    if constexpr(Version>=6)load_tile_wide(input,wc,bord,sx,sy,sz);
+    else {
+        #pragma unroll
+        for(int k=0;k<V/T;++k) {
+            const int t=threadIdx.x+k*T,tx=t%W,ty=(t/W)%W,tz=t/(W*W);
+            const int gx=blockIdx.x*B+tx+bord-4,gy=blockIdx.y*B+ty+bord-4,gz=blockIdx.z*B+tz+bord-4;
+            const Field2<float> v=(gx>=0&&gx<sx&&gy>=0&&gy<sy&&gz>=0&&gz<sz)?fletcher_bfp::load(wc,no_scales,gx,gy,gz,sx,sy,sz,bord):Field2<float>{0,0};
+            const int s=L::at(tz,ty,tx);input[s]=v.x;input[L::plane+s]=v.y;
+        }
     }
     __syncthreads();
     float hp=0,hq=0,lp=0,lq=0;
     if constexpr(Version>=4) {
         // Entre o último termo que leu um buffer e a varredura que o reescreve, sempre há uma barreira.
         share_short_sweeps<3>([&](int s,int field,int first) {
-            if(s==0)sweep<0,false,2,K,Scalar,Parts,true,true>(input,d0,field,first,short_lines);
-            else if(s==1)sweep<1,false,2,K,Scalar,Parts,true,true>(input,d1,field,first,short_lines);
-            else sweep<2,false,2,K,Scalar,Parts,true,true>(input,d2,field,first,short_lines);
+            if(s==0)sweep<0,false,2,K,Scalar,Parts,true,true,false,pair>(input,d0,field,first,short_lines);
+            else if(s==1)sweep<1,false,2,K,Scalar,Parts,true,true,false,pair>(input,d1,field,first,short_lines);
+            else sweep<2,false,2,K,Scalar,Parts,true,true,false,pair>(input,d2,field,first,short_lines);
         });
         add_loaded_term<B>(d0,hp,hq,lp,lq,c[0],dxx,0,true);
         add_loaded_term<B>(d1,hp,hq,lp,lq,c[1],dyy,1,false);
         add_loaded_term<B>(d2,hp,hq,lp,lq,c[2],dzz,2,false);
-        sweep<0,true,1,K,Scalar,Parts,true,false,needed>(input,temp);
+        sweep<0,true,1,K,Scalar,Parts,true,false,needed,pair>(input,temp);
         share_short_sweeps<2>([&](int s,int field,int first) {
-            if(s==0)sweep<1,false,1,K,Scalar,Parts,true,true>(temp,d0,field,first,short_lines);
-            else sweep<2,false,1,K,Scalar,Parts,true,true>(temp,d1,field,first,short_lines);
+            if(s==0)sweep<1,false,1,K,Scalar,Parts,true,true,false,pair>(temp,d0,field,first,short_lines);
+            else sweep<2,false,1,K,Scalar,Parts,true,true,false,pair>(temp,d1,field,first,short_lines);
         });
         add_loaded_term<B>(d0,hp,hq,lp,lq,c[3],dxy,3,false);
         add_loaded_term<B>(d1,hp,hq,lp,lq,c[4],dxz,4,false);
-        sweep<1,true,1,K,Scalar,Parts,true,false,needed>(input,temp);
-        sweep<2,false,1,K,Scalar,Parts,true>(temp,d2);add_loaded_term<B>(d2,hp,hq,lp,lq,c[5],dyz,5,false);
+        sweep<1,true,1,K,Scalar,Parts,true,false,needed,pair>(input,temp);
+        sweep<2,false,1,K,Scalar,Parts,true,false,false,pair>(temp,d2);add_loaded_term<B>(d2,hp,hq,lp,lq,c[5],dyz,5,false);
     } else {
         sweep<0,false,2,K,Scalar,Parts,true>(input,d0);add_loaded_term<B>(d0,hp,hq,lp,lq,c[0],dxx,0,true);
         sweep<1,false,2,K,Scalar,Parts,true>(input,d1);add_loaded_term<B>(d1,hp,hq,lp,lq,c[1],dyy,1,false);
@@ -400,6 +449,10 @@ __global__ void __launch_bounds__(FloatLayout::threads) kernel_propagate_tensor_
 template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1>
 __global__ void __launch_bounds__(FloatLayout::threads) kernel_propagate_tensor_v5(FLETCHER_TENSOR_V3_PARAMETERS) {
     propagate_tensor_v3<5,Field,Model,K,Scalar,SR,Parts>(FLETCHER_TENSOR_V3_ARGUMENTS);
+}
+template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1>
+__global__ void __launch_bounds__(FloatLayout::threads) kernel_propagate_tensor_v6(FLETCHER_TENSOR_V3_PARAMETERS) {
+    propagate_tensor_v3<6,Field,Model,K,Scalar,SR,Parts>(FLETCHER_TENSOR_V3_ARGUMENTS);
 }
 #undef FLETCHER_TENSOR_V3_ARGUMENTS
 #undef FLETCHER_TENSOR_V3_PARAMETERS

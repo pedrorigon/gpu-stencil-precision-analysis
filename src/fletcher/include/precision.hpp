@@ -42,7 +42,7 @@ struct ConventionalPolicy {
     static constexpr bool block_scaled=false;
     static constexpr bool tensor_integer=false,integer_crt=false,integer_dp4a=false;
     static constexpr bool tensor_v2=false;  // kernels de kernel_propagate_tensor_v2.hpp (DEC-048)
-    static constexpr int tensor_float_version=2;  // com tensor_v2: o kernel de ponto flutuante (2 a 5; DEC-048)
+    static constexpr int tensor_float_version=2;  // com tensor_v2: o kernel de ponto flutuante (2 a 6; DEC-048)
     static constexpr int tensor_tile=8;
     static constexpr int minimum_cc=0,tensor_parts=1;
 #if defined(__CUDACC__)
@@ -268,6 +268,9 @@ struct Tc16v3:Tc16v2 {static constexpr const char* id="tc16v3";static constexpr 
 struct Tc16v4:Tc16v3 {static constexpr const char* id="tc16v4";static constexpr int tensor_float_version=4;};
 // DEC-048: a versão 4 sem as linhas das varreduras largas que nenhum termo cruzado lê; os mesmos bits.
 struct Tc16v5:Tc16v4 {static constexpr const char* id="tc16v5";static constexpr int tensor_float_version=5;};
+// DEC-048: a versão 5 com o quociente pelo momento sem divisão nem desvio e a carga do ladrilho em leituras de 16
+// bytes; os mesmos bits.
+struct Tc16v6:Tc16v5 {static constexpr const char* id="tc16v6";static constexpr int tensor_float_version=6;};
 struct Dp4afp64:IntegerTensorPolicy<false,true> {
     static constexpr int minimum_cc=61;
     static constexpr const char* id="dp4afp64";static constexpr const char* names[4]={"fp64","fp64","int8_dp4a_fp64_reconstruction","fp64"};

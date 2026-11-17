@@ -43,12 +43,19 @@ namespace {
 template<class P> auto tensorKernel() {
     if constexpr(P::tensor_v2) {
         if constexpr(P::tensor_integer)return fletcher_tensor::v2::kernel_propagate_integer_tensor_v2<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
+        else if constexpr(P::tensor_float_version==6)return fletcher_tensor::v2::kernel_propagate_tensor_v6<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else if constexpr(P::tensor_float_version==5)return fletcher_tensor::v2::kernel_propagate_tensor_v5<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else if constexpr(P::tensor_float_version==4)return fletcher_tensor::v2::kernel_propagate_tensor_v4<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else if constexpr(P::tensor_float_version==3)return fletcher_tensor::v2::kernel_propagate_tensor_v3<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else return fletcher_tensor::v2::kernel_propagate_tensor_v2<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
     } else if constexpr(P::tensor_integer)return fletcher_tensor::kernel_propagate_integer_tensor<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
     else return fletcher_tensor::kernel_propagate_tensor<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
+}
+// O nome do kernel da família da versão 2, para o contrato numérico (DEC-048).
+template<class P> constexpr const char* tensorV2KernelName() {
+    constexpr const char* float_kernels[]={"kernel_propagate_tensor_v2","kernel_propagate_tensor_v3","kernel_propagate_tensor_v4",
+                                           "kernel_propagate_tensor_v5","kernel_propagate_tensor_v6"};
+    return P::tensor_integer?"kernel_propagate_integer_tensor_v2":float_kernels[P::tensor_float_version-2];
 }
 template<class P> constexpr size_t tensorSharedBytes() {
     if constexpr(P::tensor_v2)return P::tensor_integer?fletcher_tensor::v2::IntegerLayout::bytes:
@@ -275,30 +282,18 @@ void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>
         const dim3 grid((sx-2*bord+b-1)/b,(sy-2*bord+b-1)/b,(sz-2*bord+b-1)/b);
         if constexpr(Precision::tensor_v2) {
             static_assert(!Precision::block_scaled,"as versões 2 não têm o estado com escala por bloco");
-            static_assert(Precision::tensor_float_version==2 || !Precision::tensor_integer,"as versões 3 a 5 são só do kernel de ponto flutuante");
+            static_assert(Precision::tensor_float_version==2 || !Precision::tensor_integer,"as versões 3 a 6 são só do kernel de ponto flutuante");
             if constexpr(Precision::tensor_integer)
                 fletcher_tensor::v2::kernel_propagate_integer_tensor_v2<Field,Model,Precision::integer_crt,Precision::integer_dp4a><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                     bord,double(dt),sx,sy,sz,double(dxxinv),double(dyyinv),double(dzzinv),double(dxyinv),double(dxzinv),double(dyzinv),
                     dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,wc,wp,0u,diagnostics_);
-            else if constexpr(Precision::tensor_float_version==5)
-                fletcher_tensor::v2::kernel_propagate_tensor_v5<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
+            else {
+                const auto kernel=tensorKernel<Precision>();  // versões 2 a 6 do kernel de ponto flutuante, mesma assinatura
+                kernel<<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                     bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
                     dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
                     wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_);
-            else if constexpr(Precision::tensor_float_version==4)
-                fletcher_tensor::v2::kernel_propagate_tensor_v4<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
-                    bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
-                    dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
-                    wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_);
-            else if constexpr(Precision::tensor_float_version==3)
-                fletcher_tensor::v2::kernel_propagate_tensor_v3<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
-                    bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
-                    dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
-                    wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_);
-            else fletcher_tensor::v2::kernel_propagate_tensor_v2<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
-                bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
-                dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
-                wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_);
+            }
         } else if constexpr(Precision::tensor_integer)
             fletcher_tensor::kernel_propagate_integer_tensor<Field,Model,Precision::integer_crt,Precision::integer_dp4a><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                 bord,double(dt),sx,sy,sz,double(dxxinv),double(dyyinv),double(dzzinv),double(dxyinv),double(dxzinv),double(dyzinv),
@@ -570,8 +565,7 @@ DriverInfo CudaDriverT<Policy>::info() const
             d.contract.domain="finite_normalized_derivatives; FP64_reconstruction_is_native_not_emulated";
         }
         if constexpr(Precision::tensor_v2)
-            d.contract.kernel=Precision::tensor_integer?"kernel_propagate_integer_tensor_v2":Precision::tensor_float_version==5?"kernel_propagate_tensor_v5":
-                Precision::tensor_float_version==4?"kernel_propagate_tensor_v4":Precision::tensor_float_version==3?"kernel_propagate_tensor_v3":"kernel_propagate_tensor_v2";
+            d.contract.kernel=tensorV2KernelName<Precision>();
     }
     const double n = (double)sx * sy * sz;
     d.device_bytes = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + n * sizeof(float);
