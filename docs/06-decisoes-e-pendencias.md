@@ -2304,6 +2304,10 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **Decision, 2026-11-18.** The NVCC seed did not make PCAD builds byte-identical. Use the framework's opt-in prepared-artifact contract to restore the original compiled files from verified publication. The stencil selects the binaries and its design and build evidence. The framework owns transport, serialization and restoration. Keep the original plan, worker, executable, image and calibration gates. [Execution contract](reprohpc-integration.md#plan-factors-and-recover-rows)
 
+**[VALIDADO] Field checkpoint and scheduler policy.** Tupi job 838549 received the live short QoS limit as both time options, published two eligible rows and ten verified prepared files, then released the node after 5 min 31 s. Local tests recovered prepared executables after scratch loss. [Receipts and job history](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
+
+**[PENDENTE] Field continuation.** Jobs 838553 and 838550 were accepted with both limits and awaited resources on tupi4 and grace2 respectively. Use the durable receipts to confirm the restored artifacts, reverified clock and remaining rows after dispatch. [Queue and durable output locations](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
+
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.

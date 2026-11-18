@@ -70,3 +70,27 @@ Slurm accepted jobs 838543 and 838544 at 09:07:01 BRT. It exposed `TimeLimit=04:
 Tupi job 838543 stopped at the planned checkpoint at 09:12:30 BRT, after 5 min 28 s of allocation use. Its verified archive `c62de6bafcf71beeccc741c714abca93eeef80a817cb48b1bf4f0efb91bfffae` contains eligible rows 1 and 2. The controller checked the live QoS again, submitted 838545 at 09:12:44 BRT and the successor started at 09:12:45. Slurm reported the same `TimeLimit` and `TimeMin` on the successor.
 
 Job 838545 ended at 09:17:09 BRT with `FAILED 1:0`. CUDA binaries still differed with the per-translation-unit seed. Source, OCI identity, plan, CPU comparator and hardware fingerprints matched. The prepared-identity guard rejected the continuation before any new measurement. The next run restores the declared preparation files from the verified receipt, including the executable bits, design and build identity. The same artifact, source, runtime and calibration checks remain prerequisites for new rows.
+
+## Published preparation snapshots
+
+ReproHPC `f2a6731c9c280196a5b8ec935f72d09dc41948c8` passed 113 Linux tests and the Linux and macOS Nix checks. A regression test deleted the original scratch before resume and verified the executable bytes, permissions, native preparation evidence and nonduplicated row progress. Changed-line Python coverage from `b0bf225` was 276 of 282 lines. The stencil controller passed 190 tests and four subtests with this pin. [ReproHPC CI](https://github.com/pedrorigon/reprohpc/actions/runs/44303735100)
+
+The third set of jobs stages stencil `d3dd3bc21c66cdc0408ae78fedf0732abd7178c6`, worker SHA-256 `b19b8f7f3d3e723101059e4c63473f54a624caed23dfd58b36275fd1a2b5c6f0` and source bundle SHA-256 `866fb7c04363562adab8262c0bb5c5c3f1353fbb472c69f0df8ec7a60f6828f9`. The regenerated CSV again matches the original plan SHA-256. The controller saves the source snapshot selection and Slurm evidence in `results/tmp/reprohpc-pcad-prepared.nRzCak/{tupi,grace}-state/`.
+
+| Job | Selection | QoS | Time limit and backfill floor | Run ID | Slurm log |
+|---|---|---|---|---|---|
+| 838549 | `tupi4` | `short` | `04:00:00` | `5d7a1a18040d421383631ee5d2e9f8a6` | `~/slurm-838549.out` |
+| 838553 | `tupi4` | `short` | `04:00:00` | `5d7a1a18040d421383631ee5d2e9f8a6` | `~/slurm-838553.out` |
+| 838550 | `grace2` | `short` | `04:00:00` | `3ea3a788c2e54a8780acbf008cf6431a` | `~/slurm-838550.out` |
+
+Slurm accepted both jobs at 09:27:30 BRT and confirmed both limits. The Tupi job started immediately. The earlier Grace job 838544 was cancelled while pending at 09:27:51 BRT, after the substitute job was accepted. Job 838550 embeds the worker and Git bundle and can finish without the submitting workstation. Its durable root is `~/reprohpc-results/runtime-followup-20261118/3ea3a788c2e54a8780acbf008cf6431a/`.
+
+**[VALIDADO] Tupi preparation, controls and first checkpoint.** Job 838549 ended at 09:33:01 BRT, after 5 min 31 s of allocation use. Slurm displays the planned `FAILED 75:0` continuation exit. The verified archive has SHA-256 `9c4ae9a716741d8bbde392498eaa84899ac1176758bc969fb8c1cf9a1a817432`. It contains the two accepted FP32 rows and ten checksummed preparation files, totaling 10,456,994 bytes. The worker verified 3200000 kHz on all 32 CPUFreq policies, restored their previous bounds and verified placement on CPUs 9, 11, 13 and 15. It calibrated graphics to 2505 MHz on both workloads after the paired memory request was rejected. Governor and boost restoration were verified. The GPU receipt records `epilog_pending`. HotSpot3D and Fletcher both met the two-second kernel region requirement. Receipt consolidation matched the two eligible rows to the frozen plan.
+
+**[PENDENTE] Tupi continuation and Grace run.** The controller rechecked the live QoS and submitted job 838553 at 09:33:13 BRT with both limits intact. Tupi4 acquired another allocation at 09:33:03 BRT. At 09:34 BRT all Tupi and Grace nodes were allocated. Job 838553 was `PENDING (Resources)` with no start estimate. Its next session will read the durable checkpoint, restore the ten files and verify the previous clock before attempting rows 3 and 4. Job 838550 was `PENDING (Resources)` with a provisional Slurm estimate of 13:16:21 BRT. Both jobs execute independently after allocation. The Tupi durable root is `~/reprohpc-results/runtime-followup-20261118/5d7a1a18040d421383631ee5d2e9f8a6/`.
+
+```bash
+ssh gppd-hpc 'sacct -X -j 838549,838553,838550 -o JobID,State,ExitCode,Timelimit,Start,End,NodeList'
+```
+
+Use `reprohpc results RUN_DIRECTORY` after downloading the published session receipts and archives. Grid'5000 remains limited to offline previews and contract tests in this work.
