@@ -10,7 +10,7 @@ Start from the repository root on an authorized workstation. Open the pinned Nix
 nix develop .#controller
 mkdir -p results/tmp
 reprohpc run --site pcad --node tupi4 --mode batch --scheduler-host "$PCAD_SSH_ALIAS" --embed-worker \
-  --qos short --gpus 1 --cpus 2 --walltime-s 900 --controls pcad \
+  --qos short --gpus 1 --cpus 2 --controls pcad \
   --template workloads/stencil.sh --stage workloads/stencil_dispatch.py \
   --prepare --prepare-timeout-s 600 --prepared-identity stencil-build.json --timeout-s 180 \
   --source '~/gpu-stencil-precision-analysis' --revision "$(git rev-parse HEAD)" \
@@ -25,6 +25,8 @@ reprohpc run --site pcad --node tupi4 --mode batch --scheduler-host "$PCAD_SSH_A
 ```
 
 Omit `--dry-run` after review. For Grace choose `--node grace1` or `--node grace2` and the aarch64 image archive. Select a named GPU policy with `--controls pcad`. Add `--calibrate-clock` to verify a stable lock under planned workloads. Choose representative levels using `--calibration-filter` for large designs and allow time for the calibration. Choose a common fixed graphics clock or clock pair with `--control 'gpu_clock_mhz={"value":1800,"baseline":"default"}'` and optionally `gpu_memory_mhz` when that exact clock pair is part of the protocol. Check `nvidia-smi` readings and the verified receipt before using measurements. [PCAD control tools](https://gppd-hpc.inf.ufrgs.br/#orgd6f0ec9)
+
+For PCAD `short`, the controller queries `sacctmgr` and requests the reported `MaxWall` as both Slurm `--time` and `--time-min`. The dry run performs the same read-only query. The batch job releases its allocation after publishing the final receipt and exiting. [Slurm time limit and backfill floor](https://slurm.schedmd.com/sbatch.html#OPT_time-min)
 
 The source revision must be accessible from the allocated node. Supply an incremental Git bundle with `--stage source.bundle --source-bundle source.bundle` after verifying that the node's source has the prerequisite commit. For larger bundles use authorized shared storage and set its path with `--source-bundle`. Source checkout, container load, compilation, CTest and workloads run inside the verified allocation. Use `reprohpc image build --flake . --attribute container --output IMAGE.tar.gz` on a workstation or allocated compute node to package the pinned CUDA 12.9 recipe. The application's build identity includes template design, image identity, toolkit version and compiled binary hashes.
 

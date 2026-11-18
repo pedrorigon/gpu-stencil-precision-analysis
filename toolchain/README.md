@@ -11,3 +11,5 @@ reprohpc image build --flake . --attribute container --reference gpu-stencil-env
 ```
 
 The stencil flake defines the architecture-specific CUDA recipe. ReproHPC packages it, records its builder and checksum, and verifies the archived image and loaded OCI ID on the allocated compute node. The stencil preparation hook records CUDA and executable hashes. [PCAD execution and image arguments](../docs/reprohpc-integration.md)
+
+The default CUDA 12.9 compiler launcher derives the NVCC symbol seed from each translation unit's source-relative path. This makes independently staged builds comparable at the binary checkpoint boundary. A resume still requires exact executable hashes. [NVIDIA CUDA 12.9 compiler options](https://docs.nvidia.com/cuda/archive/12.9.1/cuda-compiler-driver-nvcc/index.html#frandom-seed-frandom-seed)

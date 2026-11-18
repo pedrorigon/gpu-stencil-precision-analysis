@@ -2296,6 +2296,10 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[VALIDADO] Prior terminal evidence.** Slurm recorded failed jobs 838510 and 838509. Tupi stopped at CPUFreq validation. Grace verified graphics calibration with a graphics-only lock and then rejected a short native kernel region. The verified archives contain zero completed rows. [Earlier job receipts](../research-logbook/experiments/EXP-20261118-01-reprohpc-runtime.md#terminal-evidence)
 
+### DEC-054 Live PCAD short limits and deterministic CUDA builds
+
+**Decision, 2026-11-18.** Query the live PCAD `short` QoS `MaxWall` and use its value as both Slurm time options for new runs. Freeze those settings and recheck admission for continuation. Release the allocation after publishing the final receipt. Seed NVCC per translation unit to compare independently staged CUDA executables on resume. [Field follow-up](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#updated-submission-and-build-policy)
+
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.

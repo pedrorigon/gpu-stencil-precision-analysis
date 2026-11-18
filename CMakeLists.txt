@@ -19,6 +19,11 @@ endif()
 find_package(CUDAToolkit REQUIRED)
 find_package(Threads REQUIRED)
 
+if(CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA" AND CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL "12.9"
+   AND NOT CMAKE_CUDA_COMPILER_LAUNCHER)
+  set(CMAKE_CUDA_COMPILER_LAUNCHER "${CMAKE_SOURCE_DIR}/toolchain/seed_nvcc.sh")
+endif()
+
 # Sem contração FMA no código de host: o GCC contrai a*b+c por padrão em aarch64 (ex.: nós Grace do
 # PCAD), o que mudaria os coeficientes do modelo e a referência CPU entre plataformas.
 add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>
@@ -130,6 +135,7 @@ function(add_fletcher name source_dir)  # ARGN: definições extras de compilaç
       -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
       -DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}
       -DCMAKE_CUDA_COMPILER:FILEPATH=${CMAKE_CUDA_COMPILER}
+      "-DCMAKE_CUDA_COMPILER_LAUNCHER:STRING=${CMAKE_CUDA_COMPILER_LAUNCHER}"
       -DCMAKE_CUDA_ARCHITECTURES:STRING=${CMAKE_CUDA_ARCHITECTURES}
       -DCMAKE_CXX_FLAGS:STRING=-ffp-contract=off${defs}
       -DCMAKE_CUDA_FLAGS:STRING=-Xcompiler=-ffp-contract=off${defs}${cuda_extra}
