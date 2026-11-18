@@ -1,0 +1,121 @@
+{
+  "$schema": "../../external/reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "publication-smoke",
+  "title": "Operational check of build, controls, publication and diagnostics on PCAD",
+  "protocol": {
+    "status": "operational",
+    "measurement_use": "automation_validation_only",
+    "notes": "Same treatments, seed and order as the 4-row pilot of EXP-20261118-02 (plan CSV 64e56289); operational evidence only"
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-unified-smoke"
+        ],
+        "precision": [
+          "fp32",
+          "fp64"
+        ]
+      }
+    },
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-unified-smoke"
+        ],
+        "precision": [
+          "fp32",
+          "fp64"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "planner",
+    "replicates": 1,
+    "seed": 20261118,
+    "seeds": "paired",
+    "order": "shuffle"
+  },
+  "metrics": {
+    "catalog": "metrics/catalog.json",
+    "select": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj",
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ],
+    "diagnostics": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=smoke",
+      "--region-seconds=2",
+      "--max-repetitions=100000"
+    ],
+    "timeout_s": 180,
+    "prepare_timeout_s": 600
+  },
+  "controls": {
+    "policy": "pcad"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "runtime": {
+    "source": "~/gpu-stencil-precision-analysis",
+    "bundle_base": "d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29",
+    "image": "gpu-stencil-env:nixpkgs-6f06d20"
+  },
+  "publication": {
+    "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output",
+    "log_dir": "~/gpu-stencil-precision-analysis/.reprohpc/logs/slurm",
+    "io_profile": "sites/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "runtime": {
+        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
+      }
+    },
+    "grace": {
+      "site": "pcad/grace",
+      "runtime": {
+        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz"
+      }
+    }
+  },
+  "analyses": [
+    {
+      "id": "diagnostics-v1",
+      "builtin": "ingest"
+    },
+    {
+      "id": "factorial-input",
+      "command": [
+        "python3",
+        "analysis/factorial/consolidate_reprohpc.py",
+        "{run}",
+        "--into",
+        "{output}",
+        "--include-validation"
+      ]
+    }
+  ]
+}

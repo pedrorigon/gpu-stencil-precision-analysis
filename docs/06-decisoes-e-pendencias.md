@@ -2352,6 +2352,20 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[PENDENTE]** Smoke de campo no PCAD com o worker novo.
 
+### DEC-059: experimentos versionados, aplicações, métricas e design importado (fase 1)
+
+**Decisão, 18/11/2026 (D1 a D5 da DEC-058).** O estudo segue a árvore aprovada: `applications/<aplicação>/application.json` com os catálogos de workloads, `applications/shared/stencil/` com o template, o dispatcher e o runner nativo, `catalogs/` com as estratégias, `metrics/` com o catálogo de métricas, o coletor e o extrator, `sites/io/` com as taxas de publicação do PCAD e `experiments/<id>/experiment.json` (`reprohpc.experiment/2`). Os caminhos antigos em `workloads/` deixam de existir; o protocolo histórico continua em `c216ebc`.
+
+- O ReproHPC (`2b42e1a` a `aff883f`) valida os documentos por JSON Schema, confere cada nível contra o catálogo da aplicação, importa o CSV de um gerador (`import-csv/1`) e confere se o gerador o reproduz. `reprohpc experiment` valida, compila para os mesmos flags do `reprohpc run`, executa e roda as análises declaradas em `experiments-results/<experimento>/<nó>/<execução>/<análise>/`.
+- A regra "full exige 15 réplicas" saiu do dispatcher e do runner nativo: o número de réplicas pertence ao design do experimento.
+- O extrator emite todas as métricas do catálogo; cada experimento mantém as que declara.
+- Os geradores exatos dos dez designs arquivados foram restaurados em `experiments/_archive/generators/`, identificados pelo `generator_sha256` de cada `.meta.json`.
+- Experimentos: `publication-smoke` (operacional), `telemetry-overhead` (rascunho, A/B da D11) e `precision-reduced-v3` (rascunho científico com gerador R). Um rascunho só executa com `--allow-draft`.
+
+**[VALIDADO] Local (Mac).** O `publication-smoke` declarativo gera o mesmo plano, byte a byte, do piloto do EXP-20261118-02 (SHA-256 `64e56289`). O gerador R reproduz o CSV commitado. ReproHPC: 232 testes passam e 1 é pulado; os módulos novos têm 100% de cobertura de ramos. Consumidor: 206 testes e 4 subtestes passam depois da reorganização.
+
+**[CORRIGIDO] Template.** A reorganização deixou `run.sh` chamando o nome antigo do dispatcher; um teste novo amarra o template aos arquivos encenados do manifesto.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.

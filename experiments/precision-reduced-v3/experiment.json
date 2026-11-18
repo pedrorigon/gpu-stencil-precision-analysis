@@ -1,0 +1,131 @@
+{
+  "$schema": "../../external/reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "precision-reduced-v3",
+  "title": "Performance and fidelity of reduced-precision strategies (scientific draft)",
+  "protocol": {
+    "status": "draft",
+    "measurement_use": "scientific",
+    "notes": "Levels, replicates, estimands and acceptance criteria await preregistration in the research logbook"
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-c184-a16-t0.5",
+          "fl-tti-c376-a16-t0.5"
+        ],
+        "precision": [
+          "fp64",
+          "fp32",
+          "bf16",
+          "fp8e4m3s"
+        ]
+      }
+    },
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-512x512x8-s5000",
+          "hs3d-1024x1024x8-s5000"
+        ],
+        "precision": [
+          "fp64",
+          "fp32",
+          "fp16",
+          "bf16",
+          "fp8e4m3s"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "csv",
+    "csv": "design/design.csv",
+    "generator": [
+      "Rscript",
+      "design/generate.R"
+    ],
+    "replicates": 15,
+    "seed": 20261201,
+    "seeds": "paired"
+  },
+  "metrics": {
+    "catalog": "metrics/catalog.json",
+    "select": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj",
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ],
+    "diagnostics": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=full",
+      "--region-seconds=2"
+    ],
+    "timeout_s": 1800,
+    "prepare_timeout_s": 1800
+  },
+  "controls": {
+    "policy": "pcad"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "runtime": {
+    "source": "~/gpu-stencil-precision-analysis",
+    "bundle_base": "d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29",
+    "image": "gpu-stencil-env:nixpkgs-6f06d20"
+  },
+  "publication": {
+    "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output",
+    "log_dir": "~/gpu-stencil-precision-analysis/.reprohpc/logs/slurm",
+    "io_profile": "sites/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "runtime": {
+        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
+      }
+    },
+    "grace": {
+      "site": "pcad/grace",
+      "runtime": {
+        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz"
+      }
+    }
+  },
+  "analyses": [
+    {
+      "id": "diagnostics-v1",
+      "builtin": "ingest"
+    },
+    {
+      "id": "factorial-input",
+      "command": [
+        "python3",
+        "analysis/factorial/consolidate_reprohpc.py",
+        "{run}",
+        "--into",
+        "{output}",
+        "--include-validation"
+      ]
+    }
+  ]
+}
