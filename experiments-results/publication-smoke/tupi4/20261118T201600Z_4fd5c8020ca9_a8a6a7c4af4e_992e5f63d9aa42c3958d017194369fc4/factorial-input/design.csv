@@ -1,0 +1,5 @@
+run_order,seed,application,precision,workload_id,cuda_graph,replicate,rounding_seed,stochastic,accuracy,expected_fit,design_row
+1,397144960842183584,hotspot3d,fp32,hs3d-unified-smoke,0,1,397144960842183584,FALSE,1,TRUE,1
+2,397144960842183584,fletcher,fp32,fl-tti-unified-smoke,0,1,397144960842183584,FALSE,1,TRUE,2
+3,397144960842183584,hotspot3d,fp64,hs3d-unified-smoke,0,1,397144960842183584,FALSE,1,TRUE,3
+4,397144960842183584,fletcher,fp64,fl-tti-unified-smoke,0,1,397144960842183584,FALSE,1,TRUE,4

@@ -1,0 +1,27 @@
+{
+  "design_sha256": "05d3114b2a82b3ad51ce9be44c7e141b623213553e2adf85a765abd895e9ac10",
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 50,
+    "runs_all.csv": 4
+  },
+  "schema": "stencil_reprohpc_consolidation/1",
+  "sources": [
+    {
+      "directory": "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/publication-smoke/tupi4/20261118T201600Z_4fd5c8020ca9_a8a6a7c4af4e_992e5f63d9aa42c3958d017194369fc4/sessions/0001/attempt-0001",
+      "included_blocks": [],
+      "included_rows": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "job": "838710",
+      "node": "tupi4",
+      "other_attempts": [],
+      "sha256": "c31156a09cece568a8589b01cd00827ae158c0076f3f81389d37ab83b4eaf35b",
+      "state": "completed"
+    }
+  ],
+  "stencil_commit": "a8a6a7c4af4ea5b1bdcd84366027ceb675fa2f85"
+}

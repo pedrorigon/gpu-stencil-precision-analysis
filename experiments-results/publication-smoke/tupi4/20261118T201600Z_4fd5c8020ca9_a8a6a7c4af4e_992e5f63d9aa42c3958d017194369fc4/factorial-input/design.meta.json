@@ -1,0 +1,25 @@
+{
+  "accuracy_evolution": {
+    "fraction": 0.1
+  },
+  "constants": {
+    "cuda_graph": false
+  },
+  "experiment": "stencil-smoke",
+  "generator": "ReproHPC flag-driven plan",
+  "max_repetitions": 100000,
+  "measurement_use": "automation_validation_only",
+  "min_region_s": 2.0,
+  "n_runs": 4,
+  "output_sha256": "05d3114b2a82b3ad51ce9be44c7e141b623213553e2adf85a765abd895e9ac10",
+  "phases": [
+    "references",
+    "randomized_performance"
+  ],
+  "registry_sha256": "cd0963da8cdf03cb49302974a0c1e288c0cd17834f2504ad447f62c4f55d41d0",
+  "replicates": 1,
+  "reprohpc_plan_sha256": "64e56289d0e02bf002605a5fdce82d6da088bd5b5d93d8480dec294ac22d0285",
+  "schema": "unified_stencil_experiment/2",
+  "set": "smoke",
+  "smoke_warmup_ms": 500
+}

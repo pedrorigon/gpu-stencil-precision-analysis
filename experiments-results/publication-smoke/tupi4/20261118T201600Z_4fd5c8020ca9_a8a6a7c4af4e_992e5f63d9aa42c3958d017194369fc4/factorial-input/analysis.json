@@ -1,0 +1,23 @@
+{
+  "analysis": "factorial-input",
+  "command": [
+    "python3",
+    "analysis/factorial/consolidate_reprohpc.py",
+    "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/publication-smoke/tupi4/20261118T201600Z_4fd5c8020ca9_a8a6a7c4af4e_992e5f63d9aa42c3958d017194369fc4",
+    "--into",
+    "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-results/publication-smoke/tupi4/20261118T201600Z_4fd5c8020ca9_a8a6a7c4af4e_992e5f63d9aa42c3958d017194369fc4/.analysis-angi0n93/result",
+    "--include-validation"
+  ],
+  "finished_utc": "2026-11-18T20:24:14.463412+00:00",
+  "framework_revision": "756a217c23103fbcef8cf24394b64991ffae71ea",
+  "inputs": [
+    {
+      "path": "sessions/0001/attempt-0001",
+      "sha256": "c31156a09cece568a8589b01cd00827ae158c0076f3f81389d37ab83b4eaf35b"
+    }
+  ],
+  "project_dirty": false,
+  "project_revision": "b870edd9c403514e8082fdb71c66bcd2c8b6c49c",
+  "schema": 1,
+  "started_utc": "2026-11-18T20:24:14.367831+00:00"
+}
