@@ -75,6 +75,8 @@ No HotSpot, `fp32t2/fp32t4` e `fp32dt2/fp32dt4` fundem dois ou quatro passos em 
 
 ## Diagnóstico, execução e análise
 
+Current campaigns use the [ReproHPC execution contract](reprohpc-integration.md). The commands below reproduce the prototype study from a detached worktree at `c216ebc`.
+
 `--diagnostics` exige `--mode validate`. Conta escritas, não finitos e valores fora da faixa **antes da conversão do estado**, valores não nulos arredondados para zero, e incrementos arredondados de volta ao estado atual. Não conta overflow de cada operação intermediária ou da injeção da fonte; essa limitação consta no JSON. Estado final, não finitos e comparação FP64 continuam obrigatórios. Oz64 registra diagnóstico indisponível em vez de inventar contadores.
 
 Fletcher aceita `--save-q`, gravando estado final e amostras `states_q/`. Ambas as aplicações aceitam `--state-every` e `--state-stride` somente em validação. Os GIFs são gerados posteriormente com referência, candidato e diferença na mesma figura, escalas compartilhadas e não finitos em magenta.

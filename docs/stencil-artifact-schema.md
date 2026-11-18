@@ -1,5 +1,7 @@
 # Dicionário de dados da coleta (Fase 1)
 
+This page describes native stencil data and the historical DEC-041 collection envelopes. Those envelopes and commands remain available at `c216ebc`. Active campaigns publish them where applicable inside verified session receipts. See the [ReproHPC execution contract](reprohpc-integration.md) for the current plan and consolidation commands.
+
 Unidades: tempo em **segundos**, memória em **bytes**, temperatura em °C, clocks em MHz, potência em mW.
 Valores ausentes ficam vazios no CSV (`NA` no R); nunca são preenchidos com estimativas.
 
@@ -160,7 +162,7 @@ a pasta mais recente do mesmo commit, experimento e nó (`common.find_raw`). O q
 | `output.post_sample_every`, `post_final_checksum`, `post_checksum_equal` | `--post-sample-every K`: depois da região medida e do NVML, uma simulação extra, sem medição, grava amostras do campo a cada K passos em `states/` (e `states_q/` com `--save-q`), as mesmas do modo validate com `--state-every K`; `post_checksum_equal` confere que ela termina no estado medido |
 
 **`runs.csv`, colunas novas do executor v2.** `valid` (`True`, `False` ou vazio = desconhecido; a regra única de
-`experiments/runner/rowstate.py`), `invalid_reasons` (`status`, `contaminated`, `concurrency_unknown`, `no_samples`,
+`workloads/stencil/rowstate.py`), `invalid_reasons` (`status`, `contaminated`, `concurrency_unknown`, `no_samples`,
 `sm_clock`, `mem_clock`, `power_limit`, `region_short`, separados por `;`), `retry_reason`, `failure_detail` (o status
 original de uma falha ou, quando o executor nem lançou o programa, `launch_error: <erro do sistema>`; DEC-046);
 `status` na taxonomia do desenho v2 (`ok`, `failed`, `timeout`, `failed_final`, `censored`,
@@ -198,13 +200,13 @@ Aquecimento no início de **cada sessão** (fora do desenho), com a configuraç�
 `session`, `warmup`, `workload_id`, `precision`, `exit_code`, `start_utc`, `end_utc`, `runner_wall_s`; diretórios
 `warmup/s<sessão>_<k>/`.
 
-## Evolução do erro (`experiments/runner/accuracy_evolution.py`)
+## Evolução do erro (`workloads/stencil/accuracy_evolution.py`)
 `data/raw/accuracy_<workload>_<host>_<UTC>Z/`: `campaign.json`, inventário, `fp64/` e `<precisão>/` (stdout,
 `result.json`, `accuracy_<passo>.json`), `accuracy_evolution.csv` (uma linha por precisão × passo sincronizado,
 com as métricas de `stencil_compare`) e `checkpoints.sha256` (os checkpoints binários são apagados após a
 comparação). Execução única por precisão: os estados são determinísticos.
 
-## Limites de erro (`experiments/runner/error_limits.py`, DEC-024)
+## Limites de erro (`workloads/stencil/error_limits.py`, DEC-024)
 `data/raw/error_limits_<host>_<UTC>Z/`: `campaign.json` (workloads, esquemas: ordem temporal teórica, escala de
 amplitude por divisão de dt, tolerância da aplicação e a métrica a que se aplica), inventário, `<workload>/dt_div{1,2,4}/`
 (execuções FP64 em modo validate) e `comparison_<k>_<k+1>.json`, `states.sha256` e `error_limits.csv`: uma linha por
@@ -212,7 +214,7 @@ par de níveis consecutivos (`level_coarse`, `dt_coarse`, `steps_coarse`, `dt_fi
 `reference_scale`) com as métricas de `stencil_compare` (candidato: nível mais grosso; referência: o mais fino,
 dividido pela escala). Ordem observada e extrapolação de Richardson: Fase 2 (`analysis/precision_tradeoff.Rmd`).
 
-## Tráfego dos kernels (`experiments/runner/kernel_profile.py`, DEC-027)
+## Tráfego dos kernels (`workloads/stencil/kernel_profile.py`, DEC-027)
 `data/raw/kernel_profile_<host>_<UTC>Z/`: `campaign.json` (métricas, kernels, lançamentos ignorados e medidos,
 versão do ncu, binários, identidade do ambiente), inventário, `<workload>/<estratégia>/` (saída do ncu, `app/`
 com o `result.json` da execução perfilada, `ncu_raw.csv`, SHA-256 do relatório binário `.ncu-rep`, que não é

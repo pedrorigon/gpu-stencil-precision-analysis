@@ -102,6 +102,8 @@ aprovação final); reprodutibilidade (um clone limpo refaz tabelas e figuras id
 
 ## 11. Contrato de dados (lido pela análise)
 
+The original consolidation command belongs to protocol revision `c216ebc`. The [ReproHPC guide](reprohpc-integration.md#verify-and-analyze) gives the entry point for verified receipts from current campaigns.
+
 Entrada: `runs_all.csv`, `validation_all.csv` (investigações), `evolution_all.csv` e `sentinels_all.csv`, produzidos
 pela consolidação (`experiments/runner/slurm/shards.py consolidate`). Colunas novas do esquema v2 em `runs.csv`:
 

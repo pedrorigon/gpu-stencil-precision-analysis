@@ -2286,7 +2286,9 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **Decision, 2026-11-18.** The research controller takes the site, node, controls, execution mode, treatment factors, seed, replicates and workload script from flags. ReproHPC owns the PCAD inventory, host controls, calibration and persistent row progress. Stencil CUDA settings and numerical validity remain in the workload. The old designs and metadata are archived byte for byte, and the scheduler protocol is preserved in the source revision that generated the original results. New treatment order and seeds form a separate collection protocol. [Execution contract](reprohpc-integration.md) · [Archived designs](../research-logbook/artifacts/designs/README.md)
 
-**[PENDENTE] Field verification.** Verify the compiled workload, clocks under representative GPU load, restoration and a split after one accepted row in separate authorized PCAD sessions. Record the outcome in the scientific logbook. Test and deployment evidence remain separate from measurements used in the paper.
+**[VALIDADO] Local contract, 2026-11-18.** The published ReproHPC revision owns Nix image packaging, archive checksums and staging, Git source checkout, Podman runtime identity, PCAD controls, calibration and row checkpoints. An independent starter completed four verified pairs. The Stencil controller suite passed 185 tests and four subtests. The ten archived treatment CSVs and companion metadata are byte-for-byte identical to their originals.
+
+**[PENDENTE] Field verification.** Jobs 838510 (Tupi) and 838509 (Grace) were accepted into `short`. At the recorded check they were waiting for resources. PCAD evidence from this revision remains pending. [Job records and test protocol](../research-logbook/experiments/EXP-20261118-01-reprohpc-runtime.md)
 
 
 ## 4. Propostas operacionais ainda não aprovadas

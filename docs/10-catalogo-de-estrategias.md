@@ -24,8 +24,8 @@ versões da DEC-048. A tag `catalog-v1` contém a revisão de origem, com o SHA-
 Os identificadores antigos continuam selecionando suas implementações originais. Por exemplo:
 
 ```bash
-python3 experiments/runner/strategy_registry.py fletcher tc16v8
-python3 experiments/runner/strategy_registry.py fletcher fp16-tensor --implementation tc16v8
+python3 workloads/stencil/strategy_registry.py fletcher tc16v8
+python3 workloads/stencil/strategy_registry.py fletcher fp16-tensor --implementation tc16v8
 ```
 
 ## Execuções novas e leitura histórica

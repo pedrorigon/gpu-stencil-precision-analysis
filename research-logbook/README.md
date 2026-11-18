@@ -22,7 +22,7 @@ marcos documentados, com os pré-registros identificados quando disponíveis.
 | EXP-20261116-02 | [Versões dos kernels Tensor Core](experiments/EXP-20261116-02-kernels-tensor-core.md) | Evidência parcial na Tupi. Grace pendente | DEC-048 → seleção de versões e E8 |
 | EXP-20261117-01 | [Refinamento FP64 e adequação](experiments/EXP-20261117-01-refinamento-dec050.md) | Reanálise local verificada. Job 838455 interrompido por falha de serialização | DEC-050 → R1, seleção R2 e E2 |
 | EXP-20261117-02 | [ReproHPC migration validation](experiments/EXP-20261117-02-reprohpc-migration.md) | Grace archive verified. GPU exclusivity failed on all eight trials. Tupi queued | DEC-051 |
-| EXP-20261118-01 | [Flag-driven execution and runtime validation](experiments/EXP-20261118-01-reprohpc-runtime.md) | Preregistered | DEC-052 |
+| EXP-20261118-01 | [Flag-driven execution and runtime validation](experiments/EXP-20261118-01-reprohpc-runtime.md) | Submitted to PCAD, awaiting resources | DEC-052 |
 
 ## Como registrar um experimento
 
