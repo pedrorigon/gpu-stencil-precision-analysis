@@ -67,7 +67,13 @@
     "prepare_timeout_s": 600
   },
   "controls": {
-    "policy": "pcad"
+    "policy": "pcad",
+    "calibrate_clock": true,
+    "calibration_filter": {
+      "precision": [
+        "fp32"
+      ]
+    }
   },
   "resources": {
     "qos": "short",

@@ -10,5 +10,5 @@
   "default_trial_files": 160,
   "max_publish_s": 300,
   "max_unpublished_s": 1800,
-  "commit_every_s": 20
+  "commit_every_s": 5
 }
