@@ -82,6 +82,18 @@ local revisions passed 57 framework tests and 346 consumer runner and analysis t
 rebuilt wheel. The full controlled preview mapped 15,360 native rows to 120 consecutive blocks.
 The preview and downloaded failed-build receipt provide no estimate of performance or parity.
 
+### Recovered Grace evidence
+
+Slurm recorded job 838489 as COMPLETED on grace1, exit `0:0`, after 16 seconds. The recovered
+archive for job 838485 has SHA-256 `8fac57f189ca1d3a7f41e5bc8845019b337afc2dc4e252c871a9681aaf871c65`.
+The verified receipt contains eight attempted trials and zero complete blocks. Each trial's native
+runner finished with exit code 0 and recorded one `ok`, `valid=True` row. The worker classified all
+eight as protocol-invalid because telemetry reported foreign GPU compute processes. The scheduler
+granted an exclusive node. The receipt verifies governor application and restoration, and reports
+successful child CPU affinity and process NUMA placement. The previous worker version could miss its
+own Slurm cgroup marker. A later regression covers the corrected pattern. This archive alone cannot
+identify the reported processes, so the eight timings remain excluded and the protocol must be retested.
+
 ### Interpretation and next evidence
 
-Scheduler discovery, admission and one early CUDA build failure were observed directly. Final verification of GPU trials awaits the later Grace receipt. The prepared summary checks archived native data without extracting the workspace. Inter-allocation repeatability and a paired legacy/new comparison need additional allocations and a separate protocol. [Integration report and artifact checks](../../docs/reprohpc-integration.md)
+Scheduler discovery, admission, CUDA workload execution and one verified recovery were observed directly. Eligibility still depends on validating the corrected GPU exclusivity check and collecting complete blocks in both partitions. Inter-allocation repeatability and a paired legacy/new comparison need independent allocations and a separate protocol. [Integration report and artifact checks](../../docs/reprohpc-integration.md)

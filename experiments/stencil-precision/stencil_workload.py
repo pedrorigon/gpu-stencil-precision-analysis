@@ -12,7 +12,7 @@ import sys
 from reprohpc.config import relative_file, require
 from reprohpc.io import ReproError, read_json, sha256, write_json
 
-SMOKE_DESIGN = "experiments/design/precision_factorial_smoke.csv"
+SMOKE_DESIGN = "experiments/stencil-precision/design/precision_factorial_smoke.csv"
 BUILD_RECORD = "stencil-build.json"
 CONTAINER_CONTROLS = "/opt/reprohpc-controls.json"
 
@@ -145,14 +145,16 @@ def measure(args) -> None:
     controls = None
     if record := os.environ.get("REPROHPC_CONTROL_RECORD"):
         controls = Path(record)
-        affinity = read_json(controls)["controls"].get("affinity", {})
+        observed = read_json(controls)["controls"]
+        affinity = observed.get("affinity", {})
         platform["controls"]["reprohpc_record"] = CONTAINER_CONTROLS
         if affinity.get("status") == "ready":
             platform["cpu_affinity"] = affinity.get("target")
+        clock = observed.get("gpu_clock_mhz", {}).get("requested", {})
+        if args.batch is not None and clock.get("required") and clock.get("tolerance") == 0:
+            platform["controls"]["expect_sm_clock_mhz"] = clock["value"]
     if args.batch is None:
         platform.update(concurrency_policy="record", warmup_runs=0)
-    elif args.require_sm_clock is not None:
-        platform["controls"]["expect_sm_clock_mhz"] = args.require_sm_clock
     write_json(output / "platform.json", platform)
     container = podman(build["image_id"], source, output, build["image_id"], controls, build.get("tested_binaries"))
     # The existing runner owns FP64 references, CUDA timings and the stencil CSV schema.
@@ -202,7 +204,6 @@ def main() -> int:
     experiment.add_argument("--platform", default="experiments/platforms/default.json")
     experiment.add_argument("--batch", type=int)
     experiment.add_argument("--ranges")
-    experiment.add_argument("--require-sm-clock", type=int)
     experiment.add_argument("application", nargs="?", choices=("fletcher", "hotspot3d"))
     experiment.add_argument("precision", nargs="?", choices=("fp32", "fp64"))
     args = parser.parse_args()

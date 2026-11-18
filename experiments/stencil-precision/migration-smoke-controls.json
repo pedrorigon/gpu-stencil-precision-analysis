@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "allow_mutation": ["governor"],
+  "controls": {
+    "governor": "performance",
+    "numa_nodes": {"value": [0], "required": false}
+  }
+}

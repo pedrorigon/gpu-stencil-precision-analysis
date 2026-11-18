@@ -1,0 +1,33 @@
+{
+  "cuda": "12.9",
+  "resources": {"exclusive": true, "cpus": 2, "gpus": 1, "qos": "short", "flush_margin_s": 60},
+  "controls": {"affinity": "auto", "exclusive_gpu": true},
+  "monitor_interval_s": 0.5,
+  "targets": {
+    "tupi": {
+      "profile": {"name": "pcad-tupi", "scheduler": "slurm", "partition": "tupi", "backend": "pcad"},
+      "resources": {"architecture": "x86_64", "gpu_model": "RTX 4090"},
+      "platform": "experiments/stencil-precision/platforms/pcad-tupi-factorial.json"
+    },
+    "grace": {
+      "profile": {"name": "pcad-grace", "scheduler": "slurm", "partition": "grace", "backend": "pcad"},
+      "resources": {"architecture": "aarch64", "gpu_model": "L40S"},
+      "platform": "experiments/stencil-precision/platforms/pcad-grace-factorial.json"
+    }
+  },
+  "campaigns": {
+    "smoke": {"design": "experiments/stencil-precision/design/precision_factorial_smoke.csv"},
+    "acceptance": {"design": "experiments/stencil-precision/design/precision_factorial_acceptance.csv"},
+    "validation": {"design": "experiments/stencil-precision/design/precision_factorial_validation.csv", "require_node": true},
+    "full": {"design": "experiments/stencil-precision/design/precision_factorial.csv", "require_node": true},
+    "migration-smoke": {
+      "platform": "experiments/platforms/default.json",
+      "treatments": {
+        "factors": {"application": ["fletcher", "hotspot3d"], "precision": ["fp32", "fp64"]},
+        "replicates": 2,
+        "seed": 20261117,
+        "order": "shuffle"
+      }
+    }
+  }
+}

@@ -33,21 +33,19 @@ O catálogo canônico e a seleção das versões dos kernels são descritos em
 
 ## Run a new experiment
 
-On `feat/reprohpc-implement`, start new PCAD campaigns with the pinned ReproHPC worker.
-The stencil entry point reads a committed design, prepares the workload, then delegates job submission,
-allocation checks, environmental controls, artifact publication and resume to ReproHPC.
+On `feat/reprohpc-implement`, the Nix controller shell provides the pinned ReproHPC CLI and worker.
+The stencil experiment directory declares a committed design, workload and controls. ReproHPC owns
+submission, allocation checks, control enforcement, publication and resume.
 
 ```bash
-python3 experiments/reprohpc/run.py run --validation-smoke --partition tupi --governor performance \
-  --scheduler-host "$PCAD_SSH_ALIAS" --worker "$REPROHPC_WORKER" \
-  --state results/tmp/stencil-smoke --dry-run
+nix develop .#controller --command reprohpc run experiments/stencil-precision \
+  --scheduler-host "$PCAD_SSH_ALIAS" --embed-worker --state results/tmp/stencil-smoke --dry-run \
+  --controls experiments/stencil-precision/migration-smoke-controls.json \
+  -- --set migration-smoke --partition tupi --walltime-s 900
 ```
 
 Omit `--dry-run` to submit the reviewed request. For a long design, choose `--set full`,
-a specific node and a versioned control file such as `experiments/reprohpc/pcad-cpu-controls.json`.
-The integration report maps each hardware control to the standalone framework and identifies the
-pending parity checks for the historical PCAD protocol.
-[Package, run and resume instructions](docs/reprohpc-integration.md)
+a specific node and a versioned control file. [Experiment directory](experiments/stencil-precision/README.md) · [Local source override, controls and resume](docs/reprohpc-integration.md)
 
 ## Estrutura do código e da coleta
 | Caminho | Conteúdo |
@@ -60,7 +58,7 @@ pending parity checks for the historical PCAD protocol.
 | [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes; shell `node` e imagem OCI para os nós de cálculo |
 | [`environment/`](environment/) | Portable build and container, environment guide and historical PCAD control scripts |
 | [`experiments/`](experiments/) | R design, workload catalog, native CUDA collection, ReproHPC adapter, historical Slurm workflows and data dictionary |
-| [`analysis/`](analysis/) | Fase 2: análise do fatorial v2 (`analysis/factorial/`, plano em `docs/09`), R Markdown das campanhas anteriores e estilo das figuras de artigo (`theme_article.R`) |
+| [`analysis/`](analysis/) | Shared plotting theme and historical analyses. The [factorial analysis](experiments/stencil-precision/analysis/factorial/) lives with the stencil experiment. |
 | `results/raw/<id>/` | Dados brutos de cada execução, imutáveis depois que ela termina; `<id>` = `<commit7>-<experimento>-<nó>-<UTC>` (DEC-041) |
 | `results/processed/<id>/` | O que a análise produz a partir deles, com `inputs.json` (origens e SHA-256); uma análise de vários nós tem identificador próprio |
 | `data/raw/`, `results/` (antigos) | Campanhas e saídas anteriores ao DEC-041, onde estavam (texto versionado após validação; binários fora do Git, só SHA-256; DEC-015, DEC-022) |

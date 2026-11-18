@@ -16,9 +16,31 @@
         "type": "github"
       }
     },
+    "reprohpc": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794965176,
+        "narHash": "sha256-R/PWRqjxjs2Gh7JQzd8dnwhHEuzpqry142ORxRv9kXU=",
+        "ref": "refs/heads/main",
+        "rev": "e934d3cd176b1ac5935971c952cf55a6a7eaa945",
+        "revCount": 11,
+        "type": "git",
+        "url": "https://github.com/pedrorigon/reprohpc.git"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "https://github.com/pedrorigon/reprohpc.git"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "reprohpc": "reprohpc"
       }
     }
   },

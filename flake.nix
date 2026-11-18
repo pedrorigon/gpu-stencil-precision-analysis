@@ -3,8 +3,12 @@
 
   # Versões exatas em flake.lock: atualizar só com `nix flake update`, registrando a mudança em docs/06 (DEC-018).
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.reprohpc = {
+    url = "git+https://github.com/pedrorigon/reprohpc.git?ref=main";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, reprohpc }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];  # tupi/poti (x86_64) e grace (aarch64) no PCAD
@@ -29,9 +33,29 @@
         fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts pkgs.liberation_ttf ];
       };
 
+      reproPackages = pkgs: reprohpc.packages.${pkgs.stdenv.hostPlatform.system};
+      reproPython = pkgs: analysis: pkgs.python3.withPackages (ps:
+        [ (reproPackages pkgs).reprohpc ps.pytest ] ++ lib.optionals analysis [ ps.numpy ps.pillow ps.matplotlib ]);
+      workerEnv = pkgs:
+        let worker = "${(reproPackages pkgs).worker}/libexec/reprohpc.pyz";
+        in { REPROHPC_WORKER = worker; STENCIL_REPROHPC_WORKER = worker; };
+      controllerPackages = pkgs: {
+        inherit (reproPackages pkgs) reprohpc;
+        reprohpc-worker = (reproPackages pkgs).worker;
+      };
+      mkControllerShell = pkgs: pkgs.mkShell ({
+        packages = [
+          (reproPython pkgs true)
+          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.git pkgs.openssh pkgs.curl pkgs.cacert
+          pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
+        ] ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.util-linux pkgs.numactl ];
+        FONTCONFIG_FILE = mkFonts pkgs;
+        LC_ALL = "C";
+      } // workerEnv pkgs);
+
       # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
       # default: node + análise (R, pandoc e fontes das figuras).
-      mkStencilShell = pkgs: { analysis }:
+      mkStencilShell = pkgs: { analysis, withReproHpc ? false }:
         let
           cuda = pkgs.cudaPackages;
           rEnv = mkREnv pkgs;
@@ -41,7 +65,7 @@
         (pkgs.mkShell.override { stdenv = cuda.backendStdenv; }) ({
           nativeBuildInputs = [
             cuda.cuda_nvcc cuda.cuda_sanitizer_api cuda.cuda_cuobjdump
-            pkgs.cmake pkgs.gnumake pkgs.python3
+            pkgs.cmake pkgs.gnumake (if withReproHpc then reproPython pkgs analysis else pkgs.python3)
           ] ++ lib.optionals analysis [ rEnv pkgs.pandoc ] ++ [
             pkgs.git pkgs.util-linux pkgs.pciutils pkgs.procps pkgs.coreutils pkgs.findutils pkgs.hostname
             pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.curl pkgs.cacert
@@ -79,24 +103,12 @@
               lib.optionalString analysis ", R $(Rscript -e 'cat(as.character(getRversion()))')"
             }, driver em ''${STENCIL_HOST_DRIVER_DIR:-?}" >&2
           '';
-        } // lib.optionalAttrs analysis { FONTCONFIG_FILE = fonts; });
-
-      # Shell do Mac (DEC-043): a análise do shell default, sem CUDA. Os utilitários do GNU e o bash 5 vêm junto porque os
-      # scripts e os testes deles foram escritos para os nós Linux (date -d, wc, tar sem metadados do macOS).
-      mkAnalysisShell = pkgs: pkgs.mkShell {
-        nativeBuildInputs = [
-          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.python3 pkgs.git pkgs.curl pkgs.cacert
-          pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
-        ];
-        FONTCONFIG_FILE = mkFonts pkgs;
-        shellHook = ''
-          export LC_ALL=C
-          echo "ambiente Nix de análise (sem CUDA): R $(Rscript -e 'cat(as.character(getRversion()))'), $(pandoc --version | head -1)" >&2
-        '';
-      };
+        } // lib.optionalAttrs analysis { FONTCONFIG_FILE = fonts; }
+          // lib.optionalAttrs withReproHpc (workerEnv pkgs));
 
       # Imagem OCI do shell node para nós sem Nix (PCAD: Podman; também Apptainer/Singularity), DEC-018. Ao
-      # iniciar, refaz o ambiente como `nix develop .#node`: carrega as variáveis da derivação do shell (de um
+      # iniciar, carrega o ambiente CUDA; em jobs ReproHPC, o worker empacotado é montado pelo adaptador. Carrega
+      # as variáveis da derivação do shell (de um
       # arquivo na imagem, com aspas de shell: o Apptainer não aceita valores multilinha no Env do OCI), o setup
       # do stdenv processa as dependências declaradas (PATH, CMake, flags do compilador) e o shellHook localiza o
       # driver do hospedeiro; então executa o comando dado (sem comando: bash interativo). O carregador dinâmico
@@ -166,14 +178,16 @@
         };
     in {
       devShells = forAllSystems (pkgs: {
-        default = mkStencilShell pkgs { analysis = true; };
-        node = mkStencilShell pkgs { analysis = false; };
+        default = mkStencilShell pkgs { analysis = true; withReproHpc = true; };
+        node = mkStencilShell pkgs { analysis = false; withReproHpc = true; };
+        controller = mkControllerShell pkgs;
       }) // forDarwinSystems (pkgs: {
-        default = mkAnalysisShell pkgs;
+        default = mkControllerShell pkgs;
+        controller = mkControllerShell pkgs;
       });
       # nix build .#container && ./result | podman load   (ver environment/README.md)
-      packages = forAllSystems (pkgs: {
+      packages = forAllSystems (pkgs: (controllerPackages pkgs) // {
         container = mkImage pkgs (mkStencilShell pkgs { analysis = false; });
-      });
+      }) // forDarwinSystems controllerPackages;
     };
 }

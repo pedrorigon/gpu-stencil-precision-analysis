@@ -7,14 +7,18 @@ output:
     number_sections: true
 params:
   saida: ""      # pasta de uma análise gravada por run_analysis.R (results/processed/<id>)
-  raiz: ""       # raiz do repositório; vazio = duas pastas acima deste arquivo
+  raiz: ""       # Repository root, resolved from the report location when omitted.
   entrada: ""    # opcional: pasta com runs_all.csv; sem tabelas em `saida`, o relatório roda a análise antes
 ---
 
 ```{r setup, include = FALSE}
 invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
-raiz <- if (nzchar(params$raiz)) params$raiz else normalizePath(file.path(knitr::current_input(dir = TRUE), "..", "..", ".."))
-source(file.path(raiz, "analysis", "factorial", "modules.R"))
+raiz <- params$raiz
+if (!nzchar(raiz)) {
+  here <- dirname(normalizePath(knitr::current_input(dir = TRUE)))
+  raiz <- normalizePath(file.path(here, "..", "..", "..", ".."))
+}
+source(file.path(raiz, "experiments", "stencil-precision", "analysis", "factorial", "modules.R"))
 load_factorial_modules(raiz, envir = knitr::knit_global())
 stopifnot(nzchar(params$saida))
 saida <- normalizePath(params$saida, mustWork = FALSE)
@@ -23,7 +27,7 @@ if (!file.exists(file.path(saida, "tables", "modelo_ajustes.csv"))) {
   run_factorial_analysis(params$entrada, dirname(saida), basename(saida), raiz, figures = TRUE)
 }
 knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
-plano <- load_plan(file.path(raiz, "analysis", "factorial", "plan.json"))
+plano <- load_plan(file.path(factorial_directory(raiz), "plan.json"))
 entradas <- jsonlite::fromJSON(file.path(saida, "inputs.json"), simplifyVector = FALSE)
 tab <- function(nome) {
   p <- file.path(saida, "tables", paste0(nome, ".csv"))

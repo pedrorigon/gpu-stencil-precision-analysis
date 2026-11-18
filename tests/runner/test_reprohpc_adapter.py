@@ -1,68 +1,73 @@
 """Contracts between the standalone runner and the stencil validation workload."""
 
+from base64 import b64decode
+import importlib.util
+import json
 from pathlib import Path
-import subprocess
-import sys
 from types import SimpleNamespace
 
 from reprohpc.config import Experiment
 from reprohpc.design import make_plan
 
 ROOT = Path(__file__).resolve().parents[2]
-ADAPTER = ROOT / "experiments/reprohpc"
+ADAPTER = ROOT / "experiments/stencil-precision"
 
 
-def generate(tmp_path, *extra):
-    output = tmp_path / "experiment.json"
-    subprocess.run([sys.executable, str(ADAPTER / "configure.py"), "--partition", "tupi",
-                    "--source", "/test/source", "--revision", "a" * 40, "--adapter",
-                    str(ADAPTER / "stencil_workload.py"), "--image", "test-preview", "--output", str(output),
-                    *extra], check=True)
-    return output
+def generate(monkeypatch, **updates):
+    monkeypatch.syspath_prepend(str(ADAPTER))
+    spec = importlib.util.spec_from_file_location("stencil_configure", ADAPTER / "configure.py")
+    entry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(entry)
+    monkeypatch.setattr(entry, "git", lambda *_: b"a" * 40)
+    monkeypatch.setattr(entry, "show", lambda _, path: (ROOT / path).read_bytes())
+    defaults = dict(revision="HEAD", partition="tupi", image="test-preview", archive=None,
+                    scratch=None, min_scratch_gib=None, node=None, set="migration-smoke", design=None, platform=None,
+                    batch_rows=None, embedded_bundle=None, bundle=None, archive_sha256=None,
+                    source="/test/source", walltime_s=900, exclude=[], results="~/results")
+    return entry.render(SimpleNamespace(**(defaults | updates)))
 
 
-def test_small_smoke_generates_two_complete_blocks(tmp_path):
-    path = generate(tmp_path, "--exclude", "tupi6", "--governor", "performance", "--gpu-clock", "1800")
-    config = Experiment.load(path)
+def test_small_smoke_generates_two_complete_blocks(tmp_path, monkeypatch):
+    path = tmp_path / "experiment.json"
+    path.write_text(json.dumps(generate(monkeypatch, exclude=["tupi6"])))
+    config = Experiment.load(path, controls_path=ADAPTER / "migration-smoke-controls.json")
     assert config.resources.exclude == ("tupi6",)
     assert config.controls["governor"].required
-    assert not config.controls["gpu_clock_mhz"].required
+    assert config.controls["numa_nodes"].value == (0,) and not config.controls["numa_nodes"].required
     plan = make_plan(config.design)
     assert len(plan["trials"]) == 8
     assert {trial["block"] for trial in plan["trials"]} == {1, 2}
     assert config.metadata["measurement_use"] == "migration_validation_only"
 
 
-def test_native_design_runs_as_one_workload(tmp_path):
-    config = Experiment.load(generate(tmp_path, "--design", "experiments/design/precision_factorial_validation.csv"))
-    assert len(make_plan(config.design)["trials"]) == 1
+def test_native_design_passes_to_workload_with_checksum(monkeypatch):
+    config = Experiment.parse(generate(monkeypatch, set="acceptance", design="experiments/design/precision_factorial_acceptance.csv"))
     assert "{application}" not in config.workload.command
     assert "--design" in config.workload.prepare[0]
+    assert "experiments/stencil-precision/design/precision_factorial_acceptance.csv" in config.workload.prepare[0]
+    assert "--design-sha256" in config.workload.prepare[0]
+    assert config.metadata["native_batches"]
 
 
-def test_control_profile_passes_reprohpc_settings_and_hashes_the_source(tmp_path):
+def test_control_profile_passes_reprohpc_settings_and_hashes_the_source(tmp_path, monkeypatch):
     from reprohpc.io import sha256
 
     controls = ADAPTER / "pcad-cpu-controls.json"
-    path = generate(tmp_path, "--controls", str(controls), "--numa", "0")
-    config = Experiment.load(path)
+    path = tmp_path / "experiment.json"
+    path.write_text(json.dumps(generate(monkeypatch)))
+    config = Experiment.load(path, controls_path=controls)
     assert config.controls["cpu_frequency_khz"].value == "base"
     assert config.controls["boost"].value is False
-    assert config.controls["numa_nodes"].value == (0,) and not config.controls["numa_nodes"].required
     assert set(config.profile.allow_mutation) == {"governor", "cpu_frequency_khz", "boost"}
     assert config.metadata["control_profile_sha256"] == sha256(controls)
 
 
-def test_bundle_stages_adapter_and_bundle_on_node(tmp_path):
+def test_bundle_and_adapter_are_staged_by_the_framework(tmp_path, monkeypatch):
     bundle = tmp_path / "code.bundle"
     bundle.write_bytes(b"test payload")
-    config = Experiment.load(generate(tmp_path, "--embedded-bundle", str(bundle)))
-    launch = config.workload.prepare[0]
-    workspace = tmp_path / "stage"
-    workspace.mkdir()
-    subprocess.run([arg.format_map({"workspace": str(workspace)}) for arg in launch], check=True)
-    assert (workspace / "stencil.bundle").read_bytes() == bundle.read_bytes()
-    assert (workspace / "stencil_workload.py").read_bytes() == (ADAPTER / "stencil_workload.py").read_bytes()
+    config = Experiment.parse(generate(monkeypatch, embedded_bundle=bundle))
+    assert b64decode(config.workload.staged_files["stencil.bundle"]) == bundle.read_bytes()
+    assert b64decode(config.workload.staged_files["stencil_workload.py"]) == (ADAPTER / "stencil_workload.py").read_bytes()
     assert "{workspace}/stencil_workload.py" in config.workload.command
 
 
@@ -70,7 +75,7 @@ def test_summarize_verified_native_rows(tmp_path):
     from reprohpc.io import publish_session, sha256, write_json
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("summary", ADAPTER / "summarize_validation.py")
+    spec = importlib.util.spec_from_file_location("summary", ADAPTER / "analysis/summarize_validation.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     root = tmp_path / "scratch"
@@ -162,14 +167,15 @@ def test_native_batch_keeps_platform_warmup_and_passes_clock_to_nvml_check(tmp_p
     monkeypatch.setenv("REPROHPC_WORKSPACE", str(tmp_path))
     monkeypatch.setenv("REPROHPC_OUTPUT_DIR", str(output))
     controls = tmp_path / "controls.json"
-    write_json(controls, {"controls": {"affinity": {"status": "ready", "target": [2, 3]}}})
+    write_json(controls, {"controls": {"affinity": {"status": "ready", "target": [2, 3]},
+                                      "gpu_clock_mhz": {"requested": {"value": 1800, "required": True, "tolerance": 0}}}})
     monkeypatch.setenv("REPROHPC_CONTROL_RECORD", str(controls))
     monkeypatch.setattr(workload, "podman", lambda _image, _source, _output, _id, record, _tested: ["podman", str(record)])
     commands = []
     monkeypatch.setattr(workload, "checked", commands.append)
 
     workload.measure(SimpleNamespace(platform="platform.json", application=None, precision=None,
-                                     batch=1, ranges="1..1", require_sm_clock=1800))
+                                     batch=1, ranges="1..1"))
 
     platform = read_json(output / "platform.json")
     assert platform["warmup_runs"] == 1 and platform["concurrency_policy"] == "wait"
@@ -180,30 +186,10 @@ def test_native_batch_keeps_platform_warmup_and_passes_clock_to_nvml_check(tmp_p
     assert commands[0][-2:] == ["--select", "run_order=1..1"]
 
 
-def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
+def test_configuration_preserves_native_order_at_job_boundaries(monkeypatch):
     from itertools import chain
 
-    from reprohpc.config import Experiment
-    from reprohpc.cli import pack
-
-    worker = tmp_path / "reprohpc.pyz"
-    pack(worker)
-    import importlib.util
-
-    before = sys.path[:]
-    try:
-        sys.path.insert(0, str(ADAPTER))
-        spec = importlib.util.spec_from_file_location("stencil_entry", ADAPTER / "run.py")
-        entry = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(entry)
-        args = entry.argparse.Namespace(revision="HEAD", partition="tupi", image=None, archive=None,
-            scratch=None, min_scratch_gib=None, node="tupi1", validation_smoke=False, set="full", design=None, platform=None,
-            batch_rows=127, embedded_bundle=None, bundle=None, archive_sha256=None, source="~/stencil",
-            adapter=None, controls=None, governor=None, gpu_clock=1800, numa=None, walltime_s=900, exclude=[],
-            results="~/results")
-        config = Experiment.parse(entry.campaign_config(args))
-    finally:
-        sys.path[:] = before
+    config = Experiment.parse(generate(monkeypatch, set="full", node="tupi1", batch_rows=127))
     trial_plan = make_plan(config.design)
     blocks = config.metadata["native_batches"]
     ranges = [tuple(map(int, block["run_order"].split(".."))) for block in blocks]
@@ -213,8 +199,5 @@ def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
     assert config.design.stop_on_invalid_block
     assert config.resources.hosts == ("tupi1",)
     assert config.resources.min_scratch_gib == 150
-    assert config.controls["gpu_clock_mhz"].required
-    assert config.workload.command[-2:] == ("--require-sm-clock", "1800")
     assert "{workspace}/stencil_workload.py" in config.workload.command
     assert "--design-sha256" in config.workload.prepare[-1]
-    assert subprocess.run([sys.executable, str(worker), "--version"], check=True, capture_output=True).stdout.strip()

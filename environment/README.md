@@ -2,10 +2,11 @@
 
 ## Current PCAD entry point
 
-On `feat/reprohpc-implement`, launch new stencil campaigns through
-`python3 experiments/reprohpc/run.py run`. The command delegates to the pinned ReproHPC package.
-The procedures below document the original acquisition protocol and its pinned jobs. Use them to
-reproduce or administer those sessions at their original revision. [ReproHPC setup and commands](../docs/reprohpc-integration.md)
+On `feat/reprohpc-implement`, use `nix develop .#controller` and
+`reprohpc run experiments/stencil-precision` for new campaigns. The controller and worker come from
+the same Nix pin. Use `.#node` for the CUDA toolchain and `.#container` for the OCI build.
+The procedures below document the original acquisition protocol. Use their pinned revisions to
+reproduce or administer those sessions. [ReproHPC setup and commands](../docs/reprohpc-integration.md)
 
 > O inventário **oficial** de cada campanha é o coletado automaticamente em
 > `data/raw/<campanha>/environment/` (`collect_env.sh`). As tabelas abaixo resumem o que foi observado na

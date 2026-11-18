@@ -4,11 +4,12 @@
 PLANNED_BLOCKS <- 15L  # docs/09 §7: o desenho v2 tem 15 blocos (plan.json não traz o total)
 
 analysis_paths <- function(root) {
-  list(plan = file.path(root, "analysis", "factorial", "plan.json"),
+  directory <- factorial_directory(root)
+  list(root = root, plan = file.path(directory, "plan.json"),
        doc = file.path(root, "docs", "09-plano-de-analise.md"),
-       contract = file.path(root, "analysis", "factorial", "contrato_colunas.csv"),
+       contract = file.path(directory, "contrato_colunas.csv"),
        theme = file.path(root, "analysis", "theme_article.R"),
-       rmd = file.path(root, "analysis", "factorial", "analise_fatorial.Rmd"))
+       rmd = file.path(directory, "analise_fatorial.Rmd"))
 }
 
 # Proveniência: arquivos de entrada com SHA-256, hashes do plano (docs/09 e plan.json) e do contrato, commit da análise.
@@ -365,7 +366,7 @@ write_qc_report <- function(out, tables) {
 
 # Renderiza analysis/factorial/analise_fatorial.Rmd para HTML (com pandoc) ou Markdown (knitr, sem pandoc).
 render_report <- function(out, paths) {
-  params <- list(saida = normalizePath(out), raiz = normalizePath(dirname(dirname(dirname(paths$rmd)))))
+  params <- list(saida = normalizePath(out), raiz = normalizePath(paths$root))
   work <- tempfile("analise_fatorial_")
   dir.create(work)
   if (rmarkdown::pandoc_available()) {

@@ -9,7 +9,8 @@ import pytest
 from reprohpc.io import ReproError, publish_session, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("reprohpc_consolidation", ROOT / "experiments/reprohpc/consolidate.py")
+SPEC = importlib.util.spec_from_file_location("reprohpc_consolidation",
+                                              ROOT / "experiments/stencil-precision/analysis/consolidate.py")
 MOD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MOD)
 

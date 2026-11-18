@@ -22,7 +22,8 @@
 
 script_dir <- function() {
   arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
-  if (length(arg)) dirname(normalizePath(sub("^--file=", "", arg[1]))) else normalizePath("analysis/factorial")
+  if (length(arg)) dirname(normalizePath(sub("^--file=", "", arg[1]))) else
+    normalizePath("experiments/stencil-precision/analysis/factorial")
 }
 
 parse_args <- function(args) {
@@ -56,8 +57,8 @@ parse_args <- function(args) {
 
 main <- function() {
   args <- parse_args(commandArgs(trailingOnly = TRUE))
-  root <- normalizePath(file.path(script_dir(), "..", ".."))
-  source(file.path(root, "analysis", "factorial", "modules.R"))
+  root <- normalizePath(file.path(script_dir(), "..", "..", "..", ".."))
+  source(file.path(script_dir(), "modules.R"))
   load_factorial_modules(root)
   if (!dir.exists(args$input)) stop("--input não existe: ", args$input, call. = FALSE)
   res <- run_factorial_analysis(input_dir = args$input, output_dir = args$output, id = args$id, root = root,
