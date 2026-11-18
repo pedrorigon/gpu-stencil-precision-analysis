@@ -77,7 +77,14 @@
     "prepare_timeout_s": 1800
   },
   "controls": {
-    "policy": "pcad"
+    "policy": "pcad",
+    "calibrate_clock": true,
+    "calibration_filter": {
+      "workload_id": [
+        "fl-tti-c376-a16-t0.5",
+        "hs3d-1024x1024x8-s5000"
+      ]
+    }
   },
   "resources": {
     "qos": "short",
