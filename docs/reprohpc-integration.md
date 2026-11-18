@@ -6,9 +6,9 @@
 |---|---|
 | A — Investigation and audit | Inspected the experiment runners, platform tools and tests, both official course documents, and the full Grid'5000 guide. Verified the existing private ReproHPC repository and cloned its initial README commit. The audit rates each mechanism and ties the recommendation to a published source and acceptance test. |
 | B — Architecture | Selected Python 3.10+, standard-library runtime, a versioned JSON contract, and installable wheels plus a standalone zipapp. Chose a versioned package as the integration boundary instead of coupling the repositories through a submodule. |
-| C — Implementation | ReproHPC plans and dispatches experiments, tracks jobs and receipts, supervises processes, verifies/monitors/restores controls, captures provenance and resumes incomplete blocks. The stencil consumer uses these functions and a generic scheduled workload. |
-| D — Local verification | Tested the framework, package and worker, including Slurm/OAR command-contract simulations, submission loss, resume, placement, controls, rollback and archive integrity. Verified 52 framework tests, 339 consumer regression tests using the installed wheel, and 26 host comparator checks. |
-| E — PCAD | Verified live scheduler discovery and successful submission to both partitions. Both compute jobs remained queued with no granted nodes at the reported snapshot. Slurm gave a provisional start estimate for Grace. Hardware measurement and restoration verification remain pending. |
+| C — Implementation | ReproHPC owns planning, job submission, control enforcement, monitoring, provenance, publication and recovery for new PCAD stencil campaigns. The consumer defines the native design, CUDA workload and post-processing. |
+| D — Local verification | Passed 57 framework tests and 346 runner and analysis tests with the rebuilt wheel installed. The suites cover Slurm/OAR contracts, submission loss, resume, placement, controls, rollback and archive integrity. Checked the Slurm key parser against PCAD output and the full native preview against all 15,360 original rows. |
+| E — PCAD | Verified live discovery, Slurm admission, and execution on allocated nodes. On Grace, one run reached CUDA preparation and a later run reached publication, where an internal alias blocked the archive. The field verdict still depends on recovery and verification of compute artifacts. The logbook tracks each attempt and version. |
 | F — Grid'5000 | OAR and Kadeploy paths exercised under local provider contracts. Reservation, launch, deployment, sensor visibility and controls on actual nodes require the future field checklist. |
 
 [Scientific audit and primary sources](reprohpc-scientific-audit.md) · [Preregistered PCAD experiment and job evidence](../research-logbook/experiments/EXP-20261117-02-reprohpc-migration.md) · [Grid'5000 requirements](grid5000-operational-and-experimental-guide.md)
@@ -37,13 +37,31 @@ The consumer imports ReproHPC's process supervisor, affinity selection, atomic J
 New PCAD campaigns use `experiments/reprohpc/run.py`. It maps a frozen native design to consecutive
 ReproHPC blocks. Each block covers one native replicate or a declared contiguous range inside it. A failed
 block stops the sequence. Resume starts from the first uncommitted block and preserves earlier receipts.
-The native runner retains its original design, seeds, scientific verdicts and metric layout. A packaged
-validation smoke remains available as a separate engineering protocol.
+The native runner keeps its design, seeds, metrics, warm-up and contention policy. The framework enforces
+declared controls and records their readback. For a prevalidated GPU clock, `--gpu-clock MHz` makes the
+lock required in native batches and passes the same expected clock to the native NVML validity check.
+The preregistered migration smoke is available with `--validation-smoke`.
 
 Existing DEC-041/047 jobs use their pinned legacy shell protocol. The timing and state equivalence of
 the new orchestration, including a split inside a native replicate, still needs a dedicated parity study.
 A fragment can repeat native preparation and sentinels, so measured job-level times belong to the new
-protocol. Raw data and registered decisions for the historical campaigns remain tied to their original version.
+protocol. The ReproHPC adapter accepts a preselected clock. The legacy procedure for calibrating a clock
+with representative stencil loads remains part of the historical protocol. Raw data and registered decisions
+for the historical campaigns remain tied to their original version.
+
+## PCAD controls and legacy entry points
+
+| Responsibility | Standalone ReproHPC | Stencil integration and remaining checks |
+|---|---|---|
+| Slurm submission, allocation checks, progress and failure recovery | `src/reprohpc/schedulers.py`, `cli.py`, `runner.py` | `experiments/reprohpc/run.py` uses a pinned worker. Native blocks preserve run order. The new controller resumes from complete blocks. Cost-guided scheduling and incremental native row recovery remain part of the historical `shards.py` protocol. |
+| CPU affinity, process NUMA and exclusive GPU use | `src/reprohpc/environment.py`, `process.py` | Verified CPU selection and available masks are passed to the native container. The worker can bind memory and monitor compute clients. NUMA readback inside the container and scheduler cgroup behavior require field evidence. |
+| Governor, CPU frequency and boost | `src/reprohpc/environment.py` uses the approved node interfaces and snapshots each policy | The versioned CPU control file requests `performance`, base frequency and disabled boost. A node without a verified base or CPPC nominal needs an explicit target or a different declared protocol. This file requires readback of every nominated control. |
+| GPU graphics clocks, power, temperature and runtime visibility | `src/reprohpc/environment.py` uses PCAD wrappers for graphics and power, monitors the allocated device and records restoration | Configure the requested values in the control file. A required exact graphics lock is also checked in the native NVML region. Per-workload clock calibration, its cache and its power-sensitive workload selection remain in the legacy stencil session. PCAD paired graphics/VRAM locking needs a separate implementation and validation. |
+| Hardware changes limited by site policy | `src/reprohpc/environment.py` validates the backend and allocation | Nonprivileged placement is available. Required writes unavailable at the site fail with evidence. The PCAD smoke requests process NUMA binding and avoids changing system-wide NUMA policy. SMT and C-state writes are available only through the authorized Linux backend. |
+| Preflight, scratch, build, tests and environment | `src/reprohpc/runner.py` checks the allocation and configured scratch space before preparation, captures host provenance and retains failure evidence | The native adapter stages the pinned source, verifies the CUDA 12.9 container, executes CTest for native campaigns and records executable hashes. The migration smoke builds the four required targets and runs the comparator checks. In the new path, the container uses the worker control record and captures its own software identity and visible affinity. |
+| Raw data and publication | `src/reprohpc/io.py` publishes a tar with a manifest and verifies the durable copy | Results include native timing, native checksums, the framework's control journal and scheduled allocation. Internal field aliases are recorded as metadata. Missing receipts retain the original attempt for same-node recovery. |
+
+The new path calls ReproHPC through `experiments/reprohpc/run.py`. The scripts `pcad_session.sh`, `factorial.sbatch`, `shards.py`, `hpc_controls.sh` and `collect_env.sh` support historical campaign reproduction and workflows that still use the legacy protocol. Clock calibration, immutable binaries across separate allocations and cursor-level continuation still need parity work before substituting a DEC-047 campaign.
 
 ## Package and execution
 
@@ -85,16 +103,47 @@ and a terminal verdict for each. The controller checks Slurm before it submits a
 same worker and state as the initial run. For an unfinished short-job attempt, review the receipt and
 the remaining budget before selecting a new plan.
 
+Archive the selected control JSON alongside the experiment protocol. The file contains ReproHPC
+`controls`, `allow_mutation`, and optional telemetry settings. It can declare GPU power, temperature,
+placement, and any backend-supported control. Use a measured GPU clock selected for the actual node
+and workloads. The following example previews a native campaign with a declared clock and CPU controls.
+
+```bash
+python3 experiments/reprohpc/run.py run --set full --partition tupi --node "$PCAD_NODE" \
+  --controls experiments/reprohpc/pcad-cpu-controls.json --gpu-clock "$VERIFIED_SM_MHZ" \
+  --walltime-s 14400 --batch-rows 128 --scheduler-host "$PCAD_SSH_ALIAS" \
+  --worker /tmp/reprohpc.pyz --state results/tmp/stencil-tupi-full --dry-run
+```
+
+The staged configuration carries both the parsed control requests and the source file's SHA-256.
+To use an existing allocation, export the experiment with `--write-config` during the preview. On an
+authorized compute node of that allocation, run `reprohpc inspect CONFIG` to read current conditions or
+`reprohpc execute CONFIG --run-id RUN --session 0001` to run the declared experiment. Use the pinned
+worker in the allocation and a source revision accessible from the node.
+
+Once receipts are available, consolidate completed native blocks into the existing analysis tables.
+
+```bash
+python3 experiments/reprohpc/consolidate.py "$TUPI_RUN" "$GRACE_RUN" \
+  --into results/processed/reprohpc-campaign
+```
+
+The consolidation builds the tables for `analysis/factorial/run_analysis.R` and records each checked
+receipt, retained block and unfinished attempt. Native run order is checked against the frozen batch map,
+and scheduler job IDs identify sessions. `run_dir` locates the per-trial evidence inside the session tar.
+Use the original session tar for tools that require full native directories. Evaluate parity before
+combining these observations with the historical protocol.
+
 The old shell entry points on the consumer branch can load the pinned zipapp through the absolute `STENCIL_REPROHPC_WORKER` path. It is added to the host Python path and mounted read-only into the legacy Podman or Apptainer command. The scripts at historical revisions continue to use their own dependency contract. A legacy chain from the migration branch must include this path in its saved environment. Staging and pinning are unchanged for the running historical revisions.
 
 After the new jobs terminate, verify the published tar and receipt at the durable location before using any metrics. Use `reprohpc results SESSION` for the general integrity check and `python3 experiments/reprohpc/summarize_validation.py SESSION` for application-specific integrity, treatment coverage, native times, ranges and deterministic state hashes when the archive contains them. Absence of samples or failed controls remains part of the evidence. For retained node-only data, recover in another authorized allocation on that same node.
 
 ## Interpretation and remaining validation
 
-PCAD discovery measured administrative limits at the time of submission. It reported Slurm 23.02.6, partition maxima of 24 hours and short QoS capped at 4 hours, with 10 active and 25 submitted jobs per user. The two validation jobs request 15 minutes each, one exclusive node, two CPUs and one GPU. Jobs 838476 and 838477 were pending at the 20:52 BRT check on 2026-11-17, with zero elapsed time. Queue admission establishes the accepted requests. Effective clock, placement, runtime variability and CUDA output require evidence from the compute nodes. Independent allocation repetitions and a paired legacy/modern comparison remain necessary to estimate variability or migration overhead.
+PCAD discovery reported Slurm 23.02.6, partition maxima of 24 hours and short QoS capped at 4 hours, with 10 active and 25 submitted jobs per user. The smoke requests each reserve 15 minutes, one exclusive node, two CPUs and one GPU. On Grace, the first attempt hit the Slurm key parser, the second hit a CMake target name, and the third hit archive publication. The last attempt reached internal reference artifacts and left them on the node. Recovery was accepted as Slurm job 838489, which requires a new allocation on the same node. Tupi validation remains queued. Independent allocation repetitions and a paired legacy/modern comparison remain necessary to estimate variability or migration overhead. [Job history and exact pins](../research-logbook/experiments/EXP-20261117-02-reprohpc-migration.md)
 
 OAR discovery distinguishes public inventory, selective scheduler reads and effective admission. Review the future account, Paris calendar, quota, site policies and node eligibility before a standard batch, then verify granted resources in the job. Validate partial GPU reservation and memory binding separately from whole-node work. For approved deployment, use a pinned Kadeploy image and verified allocation receipt, confirm the host and time remaining, check instrumentation and restoration, and verify external artifact hashes. Use the Grid'5000 checklist in the standalone repository for the complete sequence. [OAR documentation](https://oar.readthedocs.io/en/2.5/user/) · [Grid'5000 policy](https://www.grid5000.fr/w/Grid5000:UsagePolicy) · [Kadeploy guide](https://www.grid5000.fr/w/Advanced_Kadeploy)
 
 ## Local Git state and reproducibility pins
 
-The consumer implementation is on feat/reprohpc-implement, based on main at 9fdd95d. The scheduled source snapshot is e148bdf. The independent ReproHPC checkout starts from the existing repository's main at d3c1c54. Its runtime pin is 3b130b0. A subsequent test-only commit adds complete simulated batch launches without changing the pinned worker. Commits remain local. Both upstream main branches retain their original revisions. The validation jobs used embedded snapshots to avoid modifying the shared checkout or publishing either branch.
+The consumer implementation is on `feat/reprohpc-implement`, based on stencil `main` at `9fdd95d`. The independent ReproHPC checkout starts from `d3c1c54`. The current framework revision and worker checksum are tracked in the [dependency lock](../experiments/reprohpc/reprohpc.lock.json). Each validation submission has a frozen pair of revisions. Slurm starts from the embedded snapshots in a node-local workspace, and the running historical campaigns use their original checkout.

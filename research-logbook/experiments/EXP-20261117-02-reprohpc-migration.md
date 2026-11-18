@@ -24,15 +24,64 @@ The ReproHPC suite passed 52 tests, including complete shell batch worker simula
 
 Slurm 23.02.6 reported exclusive partitions with a 24-hour maximum and a four-hour maximum for short QoS. It accepted a 15-minute validation request in each family, with one GPU and two CPUs. The first validation submissions, 838474 and 838475, were replaced while still pending after the local contract check found two native rows per treatment. The corrected adapter selects the one native row with accuracy enabled. Both replaced jobs show CANCELLED and zero elapsed time. The pre-existing campaigns use their original checkout at d285fc3.
 
-The current validation targets use stencil commit `e148bdf549be362b39537afccbe89cabb31ecb7b` and ReproHPC commit `3b130b0fb84c4a83dc908e7961e2c962237bbf2e`. The worker SHA-256 is `6a7f98028d7fd31a563e90a0ffa0dfd0cfe66e84d0f7ddee6732a0c1ee83d72a`.
+This pair used stencil commit `e148bdf549be362b39537afccbe89cabb31ecb7b` and ReproHPC commit `3b130b0fb84c4a83dc908e7961e2c962237bbf2e`. The worker SHA-256 was `6a7f98028d7fd31a563e90a0ffa0dfd0cfe66e84d0f7ddee6732a0c1ee83d72a`.
 
 | Family | Slurm job | Observed at 20:52 BRT on 2026-11-17 | Evidence still needed |
 |---|---|---|---|
 | Tupi | `838476` | PENDING (Resources), zero elapsed, no assigned node or start estimate | Full native validation and controls |
 | Grace | `838477` | PENDING (Resources), zero elapsed, no assigned node. Provisional Slurm estimate 21:51 BRT | Full native validation and controls |
 
-The workstation keeps the two submission receipts under `results/tmp/reprohpc-pcad/`. The controller state directories are named tupi-state and grace-state under the active path. On successful collection the worker publishes one archive, checksum and receipt under the configured durable results directory. The source sandbox and intermediate storage are on the allocated node.
+The workstation keeps the submission receipts under `results/tmp/reprohpc-pcad/`. The controller state directories are named `tupi-state` and `grace-state`. On successful collection the worker publishes one archive, checksum and receipt under the configured durable results directory. The source sandbox and intermediate storage are on the allocated node.
+
+### Worker failure and corrected submission on 2026-11-17
+
+Slurm recorded job 838476 on tupi2 as FAILED, exit `2:0`, after 1 second. Job 838477 on grace1 failed with exit `2:0` after 15 seconds. Both batch logs contain `Slurm allocation has an unexpected partition`. In captured Slurm output, `AllocNode:Sid` follows `Partition`. The original key parser added the colon-bearing field to the preceding partition value. The corrected parser recognizes `AllocNode:Sid` and related Slurm fields. The local regression checked the captured record and the automated Slurm contract covered the same field shape. Both failed allocations produced zero stencil trials.
+
+The replacements use stencil revision `c0e6ca0` and ReproHPC revision `6233902a079812932ca3a621087aee602c99ae82`. Their embedded worker SHA-256 is `e7e31c93a188902433868b69f29dc69589f49be26370e8d5d704a8a0302d4e73`. Both came from the new stencil entry point. The workload and preregistered treatment design are identical to the previous attempts. The submission ledgers for those two revisions are in the directory identified by `results/tmp/reprohpc-pcad/corrected-validation-path` on the workstation.
+
+| Family | Slurm job | Observed at 21:18 BRT | Compute evidence |
+|---|---|---|---|
+| Tupi | `838482` | PENDING (Resources), zero elapsed, no assigned node | Awaiting allocation |
+| Grace | `838481` | PENDING (Resources), zero elapsed, grace1 requested | Awaiting allocation |
+
+### Grace allocation, build correction and publication recovery
+
+Job 838481 ran on grace1 for 25 seconds and exited `1:0`. The verified archive SHA-256 was
+`3dfb9799f81d1ae83e1fc14212d701ef09489e2709f6f65382834ee7ae24be5d`. The allocated host and partition
+were verified. The CUDA 12.9.86 compiler and `stencil_compare` were available. The build stopped at
+the nonexistent CMake target `fletcher_fp32`. No measurement trial launched. The correct CMake target
+for the FP32 executable is `fletcher`. The adapter regression now checks its smoke targets against
+the project configuration.
+
+The next pair used consumer `ee2cb3f60c520b209110722902c751cc2971adda` and the same `6233902` worker.
+Job 838485 ran on grace1 for 4 minutes 32 seconds and then failed with exit `2:0`. It reached the
+publication step, where the previous worker rejected a directory alias at
+`trials/b0001-c0001-r001/stencil/references/fl-tti-unified-smoke/a1/states`. The node-local workspace
+contains reference artifacts. The durable destination had `started.json` and lacked a final receipt
+when checked. Trial coverage, measured values and control restoration await receipt verification.
+
+The `96a617a` artifact publisher records safe relative aliases alongside their canonical regular files.
+A local test reproduces the accepted directory layout and rejects aliases into the excluded workspace.
+Grace recovery job `838489` requests ten minutes on grace1 without a GPU request. It publishes the
+original session from scratch and leaves the old report and run identity in place. The recovery uses
+the exact original experiment configuration and preserves its recorded treatments.
+
+| Family | Slurm job | Meaning |
+|---|---|---|
+| Grace | `838489` | Read and publish the retained artifacts from job 838485 in a fresh allocation |
+| Tupi | `838482` | Older queued revision. It includes the Slurm fix and precedes the CMake correction |
+| Tupi | `838486` | Queued CMake correction. Its embedded worker precedes the alias fix |
+
+The workstation records the source ledgers under `results/tmp/reprohpc-pcad/build-validation-path`
+and `results/tmp/reprohpc-pcad/recovery-validation-path`. If recovery succeeds, verify and summarize
+the original session, including any invalid or incomplete trials. Terminal failure in Slurm remains
+part of the original job record even if its retained measurements are recovered.
+
+At 21:41 BRT, jobs 838482, 838486 and 838489 remained pending with zero elapsed time. The latest
+local revisions passed 57 framework tests and 346 consumer runner and analysis tests using the
+rebuilt wheel. The full controlled preview mapped 15,360 native rows to 120 consecutive blocks.
+The preview and downloaded failed-build receipt provide no estimate of performance or parity.
 
 ### Interpretation and next evidence
 
-Scheduler discovery and admission were observed directly. Zero GPU trials were observed in this audit window. Build, driver behavior, process placement, governor application and restoration, native accuracy, deterministic hash agreement and timing dispersion consequently await compute evidence. The prepared summary checks the archived native data without extracting the workspace. Inter-allocation repeatability and a paired legacy/new comparison need additional allocations and a separate protocol. [Integration report and artifact checks](../../docs/reprohpc-integration.md)
+Scheduler discovery, admission and one early CUDA build failure were observed directly. Final verification of GPU trials awaits the later Grace receipt. The prepared summary checks archived native data without extracting the workspace. Inter-allocation repeatability and a paired legacy/new comparison need additional allocations and a separate protocol. [Integration report and artifact checks](../../docs/reprohpc-integration.md)

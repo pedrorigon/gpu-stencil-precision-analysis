@@ -38,13 +38,15 @@ The stencil entry point reads a committed design, prepares the workload, then de
 allocation checks, environmental controls, artifact publication and resume to ReproHPC.
 
 ```bash
-python3 experiments/reprohpc/run.py run --set smoke --partition tupi \
+python3 experiments/reprohpc/run.py run --validation-smoke --partition tupi --governor performance \
   --scheduler-host "$PCAD_SSH_ALIAS" --worker "$REPROHPC_WORKER" \
   --state results/tmp/stencil-smoke --dry-run
 ```
 
-Omit `--dry-run` to submit the reviewed request. For a long design, choose `--set full`
-and a specific node. Existing campaigns retain the scripts and data format of their pinned commit.
+Omit `--dry-run` to submit the reviewed request. For a long design, choose `--set full`,
+a specific node and a versioned control file such as `experiments/reprohpc/pcad-cpu-controls.json`.
+The integration report maps each hardware control to the standalone framework and identifies the
+pending parity checks for the historical PCAD protocol.
 [Package, run and resume instructions](docs/reprohpc-integration.md)
 
 ## Estrutura do código e da coleta
@@ -56,8 +58,8 @@ and a specific node. Existing campaigns retain the scripts and data format of th
 | [`src/common/`](src/common/) | Código compartilhado: tempos, NVML, JSON, descoberta do dispositivo, formatos de 8 e 16 bits (`minifloat.hpp`), `stencil_compare` (métricas de acurácia) |
 | [`tests/`](tests/) | Corretude (CPU bit a bit, casos analíticos, balanço, física do Fletcher, sanitizer), regressão dos originais, métricas e formatos |
 | [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes; shell `node` e imagem OCI para os nós de cálculo |
-| [`environment/`](environment/) | Build portátil, inventário do ambiente, controles de hardware (`hpc_controls.sh`), descrição dos ambientes e Slurm de descoberta |
-| [`experiments/`](experiments/) | Desenho em R e catálogos de cargas (`experiments/workloads/`), executores (campanha fatorial, investigação dirigida, sonda de clock, limites de erro, diagnóstico), plataformas (local e PCAD), Slurm (execução completa e cadeias de jobs de até 4 h na QoS `short`), dicionário de dados |
+| [`environment/`](environment/) | Portable build and container, environment guide and historical PCAD control scripts |
+| [`experiments/`](experiments/) | R design, workload catalog, native CUDA collection, ReproHPC adapter, historical Slurm workflows and data dictionary |
 | [`analysis/`](analysis/) | Fase 2: análise do fatorial v2 (`analysis/factorial/`, plano em `docs/09`), R Markdown das campanhas anteriores e estilo das figuras de artigo (`theme_article.R`) |
 | `results/raw/<id>/` | Dados brutos de cada execução, imutáveis depois que ela termina; `<id>` = `<commit7>-<experimento>-<nó>-<UTC>` (DEC-041) |
 | `results/processed/<id>/` | O que a análise produz a partir deles, com `inputs.json` (origens e SHA-256); uma análise de vários nós tem identificador próprio |
