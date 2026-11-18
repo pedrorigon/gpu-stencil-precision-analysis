@@ -2321,6 +2321,10 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **Decision, 2026-11-18.** Publish verified session directories under the PCAD project. Ingest them on the workstation with the frozen stencil extractor and ReproHPC's generic tabulation and base R diagnostics. Use the initial 50% uncertain-volume floor, 20% time floor, 300 s publication cap and 1800 s unpublished-work cap. Require field qualification and verified independent custody for the new official cohort. Preserve historical outputs and their classifications. [Integrated workflow and qualification plan](reprohpc-integration.md#publication-limits-and-official-results)
 
+**[VALIDADO] Local pipeline and Grace storage.** The independent study produced the expected pairs and diagnostic PDFs. Grace job 838591 provided real build, calibration, control and verified publication evidence. The worker rejected its idle collector, and the new pin includes the correction and regression test. [Validation record](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md)
+
+**[PENDENTE] Corrected jobs.** Slurm accepted 838595 for Tupi and 838596 for Grace. Both await resources. Qualification of the shared-storage reserve and field continuation on the corrected pin remain open. [Jobs and receipt paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#pcad-pilot-and-correction)
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
