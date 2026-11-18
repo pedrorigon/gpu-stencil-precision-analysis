@@ -2340,7 +2340,7 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 - D9: pontos de commit dentro da alocação. D10: referências FP64 continuam dentro de cada ensaio de acurácia.
 - D11: cadência de telemetria decidida depois de um experimento A/B de sobrecarga.
 - D12: Grid'5000 implementado agora (Kadeploy com pós-instalação, adaptado do script de um colega), sem teste de campo; testes de campo só no PCAD.
-- D13: integrar `feat/reprohpc-implement` em `main` por fast-forward depois da fase 0, com a coorte DEC-047 separada do protocolo novo.
+- D13: integrar `feat/reprohpc-implement` em `main` por fast-forward depois da fase 0, com a coorte DEC-047 separada do protocolo novo. **Executado em 18/11/2026**, depois do aceite da fase 0: `main` do estudo avançou de `9fdd95d` para `0b91f52` e a do ReproHPC de `50c5e93` para `756a217`, ambos por fast-forward; os SHAs das execuções continuam válidos.
 
 **Fase 0 no ReproHPC (`feat/architecture-v2`, `c9d8852` a `9c80a00`).** O marcador `.started` passa a `published`, com o hash do recibo. O scratch do nó é liberado depois da publicação verificada (`scratch_retention`). Sessões publicadas ficam somente leitura. Arquivos encenados são conferidos contra `--revision`. `reprohpc.api` é a interface pública. Licença GPL-2.0-only.
 
