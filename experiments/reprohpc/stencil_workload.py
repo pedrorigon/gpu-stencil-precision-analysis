@@ -14,6 +14,7 @@ from reprohpc.io import ReproError, read_json, sha256, write_json
 
 SMOKE_DESIGN = "experiments/design/precision_factorial_smoke.csv"
 BUILD_RECORD = "stencil-build.json"
+CONTAINER_CONTROLS = "/opt/reprohpc-controls.json"
 
 
 def environment() -> dict[str, str]:
@@ -25,7 +26,8 @@ def environment() -> dict[str, str]:
     return env
 
 
-def podman(image: str, source: Path, outputs: Path, image_id: str) -> list[str]:
+def podman(image: str, source: Path, outputs: Path, image_id: str, controls: Path | None = None,
+           tested_binaries: str | None = None) -> list[str]:
     runtime = Path(os.environ["REPROHPC_PACKAGE_PATH"]).resolve()
     require(runtime.exists(), "ReproHPC package is missing from the host")
     return [
@@ -36,6 +38,8 @@ def podman(image: str, source: Path, outputs: Path, image_id: str) -> list[str]:
         "-e", "PYTHONPATH=/opt/reprohpc", "-e", f"STENCIL_IMAGE_ID={image_id}",
         "-e", f"SLURM_JOB_ID={os.environ.get('SLURM_JOB_ID', '')}",
         "-e", f"REPROHPC_TRIAL_ID={os.environ.get('REPROHPC_TRIAL_ID', '')}",
+        *(["-v", f"{controls}:{CONTAINER_CONTROLS}:ro"] if controls else []),
+        *(["-e", f"STENCIL_TESTED_BINARIES={tested_binaries}"] if tested_binaries else []),
         image,
     ]
 
@@ -101,13 +105,24 @@ def prepare(args) -> None:
     (output / "build.log").write_text(build_output)
     build = build_output.splitlines()[-1]
     require(build.startswith("/work/"), "Build did not return a container path")
-    checked(container + ["python3", "tests/numerical/test_stencil_compare.py", "--build-dir", build])
+    tested_binaries = None
+    if args.design_sha256:
+        checked(container + ["ctest", "--test-dir", build, "--output-on-failure"])
+        build_dir = source / Path(build).relative_to("/work")
+        binaries = sorted(build_dir.glob("fletcher*/fletcher_CUDA")) + [build_dir / "hotspot3d"]
+        digest_file = "tested-binaries.sha256"
+        checksums = "".join(f"{sha256(path)}  {path.relative_to(build_dir)}\n" for path in binaries)
+        (build_dir / digest_file).write_text(checksums)
+        (output / digest_file).write_text(checksums)
+        tested_binaries = f"{build}/{digest_file}"
+    else:
+        checked(container + ["python3", "tests/numerical/test_stencil_compare.py", "--build-dir", build])
     nvcc = checked(container + ["nvcc", "--version"], capture_output=True).stdout
     require("release 12.9," in nvcc, "This stencil protocol requires CUDA 12.9")
     record = {"revision": args.revision, "image_id": identity, "image": args.image, "build": build, "nvcc": nvcc,
               "design": design, "design_sha256": digest,
               "design_metadata_sha256": sha256((source / design).with_suffix(".meta.json")),
-              "smoke_only": smoke}
+              "smoke_only": smoke, "tested_binaries": tested_binaries}
     write_json(workspace / BUILD_RECORD, record)
     write_json(output / BUILD_RECORD, record)
 
@@ -127,12 +142,19 @@ def measure(args) -> None:
     platform = read_json(source / relative_file(args.platform))
     platform.update(cpu_affinity=None, require_clean_git=True, keep_state_max_bytes=0)
     platform["controls"] = {"policy": "record"}
+    controls = None
+    if record := os.environ.get("REPROHPC_CONTROL_RECORD"):
+        controls = Path(record)
+        affinity = read_json(controls)["controls"].get("affinity", {})
+        platform["controls"]["reprohpc_record"] = CONTAINER_CONTROLS
+        if affinity.get("status") == "ready":
+            platform["cpu_affinity"] = affinity.get("target")
     if args.batch is None:
         platform.update(concurrency_policy="record", warmup_runs=0)
     elif args.require_sm_clock is not None:
         platform["controls"]["expect_sm_clock_mhz"] = args.require_sm_clock
     write_json(output / "platform.json", platform)
-    container = podman(build["image_id"], source, output, build["image_id"])
+    container = podman(build["image_id"], source, output, build["image_id"], controls, build.get("tested_binaries"))
     # The existing runner owns FP64 references, CUDA timings and the stencil CSV schema.
     command = ["python3", "experiments/runner/run_experiment.py", "--design", build["design"],
                "--build-dir", build["build"], "--platform", "/measurements/platform.json",

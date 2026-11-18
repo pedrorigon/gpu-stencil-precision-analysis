@@ -106,6 +106,7 @@ class ReferencesKept(unittest.TestCase):
             (ref_dir / "final_state.bin").write_bytes(b"x" * 16)
             camp = R.Campaign.__new__(R.Campaign)
             camp.dir, camp.build, camp.session, camp.keep_max = tmp, tmp, 1, 0
+            camp.plat = {}
             camp.refs = {"w": str(ref_dir / "final_state.bin")}
             camp.meta_path = os.path.join(tmp, "campaign.json")
             C.write_json(camp.meta_path, {"sessions": [{}]})
@@ -137,6 +138,31 @@ class SafeWrites(unittest.TestCase):
             kept = [n for n in os.listdir(tmp) if n.startswith("runs.csv.truncated-")]
             self.assertEqual(len(kept), 1)
             self.assertFalse(C.repair_csv_tail(path, log=lambda m: None))
+
+
+class ReproHPCControls(unittest.TestCase):
+    def test_campaign_uses_the_worker_record_without_calling_control_scripts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            record = directory / "controls.json"
+            worker_status = {"controls": {"governor": {"requested": {"value": "performance"}, "status": "verified"}}}
+            C.write_json(record, worker_status)
+            campaign = R.Campaign.__new__(R.Campaign)
+            campaign.dir, campaign.build, campaign.session, campaign.uuid = tmp, tmp, 1, "GPU-test"
+            campaign.plat = {"controls": {"reprohpc_record": str(record)}}
+            campaign.meta_path = str(directory / "campaign.json")
+            C.write_json(campaign.meta_path, {"sessions": [{}]})
+            with mock.patch.object(C, "collect_environment") as old_environment, mock.patch.object(C, "controls_status") as old_status:
+                with mock.patch.object(R.os, "sched_getaffinity", create=True, return_value={3, 7}):
+                    campaign.record_environment("start")
+                campaign.record_controls("start", *campaign.controls())
+                old_environment.assert_not_called()
+                old_status.assert_not_called()
+            self.assertEqual(C.load_json(directory / "environment/controls_start_1.json"), worker_status)
+            self.assertEqual(C.load_json(directory / "environment/start_1/container.json")["affinity"], [3, 7])
+            session = C.load_json(campaign.meta_path)["sessions"][0]
+            self.assertIsNone(session["controls_start"]["ok"])
+            self.assertEqual(session["controls_start"]["provider"], "reprohpc")
 
 
 class Receipts(unittest.TestCase):

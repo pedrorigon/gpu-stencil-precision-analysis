@@ -40,6 +40,19 @@ def test_native_design_runs_as_one_workload(tmp_path):
     assert "--design" in config.workload.prepare[0]
 
 
+def test_control_profile_passes_reprohpc_settings_and_hashes_the_source(tmp_path):
+    from reprohpc.io import sha256
+
+    controls = ADAPTER / "pcad-cpu-controls.json"
+    path = generate(tmp_path, "--controls", str(controls), "--numa", "0")
+    config = Experiment.load(path)
+    assert config.controls["cpu_frequency_khz"].value == "base"
+    assert config.controls["boost"].value is False
+    assert config.controls["numa_nodes"].value == (0,) and not config.controls["numa_nodes"].required
+    assert set(config.profile.allow_mutation) == {"governor", "cpu_frequency_khz", "boost"}
+    assert config.metadata["control_profile_sha256"] == sha256(controls)
+
+
 def test_bundle_stages_adapter_and_bundle_on_node(tmp_path):
     bundle = tmp_path / "code.bundle"
     bundle.write_bytes(b"test payload")
@@ -148,7 +161,10 @@ def test_native_batch_keeps_platform_warmup_and_passes_clock_to_nvml_check(tmp_p
     (output / "stencil/runs.csv").write_text("run_order,status,valid\n1,ok,true\n")
     monkeypatch.setenv("REPROHPC_WORKSPACE", str(tmp_path))
     monkeypatch.setenv("REPROHPC_OUTPUT_DIR", str(output))
-    monkeypatch.setattr(workload, "podman", lambda *_: ["podman"])
+    controls = tmp_path / "controls.json"
+    write_json(controls, {"controls": {"affinity": {"status": "ready", "target": [2, 3]}}})
+    monkeypatch.setenv("REPROHPC_CONTROL_RECORD", str(controls))
+    monkeypatch.setattr(workload, "podman", lambda _image, _source, _output, _id, record, _tested: ["podman", str(record)])
     commands = []
     monkeypatch.setattr(workload, "checked", commands.append)
 
@@ -157,7 +173,10 @@ def test_native_batch_keeps_platform_warmup_and_passes_clock_to_nvml_check(tmp_p
 
     platform = read_json(output / "platform.json")
     assert platform["warmup_runs"] == 1 and platform["concurrency_policy"] == "wait"
+    assert platform["cpu_affinity"] == [2, 3]
     assert platform["controls"]["expect_sm_clock_mhz"] == 1800
+    assert platform["controls"]["reprohpc_record"] == workload.CONTAINER_CONTROLS
+    assert commands[0][:2] == ["podman", str(controls)]
     assert commands[0][-2:] == ["--select", "run_order=1..1"]
 
 
@@ -178,9 +197,10 @@ def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
         entry = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(entry)
         args = entry.argparse.Namespace(revision="HEAD", partition="tupi", image=None, archive=None,
-            scratch=None, node="tupi1", validation_smoke=False, set="full", design=None, platform=None,
+            scratch=None, min_scratch_gib=None, node="tupi1", validation_smoke=False, set="full", design=None, platform=None,
             batch_rows=127, embedded_bundle=None, bundle=None, archive_sha256=None, source="~/stencil",
-            adapter=None, governor=None, gpu_clock=1800, numa=None, walltime_s=900, exclude=[], results="~/results")
+            adapter=None, controls=None, governor=None, gpu_clock=1800, numa=None, walltime_s=900, exclude=[],
+            results="~/results")
         config = Experiment.parse(entry.campaign_config(args))
     finally:
         sys.path[:] = before
@@ -192,6 +212,7 @@ def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
     assert all(last - first < 127 for first, last in ranges)
     assert config.design.stop_on_invalid_block
     assert config.resources.hosts == ("tupi1",)
+    assert config.resources.min_scratch_gib == 150
     assert config.controls["gpu_clock_mhz"].required
     assert config.workload.command[-2:] == ("--require-sm-clock", "1800")
     assert "{workspace}/stencil_workload.py" in config.workload.command

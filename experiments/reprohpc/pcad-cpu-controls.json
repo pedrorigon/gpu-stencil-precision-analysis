@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "allow_mutation": ["governor", "cpu_frequency_khz", "boost"],
+  "controls": {
+    "affinity": "auto",
+    "exclusive_gpu": true,
+    "governor": "performance",
+    "cpu_frequency_khz": "base",
+    "boost": false
+  }
+}

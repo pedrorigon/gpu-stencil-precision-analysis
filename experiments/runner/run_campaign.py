@@ -241,17 +241,33 @@ class Campaign:
                          self.plat.get("nvml_interval_ms", 20) if nvml else 0, self.warmup_ms, self.host_memory, extra)
 
     def controls(self):
-        """Estado dos controles de hardware e diferenças em relação ao esperado pela plataforma (DEC-021)."""
+        """Read session control evidence and evaluate local platform expectations."""
+        settings = self.plat.get("controls") or {}
+        if path := settings.get("reprohpc_record"):
+            return C.load_json(path), []
         status = C.controls_status(self.device)
-        return status, C.check_controls(status, (self.plat.get("controls") or {}).get("expect") or {})
+        return status, C.check_controls(status, settings.get("expect") or {})
 
     def record_controls(self, when, status, mismatches):
         C.write_json(os.path.join(self.dir, "environment", f"controls_{when}_{self.session}.json"), status)
         meta = C.load_json(self.meta_path)
-        meta["sessions"][-1][f"controls_{when}"] = {"ok": not mismatches, "mismatches": mismatches}
+        delegated = bool((self.plat.get("controls") or {}).get("reprohpc_record"))
+        meta["sessions"][-1][f"controls_{when}"] = ({"provider": "reprohpc", "ok": None, "mismatches": []}
+                                                   if delegated else {"ok": not mismatches, "mismatches": mismatches})
         C.write_json(self.meta_path, meta)
         for m in mismatches:
             log(f"  controle fora do esperado ({when}): {m['key']} = {m['actual']!r}, esperado {m['expected']!r}")
+
+    def record_environment(self, when):
+        outdir = os.path.join(self.dir, "environment", f"{when}_{self.session}")
+        if (self.plat.get("controls") or {}).get("reprohpc_record"):
+            os.makedirs(outdir, exist_ok=True)
+            C.write_json(os.path.join(outdir, "container.json"), {
+                "observed_utc": C.utcnow(), "affinity": sorted(os.sched_getaffinity(0)),
+                "gpu_uuid": self.uuid, "software": C.environment_identity(), "build": C.build_git_info(self.build),
+            })
+        else:
+            C.collect_environment(outdir, self.build)
 
     def check_git(self):
         """Árvore e build no commit atual, sem alterações (DEC-026). Devolve (estado da árvore, do build)."""
@@ -335,7 +351,7 @@ class Campaign:
         self.session = len(meta["sessions"])
         log(f"campanha {self.id}: {len(self.rows)} linhas do desenho em {self.host}, GPU {self.uuid}, "
             f"CPUs {self.cpus}, aquecimento {self.warmup_ms:.0f} ms")
-        C.collect_environment(os.path.join(self.dir, "environment", f"start_{self.session}"), self.build)
+        self.record_environment("start")
         self.record_controls("start", status, mismatches)
 
     @staticmethod
@@ -549,7 +565,7 @@ class Campaign:
         return executed, failures
 
     def finish(self, executed, failures):
-        C.collect_environment(os.path.join(self.dir, "environment", f"end_{self.session}"), self.build)
+        self.record_environment("end")
         self.record_controls("end", *self.controls())
         # Referências grandes saem do disco ao final, com hash registrado: são reproduzíveis bit a bit
         # (mesmo binário e GPU; ver tests/correctness/test_hotspot3d_modes.py).

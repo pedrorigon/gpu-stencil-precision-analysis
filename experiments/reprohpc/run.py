@@ -51,6 +51,8 @@ def campaign_config(args):
         return configure.render(args, adapter_source=show(args.revision, ADAPTER))
     if args.set in ("full", "validation") and not args.node:
         raise ValueError("Specify --node for a campaign whose native blocks must remain on one host")
+    if args.min_scratch_gib is None:
+        args.min_scratch_gib = site.get("min_free_gib")
     args.design = args.design or f"experiments/design/{DESIGNS[args.set]}.csv"
     args.platform = args.platform or platform_path
     design = show(args.revision, args.design)

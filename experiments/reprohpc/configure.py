@@ -25,12 +25,50 @@ def options(parser, *, controller=False):
     parser.add_argument("--exclude", action="append", default=[])
     parser.add_argument("--walltime-s", type=int, default=1200)
     parser.add_argument("--scratch", default="/scratch/$USER")
+    parser.add_argument("--min-scratch-gib", type=int, help="Free space required on the allocated node before building")
     parser.add_argument("--results", default="~/reprohpc-results")
+    parser.add_argument("--controls", type=Path, help="ReproHPC controls and explicit node mutation permissions")
     parser.add_argument("--governor", help="Explicit opt-in to the requested PCAD governor")
     parser.add_argument("--gpu-clock", type=int, help="Require a preselected graphics clock in native batches")
     parser.add_argument("--numa", type=int, help="Optional process memory binding to one node")
     parser.add_argument("--design", help="Path to a pinned native stencil design")
     parser.add_argument("--platform", default=None if controller else "experiments/platforms/default.json")
+
+
+def environment_controls(args, native_batch: bool) -> tuple[dict, list[str], dict, str | None]:
+    controls = {"affinity": "auto", "exclusive_gpu": True}
+    mutations = []
+    monitoring = {"monitor_interval_s": 0.5}
+    checksum = None
+    declared = {}
+    if args.controls:
+        content = args.controls.read_bytes()
+        policy = json.loads(content)
+        keys = {"schema", "controls", "allow_mutation", "monitor_interval_s", "min_loaded_samples"}
+        if not isinstance(policy, dict) or policy.get("schema") != 1 or policy.keys() - keys:
+            raise ValueError("Expected a schema 1 PCAD control file")
+        declared = policy.get("controls", {})
+        mutations = policy.get("allow_mutation", [])
+        if not isinstance(declared, dict) or not isinstance(mutations, list) or not all(
+                isinstance(name, str) for name in mutations):
+            raise ValueError("Control file needs an object of controls and a list of mutation permissions")
+        controls.update(declared)
+        monitoring.update({key: policy[key] for key in ("monitor_interval_s", "min_loaded_samples") if key in policy})
+        checksum = hashlib.sha256(content).hexdigest()
+    shorthand = {"governor": args.governor}
+    if args.gpu_clock is not None:
+        shorthand["gpu_clock_mhz"] = {"value": args.gpu_clock, "baseline": "default", "required": native_batch}
+    if args.numa is not None:
+        shorthand["numa_nodes"] = {"value": [args.numa], "required": False}
+    for name, value in shorthand.items():
+        if value is None:
+            continue
+        if name in declared:
+            raise ValueError(f"Choose one source for control {name}")
+        controls[name] = value
+        if name != "numa_nodes":
+            mutations.append(name)
+    return controls, list(dict.fromkeys(mutations)), monitoring, checksum
 
 
 def render(args, *, adapter_source=None, native_batches=None, native_sha256=None):
@@ -68,24 +106,16 @@ def render(args, *, adapter_source=None, native_batches=None, native_sha256=None
     if native_sha256:
         setup.extend(["--design-sha256", native_sha256])
     preparation.append(setup)
-    controls = {"affinity": "auto", "exclusive_gpu": True}
-    mutations = []
-    if args.governor:
-        mutations.append("governor")
-        controls["governor"] = args.governor
-    if args.gpu_clock:
-        mutations.append("gpu_clock_mhz")
-        controls["gpu_clock_mhz"] = {"value": args.gpu_clock, "baseline": "default", "required": bool(native_batches)}
-    if args.numa is not None:
-        controls["numa_nodes"] = {"value": [args.numa], "required": False}
+    controls, mutations, monitoring, control_hash = environment_controls(args, bool(native_batches))
     arm = args.partition == "grace"
     command = ["python3", adapter, "measure", "--platform", args.platform]
     design = {"order": "ordered"}
     if native_batches:
         ranges = ",".join(batch.selector for batch in native_batches)
         command += ["--batch", "{block}", "--ranges", ranges]
-        if args.gpu_clock:
-            command += ["--require-sm-clock", str(args.gpu_clock)]
+        clock = controls.get("gpu_clock_mhz")
+        if isinstance(clock, dict) and clock.get("required", True) and not clock.get("tolerance", 0):
+            command += ["--require-sm-clock", str(clock.get("value"))]
         design.update(replicates=len(native_batches), stop_on_invalid_block=True)
     elif not args.design:
         command += ["{application}", "{precision}"]
@@ -98,7 +128,8 @@ def render(args, *, adapter_source=None, native_batches=None, native_sha256=None
                     "backend": "pcad", "allow_mutation": mutations},
         "resources": {"walltime_s": args.walltime_s, "flush_margin_s": 60, "exclusive": True, "cpus": 2,
                       "gpus": 1, "gpu_model": "L40S" if arm else "RTX 4090", "architecture": "aarch64" if arm else "x86_64",
-                      "qos": "short", "hosts": [args.node] if args.node else [], "exclude": args.exclude},
+                      "qos": "short", "hosts": [args.node] if args.node else [], "exclude": args.exclude,
+                      **({"min_scratch_gib": args.min_scratch_gib} if args.min_scratch_gib is not None else {})},
         "workload": {
             "cwd": "~", "prepare": preparation, "prepare_timeout_s": args.walltime_s - 180, "timeout_s": args.walltime_s - 180 if args.design else 120,
             "command": command,
@@ -107,10 +138,11 @@ def render(args, *, adapter_source=None, native_batches=None, native_sha256=None
                          **({"bundle_sha256": bundle_hash} if bundle_hash else {})},
         },
         "design": design,
-        "monitor_interval_s": 0.5, "controls": controls, "results_dir": args.results, "scratch_dir": args.scratch,
+        **monitoring, "controls": controls, "results_dir": args.results, "scratch_dir": args.scratch,
         "metadata": {"measurement_use": "reprohpc_native" if native_batches else
                      "native_design" if args.design else "migration_validation_only",
-                     "primary_metric": "native CUDA kernel timing", "native_batches": manifest},
+                     "primary_metric": "native CUDA kernel timing", "native_batches": manifest,
+                     **({"control_profile_sha256": control_hash} if control_hash else {})},
     }
     return config
 
