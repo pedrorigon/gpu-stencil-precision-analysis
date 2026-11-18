@@ -59,7 +59,7 @@ For continuation, append the following options to the pilot command. The framewo
 
 ## Verify and analyze
 
-Copy a finished execution directory from the PCAD project to the workstation with the approved transfer path. Keep the relative experiment, node and execution ID in both roots. Workstation ingestion verifies raw receipts, runs the frozen stencil extractor to tabulate the declared metrics, and generates the three R diagnostics for each configuration. It also retains invalid or missing metrics in the tables and never excludes outliers automatically. Run scientific consolidation separately using the study's native accuracy and performance data.
+Copy a finished execution directory from the PCAD project to the workstation with the approved transfer path. Keep the relative experiment, node and execution ID in both roots. Workstation ingestion verifies raw receipts and runs the frozen stencil extractor. The stencil result contract selects `kernel_time_per_sim_s`, the kernel execution time per simulation in seconds, as its sole diagnostic metric. ReproHPC generates the sequence plot, histogram and normal Q-Q plot for that metric in each configuration. It retains invalid or missing observations in the tables and never excludes outliers automatically. Run scientific consolidation separately using the study's native accuracy and performance data. [Stencil result contract](../workloads/stencil-results.json)
 
 ```bash
 RUN_DIRECTORY="experiments-raw-output/$EXPERIMENT/$NODE/$EXECUTION_ID"

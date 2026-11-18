@@ -75,6 +75,12 @@ def test_native_plan_rejects_unused_factors(tmp_path):
         adapter().materialize_design(ROOT, tmp_path / "unsupported", plan, settings())
 
 
+def test_stencil_diagnostics_select_only_kernel_execution_time():
+    contract = json.loads((ROOT / "workloads/stencil-results.json").read_text())
+    selected = [metric["name"] for metric in contract["metrics"] if metric["diagnostics"]]
+    assert selected == ["kernel_time_per_sim_s"]
+
+
 @pytest.mark.parametrize(("native_valid", "raw", "status", "value"), [
     ("true", "0.00021", "valid", 0.00021),
     ("false", "0.00021", "invalid", 0.00021),
