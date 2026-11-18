@@ -3,23 +3,30 @@
 from base64 import b64decode
 import importlib.util
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
 from reprohpc.config import Experiment
 from reprohpc.design import make_plan
+from reprohpc.io import sha256
 
 ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "experiments/stencil-precision"
 
 
-def generate(monkeypatch, **updates):
+def generate(monkeypatch, *, study=None, **updates):
     monkeypatch.syspath_prepend(str(ADAPTER))
     spec = importlib.util.spec_from_file_location("stencil_configure", ADAPTER / "configure.py")
     entry = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(entry)
     monkeypatch.setattr(entry, "git", lambda *_: b"a" * 40)
-    monkeypatch.setattr(entry, "show", lambda _, path: (ROOT / path).read_bytes())
+    def read_study_file(_, path):
+        if study is not None and path == entry.STUDY:
+            return json.dumps(study).encode()
+        return (ROOT / path).read_bytes()
+
+    monkeypatch.setattr(entry, "show", read_study_file)
     defaults = dict(revision="HEAD", partition="tupi", image="test-preview", archive=None,
                     scratch=None, min_scratch_gib=None, node=None, set="migration-smoke", design=None, platform=None,
                     batch_rows=None, embedded_bundle=None, bundle=None, archive_sha256=None,
@@ -32,12 +39,33 @@ def test_small_smoke_generates_two_complete_blocks(tmp_path, monkeypatch):
     path.write_text(json.dumps(generate(monkeypatch, exclude=["tupi6"])))
     config = Experiment.load(path, controls_path=ADAPTER / "migration-smoke-controls.json")
     assert config.resources.exclude == ("tupi6",)
+    assert config.profile.partition == "tupi" and config.profile.backend == "pcad"
+    assert config.resources.exclusive and config.resources.architecture == "x86_64"
+    assert config.metadata["target_profile_sha256"] == sha256(Path(os.environ["REPROHPC_PROFILES"]) / "clusters/pcad/tupi.json")
     assert config.controls["governor"].required
     assert config.controls["numa_nodes"].value == (0,) and not config.controls["numa_nodes"].required
     plan = make_plan(config.design)
     assert len(plan["trials"]) == 8
     assert {trial["block"] for trial in plan["trials"]} == {1, 2}
     assert config.metadata["measurement_use"] == "migration_validation_only"
+
+
+def test_frozen_study_with_inline_site_target_remains_renderable(monkeypatch):
+    monkeypatch.delenv("REPROHPC_PROFILES", raising=False)
+    study = json.loads((ADAPTER / "study.json").read_text())
+    study["resources"]["exclusive"] = True
+    target = study["targets"]["grace"]
+    del target["site_target"]
+    target["resources"] = {"architecture": "aarch64", "gpu_model": target.pop("gpu_model")}
+    target["profile"] = {"name": "pcad-grace", "scheduler": "slurm", "partition": "grace", "backend": "pcad"}
+
+    config = Experiment.parse(generate(monkeypatch, study=study, partition="grace", node="grace1", results=None))
+
+    assert config.profile.partition == "grace"
+    assert config.resources.exclusive and config.resources.architecture == "aarch64"
+    assert config.resources.gpu_model == "L40S"
+    assert config.results_dir == "~/reprohpc-results"
+    assert "target_profile_sha256" not in config.metadata
 
 
 def test_native_design_passes_to_workload_with_checksum(monkeypatch):
@@ -50,8 +78,6 @@ def test_native_design_passes_to_workload_with_checksum(monkeypatch):
 
 
 def test_control_profile_passes_reprohpc_settings_and_hashes_the_source(tmp_path, monkeypatch):
-    from reprohpc.io import sha256
-
     controls = ADAPTER / "pcad-cpu-controls.json"
     path = tmp_path / "experiment.json"
     path.write_text(json.dumps(generate(monkeypatch)))

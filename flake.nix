@@ -36,9 +36,14 @@
       reproPackages = pkgs: reprohpc.packages.${pkgs.stdenv.hostPlatform.system};
       reproPython = pkgs: analysis: pkgs.python3.withPackages (ps:
         [ (reproPackages pkgs).reprohpc ps.pytest ] ++ lib.optionals analysis [ ps.numpy ps.pillow ps.matplotlib ]);
-      workerEnv = pkgs:
-        let worker = "${(reproPackages pkgs).worker}/libexec/reprohpc.pyz";
-        in { REPROHPC_WORKER = worker; STENCIL_REPROHPC_WORKER = worker; };
+      reproHpcEnv = pkgs:
+        let framework = reproPackages pkgs;
+            worker = "${framework.worker}/libexec/reprohpc.pyz";
+        in {
+          REPROHPC_WORKER = worker;
+          STENCIL_REPROHPC_WORKER = worker;
+          REPROHPC_PROFILES = "${framework.profiles}/share/reprohpc/profiles";
+        };
       controllerPackages = pkgs: {
         inherit (reproPackages pkgs) reprohpc;
         reprohpc-worker = (reproPackages pkgs).worker;
@@ -46,12 +51,13 @@
       mkControllerShell = pkgs: pkgs.mkShell ({
         packages = [
           (reproPython pkgs true)
+          (reproPackages pkgs).environment-tools
           (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.git pkgs.openssh pkgs.curl pkgs.cacert
           pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
         ] ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.util-linux pkgs.numactl ];
         FONTCONFIG_FILE = mkFonts pkgs;
         LC_ALL = "C";
-      } // workerEnv pkgs);
+      } // reproHpcEnv pkgs);
 
       # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
       # default: node + análise (R, pandoc e fontes das figuras).
@@ -69,7 +75,8 @@
           ] ++ lib.optionals analysis [ rEnv pkgs.pandoc ] ++ [
             pkgs.git pkgs.util-linux pkgs.pciutils pkgs.procps pkgs.coreutils pkgs.findutils pkgs.hostname
             pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.curl pkgs.cacert
-          ] ++ lib.optionals analysis [ pkgs.fontconfig ];
+          ] ++ lib.optionals analysis [ pkgs.fontconfig ]
+            ++ lib.optionals withReproHpc [ (reproPackages pkgs).environment-tools ];
           buildInputs = [ cuda.cuda_cudart cuda.cuda_cccl cuda.cuda_nvml_dev ];
 
           STENCIL_ENV_TAG = "nix";  # environment/build.sh usa build/<arch>-sm<cc>-nix
@@ -104,7 +111,7 @@
             }, driver em ''${STENCIL_HOST_DRIVER_DIR:-?}" >&2
           '';
         } // lib.optionalAttrs analysis { FONTCONFIG_FILE = fonts; }
-          // lib.optionalAttrs withReproHpc (workerEnv pkgs));
+          // lib.optionalAttrs withReproHpc (reproHpcEnv pkgs));
 
       # Imagem OCI do shell node para nós sem Nix (PCAD: Podman; também Apptainer/Singularity), DEC-018. Ao
       # iniciar, carrega o ambiente CUDA; em jobs ReproHPC, o worker empacotado é montado pelo adaptador. Carrega

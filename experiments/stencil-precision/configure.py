@@ -4,10 +4,13 @@ import argparse
 from base64 import b64encode
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 
 from batch_plan import batches
+from reprohpc.config import apply_target
+from reprohpc.io import ReproError
 
 ROOT = Path(__file__).resolve().parents[2]
 STUDY = "experiments/stencil-precision/study.json"
@@ -27,6 +30,19 @@ def render(args) -> dict:
     study = json.loads(show(revision, STUDY))
     selection = study["campaigns"][args.set]
     target = study["targets"][args.partition]
+    config = {"schema": 1, "name": f"stencil-{args.partition}",
+              "resources": {**study["resources"], "walltime_s": args.walltime_s,
+                            "hosts": [args.node] if args.node else [], "exclude": args.exclude},
+              "controls": study["controls"], "monitor_interval_s": study["monitor_interval_s"]}
+    if "site_target" in target:
+        profiles = os.environ.get("REPROHPC_PROFILES")
+        if not profiles:
+            raise ValueError("Use the Nix controller shell to load the pinned ReproHPC site targets")
+        config["resources"]["gpu_model"] = target["gpu_model"]
+        apply_target(config, Path(profiles) / target["site_target"])
+    else:
+        config["profile"] = target["profile"]
+        config["resources"].update(target["resources"])
     platform = args.platform or target["platform"]
     site = json.loads(show(revision, target["platform"]))["site"]
     if selection.get("require_node") and not args.node:
@@ -38,17 +54,15 @@ def render(args) -> dict:
     image = args.image or site["container"].removeprefix("podman:")
     archive = site["image_archive"]
     if isinstance(archive, dict):
-        archive = archive[target["resources"]["architecture"]]
+        archive = archive[config["resources"]["architecture"]]
     scratch = site["scratch"]
     if isinstance(scratch, dict):
         scratch = scratch.get(args.node, scratch["default"])
-    resources = {**study["resources"], **target["resources"], "walltime_s": args.walltime_s,
-                 "hosts": [args.node] if args.node else [], "exclude": args.exclude}
     minimum = args.min_scratch_gib
     if minimum is None and not migration_smoke:
         minimum = site.get("min_free_gib")
     if minimum is not None:
-        resources["min_scratch_gib"] = minimum
+        config["resources"]["min_scratch_gib"] = minimum
 
     adapter = "{workspace}/stencil_workload.py"
     source = show(revision, ADAPTER)
@@ -70,7 +84,7 @@ def render(args) -> dict:
         prepare += ["--bundle", bundle_path]
     if args.archive_sha256:
         prepare += ["--archive-sha256", args.archive_sha256]
-    metadata = {"primary_metric": "native CUDA kernel timing", "native_batches": []}
+    metadata = {**config.get("metadata", {}), "primary_metric": "native CUDA kernel timing", "native_batches": []}
     if migration_smoke:
         design = selection["treatments"]
         command = ["python3", adapter, "measure", "--platform", args.platform or selection["platform"],
@@ -97,13 +111,13 @@ def render(args) -> dict:
 
     configured_time = args.walltime_s - 180
     return {
-        "schema": 1, "name": f"stencil-{args.partition}", "profile": target["profile"], "resources": resources,
+        **config,
         "workload": {"cwd": "~", "prepare": [prepare], "prepare_timeout_s": configured_time,
                      "timeout_s": 120 if migration_smoke else configured_time, "command": command,
                      "staged_files": staged, "software": software,
                      "artifacts": ["stencil/runs.csv", "stencil/campaign.json", "stencil/MANIFEST.sha256"]},
-        "design": design, "controls": study["controls"], "monitor_interval_s": study["monitor_interval_s"],
-        "results_dir": args.results, "scratch_dir": args.scratch or scratch, "metadata": metadata,
+        "design": design, "results_dir": args.results or config.get("results_dir", "~/reprohpc-results"),
+        "scratch_dir": args.scratch or scratch, "metadata": metadata,
     }
 
 
@@ -125,13 +139,13 @@ def main() -> None:
     parser.add_argument("--walltime-s", type=int, default=1200)
     parser.add_argument("--scratch")
     parser.add_argument("--min-scratch-gib", type=int)
-    parser.add_argument("--results", default="~/reprohpc-results")
+    parser.add_argument("--results")
     parser.add_argument("--design", help="Path to a pinned native stencil design")
     parser.add_argument("--platform", help="Path to the native measurement profile in the pinned checkout")
     parser.add_argument("--batch-rows", type=int, help="Split each native replicate into consecutive ranges")
     try:
         print(json.dumps(render(parser.parse_args())))
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (ReproError, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
 
 
