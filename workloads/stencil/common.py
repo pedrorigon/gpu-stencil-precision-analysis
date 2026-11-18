@@ -16,13 +16,11 @@ import socket
 import struct
 import subprocess
 
-from reprohpc.environment import (
-    gpu_compute_apps as compute_apps, gpu_cpu_affinity as gpu_local_cpus, gpu_device_uuid as device_uuid,
-    performance_cpus, select_cpus, wait_for_gpu_idle as wait_for_exclusive_gpu,
-    wait_for_gpu_temperature as wait_for_temperature,
+from reprohpc.api import (
+    Placement, available_affinity, gpu_compute_apps as compute_apps, gpu_cpu_affinity as gpu_local_cpus,
+    gpu_device_uuid as device_uuid, performance_cpus, run_process as execute_process, select_cpus, sha256,
+    wait_for_gpu_idle as wait_for_exclusive_gpu, wait_for_gpu_temperature as wait_for_temperature, write_json,
 )
-from reprohpc.io import sha256, write_json
-from reprohpc.process import Placement, available_affinity, run_process as execute_process
 
 MEASUREMENT_THREADS = 2
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

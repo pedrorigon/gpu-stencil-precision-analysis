@@ -11,8 +11,7 @@ from pathlib import Path
 from statistics import median
 import tarfile
 
-from reprohpc.config import require
-from reprohpc.io import ReproError, verify_session
+from reprohpc.api import ReproError, require, verify_session
 
 
 def summarize(directory: Path) -> dict:

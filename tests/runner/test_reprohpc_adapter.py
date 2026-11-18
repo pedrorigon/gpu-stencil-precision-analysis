@@ -10,8 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from reprohpc.cli import main
-from reprohpc.io import ReproError, sha256, write_json
+from reprohpc.api import ReproError, sha256, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "workloads/stencil.sh"
@@ -28,7 +27,9 @@ def adapter():
 
 
 def make_plan(path, *options):
-    return main(["plan", "--template", str(TEMPLATE), "--stage", str(DISPATCH), "--plan-csv", str(path), *options])
+    command = [sys.executable, "-m", "reprohpc", "plan", "--template", str(TEMPLATE), "--stage", str(DISPATCH),
+               "--plan-csv", str(path), *options]
+    return subprocess.run(command, capture_output=True, check=False).returncode
 
 
 def settings(**values):

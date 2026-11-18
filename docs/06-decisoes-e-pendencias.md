@@ -2327,6 +2327,31 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[PENDENTE] Grace and qualification.** Slurm accepted job 838596 for Grace with the field-tested worker. It awaits resources. Qualification of the shared-storage reserve and hardware continuation with the new receipt format remain open. [Grace and receipt paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#pcad-pilot-and-correction)
 
+### DEC-058: arquitetura do ReproHPC aprovada depois da auditoria (D1 a D13) e fase 0
+
+**Decisão, 18/11/2026.** Depois da auditoria somente leitura (achados P01 a P30), o usuário aprovou:
+
+- D1: experimentos declarativos e versionados em `experiments/<id>/experiment.json`. D2: JSON com JSON Schema.
+- D3: campanhas científicas usam um gerador R cujo CSV o ReproHPC importa; o planejador interno fica para smokes.
+- D4: brutos em `experiments-raw-output/<experimento>/<nó>/<execução>/`; processados em `experiments-results/<experimento>/<nó>/<execução>/<análise>/`.
+- D5: processados versionados no Git só a partir dos novos experimentos. O piloto `pcad-publication-smoke` continua local.
+- D6: ReproHPC como submódulo Git em `external/reprohpc`, para o código aparecer no estudo. Privado agora, aberto depois sob GPL-2.0-only, a licença do kernel Linux.
+- D7: trilha mínima antes da coorte científica, o restante depois. D8: manter a parada na primeira linha inválida, porque retentar desfaz a aleatorização do projeto experimental.
+- D9: pontos de commit dentro da alocação. D10: referências FP64 continuam dentro de cada ensaio de acurácia.
+- D11: cadência de telemetria decidida depois de um experimento A/B de sobrecarga.
+- D12: Grid'5000 implementado agora (Kadeploy com pós-instalação, adaptado do script de um colega), sem teste de campo; testes de campo só no PCAD.
+- D13: integrar `feat/reprohpc-implement` em `main` por fast-forward depois da fase 0, com a coorte DEC-047 separada do protocolo novo.
+
+**Fase 0 no ReproHPC (`feat/architecture-v2`, `c9d8852` a `9c80a00`).** O marcador `.started` passa a `published`, com o hash do recibo. O scratch do nó é liberado depois da publicação verificada (`scratch_retention`). Sessões publicadas ficam somente leitura. Arquivos encenados são conferidos contra `--revision`. `reprohpc.api` é a interface pública. Licença GPL-2.0-only.
+
+**Fase 0 no consumidor.** Submódulo `external/reprohpc`; o flake usa `path:./external/reprohpc` com `inputs.self.submodules = true`, o que exige Nix 2.27 ou mais novo (o Mac tem 2.35.6; a versão do Ubuntu ainda não foi conferida). `REPROHPC_REVISION` vem do submódulo, só quando o checkout está limpo e igual ao gitlink. Os imports do ReproHPC passam por `reprohpc.api`. O `.gitignore` segue a D5.
+
+**[VALIDADO] Testes locais no Mac (aarch64-darwin).** ReproHPC: 166 testes passam e 1 é pulado (afinidade de CPU só existe no Linux); cobertura de ramos de `staging.py` e `api.py` em 100% e de `storage.py` em 96%. Consumidor: 195 testes e 4 subtestes passam com o submódulo.
+
+**[VALIDADO] CI Linux do ReproHPC.** A execução 44367981489 passou nos testes com Python 3.10 e 3.13 e no `nix flake check`. [ReproHPC CI](https://github.com/pedrorigon/reprohpc/actions/runs/44367981489)
+
+**[PENDENTE]** Smoke de campo no PCAD com o worker novo.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.

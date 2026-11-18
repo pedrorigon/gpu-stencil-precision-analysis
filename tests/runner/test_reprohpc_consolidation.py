@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from reprohpc.io import ReproError, publish_session, write_json
+from reprohpc.api import ReproError, publish_session, sha256, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("reprohpc_consolidation",
@@ -61,8 +61,6 @@ def test_consolidation_rejects_duplicate_rows_on_the_same_node(tmp_path):
 
 
 def test_flag_driven_rows_are_verified_and_exported_with_the_plan(tmp_path):
-    from reprohpc.io import sha256
-
     scratch = tmp_path / "scratch"
     native = scratch / "trials/b0001-c0001-r001/stencil"
     native.mkdir(parents=True)

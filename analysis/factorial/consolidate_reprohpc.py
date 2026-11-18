@@ -10,9 +10,7 @@ from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
 
-from reprohpc.config import require
-from reprohpc.io import ReproError, open_session, verify_session, write_json
-from reprohpc.storage import published_attempts
+from reprohpc.api import ReproError, open_session, published_attempts, require, verify_session, write_json
 
 TABLES = {"runs.csv": "runs_all.csv", "validation.csv": "validation_all.csv",
           "sentinels.csv": "sentinels_all.csv"}

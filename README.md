@@ -33,6 +33,10 @@ O catálogo canônico e a seleção das versões dos kernels são descritos em
 
 ## Run a new experiment
 
+ReproHPC lives in the `external/reprohpc` Git submodule (DEC-058), so its source is part of each revision of this
+study. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in an existing clone. The
+flake builds the controller from that submodule and needs Nix 2.27 or newer.
+
 Use the pinned ReproHPC controller with `nix develop .#controller`. Select a site, node, execution mode,
 control policy, workload template and factors as flags. ReproHPC writes the treatment CSV and manages
 scheduler submission, hardware verification, clock calibration and row-by-row recovery.

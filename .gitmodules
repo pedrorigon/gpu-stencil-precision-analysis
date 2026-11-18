@@ -1,0 +1,3 @@
+[submodule "external/reprohpc"]
+	path = external/reprohpc
+	url = ../reprohpc.git

@@ -8,8 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from reprohpc.config import require
-from reprohpc.io import ReproError, read_json, sha256, write_json
+from reprohpc.api import ReproError, read_json, require, sha256, write_json
 
 BUILD_RECORD = "stencil-build.json"
 NATIVE_INT_MAX = 2**31 - 1

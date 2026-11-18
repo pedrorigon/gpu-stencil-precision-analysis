@@ -3,8 +3,10 @@
 
   # Versões exatas em flake.lock: atualizar só com `nix flake update`, registrando a mudança em docs/06 (DEC-018).
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  # ReproHPC is the external/reprohpc submodule (DEC-058): its gitlink pins the framework commit.
+  inputs.self.submodules = true;
   inputs.reprohpc = {
-    url = "git+https://github.com/pedrorigon/reprohpc.git?ref=main";
+    url = "path:./external/reprohpc";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -42,9 +44,25 @@
             worker = "${framework.worker}/libexec/reprohpc.pyz";
         in {
           REPROHPC_WORKER = worker;
-          REPROHPC_REVISION = reprohpc.rev or "";
           REPROHPC_PROFILES = "${framework.profiles}/share/reprohpc/profiles";
         };
+      # A path input has no Git revision, so the shell reads it from the submodule. A dirty or moved checkout
+      # leaves REPROHPC_REVISION unset and ReproHPC names new executions as untracked.
+      reprohpcRevisionHook = ''
+        unset REPROHPC_REVISION
+        reprohpc_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+        reprohpc_checkout="$reprohpc_root/external/reprohpc"
+        if [ -n "$reprohpc_root" ] && [ -e "$reprohpc_checkout/.git" ]; then
+          reprohpc_pinned="$(git -C "$reprohpc_root" ls-tree HEAD external/reprohpc | awk '{print $3}')"
+          reprohpc_head="$(git -C "$reprohpc_checkout" rev-parse HEAD 2>/dev/null || true)"
+          if [ -n "$reprohpc_head" ] && [ "$reprohpc_head" = "$reprohpc_pinned" ] \
+              && [ -z "$(git -C "$reprohpc_checkout" status --porcelain)" ]; then
+            export REPROHPC_REVISION="$reprohpc_head"
+          else
+            echo "warning: external/reprohpc differs from the committed submodule; new executions are untracked" >&2
+          fi
+        fi
+      '';
       controllerPackages = pkgs: {
         inherit (reproPackages pkgs) reprohpc;
         reprohpc-worker = (reproPackages pkgs).worker;
@@ -59,6 +77,7 @@
         FONTCONFIG_FILE = mkFonts pkgs;
         STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
         LC_ALL = "C";
+        shellHook = reprohpcRevisionHook;
       } // reproHpcEnv pkgs);
 
       # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
@@ -111,7 +130,7 @@
             echo "ambiente Nix: CUDA ${cuda.cudaMajorMinorVersion}, $(cmake --version | head -1)${
               lib.optionalString analysis ", R $(Rscript -e 'cat(as.character(getRversion()))')"
             }, driver em ''${STENCIL_HOST_DRIVER_DIR:-?}" >&2
-          '';
+          '' + lib.optionalString withReproHpc reprohpcRevisionHook;
         } // lib.optionalAttrs analysis {
           FONTCONFIG_FILE = fonts;
           STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
