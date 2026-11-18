@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import common as C  # noqa: E402
 import run_experiment as E  # noqa: E402
 import unified_evidence as U  # noqa: E402

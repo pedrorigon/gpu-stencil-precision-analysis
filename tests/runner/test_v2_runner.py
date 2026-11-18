@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import common as C  # noqa: E402
 import rowstate as S  # noqa: E402
 import run_campaign as R  # noqa: E402
@@ -266,12 +266,12 @@ class DryRunWithoutCpuAffinity(unittest.TestCase):
         return printed.getvalue().splitlines()
 
     def test_v2_runner_dry_run(self):
-        lines = self.dry_run(E, os.path.join(ROOT, "experiments", "design", "precision_factorial_smoke.csv"))
+        lines = self.dry_run(E, os.path.join(ROOT, "research-logbook", "artifacts", "designs", "precision_factorial_smoke.csv"))
         self.assertTrue(lines[0].startswith("256 performance rows"), lines[0])
         self.assertEqual(len(lines), 1 + 256)
 
     def test_campaign_runner_dry_run(self):
-        design = os.path.join(ROOT, "experiments", "design", "hotspot3d_pilot_v2.csv")
+        design = os.path.join(ROOT, "research-logbook", "artifacts", "designs", "hotspot3d_pilot_v2.csv")
         self.assertEqual(len(self.dry_run(R, design)), len(C.read_csv(design)))
 
     def test_measured_cpus_are_resolved_once_on_first_use(self):

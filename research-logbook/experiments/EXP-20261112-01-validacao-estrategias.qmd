@@ -32,7 +32,7 @@ semente de ordem 20261110, CUDA Graphs OFF, região mínima de kernels de 2 s e
 FP64 por workload. As 452 linhas de acurácia por nó incluíram a primeira réplica
 determinística e as sementes SR. As amostras para os vídeos foram tiradas a cada
 4% dos passos, com os campos da primeira réplica preservados.
-[Desenho prévio](../../experiments/design/precision_factorial_validation.csv)
+[Desenho prévio](../artifacts/designs/precision_factorial_validation.csv)
 
 ## Depois da execução
 

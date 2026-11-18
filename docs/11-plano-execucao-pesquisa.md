@@ -247,7 +247,7 @@ fila prevista na documentação. Build, testes e execução experimental ficam n
 alocado. A cadeia existente usa QoS `short`, jobs de até 4 h e cópia final controlada
 com SHA-256. Cada nova coleta tem uma alocação e um diretório próprios. A100 e H200
 condicionam os resultados da campanha de quatro GPUs. O trabalho inicial em Tupi e
-Grace é o caminho aprovado. [Ambiente e operação do PCAD](../environment/README.md)
+Grace é o caminho aprovado. [Ambiente e operação do PCAD](reprohpc-integration.md)
 
 ## Experimentos e critérios de passagem
 

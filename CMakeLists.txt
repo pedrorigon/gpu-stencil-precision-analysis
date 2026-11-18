@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.18)
 
-# A arquitetura CUDA é sempre explícita: environment/build.sh a deduz da GPU presente (nvidia-smi) ou
+# A arquitetura CUDA é sempre explícita: toolchain/build.sh a deduz da GPU presente (nvidia-smi) ou
 # recebe CUDA_ARCH; manualmente, -DCMAKE_CUDA_ARCHITECTURES=86 (ou lista "80;86;89;90").
 if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-  message(FATAL_ERROR "Defina CMAKE_CUDA_ARCHITECTURES (ex.: -DCMAKE_CUDA_ARCHITECTURES=86) ou use environment/build.sh")
+  message(FATAL_ERROR "Defina CMAKE_CUDA_ARCHITECTURES (ex.: -DCMAKE_CUDA_ARCHITECTURES=86) ou use toolchain/build.sh")
 endif()
 
 project(gpu_stencil_precision LANGUAGES C CXX CUDA)

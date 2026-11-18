@@ -18,19 +18,18 @@ import types
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import common as C  # noqa: E402
-import preflight as P  # noqa: E402
 import unified_evidence as U  # noqa: E402
 
-DESIGN_DIR = os.path.join(ROOT, "experiments", "design")
+DESIGN_DIR = os.path.join(ROOT, "research-logbook", "artifacts", "designs")
 DESIGN = os.path.join(DESIGN_DIR, "precision_factorial_validation.csv")
 META = os.path.join(DESIGN_DIR, "precision_factorial_validation.meta.json")
 WORKLOADS = {"hotspot3d": "hs3d-512x512x8-s5000", "fletcher": "fl-tti-c248-a16-t0.5"}
 
 
 def active_strategies():
-    with open(os.path.join(ROOT, "experiments", "strategies.json")) as f:
+    with open(os.path.join(ROOT, "workloads", "strategies.json")) as f:
         registry = json.load(f)["applications"]
     return {app: {s["id"]: s["stochastic"] for s in items if s["active"]} for app, items in registry.items()}
 
@@ -76,7 +75,7 @@ class ValidationDesign(unittest.TestCase):
         self.assertEqual(m["field_samples"]["retain"], "first_replicate")
         self.assertEqual(m["sentinel"], {"workload_id": WORKLOADS["hotspot3d"], "precision": "fp32"})
         self.assertEqual(m["output_sha256"], C.sha256(DESIGN))
-        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "experiments", "strategies.json")))
+        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "workloads", "strategies.json")))
         self.assertEqual(m["phases"], ["references", "randomized_performance"])
 
     def test_accuracy_rows_sample_the_fields_25_times(self):
@@ -88,19 +87,7 @@ class ValidationDesign(unittest.TestCase):
             every, _ = evidence.sample_spec(catalog[wid])
             self.assertEqual(C.workload_steps(catalog[wid]) // every, 25, wid)
 
-    def test_the_set_is_known_to_the_sbatch_and_the_preflight(self):
-        self.assertEqual(os.path.join(ROOT, P.DESIGNS["validation"]), DESIGN)
-        with open(os.path.join(ROOT, "experiments", "runner", "slurm", "factorial.sbatch")) as f:
-            self.assertIn("  validation) DESIGN=experiments/design/precision_factorial_validation.csv ;;", f.read())
 
-    @unittest.skipUnless(shutil.which("Rscript"), "Rscript ausente")
-    def test_the_generator_reproduces_the_versioned_design(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out = os.path.join(tmp, "validation.csv")
-            p = subprocess.run(["Rscript", os.path.join(DESIGN_DIR, "precision_factorial.R"), "--set", "validation", out],
-                               capture_output=True, text=True, timeout=300)
-            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-            self.assertEqual(C.sha256(out), C.sha256(DESIGN))
 
 
 if __name__ == "__main__":

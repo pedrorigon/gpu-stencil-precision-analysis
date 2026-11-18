@@ -16,11 +16,11 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import accuracy_evolution as A  # noqa: E402
 import common as C  # noqa: E402
 
-CATALOG = os.path.join(ROOT, "experiments", "workloads", "hotspot3d", "workloads_smoke.csv")  # hs3d-unified-smoke: 24³, 16 passos
+CATALOG = os.path.join(ROOT, "workloads", "hotspot3d", "workloads_smoke.csv")  # hs3d-unified-smoke: 24³, 16 passos
 STEPS = [0, 8, 16]
 
 

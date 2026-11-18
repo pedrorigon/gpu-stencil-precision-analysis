@@ -23,7 +23,7 @@ Job `837807`, tupi4 (RTX 4090), commit `b4c0439`. Uma réplica dos seis tratamen
 na carga `fl-tti-c248-a16-t0.5`, todos designados para acurácia. Verificar a guarda
 de domínio, os descritores de `p` e `q`, a igualdade determinística e a razão por
 plano contra o limite 0,1.
-[Desenho de conferência](../../experiments/design/precision_factorial_acceptance.csv)
+[Desenho de conferência](../artifacts/designs/precision_factorial_acceptance.csv)
 
 ## Depois da execução
 

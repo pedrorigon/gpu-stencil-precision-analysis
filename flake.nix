@@ -41,7 +41,6 @@
             worker = "${framework.worker}/libexec/reprohpc.pyz";
         in {
           REPROHPC_WORKER = worker;
-          STENCIL_REPROHPC_WORKER = worker;
           REPROHPC_PROFILES = "${framework.profiles}/share/reprohpc/profiles";
         };
       controllerPackages = pkgs: {
@@ -79,7 +78,7 @@
             ++ lib.optionals withReproHpc [ (reproPackages pkgs).environment-tools ];
           buildInputs = [ cuda.cuda_cudart cuda.cuda_cccl cuda.cuda_nvml_dev ];
 
-          STENCIL_ENV_TAG = "nix";  # environment/build.sh usa build/<arch>-sm<cc>-nix
+          STENCIL_ENV_TAG = "nix";  # toolchain/build.sh usa build/<arch>-sm<cc>-nix
 
           shellHook = ''
             # O driver NVIDIA (libcuda, libnvidia-ml) vem do hospedeiro, pois precisa casar com o módulo do
@@ -192,7 +191,7 @@
         default = mkControllerShell pkgs;
         controller = mkControllerShell pkgs;
       });
-      # nix build .#container && ./result | podman load   (ver environment/README.md)
+      # Locked CUDA image recipe consumed by reprohpc image build.
       packages = forAllSystems (pkgs: (controllerPackages pkgs) // {
         container = mkImage pkgs (mkStencilShell pkgs { analysis = false; });
       }) // forDarwinSystems controllerPackages;

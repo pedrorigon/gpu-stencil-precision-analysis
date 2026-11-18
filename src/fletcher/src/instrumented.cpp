@@ -4,7 +4,7 @@
 // ou --snapshot-copies (que reproduz o original). Sem ela, a região medida corresponde ao t_propagate do original
 // (base do seu GSamples/s), não ao t_loop_total (DEC-019). Acrescenta janelas de tempo por eventos CUDA,
 // amostragem NVML, aquecimento por tempo, estado final no tipo nativo, memória do host (DEC-027) e result.json no
-// padrão do HotSpot3D adaptado (experiments/schemas/README.md). Instantâneos .rsf só com WRITE_DATA=1.
+// padrão do HotSpot3D adaptado (docs/stencil-artifact-schema.md). Instantâneos .rsf só com WRITE_DATA=1.
 #include "instrumented.hpp"
 
 #include <cuda_runtime.h>

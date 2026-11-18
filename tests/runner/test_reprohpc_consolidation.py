@@ -10,7 +10,7 @@ from reprohpc.io import ReproError, publish_session, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("reprohpc_consolidation",
-                                              ROOT / "experiments/stencil-precision/analysis/consolidate.py")
+                                              ROOT / "analysis/factorial/consolidate_reprohpc.py")
 MOD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MOD)
 
@@ -58,3 +58,36 @@ def test_consolidation_rejects_duplicate_rows_on_the_same_node(tmp_path):
     with pytest.raises(ReproError, match="Repeated accepted native rows"):
         MOD.consolidate([first, second], tmp_path / "tables")
     assert not (tmp_path / "tables").exists()
+
+
+def test_flag_driven_rows_are_verified_and_exported_with_the_plan(tmp_path):
+    from reprohpc.io import sha256
+
+    scratch = tmp_path / "scratch"
+    native = scratch / "trials/b0001-c0001-r001/stencil"
+    native.mkdir(parents=True)
+    (native / "runs.csv").write_text("run_order,session,status,valid\n1,1,ok,true\n")
+    (scratch / "plan.csv").write_text("run_order,trial_id\n1,b0001-c0001-r001\n2,b0001-c0002-r001\n")
+    preparation = scratch / "preparation/001"
+    preparation.mkdir(parents=True)
+    design = preparation / "design.csv"
+    design.write_text("run_order,precision\n1,fp32\n2,fp64\n")
+    design_hash = sha256(design)
+    plan_hash = sha256(scratch / "plan.csv")
+    write_json(preparation / "design.meta.json", {"output_sha256": design_hash, "reprohpc_plan_sha256": plan_hash,
+                                                 "measurement_use": "automation_validation_only"})
+    write_json(native / "campaign.json", {"git": {"commit": "a" * 40}, "design_sha256": design_hash})
+    write_json(scratch / "experiment.json", {"metadata": {}})
+    write_json(scratch / "report.json", {"run_id": "sample", "allocation": {"job_id": "200", "host": "tupi4"},
+                                         "state": "incomplete", "completed_blocks": [], "completed_rows": [1],
+                                         "plan_csv_sha256": plan_hash,
+                                         "trials": [{"block": 1, "trial_id": "b0001-c0001-r001", "status": "ok"}]})
+    run = tmp_path / "run"
+    publish_session(scratch, run / "session-0001")
+    output = tmp_path / "output"
+    with pytest.raises(ReproError, match="validation run"):
+        MOD.consolidate([run], output)
+    report = MOD.consolidate([run], output, include_validation=True)
+    assert report["sources"][0]["included_rows"] == [1]
+    assert (output / "design.csv").read_bytes() == design.read_bytes()
+    assert report["rows_by_table"]["runs_all.csv"] == 1

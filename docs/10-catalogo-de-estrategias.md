@@ -19,7 +19,7 @@ do kernel. A unidade, o algoritmo, a contração FMA, o nível mínimo de arquit
 de cálculo e acumulação ficam na implementação. No HotSpot3D, `steps_per_tile` registra o número de
 passos das variantes de fusão temporal.
 
-O [catálogo v2](../experiments/strategy-catalog.json) mapeia os 129 identificadores históricos e as 13
+O [catálogo v2](../workloads/strategy-catalog.json) mapeia os 129 identificadores históricos e as 13
 versões da DEC-048. A tag `catalog-v1` contém a revisão de origem, com o SHA-256 verificado pelo runner.
 Os identificadores antigos continuam selecionando suas implementações originais. Por exemplo:
 

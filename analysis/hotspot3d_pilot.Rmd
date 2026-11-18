@@ -8,8 +8,8 @@ output:
     number_sections: true
 params:
   campaign: ""   # diretório da campanha, relativo à raiz do repositório (data/raw/<id>)
-  accuracy: ""   # opcional: campanha(s) de evolução do erro, separadas por vírgula (experiments/runner/accuracy_evolution.py)
-  interference: ""   # opcional: diagnóstico de interferência (experiments/runner/interference_check.py)
+  accuracy: ""   # opcional: campanha(s) de evolução do erro, separadas por vírgula (workloads/stencil/accuracy_evolution.py)
+  interference: ""   # opcional: diagnóstico de interferência (workloads/stencil/interference_check.py)
 ---
 
 ```{r setup, include = FALSE}
@@ -44,7 +44,7 @@ Este documento é a **Fase 2** da metodologia em duas fases (Aula 10): parte exc
 brutos gravados pelo runner em `r params$campaign`, sem edição manual, e gera todas as tabelas
 (`results/`r camp_id`/tables/`) e figuras (`results/`r camp_id`/figures/`, em PDF para o LaTeX e PNG, sem título:
 a legenda fica no `\caption` do documento). Definições de cada coluna e janela de tempo:
-`experiments/schemas/README.md`.
+`docs/stencil-artifact-schema.md`.
 
 # Objetivo do piloto
 

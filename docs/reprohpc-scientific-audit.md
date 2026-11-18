@@ -1,5 +1,7 @@
 # Scientific audit of HPC experiment control
 
+The file paths in this audit describe the PCAD baseline inspected before migration. They are reproducible in the archived protocol revision `c216ebc`. See the [current execution contract](reprohpc-integration.md) for active entry points.
+
 Baseline commit 9fdd95d. The evidence combines code inspection, the course requirements and approved protocol, published scheduler policy, and live PCAD scheduler queries. The Grid'5000 operational guide was read in full. Public inventory, account admission and measured conditions are different sources of evidence. [Course requirements](../references/oficiais/descricao-trabalho.pdf) · [Approved proposal](../references/oficiais/etapa-1-atualizada.pdf) · [Factorial analysis protocol](09-plano-de-analise.md) · [Grid'5000 guide](grid5000-operational-and-experimental-guide.md)
 
 ## Compliance and implementation decisions

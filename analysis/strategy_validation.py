@@ -101,7 +101,7 @@ def truth(value):
 
 def registry():
     """(aplicação, estratégia) -> família e se é estocástica, do catálogo do repositório."""
-    with open(ROOT / "experiments" / "strategies.json", encoding="utf-8") as f:
+    with open(ROOT / "workloads" / "strategies.json", encoding="utf-8") as f:
         apps = json.load(f)["applications"]
     return {(app, s["id"]): {"family": s["family"], "stochastic": s["stochastic"]} for app, items in apps.items() for s in items}
 

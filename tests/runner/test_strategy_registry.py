@@ -6,8 +6,7 @@ import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "runner"))
-import clock_probe as P
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workloads" / "stencil"))
 import common as C
 import run_campaign as R
 import run_experiment as E
@@ -122,10 +121,3 @@ def test_design_launch_snapshot_and_resume(tmp_path, monkeypatch):
     C.write_json(design.with_suffix(".meta.json"), dict(metadata, strategy_catalog_sha256="wrong"))
     with pytest.raises(SystemExit, match="revisão do catálogo"):
         E.UnifiedCampaign(R.argument_parser().parse_args(cli))
-
-
-def test_probe_includes_explicit_tensor_version():
-    wid = "fl-tti-unified-smoke"
-    pairs = P.stratified_pairs(None, 0, [wid], {wid: {"application": "fletcher"}},
-                               selected={"fletcher": ["tc16v8"], "hotspot3d": []})
-    assert pairs == [(wid, "tc16v8")]

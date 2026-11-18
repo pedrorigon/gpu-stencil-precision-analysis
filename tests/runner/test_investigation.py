@@ -16,8 +16,8 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "design"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
+sys.path.insert(0, os.path.join(ROOT, "research-logbook", "artifacts", "designs"))
 import common as C  # noqa: E402
 import investigation_design as D  # noqa: E402
 import run_investigation as I  # noqa: E402
@@ -61,7 +61,7 @@ class Design(unittest.TestCase):
             limits = [r for r in rows if r["mode"] == "temporal_limits"]
             self.assertEqual(sorted(r["workload_id"] for r in limits), ["fl-tti-c120-a16-t0.5", "hs3d-1024x1024x32-s5000"])
             self.assertTrue(all(r["precision"] == "fp64" for r in limits))
-            design = C.read_csv(os.path.join(ROOT, "experiments", "design", "precision_factorial.csv"))
+            design = C.read_csv(os.path.join(ROOT, "research-logbook", "artifacts", "designs", "precision_factorial.csv"))
             seed = next(r["rounding_seed"] for r in design if r["replicate"] == "1" and r["precision"] == "fp16dsr"
                         and r["workload_id"] == "hs3d-1024x1024x32-s5000")
             self.assertEqual({r["rounding_seed"] for r in rows if r["precision"] == "fp16dsr"}, {seed})
@@ -80,7 +80,7 @@ class Runner(unittest.TestCase):
     def test_dry_run_lists_every_row(self):
         with tempfile.TemporaryDirectory() as tmp:
             design, build = dry_run_inputs(tmp)
-            p = subprocess.run([sys.executable, os.path.join(ROOT, "experiments", "runner", "run_investigation.py"),
+            p = subprocess.run([sys.executable, os.path.join(ROOT, "workloads", "stencil", "run_investigation.py"),
                                 "--design", design, "--build-dir", build, "--dry-run"], capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertIn("4 linhas de investigação: profile 2, fields 0, evolution 2, temporal_limits 0", p.stdout)
@@ -103,7 +103,7 @@ class Runner(unittest.TestCase):
         resolve.assert_called_once_with("auto", "0")
 
     def test_a_factorial_design_is_refused(self):
-        args = types.SimpleNamespace(design=os.path.join(ROOT, "experiments", "design", "precision_factorial_smoke.csv"),
+        args = types.SimpleNamespace(design=os.path.join(ROOT, "research-logbook", "artifacts", "designs", "precision_factorial_smoke.csv"),
                                      select=[], platform=None, workloads=None, build_dir="/b", campaign_id=None,
                                      output_root=None)
         with self.assertRaises(SystemExit):

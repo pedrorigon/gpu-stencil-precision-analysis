@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import run_campaign as R  # noqa: E402
 import run_experiment as E  # noqa: E402
 

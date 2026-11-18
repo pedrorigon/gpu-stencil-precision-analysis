@@ -9,7 +9,7 @@ import re
 import sys
 
 M = dict(re.findall(r"\\newcommand\{\\Num(\w+)\}\{(.*)\}", open("results/etapa2/numbers.tex", encoding="utf-8").read()))
-FACTORIAL = json.load(open("experiments/design/precision_factorial.meta.json", encoding="utf-8"))
+FACTORIAL = json.load(open("research-logbook/artifacts/designs/precision_factorial.meta.json", encoding="utf-8"))
 N_MACROS = sum(1 for k in M if k != "GeneratedAt")
 claims = list(csv.DictReader(open("results/etapa2/tables/text_claims.csv", encoding="utf-8")))
 CLAIMS_OK, CLAIMS_ALL = sum(c["ok"] == "TRUE" for c in claims), len(claims)
@@ -101,7 +101,7 @@ e += panel("s05_b", 0.35, 2.31, 4.2, 1.45, "E2. Escalabilidade", f"Todas as estr
 e += panel("s05_c", 0.35, 3.86, 4.2, 1.24, "E3. Repetibilidade", f"Todas as estratégias × 248³ × 20 réplicas = {M['RepRuns']} execuções, em blocos. Semente {M['RepSeed']}.", T_PURPLE, PURPLE)
 e += [dict(id="s05_code_c", type="round_rect", x=4.75, y=3.1, w=4.9, h=1.62, fill="#2B2B2B"),
       text("s05_code", 4.85, 3.14, 4.7, 1.55, "design <- cells %>%\n  crossing(replicate = seq_len(replicas)) %>%\n  group_by(replicate) %>%\n  slice_sample(prop = 1) %>%\n  ungroup() %>% arrange(replicate)", 11.5, False, "#F4F4F4", "START", "Courier New"),
-      text("s05_cap", 4.75, 4.74, 4.9, 0.34, "Trecho de experiments/design/precision_cubic.R", 11, False, MUTED)]
+      text("s05_cap", 4.75, 4.74, 4.9, 0.34, "Trecho de research-logbook/artifacts/designs/precision_cubic.R", 11, False, MUTED)]
 S["s05"] = e
 IMAGES["s05"] = [("s05_img", "figures/design_grids.png", 4.85, 0.84, 4.7, 2.0)]
 

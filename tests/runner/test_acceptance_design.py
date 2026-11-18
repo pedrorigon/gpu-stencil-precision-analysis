@@ -22,12 +22,11 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import common as C  # noqa: E402
-import preflight as P  # noqa: E402
 import run_experiment as E  # noqa: E402
 
-DESIGN_DIR = os.path.join(ROOT, "experiments", "design")
+DESIGN_DIR = os.path.join(ROOT, "research-logbook", "artifacts", "designs")
 DESIGN = os.path.join(DESIGN_DIR, "precision_factorial_acceptance.csv")
 META = os.path.join(DESIGN_DIR, "precision_factorial_acceptance.meta.json")
 WORKLOAD = "fl-tti-c248-a16-t0.5"
@@ -73,12 +72,8 @@ class AcceptanceDesign(unittest.TestCase):
         # validação, não foi lançada na conferência na tupi4).
         self.assertEqual(m["sentinel"], {"workload_id": WORKLOAD, "precision": "fp32"})
         self.assertEqual(m["output_sha256"], C.sha256(DESIGN))
-        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "experiments", "strategies.json")))
+        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "workloads", "strategies.json")))
 
-    def test_the_set_is_known_to_the_sbatch_and_the_preflight(self):
-        self.assertEqual(os.path.join(ROOT, P.DESIGNS["acceptance"]), DESIGN)
-        with open(os.path.join(ROOT, "experiments", "runner", "slurm", "factorial.sbatch")) as f:
-            self.assertIn("  acceptance) DESIGN=experiments/design/precision_factorial_acceptance.csv ;;", f.read())
 
     def test_the_unified_runner_accepts_the_design(self):
         printed = io.StringIO()
@@ -95,18 +90,6 @@ class AcceptanceDesign(unittest.TestCase):
         self.assertTrue(lines[0].startswith("6 performance rows"), lines[0])
         self.assertEqual(len(lines), 1 + 6)
 
-    @unittest.skipUnless(shutil.which("Rscript"), "Rscript ausente")
-    def test_the_generator_reproduces_the_versioned_design(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out = os.path.join(tmp, "acceptance.csv")
-            p = subprocess.run(["Rscript", os.path.join(DESIGN_DIR, "precision_factorial.R"), "--set", "acceptance", out],
-                               capture_output=True, text=True, timeout=300)
-            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-            self.assertEqual(C.sha256(out), C.sha256(DESIGN))
-            with open(os.path.join(tmp, "acceptance.meta.json")) as f:
-                fresh = json.load(f)
-        for key in ("decision", "status", "factors", "n_runs", "sentinel"):
-            self.assertEqual(fresh[key], self.meta[key], key)
 
 
 if __name__ == "__main__":

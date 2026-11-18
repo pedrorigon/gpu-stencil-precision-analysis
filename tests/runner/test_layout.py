@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import common as C  # noqa: E402
 
 ID = re.compile(r"^[0-9a-f]{7}-[A-Za-z0-9.-]+-[A-Za-z0-9.-]+-\d{8}T\d{6}Z$")
@@ -36,14 +36,14 @@ class RawId(unittest.TestCase):
                              "abc1234-factorial-full-tupi1-20261111T010000Z")
             self.assertIsNone(C.find_raw(tmp, "abc1234", "factorial-smoke", "tupi1"))
             self.assertIsNone(C.find_raw(os.path.join(tmp, "absent"), "abc1234", "factorial-full", "tupi1"))
-            out = subprocess.run([sys.executable, os.path.join(ROOT, "experiments", "runner", "common.py"), "find-raw", tmp,
+            out = subprocess.run([sys.executable, os.path.join(ROOT, "workloads", "stencil", "common.py"), "find-raw", tmp,
                                   "abc1234", "factorial-full", "tupi1"], capture_output=True, text=True)
             self.assertEqual(out.stdout.strip(), "abc1234-factorial-full-tupi1-20261111T010000Z")
 
     def test_design_experiment_comes_from_the_metadata(self):
-        self.assertEqual(C.design_experiment(os.path.join(ROOT, "experiments", "design", "precision_factorial.csv")),
+        self.assertEqual(C.design_experiment(os.path.join(ROOT, "research-logbook", "artifacts", "designs", "precision_factorial.csv")),
                          "factorial-full")
-        self.assertEqual(C.design_experiment(os.path.join(ROOT, "experiments", "design", "precision_factorial_smoke.csv")),
+        self.assertEqual(C.design_experiment(os.path.join(ROOT, "research-logbook", "artifacts", "designs", "precision_factorial_smoke.csv")),
                          "factorial-smoke")
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(C.design_experiment(os.path.join(tmp, "pilot.csv")), "pilot")

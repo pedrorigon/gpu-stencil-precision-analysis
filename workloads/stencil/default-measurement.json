@@ -1,0 +1,16 @@
+{
+  "device": 0,
+  "nvml_interval_ms": 20,
+  "warmup_runs": 0,
+  "warmup_ms": 500,
+  "cpu_affinity": null,
+  "host_memory": "pinned",
+  "require_clean_git": true,
+  "max_start_temp_c": null,
+  "run_timeout_s": 1800,
+  "keep_state_max_bytes": 0,
+  "concurrency_policy": "record",
+  "max_attempts": 1,
+  "controls": {"policy": "record"},
+  "extra_env": {}
+}

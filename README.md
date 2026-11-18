@@ -33,19 +33,10 @@ O catálogo canônico e a seleção das versões dos kernels são descritos em
 
 ## Run a new experiment
 
-On `feat/reprohpc-implement`, the Nix controller shell provides the pinned ReproHPC CLI and worker.
-The stencil experiment directory declares a committed design, workload and controls. ReproHPC owns
-submission, allocation checks, control enforcement, publication and resume.
-
-```bash
-nix develop .#controller --command reprohpc run experiments/stencil-precision \
-  --scheduler-host "$PCAD_SSH_ALIAS" --embed-worker --state results/tmp/stencil-smoke --dry-run \
-  --controls experiments/stencil-precision/migration-smoke-controls.json \
-  -- --set migration-smoke --partition tupi --walltime-s 900
-```
-
-Omit `--dry-run` to submit the reviewed request. For a long design, choose `--set full`,
-a specific node and a versioned control file. [Experiment directory](experiments/stencil-precision/README.md) · [Local source override, controls and resume](docs/reprohpc-integration.md)
+Use the pinned ReproHPC controller with `nix develop .#controller`. Select a site, node, execution mode,
+control policy, workload template and factors as flags. ReproHPC writes the treatment CSV and manages
+scheduler submission, hardware verification, clock calibration and row-by-row recovery.
+[Executable PCAD example and analysis](docs/reprohpc-integration.md)
 
 ## Estrutura do código e da coleta
 | Caminho | Conteúdo |
@@ -56,15 +47,14 @@ a specific node and a versioned control file. [Experiment directory](experiments
 | [`src/common/`](src/common/) | Código compartilhado: tempos, NVML, JSON, descoberta do dispositivo, formatos de 8 e 16 bits (`minifloat.hpp`), `stencil_compare` (métricas de acurácia) |
 | [`tests/`](tests/) | Corretude (CPU bit a bit, casos analíticos, balanço, física do Fletcher, sanitizer), regressão dos originais, métricas e formatos |
 | [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes; shell `node` e imagem OCI para os nós de cálculo |
-| [`environment/`](environment/) | Portable build and container, environment guide and historical PCAD control scripts |
-| [`experiments/`](experiments/) | R design, workload catalog, native CUDA collection, ReproHPC adapter, historical Slurm workflows and data dictionary |
-| [`analysis/`](analysis/) | Shared plotting theme and historical analyses. The [factorial analysis](experiments/stencil-precision/analysis/factorial/) lives with the stencil experiment. |
+| [`toolchain/`](toolchain/) | Reproducible CUDA build and OCI image |
+| [`workloads/`](workloads/) | Stencil template, input and strategy catalogs, and native instrumentation |
+| [`analysis/`](analysis/) | Factorial analysis, validation and visualization |
 | `results/raw/<id>/` | Dados brutos de cada execução, imutáveis depois que ela termina; `<id>` = `<commit7>-<experimento>-<nó>-<UTC>` (DEC-041) |
 | `results/processed/<id>/` | O que a análise produz a partir deles, com `inputs.json` (origens e SHA-256); uma análise de vários nós tem identificador próprio |
 | `data/raw/`, `results/` (antigos) | Campanhas e saídas anteriores ao DEC-041, onde estavam (texto versionado após validação; binários fora do Git, só SHA-256; DEC-015, DEC-022) |
 
-Reprodução (build, testes, desenho, campanha local ou no PCAD, imagem do contêiner também para aarch64 nos nós grace):
-[`environment/README.md`](environment/README.md) §4.
+[CUDA toolchain](toolchain/README.md) · [Current execution and archived protocol](docs/reprohpc-integration.md)
 
 ## Arquivos de referência
 | Documento | Função |

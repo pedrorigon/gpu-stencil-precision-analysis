@@ -20,12 +20,12 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "runner"))
+sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
 import common as C  # noqa: E402
 import run_campaign as R  # noqa: E402
 import run_experiment as E  # noqa: E402
 
-DESIGN_DIR = os.path.join(ROOT, "experiments", "design")
+DESIGN_DIR = os.path.join(ROOT, "research-logbook", "artifacts", "designs")
 ACCEPTANCE = "precision_factorial_acceptance"
 VERSIONED = ("precision_factorial", "precision_factorial_smoke", "precision_factorial_validation", ACCEPTANCE)
 HOTSPOT_SENTINEL = {"workload_id": "hs3d-512x512x8-s5000", "precision": "fp32"}

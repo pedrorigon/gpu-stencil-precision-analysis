@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 # Figuras da propagação e da variação de precisão por estratégia (DEC-029) — Fase 2, a partir das amostras gravadas pelo
-# solver (experiments/runner/run_propagation.py):
+# solver (workloads/stencil/run_propagation.py):
 #   1. campo p no plano xz pela fonte, num instante, para todas as estratégias;
 #   2. |p - p_FP64| no mesmo plano e instante, em escala logarítmica comum;
 #   3. histograma de log10 |p - p_FP64| nos pontos do volume amostrado, no instante final: a variação do erro por estratégia;

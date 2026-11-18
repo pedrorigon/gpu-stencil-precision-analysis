@@ -1,0 +1,278 @@
+---
+title: "Fatorial v2: desempenho e fidelidade das estratégias de precisão"
+subtitle: "Fase 2 — análise reproduzível pelo plano fixado (docs/09)"
+output:
+  html_document:
+    toc: true
+    number_sections: true
+params:
+  saida: ""      # pasta de uma análise gravada por run_analysis.R (results/processed/<id>)
+  raiz: ""       # Repository root, resolved from the report location when omitted.
+  entrada: ""    # opcional: pasta com runs_all.csv; sem tabelas em `saida`, o relatório roda a análise antes
+---
+
+```{r setup, include = FALSE}
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+raiz <- params$raiz
+if (!nzchar(raiz)) {
+  here <- dirname(normalizePath(knitr::current_input(dir = TRUE)))
+  raiz <- normalizePath(file.path(here, "..", ".."))
+}
+source(file.path(raiz, "analysis", "factorial", "modules.R"))
+load_factorial_modules(raiz, envir = knitr::knit_global())
+stopifnot(nzchar(params$saida))
+saida <- normalizePath(params$saida, mustWork = FALSE)
+if (!file.exists(file.path(saida, "tables", "modelo_ajustes.csv"))) {
+  stopifnot(nzchar(params$entrada))
+  run_factorial_analysis(params$entrada, dirname(saida), basename(saida), raiz, figures = TRUE)
+}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+plano <- load_plan(file.path(factorial_directory(raiz), "plan.json"))
+entradas <- jsonlite::fromJSON(file.path(saida, "inputs.json"), simplifyVector = FALSE)
+tab <- function(nome) {
+  p <- file.path(saida, "tables", paste0(nome, ".csv"))
+  if (!file.exists(p)) return(NULL)
+  readr::read_csv(p, show_col_types = FALSE, progress = FALSE, guess_max = 1e5)
+}
+mostra <- function(df, n = 30, digitos = 4) {
+  if (is.null(df)) return(knitr::asis_output("*Tabela não gerada nesta execução (ex.: `--replicate-rule-only`).*"))
+  if (!nrow(df)) return(knitr::asis_output("*Nenhuma linha.*"))
+  d <- utils::head(df, n) %>% mutate(across(where(is.double), ~ signif(.x, digitos)))
+  nota <- if (nrow(df) > n) sprintf("\n\n*Primeiras %d de %d linhas; a tabela completa está em `tables/`.*", n, nrow(df)) else ""
+  knitr::asis_output(paste0(paste(knitr::kable(d, format = "pipe"), collapse = "\n"), nota))
+}
+figuras <- tab("figuras")
+mostra_figuras <- function(codigo) {
+  f <- if (is.null(figuras)) character() else figuras$arquivo[figuras$figura == codigo]
+  png <- file.path(saida, "figures", paste0(f, ".png"))
+  png <- png[file.exists(png)]
+  if (!length(png)) return(knitr::asis_output("*Figura não gerada nesta execução.*"))
+  knitr::include_graphics(png)
+}
+pct <- function(x, d = 1) paste0(formatC(100 * x, format = "f", digits = d, decimal.mark = ","), "%")
+n_de <- function(df, cond = TRUE) if (is.null(df)) NA_integer_ else sum(cond)
+```
+
+Este relatório lê as tabelas e figuras gravadas por `analysis/factorial/run_analysis.R` em `r saida` e as apresenta na
+ordem do plano de análise (`docs/09-plano-de-analise.md`, versão de máquina `analysis/factorial/plan.json`). Nenhum
+número aqui é digitado: todos saem das tabelas, que saem dos dados brutos consolidados. O FP64 é a referência
+computacional, não a verdade física; armazenar em FP8 não é calcular em FP8.
+
+# Dados e proveniência
+
+```{r proveniencia}
+arquivos <- dplyr::bind_rows(lapply(entradas$files, function(f) tibble::tibble(arquivo = f$name, sha256 = f$sha256, bytes = f$bytes)))
+mostra(arquivos)
+```
+
+Plano: `r paste(sprintf("%s (SHA-256 %s)", names(entradas$plan), unlist(entradas$plan)), collapse = "; ")`.
+Commit da análise: `r entradas$analysis$commit %||% "desconhecido"` (árvore com mudanças: `r entradas$analysis$dirty`).
+Sementes: bootstrap `r entradas$seeds$bootstrap` (`r entradas$seeds$bootstrap_resamples` reamostras de blocos), controles
+da investigação `r entradas$seeds$investigation_controls`.
+
+# Controle de qualidade
+
+A regra de validade é a do executor (`valid`, §3): a análise não a recalcula. Ela confere as invariantes do §8 em cada
+linha válida; uma linha válida que viola uma invariante de tempo sai das análises de tempo e aparece em
+`qc_violacoes.csv`.
+
+```{r qc-invariantes}
+mostra(tab("qc_resumo_invariantes"))
+```
+
+```{r qc-violacoes}
+mostra(tab("qc_violacoes"), n = 20)
+```
+
+Invariantes de grupo (checksum igual entre repetições e entre nós nas combinações determinísticas, e para a mesma semente
+nas SR; atributos únicos por estratégia; constantes de cada carga):
+
+```{r qc-grupo}
+mostra(tab("qc_invariantes_grupo"), n = 20)
+```
+
+Validade por nó, aplicação e status, e os motivos registrados (`valid` vazio conta como inválida):
+
+```{r qc-validade}
+mostra(tab("qc_validade_status"))
+mostra(tab("qc_validade_motivos"))
+mostra(tab("qc_taxonomia"))
+```
+
+# Seleção das tentativas e valores atípicos
+
+Padrão do plano (§4): a primeira tentativa válida de cada linha do desenho; sensibilidade: todas as válidas. Atípicos
+(§8): |log T − mediana da célula| > `r plano$outliers$robust_mad` MAD **e** desvio relativo acima de
+`r pct(plano$outliers$min_relative_deviation)`; são marcados, nunca removidos.
+
+```{r atipicos}
+sel <- tab("selecao_linhas_desenho")
+if (!is.null(sel)) mostra(sel %>% count(node, application, situacao, name = "linhas_do_desenho"))
+mostra(tab("atipicos"), n = 20)
+```
+
+# Modelo misto e diagnóstico
+
+Por nó e aplicação: `log(T) ~ estratégia × carga + (1 | bloco) + (1 | bloco:sessão)` (REML, `nlme::lme`, médias de
+célula). O modelo efetivamente ajustado e as notas do otimizador:
+
+```{r modelo}
+mostra(tab("modelo_ajustes"))
+mostra(tab("modelo_componentes_variancia"))
+mostra(tab("modelo_residuos_resumo"))
+```
+
+```{r residuos, out.width = "100%"}
+mostra_figuras("diagnóstico")
+```
+
+# Regra de réplicas (§7)
+
+Meia-largura esperada do IC de 95% de um contraste Q1 com k blocos, pelas componentes de variância (pior caso: as duas
+execuções em sessões diferentes) e pela dispersão empírica das diferenças pareadas (quantil 95% e máximo entre
+contrastes). A regra olha só larguras; a meta é `r pct(plano$replicates$target_halfwidth)`.
+
+```{r replicas}
+mostra(tab("regra_replicas"), n = 60)
+```
+
+# Q1 — custo relativo a FP64 e FP32 (T1, F1)
+
+Razão das médias geométricas do tempo de kernels por simulação pelo modelo misto, com IC de 95% e 90%; ao lado, a razão
+das médias geométricas com IC por bootstrap de blocos (robustez). “Mais rápida” só com o IC de 95% inteiro abaixo de
+1 − SESOI (`r pct(plano$sesoi$time_ratio, 0)`); “equivalente” só com o IC de 90% inteiro dentro de ±SESOI.
+
+```{r t1}
+t1 <- tab("t1_razoes_tempo")
+if (!is.null(t1)) mostra(t1 %>% count(node, application, referencia, classificacao, name = "contrastes"))
+mostra(t1, n = 25)
+```
+
+```{r f1, out.width = "100%"}
+mostra_figuras("F1")
+```
+
+Sensibilidade (todas as tentativas válidas; primárias sem atípicos), com a classificação de cada variante:
+
+```{r sensibilidade}
+sens <- tab("sensibilidade_razoes")
+if (!is.null(sens)) mostra(sens %>% count(variante, classificacao, name = "contrastes"))
+```
+
+# Distribuições completas (F2)
+
+```{r f2, out.width = "100%"}
+mostra_figuras("F2")
+```
+
+# Q2 — fidelidade (T2, F4)
+
+Aprovação pelo critério do plano: HotSpot3D `max_abs_error ≤ 0,001 K`; Fletcher
+`max_abs_error_rel_running_plane_max ≤ 0,1` nos campos p e q. Determinísticas: um valor por estratégia e carga; SR: a
+distribuição entre sementes (aprovada só se todas as sementes passam).
+
+```{r t2}
+t2 <- tab("t2_aprovacao")
+mostra(t2, n = 40)
+```
+
+Evolução do erro (H2a: inclinação de log E(t_k) em log k):
+
+```{r evolucao}
+mostra(tab("evolucao_erro_inclinacoes"), n = 25)
+```
+
+```{r f4, out.width = "100%"}
+mostra_figuras("F4")
+```
+
+# Q3 — dependência da carga e do nó (F5, F6)
+
+H3: o ganho relativo do armazenamento compacto cresce fora da L2. Contraste: média de log R nas cargas grandes menos a
+média nas pequenas (metades por número de células); razão abaixo de 1 = ganho maior nas grandes.
+
+```{r h3}
+mostra(tab("h3_interacao_carga"), n = 30)
+```
+
+```{r f5, out.width = "100%"}
+mostra_figuras("F5")
+```
+
+H4: concordância da ordem por custo entre nós (τ-b de Kendall com IC por bootstrap de blocos em cada nó). Leia junto com o
+ponto de operação de cada nó (tupi5 a 2535 MHz, grace1 a 1275 MHz; DEC-041).
+
+```{r h4}
+mostra(tab("h4_concordancia_nos"))
+```
+
+```{r f6, out.width = "100%"}
+mostra_figuras("F6")
+```
+
+# Q4 — compromisso custo × erro (F3)
+
+```{r pareto}
+par <- tab("pareto_custo_erro")
+if (!is.null(par)) mostra(par %>% filter(na_fronteira), n = 40)
+```
+
+```{r f3, out.width = "100%"}
+mostra_figuras("F3")
+```
+
+# Q5 — falhas e resultados que não são falhas (T3)
+
+```{r t3}
+mostra(tab("t3_falhas_resultados"), n = 40)
+```
+
+# Q6 — efeito de cada dimensão (F7)
+
+Pares de estratégias que diferem em exatamente uma das dimensões do plano
+(`r paste(plano$dimensions, collapse = ", ")`); qualquer par com mais de uma diferença é recusado pelo código. Pares
+sem diferença em nenhuma dimensão do plano não têm contraste e estão listados à parte.
+
+```{r q6}
+dimc <- tab("contrastes_uma_dimensao")
+if (!is.null(dimc)) mostra(dimc %>% filter(workload_id == "todas"), n = 40)
+mostra(tab("pares_indistinguiveis"))
+```
+
+```{r f7, out.width = "100%"}
+mostra_figuras("F7")
+```
+
+# Exploratórios com controle da FDR
+
+Tempo total (e energia, depois da validação M1) contra as referências: teste t pareado por bloco e dois testes
+unilaterais de equivalência, com Benjamini–Hochberg (q = `r plano$multiplicity$q`) sobre todos os testes exploratórios.
+
+```{r exploratorios}
+ex <- tab("exploratorios_bh")
+if (!is.null(ex) && nrow(ex)) mostra(ex %>% count(metrica, descoberta_diferenca, descoberta_equivalencia, name = "testes"))
+mostra(tab("energia_descritiva"), n = 15)
+```
+
+# Investigação dirigida (§9)
+
+Combinações com gatilho (atípico, CV acima de `r pct(plano$investigation$triggers$cell_cv_above)`, reprovação com não
+finitos ou saturação, mudança de mais de `r plano$investigation$triggers$rank_shift_between_nodes_above` posições entre
+nós) e os controles sorteados com a semente `r plano$investigation$controls_seed`.
+
+```{r investigacao}
+mostra(tab("lista_investigacao"), n = 40)
+```
+
+# Critérios de conclusão (§10)
+
+```{r conclusao}
+mostra(tab("criterios_conclusao"))
+mostra(tab("deriva_sentinelas"))
+```
+
+# Avisos da execução
+
+```{r avisos}
+mostra(tab("avisos"), n = 100)
+```
