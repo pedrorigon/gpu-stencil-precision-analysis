@@ -2300,6 +2300,10 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **Decision, 2026-11-18.** Query the live PCAD `short` QoS `MaxWall` and use its value as both Slurm time options for new runs. Freeze those settings and recheck admission for continuation. Release the allocation after publishing the final receipt. Seed NVCC per translation unit to compare independently staged CUDA executables on resume. [Field follow-up](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#updated-submission-and-build-policy)
 
+### DEC-055 Publish prepared files with the checkpoint
+
+**Decision, 2026-11-18.** The NVCC seed did not make PCAD builds byte-identical. Use the framework's opt-in prepared-artifact contract to restore the original compiled files from verified publication. The stencil selects the binaries and its design and build evidence. The framework owns transport, serialization and restoration. Keep the original plan, worker, executable, image and calibration gates. [Execution contract](reprohpc-integration.md#plan-factors-and-recover-rows)
+
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.

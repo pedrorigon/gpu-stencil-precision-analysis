@@ -40,6 +40,16 @@ For a short simulation with a longer measurement window, set `--arg=--region-sec
 
 `reprohpc status --state STATE` checks the recorded attempt. `reprohpc run --resume --state STATE` verifies previous receipts and continues from the first uncommitted row. Use `--chain MAX_SESSIONS` for sequential scheduler continuation, and `--rows-per-session` when a protocol needs an explicit row limit. On resume with automatic calibration, ReproHPC checks the same GPU, driver, power limit and prepared workload identity, then verifies the previous clock under load before accepting new rows. Under a forced termination, recover unpublished evidence from the original compute node in a new authorized allocation.
 
+For continuation, append the following options to the pilot command. The framework archives the build products and native design on the first allocation. Subsequent allocations restore them from a verified receipt, generate a fresh runtime checkout and verify the same prepared identity before measuring.
+
+```bash
+--prepared-artifact stencil-build.json --prepared-artifact 'stencil-layout/*' \
+--prepared-artifact 'source/build/*/fletcher*/fletcher_CUDA' \
+--prepared-artifact 'source/build/*/hotspot3d' --prepared-artifact 'source/build/*/stencil_compare' \
+--prepared-artifact 'source/build/*/CMakeCache.txt' --prepared-artifact 'source/build/*/tested-binaries.sha256' \
+--prepared-artifact 'source/build/*/generated/git_info.hpp'
+```
+
 ## Verify and analyze
 
 ```bash

@@ -54,3 +54,19 @@ Job 838541 exited `FAILED 1:0` at 08:50:52 BRT. The source revision, image, plan
 ## Updated submission and build policy
 
 The PCAD short QoS policy uses the live maximum from `sacctmgr -nP show qos short format=Name,MaxWall` for both Slurm limits. The scheduler returned `short|04:00:00` on 18 November 2026. Completion releases the allocation immediately after publication. The next Tupi attempt uses the same treatment CSV in a separate run and keeps the prepared-identity check. The CUDA compiler launcher assigns deterministic NVCC seeds by translation unit. [CUDA compiler options](https://docs.nvidia.com/cuda/archive/12.9.1/cuda-compiler-driver-nvcc/index.html#frandom-seed-frandom-seed)
+
+The updated ReproHPC revision `7bf0c4a3b32e9df6a2ea728b185edf1e0ba9da5c` passed 109 Linux tests and the Linux and macOS Nix checks. Coverage exercised 199 of 205 changed executable Python lines relative to `b0bf225`. Scheduler contract fixtures used different reported limits and rejected absent or unbounded values. The updated stencil pin and NVCC launcher tests passed in the 192-test controller suite, with four subtests. [Published ReproHPC CI](https://github.com/pedrorigon/reprohpc/actions/runs/44300295684)
+
+The second set of jobs stages stencil revision `d441134c479502a5dd336257dcc9211df8d3dee2` and worker SHA-256 `79fe3be21104618e06b94a0fcef311118442e781c6da2618caca0a9e070dece8`. The source bundle SHA-256 is `bd594f507291e43d643f47dd1e2082ac4ef62ae0e0902fef63b0c483c3193fed`. Both previews produced the same plan CSV hash as the first set.
+
+| Job | Selection | QoS | Time limit and backfill floor | Run ID | Slurm log |
+|---|---|---|---|---|---|
+| 838543 | `tupi4` | `short` | `04:00:00` | `8f77b144fc4047d7843c33076202e5e7` | `~/slurm-838543.out` |
+| 838545 | `tupi4` | `short` | `04:00:00` | `8f77b144fc4047d7843c33076202e5e7` | `~/slurm-838545.out` |
+| 838544 | `grace2` | `short` | `04:00:00` | `14071bf9bef94f739c57d4bbf0d18cf6` | `~/slurm-838544.out` |
+
+Slurm accepted jobs 838543 and 838544 at 09:07:01 BRT. It exposed `TimeLimit=04:00:00` and `TimeMin=04:00:00` for both. Job 838543 started at 09:07:02 BRT. After the replacement admission, the controller cancelled the original Grace validation job 838540 while it was still pending. The new state directories are `results/tmp/reprohpc-pcad-maxwall.hJb47R/{tupi,grace}-state/`. The same durable PCAD results root holds the new run IDs in the table.
+
+Tupi job 838543 stopped at the planned checkpoint at 09:12:30 BRT, after 5 min 28 s of allocation use. Its verified archive `c62de6bafcf71beeccc741c714abca93eeef80a817cb48b1bf4f0efb91bfffae` contains eligible rows 1 and 2. The controller checked the live QoS again, submitted 838545 at 09:12:44 BRT and the successor started at 09:12:45. Slurm reported the same `TimeLimit` and `TimeMin` on the successor.
+
+Job 838545 ended at 09:17:09 BRT with `FAILED 1:0`. CUDA binaries still differed with the per-translation-unit seed. Source, OCI identity, plan, CPU comparator and hardware fingerprints matched. The prepared-identity guard rejected the continuation before any new measurement. The next run restores the declared preparation files from the verified receipt, including the executable bits, design and build identity. The same artifact, source, runtime and calibration checks remain prerequisites for new rows.
