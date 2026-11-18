@@ -7,7 +7,7 @@
 | A — Investigation and audit | Inspected the experiment runners, platform tools and tests, both official course documents, and the full Grid'5000 guide. Verified the existing private ReproHPC repository and cloned its initial README commit. The audit rates each mechanism and ties the recommendation to a published source and acceptance test. |
 | B — Architecture | ReproHPC provides a flake-locked Python controller, a portable zipapp and a template for new studies. The stencil flake pins the ReproHPC source and shares its `nixpkgs` revision with the dependency. Site targets, experimental controls and study definitions have independent contracts. |
 | C — Implementation | ReproHPC owns planning, job submission, control enforcement, monitoring, provenance, publication and recovery. Its worker invokes packaged Bash backends for PCAD and Linux NVIDIA settings. The stencil experiment consumes the shared Tupi and Grace site targets and declares its own native design, CUDA workload and analysis. |
-| D — Local verification | `nix flake check` passed 66 framework tests on x86_64 Linux, including the zipapp control contract with mocked hardware tools, and passed ShellCheck. A newly initialized study completed four local pairs and verified eight trial receipts. The same study produced dry runs for Tupi, Grace and Grid'5000. The stencil controller shell passed 347 tests and 4 subtests using the exact local framework revision. The full stencil preview preserved all 15,360 rows in 120 ordered batches. All four frozen design CSVs and their metadata retained their original checksums. The x86_64 and aarch64 CUDA OCI derivations matched the pre-migration derivations. |
+| D — Local verification | `nix flake check` passed 66 framework tests on x86_64 Linux, including the zipapp control contract with mocked hardware tools and checks for ShellCheck and the packaged controller's interpreter. A newly initialized study completed four local pairs and verified eight trial receipts. The same study produced dry runs for Tupi, Grace and Grid'5000. The stencil controller shell passed 347 tests and 4 subtests using the exact local framework revision. The full stencil preview preserved all 15,360 rows in 120 ordered batches. All four frozen design CSVs and their metadata retained their original checksums. The x86_64 and aarch64 CUDA OCI derivations matched the pre-migration derivations. |
 | E — PCAD | Verified live discovery, Slurm admission, and execution on allocated nodes. Grace recovery published a verified archive of eight trials. All eight were excluded by the GPU exclusivity check. Tupi and a Grace run with the corrected worker remain pending. |
 | F — Grid'5000 | OAR and Kadeploy paths exercised under local provider contracts. Reservation, launch, deployment, sensor visibility and controls on actual nodes require the future field checklist. |
 
@@ -110,8 +110,9 @@ The dry run reports the ordered ReproHPC blocks and selected resources. Omit `--
 After submission, use `reprohpc status --state "$state"` or `reprohpc run --resume --state "$state"`.
 `reprohpc configure` saves the native range mapping and source hash. A complete ReproHPC block
 contains all planned native rows and a terminal verdict for each. Resume uses the saved configuration,
-target and worker. For an unfinished short-job attempt, review the receipt and the remaining budget
-before selecting a new plan.
+target and worker. If the embedded worker moved, use `reprohpc run --resume --state STATE --worker PATH`.
+The controller checks that the archived file matches the saved SHA-256 before any submission. For an
+unfinished short-job attempt, review the receipt and the remaining budget before selecting a new plan.
 
 Archive the selected control JSON alongside the experiment protocol. The file contains ReproHPC
 `controls`, `allow_mutation`, and optional telemetry settings. It can declare GPU power, temperature,
