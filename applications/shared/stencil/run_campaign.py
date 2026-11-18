@@ -356,10 +356,10 @@ class Campaign:
 
     @staticmethod
     def input_name(src):
-        """Nome da cópia em inputs/: catálogos de workloads levam o nome da aplicação (workloads/<app>/)."""
+        """Nome da cópia em inputs/: catálogos de workloads levam o nome da aplicação (applications/<app>/workloads/)."""
         base = os.path.basename(src)
         if base.startswith("workloads") and base.endswith(".csv"):
-            return f"{base[:-4]}_{os.path.basename(os.path.dirname(os.path.abspath(src)))}.csv"
+            return f"{base[:-4]}_{os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(src))))}.csv"
         return base
 
     def make_references(self):
@@ -590,8 +590,8 @@ def argument_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--design", required=True, help="CSV do desenho experimental (gerado em R)")
     ap.add_argument("--workloads", action="append",
-                    help="catálogo de workloads (repetível); padrão: workloads/<aplicação>/*.csv de todas")
-    ap.add_argument("--platform", default=os.path.join(C.ROOT, "workloads", "stencil", "default-measurement.json"))
+                    help="catálogo de workloads (repetível); padrão: applications/<aplicação>/workloads/*.csv de todas")
+    ap.add_argument("--platform", default=os.path.join(C.ROOT, "applications", "shared", "stencil", "default-measurement.json"))
     ap.add_argument("--build-dir", required=True, help="diretório de build (saída de toolchain/build.sh)")
     ap.add_argument("--output-root", default=C.RAW_ROOT,
                     help="raiz dos dados brutos (padrão results/raw; as campanhas antigas ficam em data/raw)")
@@ -609,7 +609,7 @@ def main():
     args = argument_parser().parse_args()
     if os.path.basename(C.design_runner(args.design)) != "run_campaign.py":
         # Por aqui, as réplicas SR repetiriam a mesma semente e faltariam as fases de evidência (DEC-038/039).
-        raise SystemExit(f"{args.design} é um desenho unificado (DEC-038): execute-o com workloads/stencil/run_experiment.py")
+        raise SystemExit(f"{args.design} é um desenho unificado (DEC-038): execute-o com applications/shared/stencil/run_experiment.py")
     camp = Campaign(args)
     if camp.args.dry_run:
         for r in camp.rows:

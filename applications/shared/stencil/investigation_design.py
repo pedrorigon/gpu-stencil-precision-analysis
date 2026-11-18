@@ -25,7 +25,7 @@ import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 MODES = ("profile", "fields", "evolution", "temporal_limits")
 COLUMNS = ["run_order", "design_row", "replicate", "mode", "role", "triggers", "detail", "node", "application", "precision",
            "workload_id", "rounding_seed", "cuda_graph", "accuracy"]

@@ -48,7 +48,7 @@ restaurações curtas entre repetições. **[PENDENTE]:** a duração mínima em
 carga constante de 60 s ou mais); até lá, a análise trata a energia como descritiva.
 
 ### 2.2.3 Validade de uma medição (DEC-041)
-Uma regra única (`workloads/stencil/rowstate.py`), gravada em `runs.csv` (`valid`, `invalid_reasons`) e usada pelo
+Uma regra única (`applications/shared/stencil/rowstate.py`), gravada em `runs.csv` (`valid`, `invalid_reasons`) e usada pelo
 executor, pela cadeia de jobs e pela análise: inválida com status diferente de `ok`, contaminação (outro processo de
 computação na GPU), clock SM fora da trava (mínimo ≠ máximo ≠ trava), clock de memória variável, limite de potência
 diferente do esperado ou região abaixo de 95% de `min_region_s`; **desconhecida** (conta como inválida) sem amostras
@@ -158,7 +158,7 @@ usa o interior definido pelo descritor de cada campo, sem o halo e a camada abso
 usa o campo térmico completo e mantém o erro máximo em K entre os diagnósticos. As colunas do critério
 anterior continuam identificando as avaliações feitas segundo a DEC-046.
 
-A coleta `workloads/stencil/collect_refinement.py` compara três níveis FP64 com o mesmo tempo final.
+A coleta `applications/shared/stencil/collect_refinement.py` compara três níveis FP64 com o mesmo tempo final.
 No Fletcher, divide o campo de cada nível temporal pela amplitude que resulta da convenção de injeção
 da fonte (DEC-024). No piloto do HotSpot3D, refina x e y por fatores 3 e 9, com quatro camadas fixas
 e a mesma condição inicial suave amostrada em centros coincidentes. As comparações espaciais usam o

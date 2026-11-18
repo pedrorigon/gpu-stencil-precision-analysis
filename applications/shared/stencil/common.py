@@ -23,7 +23,7 @@ from reprohpc.api import (
 )
 
 MEASUREMENT_THREADS = 2
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 # Estratégias de precisão implementadas por aplicação (DEC-004; --help do HotSpot3D, precision.hpp do Fletcher).
 # A referência das métricas de acurácia é sempre fp64, executada no mesmo nó.
@@ -52,7 +52,7 @@ PRECISIONS_V2 = {
                   "tc16", "tcbf16", "tce4m3", "tce5m2", "tcbf16x9", "tci8fp64", "tci8crt", "dp4afp64"),
 }
 ALL_PRECISIONS = {app: PRECISIONS[app] + PRECISIONS_V2[app] for app in PRECISIONS}
-STRATEGY_REGISTRY = os.path.join(ROOT, "workloads", "strategies.json")
+STRATEGY_REGISTRY = os.path.join(ROOT, "catalogs", "strategies.json")
 
 
 def strategy_registry():
@@ -90,8 +90,8 @@ def design_runner(design):
     sidecar = os.path.splitext(design)[0] + ".meta.json"
     schema = load_json(sidecar).get("schema") if os.path.exists(sidecar) else None
     if schema == "stencil_investigation/1":  # investigação dirigida (DEC-041): run_investigation.py
-        return os.path.join("workloads", "stencil", "run_investigation.py")
-    return os.path.join("workloads", "stencil", "run_experiment.py" if schema in UNIFIED_SCHEMAS else "run_campaign.py")
+        return os.path.join("applications", "shared", "stencil", "run_investigation.py")
+    return os.path.join("applications", "shared", "stencil", "run_experiment.py" if schema in UNIFIED_SCHEMAS else "run_campaign.py")
 # Bytes por elemento do estado gravado (armazenamento), para estimar disco.
 STATE_BYTES = {"fp64": 8, "fp32": 4, "fp8e4m3s": 1, "fp8e5m2s": 1}
 # Saídas das campanhas e da análise: não contam para o estado "limpo" da árvore (DEC-026).
@@ -254,9 +254,9 @@ def check_controls(status, expect):
 
 
 def workload_catalogs():
-    """Catálogos de workloads padrão: workloads/<aplicação>/workloads.csv, as malhas cúbicas (DEC-028) e as
+    """Catálogos de workloads padrão: applications/<aplicação>/workloads/workloads.csv, as malhas cúbicas (DEC-028) e as
     cargas no formato de chip do Rodinia do desenho v2 (DEC-041)."""
-    paths = [os.path.join(ROOT, "workloads", app, name) for app in PRECISIONS
+    paths = [os.path.join(ROOT, "applications", app, "workloads", name) for app in PRECISIONS
              for name in ("workloads.csv", "workloads_cubic.csv", "workloads_chip.csv", "workloads_smoke.csv")]
     return [p for p in paths if os.path.exists(p)]
 

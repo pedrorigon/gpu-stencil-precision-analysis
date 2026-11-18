@@ -87,14 +87,14 @@ nix develop .#node --command cmake -S . -B build/precision-v2-sm86 -DCMAKE_CUDA_
 nix develop .#node --command cmake --build build/precision-v2-sm86 -j4
 
 # Validação: referência FP64, estado p/q, contadores e evolução.
-nix develop .#node --command python3 workloads/stencil/run_precision_v2.py \
+nix develop .#node --command python3 applications/shared/stencil/run_precision_v2.py \
   --build-dir build/precision-v2-sm86 --application fletcher \
   --precisions bf16legacy,bf16,fp16nd,fp16ndsr,tc16,tcbf16x9,tci8fp64,tci8crt \
   --sizes 64 --steps 500 --phase validate --every 10 --stride 2 \
   --output data/raw/precision-v2-fletcher-validation
 
 # Medição separada, blocos completos aleatorizados; sementes SR independentes.
-nix develop .#node --command python3 workloads/stencil/run_precision_v2.py \
+nix develop .#node --command python3 applications/shared/stencil/run_precision_v2.py \
   --build-dir build/precision-v2-sm86 --application hotspot3d \
   --precisions fp32,fp32t2,fp32t4,fp32d,fp32dt2,fp32dt4,tc16,tcbf16x9 \
   --sizes 64,128 --steps 500 --phase benchmark --replicates 20 --graphs both \

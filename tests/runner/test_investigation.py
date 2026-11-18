@@ -16,7 +16,7 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
+sys.path.insert(0, os.path.join(ROOT, "applications", "shared", "stencil"))
 sys.path.insert(0, os.path.join(ROOT, "research-logbook", "artifacts", "designs"))
 import common as C  # noqa: E402
 import investigation_design as D  # noqa: E402
@@ -80,7 +80,7 @@ class Runner(unittest.TestCase):
     def test_dry_run_lists_every_row(self):
         with tempfile.TemporaryDirectory() as tmp:
             design, build = dry_run_inputs(tmp)
-            p = subprocess.run([sys.executable, os.path.join(ROOT, "workloads", "stencil", "run_investigation.py"),
+            p = subprocess.run([sys.executable, os.path.join(ROOT, "applications", "shared", "stencil", "run_investigation.py"),
                                 "--design", design, "--build-dir", build, "--dry-run"], capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertIn("4 linhas de investigação: profile 2, fields 0, evolution 2, temporal_limits 0", p.stdout)

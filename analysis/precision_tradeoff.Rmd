@@ -8,8 +8,8 @@ output:
     number_sections: true
 params:
   campaign: ""     # campanha do runner (data/raw/<id>, relativo à raiz do repositório, ou caminho absoluto)
-  limits: ""       # opcional: campanha de workloads/stencil/error_limits.py com os mesmos workloads
-  profile: ""      # opcional: campanha de workloads/stencil/kernel_profile.py (tráfego de DRAM medido; DEC-027)
+  limits: ""       # opcional: campanha de applications/shared/stencil/error_limits.py com os mesmos workloads
+  profile: ""      # opcional: campanha de applications/shared/stencil/kernel_profile.py (tráfego de DRAM medido; DEC-027)
   compare: ""      # opcional: campanha com o mesmo desenho em outra GPU, para comparar os estados finais
   output_dir: ""   # opcional: destino das tabelas e figuras (padrão results/<id da campanha>)
 ---

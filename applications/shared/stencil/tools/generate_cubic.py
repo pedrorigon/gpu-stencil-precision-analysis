@@ -14,6 +14,7 @@ import csv
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+APPLICATIONS = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 UPDATES = 4e10
 MIN_STEPS = 10
 
@@ -44,7 +45,7 @@ def main():
                      "dt_scale": "" if scale == 1.0 else repr(scale),
                      "description": f"Malha cúbica {n}^3 (DEC-028), {steps} passos" +
                                     ("" if scale == 1.0 else ", passo de tempo reduzido para manter cc >= 0")})
-    with open(os.path.join(HERE, "hotspot3d", "workloads_cubic.csv"), "w", newline="") as f:
+    with open(os.path.join(APPLICATIONS, "hotspot3d", "workloads", "workloads_cubic.csv"), "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=list(rows[0]))
         wr.writeheader()
         wr.writerows(rows)
@@ -53,7 +54,7 @@ def main():
         rows.append({"workload_id": f"fl-tti-c{n}-a16-t0.5", "application": "fletcher", "nx": n, "ny": n, "nz": n, "absorb": 16,
                      "dx": 12.5, "dy": 12.5, "dz": 12.5, "dt": 0.001, "tmax": 0.5, "block_x": 32, "block_y": 8, "medium": "",
                      "snapshot_copies": 0, "description": f"Malha cúbica {n}^3 mais bordas (sx = {n + 40}; DEC-028), 500 passos"})
-    with open(os.path.join(HERE, "fletcher", "workloads_cubic.csv"), "w", newline="") as f:
+    with open(os.path.join(APPLICATIONS, "fletcher", "workloads", "workloads_cubic.csv"), "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=list(rows[0]))
         wr.writeheader()
         wr.writerows(rows)

@@ -3,6 +3,7 @@
 import csv
 import importlib.util
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -13,8 +14,8 @@ import pytest
 from reprohpc.api import ReproError, sha256, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = ROOT / "workloads/stencil.sh"
-DISPATCH = ROOT / "workloads/stencil_dispatch.py"
+TEMPLATE = ROOT / "applications/shared/stencil/run.sh"
+DISPATCH = ROOT / "applications/shared/stencil/dispatch.py"
 SAMPLE_CASES = ["--case", '{"application":"fletcher","workload_id":"fl-tti-unified-smoke"}',
                 "--case", '{"application":"hotspot3d","workload_id":"hs3d-unified-smoke"}']
 
@@ -76,10 +77,20 @@ def test_native_plan_rejects_unused_factors(tmp_path):
         adapter().materialize_design(ROOT, tmp_path / "unsupported", plan, settings())
 
 
-def test_stencil_diagnostics_select_only_kernel_execution_time():
-    contract = json.loads((ROOT / "workloads/stencil-results.json").read_text())
-    selected = [metric["name"] for metric in contract["metrics"] if metric["diagnostics"]]
-    assert selected == ["kernel_time_per_sim_s"]
+def extract(trial):
+    module = ROOT / "metrics/extractors/stencil_runs.py"
+    return {record["metric"]: record for record in json.loads(
+        subprocess.check_output([sys.executable, str(module), str(trial)], text=True))}
+
+
+def test_extractor_emits_exactly_the_catalogued_metrics(tmp_path):
+    (tmp_path / "stencil").mkdir()
+    (tmp_path / "stencil/runs.csv").write_text("valid,kernel_time_per_sim_s\ntrue,0.1\n")
+    catalog = json.loads((ROOT / "metrics/catalog.json").read_text())["metrics"]
+    assert set(extract(tmp_path)) == set(catalog)
+    for name in ("fletcher", "hotspot3d"):
+        manifest = json.loads((ROOT / f"applications/{name}/application.json").read_text())
+        assert set(manifest["metrics"]["produces"]) == set(catalog)
 
 
 @pytest.mark.parametrize(("native_valid", "raw", "status", "value"), [
@@ -92,10 +103,25 @@ def test_station_extractor_preserves_stencil_eligibility(tmp_path, native_valid,
     path.mkdir()
     source = "stencil/runs.csv"
     (tmp_path / source).write_text(f"valid,kernel_time_per_sim_s\n{native_valid},{raw}\n")
-    module = ROOT / "workloads/stencil_extract.py"
-    result = subprocess.check_output([sys.executable, str(module), str(tmp_path)], text=True)
-    assert json.loads(result) == [{"metric": "kernel_time_per_sim_s", "value": value,
-                                  "status": status, "source": source}]
+    assert extract(tmp_path)["kernel_time_per_sim_s"] == {"metric": "kernel_time_per_sim_s", "value": value,
+                                                          "status": status, "source": source}
+
+
+@pytest.mark.parametrize(("raw", "status", "value"), [("0.25", "valid", 0.25), ("", "missing", None),
+                                                     ("inf", "missing", None), ("text", "missing", None)])
+def test_accuracy_metrics_are_missing_outside_accuracy_rows(tmp_path, raw, status, value):
+    (tmp_path / "stencil").mkdir()
+    (tmp_path / "stencil/runs.csv").write_text(f"valid,acc_relative_l2_error\nfalse,{raw}\n")
+    assert extract(tmp_path)["relative_l2_error"] | {"source": None} == {
+        "metric": "relative_l2_error", "value": value, "status": status, "source": None}
+
+
+def test_extractor_requires_one_native_row(tmp_path):
+    (tmp_path / "stencil").mkdir()
+    (tmp_path / "stencil/runs.csv").write_text("valid\ntrue\ntrue\n")
+    module = ROOT / "metrics/extractors/stencil_runs.py"
+    result = subprocess.run([sys.executable, str(module), str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode != 0 and "Expected one native row" in result.stderr
 
 
 def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, monkeypatch):
@@ -118,7 +144,7 @@ def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, mo
     monkeypatch.setattr(module.subprocess, "run", lambda argv, **_: commands.append(argv))
     args = settings(host_memory="pinned", nvml_interval_ms=20, terminal_status=[])
     module.execute(args, "clock-verify")
-    assert Path(commands[0][1]).relative_to(tmp_path).as_posix() == "workloads/stencil/probe_load.py"
+    assert Path(commands[0][1]).relative_to(tmp_path).as_posix() == "applications/shared/stencil/probe_load.py"
     assert commands[0][commands[0].index("--soak") + 1] == "30"
     module.execute(args, "run")
     assert commands[1][-2:] == ["--select", "run_order=3..3"]
@@ -131,3 +157,12 @@ def test_dispatch_rejects_nonrepresentable_repetition_caps(value, monkeypatch, c
     monkeypatch.setattr(module.sys, "argv", [str(DISPATCH), "--max-repetitions", value])
     assert module.main() == 1
     assert "positive native integer" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", ["fletcher", "hotspot3d"])
+def test_template_runs_a_file_the_manifest_stages(name):
+    manifest = json.loads((ROOT / f"applications/{name}/application.json").read_text())
+    template = (ROOT / manifest["entrypoint"]["template"]).read_text()
+    staged = {Path(path).name for path in manifest["entrypoint"]["stage"]}
+    called = set(re.findall(r'\$\{REPROHPC_WORKSPACE:\?\}/([\w.-]+)', template))
+    assert called and called <= staged

@@ -1,4 +1,4 @@
-"""Leitura da página raw do Nsight Compute em CSV (workloads/stencil/kernel_profile.py; DEC-027).
+"""Leitura da página raw do Nsight Compute em CSV (applications/shared/stencil/kernel_profile.py; DEC-027).
 
 Exemplo no formato documentado do `ncu --import <rel> --csv --page raw --print-units base`: cabeçalho, linha de
 unidades (coluna ID vazia) e uma linha por lançamento, com separador de milhar nos números. Valida só o leitor:
@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                                "workloads", "stencil"))
+                                "applications", "shared", "stencil"))
 from testlib import Test  # noqa: E402
 import kernel_profile as K  # noqa: E402
 

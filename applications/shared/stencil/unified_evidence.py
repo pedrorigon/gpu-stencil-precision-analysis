@@ -404,7 +404,7 @@ class Evidence:
                     "--output-root", str(directory.parent), "--campaign-id", directory.name]
             for catalog in self.camp.catalogs:
                 args += ["--workloads", catalog]
-            cmd = [os.sys.executable, str(Path(C.ROOT) / "workloads/stencil/error_limits.py"), *args]
+            cmd = [os.sys.executable, str(Path(C.ROOT) / "applications/shared/stencil/error_limits.py"), *args]
             # The helper owns its output directory and refuses overwrite; keep command logs beside it.
             logdir = directory.with_name(directory.name + "_launcher")
             rec = C.run_process(cmd, str(logdir), self.camp.args.stage_timeout_s, self.camp.env, self.camp.cpus)

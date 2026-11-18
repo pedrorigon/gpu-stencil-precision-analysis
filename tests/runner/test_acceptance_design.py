@@ -22,7 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
+sys.path.insert(0, os.path.join(ROOT, "applications", "shared", "stencil"))
 import common as C  # noqa: E402
 import run_experiment as E  # noqa: E402
 
@@ -72,7 +72,7 @@ class AcceptanceDesign(unittest.TestCase):
         # validação, não foi lançada na conferência na tupi4).
         self.assertEqual(m["sentinel"], {"workload_id": WORKLOAD, "precision": "fp32"})
         self.assertEqual(m["output_sha256"], C.sha256(DESIGN))
-        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "workloads", "strategies.json")))
+        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "catalogs", "strategies.json")))
 
 
     def test_the_unified_runner_accepts_the_design(self):

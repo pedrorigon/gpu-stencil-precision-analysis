@@ -1,0 +1,67 @@
+{
+  "$schema": "../../external/reprohpc/reprohpc/schemas/application-1.schema.json",
+  "schema": "reprohpc.application/1",
+  "id": "fletcher",
+  "description": "Fletcher TTI acoustic wave propagation (src/fletcher) under the catalogued precision strategies",
+  "entrypoint": {
+    "template": "applications/shared/stencil/run.sh",
+    "stage": [
+      "applications/shared/stencil/dispatch.py"
+    ]
+  },
+  "prepare": {
+    "identity": "stencil-build.json",
+    "artifacts": [
+      "stencil-build.json",
+      "stencil-layout/*",
+      "source/build/*/fletcher*/fletcher_CUDA",
+      "source/build/*/hotspot3d",
+      "source/build/*/stencil_compare",
+      "source/build/*/CMakeCache.txt",
+      "source/build/*/tested-binaries.sha256",
+      "source/build/*/generated/git_info.hpp"
+    ]
+  },
+  "artifacts": [
+    "stencil/runs.csv",
+    "stencil/campaign.json",
+    "stencil/MANIFEST.sha256"
+  ],
+  "parameters": {
+    "workload_id": {
+      "csv": "applications/fletcher/workloads/*.csv",
+      "column": "workload_id",
+      "where": {
+        "application": "fletcher"
+      }
+    },
+    "precision": {
+      "json": "catalogs/strategies.json",
+      "pointer": "/applications/fletcher",
+      "key": "id",
+      "where": {
+        "active": true
+      }
+    },
+    "strategy_id": {
+      "json": "catalogs/strategy-catalog.json",
+      "pointer": "/applications/fletcher",
+      "key": "id",
+      "where": {
+        "active": true
+      }
+    }
+  },
+  "metrics": {
+    "collector": "metrics/collectors/stencil-native.sh",
+    "extractor": "metrics/extractors/stencil_runs.py",
+    "produces": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj",
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ]
+  }
+}

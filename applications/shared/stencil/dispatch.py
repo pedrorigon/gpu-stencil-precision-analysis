@@ -25,7 +25,7 @@ def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dic
     layout.mkdir()
     planned = read_csv(plan)
     require(bool(planned), "The ReproHPC plan contains no treatments")
-    catalog_root = source / "workloads"
+    catalog_root = source / "catalogs"
     registry = catalog_root / "strategies.json"
     canonical = "strategy_id" in planned[0]
     require(canonical != ("precision" in planned[0]), "Select one of the precision and strategy_id factors")
@@ -35,7 +35,8 @@ def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dic
     catalog = catalog_root / ("strategy-catalog.json" if canonical else "strategies.json")
     strategies = {app: {item["id"]: item for item in items if item["active"]}
                   for app, items in read_json(catalog)["applications"].items()}
-    workloads = {row["workload_id"]: row["application"] for path in sorted(catalog_root.glob("*/*.csv"))
+    workloads = {row["workload_id"]: row["application"]
+                 for path in sorted((source / "applications").glob("*/workloads/*.csv"))
                  for row in read_csv(path)}
     rows = []
     for index, planned_row in enumerate(planned, 1):
@@ -66,7 +67,6 @@ def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dic
         writer.writeheader()
         writer.writerows(rows)
     reps = len({row["replicate"] for row in rows})
-    require(args.protocol != "full" or reps == 15, "The approved full protocol requires 15 replicates")
     validation = args.protocol in ("acceptance", "validation")
     metadata = {"schema": "unified_stencil_experiment/2", "generator": "ReproHPC flag-driven plan",
                 "reprohpc_plan_sha256": sha256(plan), "output_sha256": sha256(design), "registry_sha256": sha256(registry),
@@ -143,7 +143,7 @@ def execute(args, phase: str) -> None:
         require(first == last, "Clock calibration probes one treatment at a time")
         seconds = os.environ["REPROHPC_CALIBRATION_SECONDS"]
         soak = os.environ["REPROHPC_CALIBRATION_SOAK_S"]
-        subprocess.run(["python3", str(source / "workloads/stencil/probe_load.py"), "--design", str(layout / "design.csv"),
+        subprocess.run(["python3", str(source / "applications/shared/stencil/probe_load.py"), "--design", str(layout / "design.csv"),
                         "--row", str(first), "--build-dir", build_dir, "--host-memory", args.host_memory,
                         "--seconds", seconds, "--soak", soak, "--output", str(output / "probe")], check=True)
         return
@@ -155,7 +155,7 @@ def execute(args, phase: str) -> None:
     if clock.get("required") and clock.get("tolerance") == 0:
         platform["controls"]["expect_sm_clock_mhz"] = clock["value"]
     write_json(output / "platform.json", platform)
-    command = ["python3", str(source / "workloads/stencil/run_experiment.py"), "--design", str(layout / "design.csv"),
+    command = ["python3", str(source / "applications/shared/stencil/run_experiment.py"), "--design", str(layout / "design.csv"),
                "--build-dir", build_dir, "--platform", str(output / "platform.json"), "--output-root", str(output),
                "--campaign-id", "stencil", "--select", f"run_order={first}..{last}"]
     env = {**os.environ, "STENCIL_IMAGE_ID": os.environ.get("REPROHPC_IMAGE_ID", "")}

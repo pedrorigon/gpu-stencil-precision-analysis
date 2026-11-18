@@ -67,7 +67,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", action="append", required=True, help="repetível")
-    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de workloads/")
+    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de applications/<aplicação>/workloads/")
     ap.add_argument("--device", default="0")
     ap.add_argument("--output-root", default=C.RAW_ROOT)
     ap.add_argument("--campaign-id")

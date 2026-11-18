@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regra única de validade e estado das linhas do desenho (workloads/stencil/rowstate.py; DEC-041).
+"""Regra única de validade e estado das linhas do desenho (applications/shared/stencil/rowstate.py; DEC-041).
 
   python3 -m pytest tests/runner -q
 
@@ -11,7 +11,7 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
+sys.path.insert(0, os.path.join(ROOT, "applications", "shared", "stencil"))
 import rowstate as S  # noqa: E402
 
 NV = {"n_samples_in_region": 40, "sm_clock_min_mhz": 2535, "sm_clock_max_mhz": 2535,

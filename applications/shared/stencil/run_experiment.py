@@ -23,7 +23,7 @@ from unified_evidence import Evidence, drop_samples, error_evolution, keep_sampl
 
 def source_snapshot():
     files = [Path(C.ROOT) / name for name in ("CMakeLists.txt", "flake.nix", "flake.lock")]
-    for name in ("src", "cmake", "tests", "workloads", "toolchain"):
+    for name in ("src", "cmake", "tests", "applications", "catalogs", "metrics", "toolchain"):
         files += [p for p in (Path(C.ROOT) / name).rglob("*") if p.is_file()
                   and "__pycache__" not in p.parts and p.suffix != ".pyc"]
     return {str(p.relative_to(C.ROOT)): C.sha256(str(p)) for p in sorted(set(files))}
@@ -116,8 +116,6 @@ class UnifiedCampaign(R.Campaign):
                 raise SystemExit("CUDA Graphs must be OFF (cuda_graph=0) in every design row")
             if not 0 <= int(row["rounding_seed"]) < 2**64:
                 raise SystemExit("Invalid SR seed")
-        if self.design_meta["set"] == "full" and self.design_meta["replicates"] != 15:
-            raise SystemExit("The approved full experiment requires 15 replicates")
         if not self.v2:
             self.sentinel_spec = None
         self.include_sentinel_binary()

@@ -8,8 +8,8 @@ output:
     number_sections: true
 params:
   campaign: ""   # diretório da campanha, relativo à raiz do repositório (data/raw/<id>)
-  accuracy: ""   # opcional: campanha(s) de evolução do erro, separadas por vírgula (workloads/stencil/accuracy_evolution.py)
-  interference: ""   # opcional: diagnóstico de interferência (workloads/stencil/interference_check.py)
+  accuracy: ""   # opcional: campanha(s) de evolução do erro, separadas por vírgula (applications/shared/stencil/accuracy_evolution.py)
+  interference: ""   # opcional: diagnóstico de interferência (applications/shared/stencil/interference_check.py)
 ---
 
 ```{r setup, include = FALSE}

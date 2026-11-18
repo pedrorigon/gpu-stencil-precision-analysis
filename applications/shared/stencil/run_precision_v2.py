@@ -21,7 +21,7 @@ import common as C
 
 
 def snapshot():
-    roots = ("src", "cmake", "tests", "workloads/stencil")
+    roots = ("src", "cmake", "tests", "applications/shared/stencil")
     paths = [Path(C.ROOT) / "CMakeLists.txt", Path(C.ROOT) / "flake.lock"]
     for root in roots:
         paths += [p for p in (Path(C.ROOT) / root).rglob("*")

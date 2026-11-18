@@ -33,7 +33,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", required=True)
-    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de workloads/")
+    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de applications/<aplicação>/workloads/")
     ap.add_argument("--precisions", default="fp32", help="lista separada por vírgula, ou all (a referência é sempre fp64)")
     ap.add_argument("--keep-final", action="store_true",
                     help="guarda o último checkpoint de cada estratégia em fields/, para as imagens do campo (Fase 2)")

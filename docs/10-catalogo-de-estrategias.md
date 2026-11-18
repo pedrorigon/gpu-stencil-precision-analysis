@@ -19,13 +19,13 @@ do kernel. A unidade, o algoritmo, a contração FMA, o nível mínimo de arquit
 de cálculo e acumulação ficam na implementação. No HotSpot3D, `steps_per_tile` registra o número de
 passos das variantes de fusão temporal.
 
-O [catálogo v2](../workloads/strategy-catalog.json) mapeia os 129 identificadores históricos e as 13
+O [catálogo v2](../catalogs/strategy-catalog.json) mapeia os 129 identificadores históricos e as 13
 versões da DEC-048. A tag `catalog-v1` contém a revisão de origem, com o SHA-256 verificado pelo runner.
 Os identificadores antigos continuam selecionando suas implementações originais. Por exemplo:
 
 ```bash
-python3 workloads/stencil/strategy_registry.py fletcher tc16v8
-python3 workloads/stencil/strategy_registry.py fletcher fp16-tensor --implementation tc16v8
+python3 applications/shared/stencil/strategy_registry.py fletcher tc16v8
+python3 applications/shared/stencil/strategy_registry.py fletcher fp16-tensor --implementation tc16v8
 ```
 
 ## Execuções novas e leitura histórica
@@ -39,7 +39,7 @@ com o desenho. O mesmo mapeamento pode ser lido com `strategy_registry.py --cata
 Select an explicit implementation per case in a new ReproHPC plan.
 
 ```bash
-reprohpc plan --template workloads/stencil.sh --stage workloads/stencil_dispatch.py \
+reprohpc plan --template applications/shared/stencil/run.sh --stage applications/shared/stencil/dispatch.py \
   --case '{"application":"fletcher","workload_id":"fl-tti-unified-smoke","strategy_id":"fp16-tensor","implementation_id":"tc16v8"}' \
   --case '{"application":"fletcher","workload_id":"fl-tti-unified-smoke","strategy_id":"fp64-int8-emulated","implementation_id":"tci8fp64v5"}' \
   --plan-csv smoke_catalog_v2.csv

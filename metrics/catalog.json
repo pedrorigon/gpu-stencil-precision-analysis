@@ -1,0 +1,36 @@
+{
+  "$schema": "../external/reprohpc/reprohpc/schemas/metrics-1.schema.json",
+  "schema": "reprohpc.metrics/1",
+  "metrics": {
+    "kernel_time_per_sim_s": {
+      "unit": "s", "type": "number", "kind": "performance", "direction": "lower",
+      "description": "Median kernel time per simulation over the repetitions of the measured region",
+      "procedure": "CUDA events around the kernel region; repetitions restart from the same state until the minimum region (docs/09, DEC-041)"
+    },
+    "time_total_s": {
+      "unit": "s", "type": "number", "kind": "performance", "direction": "lower",
+      "description": "Total application time as each application defines it",
+      "procedure": "Native application timer (docs/05)"
+    },
+    "energy_region_mj": {
+      "unit": "mJ", "type": "number", "kind": "energy", "direction": "lower",
+      "description": "NVML energy counter difference at the boundaries of the measured region",
+      "procedure": "Eligible for inference only after the M1 energy validation (E9 in docs/11)"
+    },
+    "relative_l2_error": {
+      "unit": "1", "type": "number", "kind": "accuracy", "direction": "lower",
+      "description": "Relative L2 error of the main field against the FP64 reference of the same trial",
+      "procedure": "Accuracy rows only; the FP64 reference runs inside the trial (DEC-058 D10)"
+    },
+    "max_abs_error": {
+      "unit": "field unit", "type": "number", "kind": "accuracy", "direction": "lower",
+      "description": "Maximum absolute error of the main field against the FP64 reference",
+      "procedure": "HotSpot3D acceptance metric (DEC-046)"
+    },
+    "max_abs_error_rel_running_plane_max_interior": {
+      "unit": "1", "type": "number", "kind": "accuracy", "direction": "lower",
+      "description": "Maximum absolute error relative to the running plane maximum inside the physical domain",
+      "procedure": "Fletcher acceptance metric (DEC-046)"
+    }
+  }
+}

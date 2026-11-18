@@ -90,7 +90,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--workload-id", action="append", required=True, help="repetível")
-    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de workloads/")
+    ap.add_argument("--workloads", action="append", help="catálogo (repetível); padrão: todos os de applications/<aplicação>/workloads/")
     ap.add_argument("--precisions", help="lista separada por vírgula; padrão: todas as estratégias da aplicação")
     ap.add_argument("--launch-skip", type=int, default=3, help="lançamentos do kernel ignorados no início")
     ap.add_argument("--launch-count", type=int, default=3, help="lançamentos medidos")

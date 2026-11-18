@@ -11,7 +11,7 @@ Pedido do usuário em 09/11/2026: parar, corrigir e refazer só o que falhou. Os
 (estados idênticos bit a bit entre execuções), e os binários são os da campanha.
 
 Uso, no contêiner da campanha, com ela parada (a cópia de trabalho dela em /work, este commit em /src):
-  python3 /src/workloads/stencil/rerun_evidence.py --phase fixed_steps --design /work/research-logbook/artifacts/designs/precision_factorial.csv \
+  python3 /src/applications/shared/stencil/rerun_evidence.py --phase fixed_steps --design /work/research-logbook/artifacts/designs/precision_factorial.csv \
       --platform /work/data/raw/<sessão>/platform.json --output-root /work/data/raw --campaign-id <campanha> \
       --build-dir /work/data/raw/<campanha>/binaries
 """
@@ -27,8 +27,8 @@ import run_experiment as E  # noqa: E402
 from unified_evidence import Evidence  # noqa: E402
 
 PHASES = {"fixed_steps": "full_temperature_evolution", "temporal_limits": "temporal_limits"}
-CODE = ("workloads/stencil/accuracy_evolution.py", "workloads/stencil/error_limits.py",
-        "workloads/stencil/unified_evidence.py", "workloads/stencil/common.py", "workloads/stencil/rerun_evidence.py")
+CODE = ("applications/shared/stencil/accuracy_evolution.py", "applications/shared/stencil/error_limits.py",
+        "applications/shared/stencil/unified_evidence.py", "applications/shared/stencil/common.py", "applications/shared/stencil/rerun_evidence.py")
 
 
 def code_identity():

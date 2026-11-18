@@ -18,7 +18,7 @@ import types
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
+sys.path.insert(0, os.path.join(ROOT, "applications", "shared", "stencil"))
 import common as C  # noqa: E402
 import unified_evidence as U  # noqa: E402
 
@@ -29,7 +29,7 @@ WORKLOADS = {"hotspot3d": "hs3d-512x512x8-s5000", "fletcher": "fl-tti-c248-a16-t
 
 
 def active_strategies():
-    with open(os.path.join(ROOT, "workloads", "strategies.json")) as f:
+    with open(os.path.join(ROOT, "catalogs", "strategies.json")) as f:
         registry = json.load(f)["applications"]
     return {app: {s["id"]: s["stochastic"] for s in items if s["active"]} for app, items in registry.items()}
 
@@ -75,7 +75,7 @@ class ValidationDesign(unittest.TestCase):
         self.assertEqual(m["field_samples"]["retain"], "first_replicate")
         self.assertEqual(m["sentinel"], {"workload_id": WORKLOADS["hotspot3d"], "precision": "fp32"})
         self.assertEqual(m["output_sha256"], C.sha256(DESIGN))
-        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "workloads", "strategies.json")))
+        self.assertEqual(m["registry_sha256"], C.sha256(os.path.join(ROOT, "catalogs", "strategies.json")))
         self.assertEqual(m["phases"], ["references", "randomized_performance"])
 
     def test_accuracy_rows_sample_the_fields_25_times(self):

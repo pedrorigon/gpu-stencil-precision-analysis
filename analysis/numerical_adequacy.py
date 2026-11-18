@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workloads" / "stencil"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "applications" / "shared" / "stencil"))
 import common as C  # noqa: E402
 from collect_refinement import FIELDS, SCHEMA  # noqa: E402
 from rowstate import number, truth  # noqa: E402

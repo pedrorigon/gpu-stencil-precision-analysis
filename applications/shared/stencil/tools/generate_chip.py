@@ -17,7 +17,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from generate_cubic import hotspot_dt_scale  # noqa: E402
+from generate_cubic import APPLICATIONS, hotspot_dt_scale  # noqa: E402
 
 STEPS = 5000
 SHAPES = [(512, 512, 8)] + [(1024, 1024, nz) for nz in (4, 8, 16, 32, 64, 128, 256)]
@@ -55,7 +55,7 @@ def hotspot_dt_scale_shape(nx, ny, nz):
 
 def main():
     assert hotspot_dt_scale_shape(120, 120, 120) == hotspot_dt_scale(120)  # mesma fórmula nas malhas cúbicas
-    path = os.path.join(HERE, "hotspot3d", "workloads_chip.csv")
+    path = os.path.join(APPLICATIONS, "hotspot3d", "workloads", "workloads_chip.csv")
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
         w.writeheader()

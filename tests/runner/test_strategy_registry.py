@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workloads" / "stencil"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "applications" / "shared" / "stencil"))
 import common as C
 import run_campaign as R
 import run_experiment as E

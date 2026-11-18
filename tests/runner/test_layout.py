@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "workloads", "stencil"))
+sys.path.insert(0, os.path.join(ROOT, "applications", "shared", "stencil"))
 import common as C  # noqa: E402
 
 ID = re.compile(r"^[0-9a-f]{7}-[A-Za-z0-9.-]+-[A-Za-z0-9.-]+-\d{8}T\d{6}Z$")
@@ -36,7 +36,7 @@ class RawId(unittest.TestCase):
                              "abc1234-factorial-full-tupi1-20261111T010000Z")
             self.assertIsNone(C.find_raw(tmp, "abc1234", "factorial-smoke", "tupi1"))
             self.assertIsNone(C.find_raw(os.path.join(tmp, "absent"), "abc1234", "factorial-full", "tupi1"))
-            out = subprocess.run([sys.executable, os.path.join(ROOT, "workloads", "stencil", "common.py"), "find-raw", tmp,
+            out = subprocess.run([sys.executable, os.path.join(ROOT, "applications", "shared", "stencil", "common.py"), "find-raw", tmp,
                                   "abc1234", "factorial-full", "tupi1"], capture_output=True, text=True)
             self.assertEqual(out.stdout.strip(), "abc1234-factorial-full-tupi1-20261111T010000Z")
 

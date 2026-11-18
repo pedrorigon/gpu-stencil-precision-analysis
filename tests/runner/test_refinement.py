@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workloads" / "stencil"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "applications" / "shared" / "stencil"))
 import collect_refinement as R
 
 

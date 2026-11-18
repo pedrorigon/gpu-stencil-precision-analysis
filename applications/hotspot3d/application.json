@@ -1,0 +1,67 @@
+{
+  "$schema": "../../external/reprohpc/reprohpc/schemas/application-1.schema.json",
+  "schema": "reprohpc.application/1",
+  "id": "hotspot3d",
+  "description": "Rodinia HotSpot3D thermal diffusion (src/hotspot3d) under the catalogued precision strategies",
+  "entrypoint": {
+    "template": "applications/shared/stencil/run.sh",
+    "stage": [
+      "applications/shared/stencil/dispatch.py"
+    ]
+  },
+  "prepare": {
+    "identity": "stencil-build.json",
+    "artifacts": [
+      "stencil-build.json",
+      "stencil-layout/*",
+      "source/build/*/fletcher*/fletcher_CUDA",
+      "source/build/*/hotspot3d",
+      "source/build/*/stencil_compare",
+      "source/build/*/CMakeCache.txt",
+      "source/build/*/tested-binaries.sha256",
+      "source/build/*/generated/git_info.hpp"
+    ]
+  },
+  "artifacts": [
+    "stencil/runs.csv",
+    "stencil/campaign.json",
+    "stencil/MANIFEST.sha256"
+  ],
+  "parameters": {
+    "workload_id": {
+      "csv": "applications/hotspot3d/workloads/*.csv",
+      "column": "workload_id",
+      "where": {
+        "application": "hotspot3d"
+      }
+    },
+    "precision": {
+      "json": "catalogs/strategies.json",
+      "pointer": "/applications/hotspot3d",
+      "key": "id",
+      "where": {
+        "active": true
+      }
+    },
+    "strategy_id": {
+      "json": "catalogs/strategy-catalog.json",
+      "pointer": "/applications/hotspot3d",
+      "key": "id",
+      "where": {
+        "active": true
+      }
+    }
+  },
+  "metrics": {
+    "collector": "metrics/collectors/stencil-native.sh",
+    "extractor": "metrics/extractors/stencil_runs.py",
+    "produces": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj",
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ]
+  }
+}

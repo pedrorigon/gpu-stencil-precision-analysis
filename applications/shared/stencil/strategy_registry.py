@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-CATALOG = Path(__file__).resolve().parent.parent / "strategy-catalog.json"
+CATALOG = Path(__file__).resolve().parents[3] / "catalogs" / "strategy-catalog.json"
 LEGACY = CATALOG.with_name("strategies.json")
 SCHEMA = "stencil_strategy_registry/2"
 
