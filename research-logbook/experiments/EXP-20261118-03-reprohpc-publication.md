@@ -2,9 +2,9 @@
 
 ## Code and evidence
 
-The stencil validation bundle freezes commit `5a4627df5f4cf8691603fa91c0f4d9712cacac52`. Its Nix input resolves ReproHPC to `7300e4d42942490229c2e058dd1c57a8b1537822`. Each replacement job carries the worker, the source bundle, the four-row plan, the collector and extractor, and the pinned image archive checksum. The existing cluster clone remains the bundle prerequisite at `d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29`.
+The stencil validation bundle freezes commit `5a4627df5f4cf8691603fa91c0f4d9712cacac52`. Its Nix input resolves ReproHPC to `7300e4d42942490229c2e058dd1c57a8b1537822`. Each replacement job carries the worker, the source bundle, the four-row plan, the collector and extractor, and the pinned image archive checksum. The existing cluster clone remains the bundle prerequisite at `d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29`. The workstation pins `d74d0ac2cdfd645e8d38192db563e3bd23328faf` for diagnostics and records its own revision and R script hash in each derived snapshot.
 
-- Linux framework tests passed 148 cases with the R rendering case skipped in that direct run. The 81-case macOS suite exercised real R rendering. The CI passed the Linux Python and Nix jobs. Changed executable Python lines within `reprohpc/` reached 608 of 635, or 95.7%. [Framework CI](https://github.com/pedrorigon/reprohpc/actions/runs/44349322910)
+- Linux framework tests passed 148 cases with two R rendering cases skipped in that direct run. The 82-case macOS suite exercised real R rendering. The CI passed the Linux Python and Nix jobs. Changed executable Python lines within `reprohpc/` reached 610 of 637, or 95.8%. [Capture revision CI](https://github.com/pedrorigon/reprohpc/actions/runs/44349322910) · [Diagnostics revision CI](https://github.com/pedrorigon/reprohpc/actions/runs/44352424458)
 - The pinned stencil controller passed 194 tests and four subtests. The CUDA image derivations match the preceding recipe on both x86_64 and aarch64.
 - The independent reduction study produced eight observations across four paired blocks, with two diagnostic PDFs. A controlled local `USR1` sent to the batch shell committed row 1 with exit code 75. The next session committed rows 2 and 3 under the same plan hash.
 - A workstation import of the historical Grace receipt for job 838550 verified 353 files and all four rows. The source archive remained in custody.
@@ -38,8 +38,16 @@ ssh gppd-hpc 'squeue -j 838595,838596'
 ssh gppd-hpc 'sacct -X -j 838595,838596 -o JobID,State,NodeList,Start,End,ExitCode'
 ```
 
+## Tupi end-to-end result
+
+Slurm ran job 838595 from 13:43:10 to 13:48:59 BRT on `tupi4` and reported exit 0. Container preparation and the numerical smoke checks passed. The planned CPU set was 9, 11, 13 and 15. The control record verified and restored base CPU frequencies, the performance governor and disabled boost. Two representative workloads supplied 86 loaded clock samples at 2505 MHz. The record delegates GPU reset to the PCAD epilog.
+
+The workstation verified all 373 files and matched accepted rows 1 through 4 to the frozen plan. Receipt `992820ddb54d53b744c3e793ba29513b0c96f8fab1137a2db5c6b02044f4d92b` binds 56,358,970 artifact bytes. Copying to shared storage took 3.916 s and verifying the copy took 0.651 s. Publication finished in 4.686 s.
+
+The workstation reproduced a base R histogram failure on one-observation groups with small timings. The updated diagnostics select stable bins for sparse groups and preserve the limited-sample indicator. Reprocessing the verified data produced four valid observations and four diagnostic PDFs. The native consolidation also retained all four rows. The derived directory is `experiments-results/pcad-publication-smoke/tupi4/<execution-id>/` on the workstation, with separate `diagnostics-v1` and `factorial-input` subdirectories.
+
 ## Cutover and custody
 
 The queued legacy jobs 838538, 838564, 838575, 838589 and 838590 were cancelled at 13:24:44. After Slurm accepted the first two validation jobs, the active legacy job 838574 received a graceful `USR1` at 13:25:28. It remained running after the grace period and Slurm recorded its cancellation at 13:28:45. The superseded validation job 838592 was cancelled before it started. Legacy results and historical reports remain in custody at their previous paths.
 
-End-to-end validation and continuation of the corrected worker still require allocation time. Official scientific intake also requires qualified I/O, the registered full protocol, accepted rows, and a verified independent copy. Grid'5000 remains covered by local contracts.
+Grace end-to-end validation and hardware continuation of the directory-based worker still require allocation time. The smaller I/O pilots establish functionality. Qualification under representative contention and volume remains open. Official scientific intake also requires the registered full protocol, accepted rows, and a verified independent copy. Grid'5000 remains covered by local contracts.

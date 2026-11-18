@@ -2308,7 +2308,7 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[VALIDADO] Field continuation.** Job 838553 restored the ten prepared files, reverified the 2505 MHz graphics clock and accepted rows 3 and 4. The two verified Tupi receipts consolidate into the four planned rows in order. The second allocation ended in 1 min 16 s. [Continuation evidence](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
 
-**[PENDENTE] Grace run.** Slurm accepted the self-contained job 838550 with both live short limits. It awaits resources on grace2. [Queue and durable output locations](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
+**[VALIDADO] Earlier Grace run.** The self-contained job 838550 completed with both live short limits and four verified rows. Its archive was imported on the workstation without removing the source. [Import evidence](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#code-and-evidence)
 
 ### DEC-056 Live PCAD quota checks for campaign sessions
 
@@ -2323,7 +2323,9 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[VALIDADO] Local pipeline and Grace storage.** The independent study produced the expected pairs and diagnostic PDFs. Grace job 838591 provided real build, calibration, control and verified publication evidence. The worker rejected its idle collector, and the new pin includes the correction and regression test. [Validation record](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md)
 
-**[PENDENTE] Corrected jobs.** Slurm accepted 838595 for Tupi and 838596 for Grace. Both await resources. Qualification of the shared-storage reserve and field continuation on the corrected pin remain open. [Jobs and receipt paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#pcad-pilot-and-correction)
+**[VALIDADO] Tupi end to end.** Job 838595 completed all four planned rows on tupi4 and published a verified receipt. The workstation produced the native input and four R diagnostic PDFs after correcting sparse-group histogram binning. [Tupi measurements and artifact paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#tupi-end-to-end-result)
+
+**[PENDENTE] Grace and qualification.** Slurm accepted job 838596 for Grace with the field-tested worker. It awaits resources. Qualification of the shared-storage reserve and hardware continuation with the new receipt format remain open. [Grace and receipt paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#pcad-pilot-and-correction)
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
