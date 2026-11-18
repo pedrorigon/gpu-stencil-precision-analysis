@@ -77,7 +77,7 @@ def test_reject_mixed_up_identity(field, value):
         R.validate_design([row], C.load_workloads(C.workload_catalogs()))
 
 
-def test_design_launch_snapshot_and_resume(tmp_path, monkeypatch):
+def launch(tmp_path, monkeypatch, platform_settings):
     row = canonical_row()
     design = tmp_path / "design.csv"
     with design.open("w", newline="") as stream:
@@ -96,7 +96,7 @@ def test_design_launch_snapshot_and_resume(tmp_path, monkeypatch):
         exe.chmod(0o700)
     (build / "stencil_compare").touch()
     platform = tmp_path / "platform.json"
-    C.write_json(platform, {})
+    C.write_json(platform, platform_settings)
     cli = ["--design", str(design), "--build-dir", str(build), "--platform", str(platform),
            "--campaign-id", "canonical", "--output-root", str(tmp_path)]
     monkeypatch.setattr(C, "device_uuid", lambda *a: "fixture")
@@ -105,8 +105,12 @@ def test_design_launch_snapshot_and_resume(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "Evidence", lambda *a: None)
     monkeypatch.setattr(R.Campaign, "controls", lambda *a: ({}, []))
     monkeypatch.setattr(R.Campaign, "record_controls", lambda *a: None)
-    args = R.argument_parser().parse_args(cli)
-    campaign = E.UnifiedCampaign(args)
+    campaign = E.UnifiedCampaign(R.argument_parser().parse_args(cli))
+    return campaign, cli, build, metadata, design, row
+
+
+def test_design_launch_snapshot_and_resume(tmp_path, monkeypatch):
+    campaign, cli, build, metadata, design, row = launch(tmp_path, monkeypatch, {})
     wid = row["workload_id"]
     legacy_command = C.command(str(build), campaign.workloads[wid], "tc16v8", "run", "rid", "0", warmup_ms=20.0)
     assert campaign.command(wid, row["precision"], "run", "rid") == legacy_command
@@ -121,3 +125,15 @@ def test_design_launch_snapshot_and_resume(tmp_path, monkeypatch):
     C.write_json(design.with_suffix(".meta.json"), dict(metadata, strategy_catalog_sha256="wrong"))
     with pytest.raises(SystemExit, match="revisão do catálogo"):
         E.UnifiedCampaign(R.argument_parser().parse_args(cli))
+
+
+def test_delegated_campaign_records_hashes_without_copies(tmp_path, monkeypatch):
+    campaign, _, build, metadata, _, _ = launch(tmp_path, monkeypatch, {"controls": {"reprohpc_record": "controls.json"}})
+    monkeypatch.setattr(R.os, "sched_getaffinity", lambda _pid: {2, 3}, raising=False)
+    campaign.prepare()
+    directory = Path(campaign.dir)
+    assert not any((directory / name).exists() for name in ("inputs", "binaries", "sources.tar.gz", "source_hashes.json"))
+    meta = C.load_json(campaign.meta_path)
+    assert (meta["frozen_binaries"], meta["source_archive"], campaign.build) == (None, None, str(build))
+    assert meta["inputs_sha256"]["strategy-catalog.json"] == metadata["strategy_catalog_sha256"]
+    assert meta["strategy_registry_sha256"] == C.sha256(C.STRATEGY_REGISTRY)

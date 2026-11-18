@@ -155,6 +155,33 @@ class UnifiedCampaign(R.Campaign):
 
     def prepare(self):
         super().prepare()
+        original = Path(self.build)
+        original_hashes = {key: C.sha256(exe) for key, exe in self.exes.items()}
+        if self.delegated:
+            tested, archive = self.tested_binaries(original, original_hashes), {"frozen_binaries": None, "source_archive": None}
+        else:
+            tested, archive = self.freeze_campaign(original, original_hashes), {"frozen_binaries": "binaries/",
+                                                                                 "source_archive": "sources.tar.gz"}
+        meta = C.load_json(self.meta_path)
+        meta["sessions"][-1]["tested_binaries"] = tested or {"note": "binários congelados de uma sessão anterior"}
+        meta.update(schema=self.design_meta["schema"], design_metadata=self.design_meta,
+                    measurement_use=self.design_meta["measurement_use"], numerical_contract_version=2, **archive,
+                    strategy_registry_sha256=C.sha256(C.STRATEGY_REGISTRY), phases=self.phase_names(),
+                    retention="full-state hashes and metrics retained; fields/ samples retained; large final states removed after comparison")
+        C.write_json(self.meta_path, meta)
+        self.evidence = Evidence(self)
+
+    def phase_names(self):
+        if not self.v2:
+            return ["temporal_discretization", "field_and_full_state_validation", "fixed_step_control",
+                    "kernel_profile", "randomized_performance"]
+        return (["references", "randomized_performance"]
+                + (["field_and_full_state_validation", "kernel_profile"] if self.with_evidence else [])
+                + (["temporal_discretization"] if self.with_temporal_limits else [])
+                + (["fixed_step_control"] if self.with_fixed_steps else []))
+
+    def freeze_campaign(self, original, original_hashes):
+        """Copy the registry, binaries and sources into a campaign that this runner resumes by itself."""
         inputs = Path(self.dir) / "inputs"
         registry = inputs / "strategies.json"
         if registry.exists() and C.sha256(str(registry)) != C.sha256(C.STRATEGY_REGISTRY):
@@ -162,8 +189,6 @@ class UnifiedCampaign(R.Campaign):
         if not registry.exists():
             shutil.copy2(C.STRATEGY_REGISTRY, registry)
         frozen = Path(self.dir) / "binaries"
-        original = Path(self.build)
-        original_hashes = {key: C.sha256(exe) for key, exe in self.exes.items()}
         tested = self.tested_binaries(original, original_hashes) if not frozen.exists() else None
         if not frozen.exists():
             frozen.mkdir(parents=True)
@@ -188,20 +213,7 @@ class UnifiedCampaign(R.Campaign):
             with tarfile.open(Path(self.dir) / "sources.tar.gz", "w:gz") as archive:
                 for rel in snapshot:
                     archive.add(Path(C.ROOT) / rel, arcname=rel)
-        meta = C.load_json(self.meta_path)
-        meta["sessions"][-1]["tested_binaries"] = tested or {"note": "binários congelados de uma sessão anterior"}
-        meta.update(schema=self.design_meta["schema"], design_metadata=self.design_meta,
-                    measurement_use=self.design_meta["measurement_use"], frozen_binaries="binaries/",
-                    source_archive="sources.tar.gz", numerical_contract_version=2,
-                    phases=(["references", "randomized_performance"]
-                            + (["field_and_full_state_validation", "kernel_profile"] if self.with_evidence else [])
-                            + (["temporal_discretization"] if self.with_temporal_limits else [])
-                            + (["fixed_step_control"] if self.with_fixed_steps else [])) if self.v2 else
-                           ["temporal_discretization", "field_and_full_state_validation", "fixed_step_control",
-                            "kernel_profile", "randomized_performance"],
-                    retention="full-state hashes and metrics retained; fields/ samples retained; large final states removed after comparison")
-        C.write_json(self.meta_path, meta)
-        self.evidence = Evidence(self)
+        return tested
 
     @staticmethod
     def tested_binaries(original, hashes):
@@ -524,11 +536,12 @@ class UnifiedCampaign(R.Campaign):
         if not keep:
             self.evidence.release_references()
         self.drop_reference_states = not keep  # R4: o fim da campanha base também respeita a opção
-        end = source_snapshot()
-        C.write_json(str(Path(self.dir) / "source_hashes_end.json"), end)
-        if end != C.load_json(str(Path(self.dir) / "source_hashes.json")):
-            failures += 1
-            self.stop_reason = "Experimental sources changed during collection"
+        if not self.delegated:
+            end = source_snapshot()
+            C.write_json(str(Path(self.dir) / "source_hashes_end.json"), end)
+            if end != C.load_json(str(Path(self.dir) / "source_hashes.json")):
+                failures += 1
+                self.stop_reason = "Experimental sources changed during collection"
         R.Campaign.finish(self, executed, failures)
         meta = C.load_json(self.meta_path)
         receipts = [C.load_json(str(p)) for p in (Path(self.dir) / "validation").rglob("receipt.json")]

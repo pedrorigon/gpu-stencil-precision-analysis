@@ -230,6 +230,11 @@ class Campaign:
         self.attempt_log = {}  # run_order -> tentativas registradas em runs.csv, na ordem
         self.drop_reference_states = True
 
+    @property
+    def delegated(self):
+        """A ReproHPC worker owns the session: it proves the source revision and publishes the prepared binaries."""
+        return bool((self.plat.get("controls") or {}).get("reprohpc_record"))
+
     @functools.cached_property
     def cpus(self):
         """CPUs dos processos medidos, descobertas no primeiro uso, antes de qualquer execução, e não na construção (DIFF-50):
@@ -251,7 +256,7 @@ class Campaign:
     def record_controls(self, when, status, mismatches):
         C.write_json(os.path.join(self.dir, "environment", f"controls_{when}_{self.session}.json"), status)
         meta = C.load_json(self.meta_path)
-        delegated = bool((self.plat.get("controls") or {}).get("reprohpc_record"))
+        delegated = self.delegated
         meta["sessions"][-1][f"controls_{when}"] = ({"provider": "reprohpc", "ok": None, "mismatches": []}
                                                    if delegated else {"ok": not mismatches, "mismatches": mismatches})
         C.write_json(self.meta_path, meta)
@@ -260,7 +265,7 @@ class Campaign:
 
     def record_environment(self, when):
         outdir = os.path.join(self.dir, "environment", f"{when}_{self.session}")
-        if (self.plat.get("controls") or {}).get("reprohpc_record"):
+        if self.delegated:
             os.makedirs(outdir, exist_ok=True)
             C.write_json(os.path.join(outdir, "container.json"), {
                 "observed_utc": C.utcnow(), "affinity": sorted(os.sched_getaffinity(0)),
@@ -312,8 +317,8 @@ class Campaign:
                 if not os.path.exists(copy) or C.sha256(copy) != C.sha256(src):
                     raise SystemExit(f"--resume com entrada diferente da original: {src} (compare com {copy})")
         else:
-            os.makedirs(inputs, exist_ok=True)
-            for src in sources:
+            os.makedirs(self.dir if self.delegated else inputs, exist_ok=True)
+            for src in [] if self.delegated else sources:
                 shutil.copy2(src, os.path.join(inputs, self.input_name(src)))
         self.uuid = C.device_uuid(self.device)
         binaries = {k: C.sha256(e) for k, e in self.exes.items()}
@@ -322,6 +327,7 @@ class Campaign:
             "created_utc": C.utcnow(), "design_file": os.path.relpath(self.args.design, C.ROOT),
             "design_sha256": C.sha256(self.args.design),
             "workloads_sha256": {self.input_name(c): C.sha256(c) for c in self.catalogs},
+            "inputs_sha256": {self.input_name(src): C.sha256(src) for src in sources},
             "platform_config": self.plat, "build_dir": self.build, "binary_sha256": binaries,
             "git": tree, "build_git": built, "environment": C.environment_identity(),
             "device_index": self.device, "device_uuid": self.uuid,

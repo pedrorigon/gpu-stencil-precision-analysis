@@ -135,6 +135,12 @@ afinidade herdada), `hpc_controls.txt` e `xrandr.txt`.
 sessão é registrada em `campaign.json` (`sessions`, com seleção e argumentos). Tentativas sem linha em `runs.csv`
 (interrompidas) são preservadas e a numeração continua (`_a2`, ...).
 
+**Sob o ReproHPC (DEC-060):** quando a plataforma traz `controls.reprohpc_record`, cada ensaio é uma campanha
+de uma linha, e o worker é dono da sessão. O ensaio não copia `inputs/`, `binaries/` nem `sources.tar.gz`:
+`campaign.json` guarda `inputs_sha256`, `binary_sha256` e `strategy_registry_sha256`, com
+`frozen_binaries` e `source_archive` nulos. Os binários publicados uma vez por sessão (artefatos preparados) e a
+revisão da fonte registrada pelo ReproHPC sustentam a proveniência.
+
 ## Desenho v2 (DEC-041): layout, repetições, energia, checksum, validade e evolução do erro
 
 **Layout.** Cada execução grava em `results/raw/<commit7>-<experimento>-<nó>-<UTC>/` (`common.raw_id`; experimento =

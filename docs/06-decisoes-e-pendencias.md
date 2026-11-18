@@ -2366,6 +2366,14 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[CORRIGIDO] Template.** A reorganização deixou `run.sh` chamando o nome antigo do dispatcher; um teste novo amarra o template aos arquivos encenados do manifesto.
 
+### DEC-060: ensaios sem cópias redundantes sob o ReproHPC (trilha mínima, D7)
+
+**Decisão, 18/11/2026.** Quando o worker do ReproHPC é dono da sessão (`controls.reprohpc_record` na plataforma), o runner nativo não copia `inputs/`, `binaries/` nem `sources.tar.gz` em cada ensaio. Ele registra `inputs_sha256`, `binary_sha256` e `strategy_registry_sha256` em `campaign.json`. Os binários seguem publicados uma vez por sessão como artefatos preparados, e a revisão da fonte vem da procedência do ReproHPC. As referências FP64 continuam dentro de cada ensaio de acurácia (D10). O modo autônomo, para os protocolos históricos, mantém as cópias.
+
+**Motivação.** No piloto do tupi4, as cópias somavam de 1,1 a 9,9 MiB por ensaio (achado P14); em 15.360 linhas por nó, isso daria dezenas de GiB redundantes.
+
+**[VALIDADO] Local.** Um teste novo confirma a ausência das cópias e a presença dos hashes no modo delegado; o modo autônomo continua coberto pelos testes de retomada. Consumidor: 209 testes e 4 subtestes passam. **[PENDENTE]** Medir o volume por ensaio no próximo smoke do PCAD.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
