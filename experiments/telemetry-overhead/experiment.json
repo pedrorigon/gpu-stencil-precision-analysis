@@ -4,9 +4,10 @@
   "id": "telemetry-overhead",
   "title": "A/B effect of framework GPU telemetry on stencil kernel time (DEC-058 D11)",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "exploratory",
-    "notes": "Run the same plan in alternating sampled and unsampled sessions on one node before choosing the telemetry cadence"
+    "preregistration": "research-logbook/experiments/EXP-20261118-05-telemetry-overhead.md",
+    "notes": "Sessions A, B, B, A over blocks 1-10 (sampled first by seeded draw); one extension B, A, A, B over blocks 11-20 only if stage 1 is inconclusive; margin 1% with 94% block-bootstrap intervals"
   },
   "applications": {
     "fletcher": {
@@ -36,7 +37,7 @@
   },
   "design": {
     "source": "planner",
-    "replicates": 10,
+    "replicates": 20,
     "seed": 20261205,
     "seeds": "paired",
     "order": "shuffle"
@@ -61,7 +62,8 @@
       "--max-repetitions=100000"
     ],
     "timeout_s": 600,
-    "prepare_timeout_s": 900
+    "prepare_timeout_s": 900,
+    "rows_per_session": 20
   },
   "controls": {
     "policy": "pcad"

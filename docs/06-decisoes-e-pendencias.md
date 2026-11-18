@@ -2401,6 +2401,16 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 - Confirmação do site para escritas de clock e potência de GPU no `chuc`.
 - A fase 2 (portas e adaptadores, política de site, taxonomia de capacidades) continua planejada; as regras de uso do Grid'5000 seguem no adaptador OAR.
 
+### DEC-063: experimento de sobrecarga da telemetria registrado (D11)
+
+**Decisão, 18/11/2026.** O usuário delegou à análise as escolhas abertas do A/B da telemetria. O protocolo está registrado em [EXP-20261118-05](../research-logbook/experiments/EXP-20261118-05-telemetry-overhead.md), antes de qualquer medição:
+
+- **Margem de ±1%** nas razões amostrado/sem amostragem do tempo de kernels por simulação: um quinto do SESOI de 5% da docs/09, para que um viés da instrumentação não crie nem esconda um efeito relevante. Além da razão global, o contraste FP32/FP64 de cada aplicação mede o viés que entraria nas comparações de estratégias.
+- **Base empírica.** Réplicas das quatro configurações no `tupi6` (campanha `d285fc3`) mostram núcleo estreito (desvio robusto de 0,015% a 0,086%) e excursões raras de até +2,4%. Com esse ruído, 10 blocos dão meias-larguras de ±0,18% a ±0,69%; com ruído três vezes maior, o contraste do HotSpot3D pode passar de 1%.
+- **Regra de parada.** Estágio 1 com os blocos 1 a 10 em sessões A, B, B, A; intervalos de bootstrap de blocos de 94% (duas olhadas, α nominal de 0,03). Tudo dentro de ±1% mantém 0,5 s; sobrecarga material passa a 1,0 s ou escala ao usuário; inconclusivo estende uma vez aos blocos 11 a 20 (B, A, A, B), e um estágio 2 inconclusivo adota 1,0 s.
+
+**[PENDENTE]** Execução no `tupi4` e decisão da cadência.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.

@@ -1,0 +1,81 @@
+{
+  "confidence": 0.94,
+  "margin": 0.01,
+  "replicates": "analysis/telemetry/tupi6-d285fc3-replicates.csv",
+  "rows": [
+    {
+      "blocks": 10,
+      "estimand": "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64",
+      "halfwidth_percent": 0.3351,
+      "noise_scale": 1.0
+    },
+    {
+      "blocks": 10,
+      "estimand": "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64",
+      "halfwidth_percent": 0.6879,
+      "noise_scale": 1.0
+    },
+    {
+      "blocks": 10,
+      "estimand": "overall",
+      "halfwidth_percent": 0.1847,
+      "noise_scale": 1.0
+    },
+    {
+      "blocks": 10,
+      "estimand": "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64",
+      "halfwidth_percent": 0.9893,
+      "noise_scale": 3.0
+    },
+    {
+      "blocks": 10,
+      "estimand": "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64",
+      "halfwidth_percent": 2.0907,
+      "noise_scale": 3.0
+    },
+    {
+      "blocks": 10,
+      "estimand": "overall",
+      "halfwidth_percent": 0.5573,
+      "noise_scale": 3.0
+    },
+    {
+      "blocks": 20,
+      "estimand": "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64",
+      "halfwidth_percent": 0.2315,
+      "noise_scale": 1.0
+    },
+    {
+      "blocks": 20,
+      "estimand": "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64",
+      "halfwidth_percent": 0.4738,
+      "noise_scale": 1.0
+    },
+    {
+      "blocks": 20,
+      "estimand": "overall",
+      "halfwidth_percent": 0.131,
+      "noise_scale": 1.0
+    },
+    {
+      "blocks": 20,
+      "estimand": "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64",
+      "halfwidth_percent": 0.6843,
+      "noise_scale": 3.0
+    },
+    {
+      "blocks": 20,
+      "estimand": "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64",
+      "halfwidth_percent": 1.4217,
+      "noise_scale": 3.0
+    },
+    {
+      "blocks": 20,
+      "estimand": "overall",
+      "halfwidth_percent": 0.3889,
+      "noise_scale": 3.0
+    }
+  ],
+  "seed": 20261205,
+  "simulations": 20000
+}

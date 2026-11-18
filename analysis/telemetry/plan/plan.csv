@@ -1,0 +1,13 @@
+blocks,noise_scale,estimand,halfwidth_percent
+10,1.0,fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64,0.3351
+10,1.0,hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64,0.6879
+10,1.0,overall,0.1847
+10,3.0,fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64,0.9893
+10,3.0,hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64,2.0907
+10,3.0,overall,0.5573
+20,1.0,fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64,0.2315
+20,1.0,hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64,0.4738
+20,1.0,overall,0.131
+20,3.0,fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64,0.6843
+20,3.0,hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64,1.4217
+20,3.0,overall,0.3889
