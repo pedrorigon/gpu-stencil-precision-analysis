@@ -1,0 +1,115 @@
+{
+  "$schema": "../../external/reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "grid5000-smoke",
+  "title": "Operational check of deployment, provisioning, controls and publication on a Grid'5000 A100 node",
+  "protocol": {
+    "status": "draft",
+    "measurement_use": "automation_validation_only",
+    "notes": "Same treatments, seed and order as publication-smoke. Not run: D12 keeps field tests on PCAD until Grid'5000 validation is authorized"
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-unified-smoke"
+        ],
+        "precision": [
+          "fp32",
+          "fp64"
+        ]
+      }
+    },
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-unified-smoke"
+        ],
+        "precision": [
+          "fp32",
+          "fp64"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "planner",
+    "replicates": 1,
+    "seed": 20261118,
+    "seeds": "paired",
+    "order": "shuffle"
+  },
+  "metrics": {
+    "catalog": "metrics/catalog.json",
+    "select": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj",
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ],
+    "diagnostics": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=smoke",
+      "--region-seconds=2",
+      "--max-repetitions=100000"
+    ],
+    "timeout_s": 180,
+    "prepare_timeout_s": 600
+  },
+  "controls": {
+    "policy": "grid5000"
+  },
+  "resources": {
+    "account": "ufrgs",
+    "cluster": "chuc",
+    "types": [
+      "deploy"
+    ],
+    "gpus": 1,
+    "exclusive": true,
+    "architecture": "x86_64",
+    "walltime_s": 7200
+  },
+  "runtime": {
+    "source": "~/gpu-stencil-precision-analysis",
+    "bundle_base": "d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29",
+    "image": "gpu-stencil-env:nixpkgs-6f06d20",
+    "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
+  },
+  "publication": {
+    "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output",
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "chuc": {
+      "site": "grid5000/lille"
+    }
+  },
+  "analyses": [
+    {
+      "id": "diagnostics-v1",
+      "builtin": "ingest"
+    },
+    {
+      "id": "factorial-input",
+      "command": [
+        "python3",
+        "analysis/factorial/consolidate_reprohpc.py",
+        "{run}",
+        "--into",
+        "{output}",
+        "--include-validation"
+      ]
+    }
+  ]
+}

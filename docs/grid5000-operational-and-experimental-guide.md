@@ -494,6 +494,10 @@ Kadeploy usa a lista `OAR_FILE_NODES` por padrão quando o alvo é omitido. `-m`
 
 Conte com tempo de implantação além do tempo medido. O tutorial menciona 5–10 min para o exemplo de referência e o guia avançado avisa que a volta ao padrão pode levar até 15 min após o fim. O operador restaura o ambiente padrão. Copie os resultados do disco local enquanto a alocação estiver ativa. A imagem experimentada e o conteúdo temporário são descartáveis para fins de planejamento. O home NFS e discos reserváveis têm ciclos de vida próprios. Evite alterações em partições de boot ou discos adicionais que não façam parte do desenho aprovado. [Getting Started](https://www.grid5000.fr/w/Getting_Started#Cleaning_up_after_your_reservation) · [Advanced Kadeploy](https://www.grid5000.fr/w/Advanced_Kadeploy)
 
+### Fluxo automatizado pelo ReproHPC
+
+**Implementado, sem teste de campo (DEC-062).** `reprohpc experiment deploy` roda o `kadeploy3` nos nós do job deploy verificado, instala o helper de controle com uma regra sudo limitada a ele e executa a pós-instalação do projeto, adaptada do script de um colega, antes de gravar o recibo. No nó implantado, `reprohpc experiment run --mode allocation --allocation-receipt` executa como usuário comum. No ambiente padrão, as escritas usam `sudo-g5k`. O procedimento completo está em [grid5000-smoke](../experiments/grid5000-smoke/README.md).
+
 ### Matriz de controles
 
 | Controle | Suporte técnico a verificar | Política e privilégio | Efeito científico |

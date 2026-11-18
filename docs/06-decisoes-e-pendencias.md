@@ -2383,6 +2383,24 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[VALIDADO] Local (ReproHPC `9cdae38`).** Os testes cobrem snapshots com hardlinks, retomada depois do último checkpoint de uma sessão interrompida, recuperação que substitui o checkpoint, falha de checkpoint, reaproveitamento de hash e cópia quando o hardlink falha. 238 testes passam e 1 é pulado. **[PENDENTE]** Validação no PCAD, incluindo hardlinks no `/home` compartilhado.
 
+### DEC-062: Grid'5000 com OAR e Kadeploy, sem teste de campo (D12)
+
+**Decisão, 18/11/2026.** O ReproHPC passa a suportar o Grid'5000 com OAR e Kadeploy. O fluxo adapta a pós-instalação de um colega (Cristiano): reserva `-t deploy`, `kadeploy3` e provisionamento como root por SSH. Os testes de campo continuam só no PCAD até haver autorização.
+
+- **Jobs OAR em lote.** O experimento comprimido, e o worker com `--embed-worker`, vão para `~/.reprohpc/jobs/<run>/` no home compartilhado, com SHA-256 conferido no destino. O comando do job só confere os hashes, então o limite de 10.000 bytes do OAR deixa de ser atingido (achado P25: 10.388 caracteres só nos scripts do stencil). `--signal-before-s` vira `--checkpoint`: o OAR manda SIGUSR2 só ao PID do comando, que repassa SIGUSR1 ao worker. O `exit_code` do OAR é um wait status e passa a ser lido como `exit:signal`, então uma cadeia continua depois da saída 75.
+- **Backend `grid5000`.** Cada escrita roda como root um helper com allowlist (`host-control.sh`, que substitui `linux-nvidia.sh`): via `sudo-g5k` no ambiente padrão, só em nó inteiro e com reimplantação do nó depois do job, ou via `sudo -n /usr/local/sbin/reprohpc-control` no nó implantado. O worker segue como usuário comum. A política `grid5000` pede governor `performance`, frequência nominal, boost desligado e pinning; escritas de clock e potência de GPU ficam fora até o site confirmar.
+- **Kadeploy.** Depois do `kadeploy3`, o ReproHPC instala o helper com checksum e uma regra sudo limitada a ele, conferida por `visudo`, roda o script do projeto e só então grava o recibo. O recibo vincula a definição do experimento sem o carimbo de execução. `reprohpc experiment deploy` faz isso a partir do diretório do experimento, e `experiment run --mode allocation --allocation-receipt` executa no nó implantado.
+- **Diferenças em relação ao script do colega.** O nó vem do job OAR verificado (o script fixava `larochette-2` e implantava `larochette-6`). A chave de host continua conferida (o script usava `StrictHostKeyChecking=no`). Nenhuma regra `NOPASSWD: ALL`. Podman com NVIDIA Container Toolkit e CDI substitui o Apptainer, porque é o runtime que o ReproHPC verifica.
+- **No estudo.** `sites/grid5000/provision-debian13.sh` e o experimento rascunho [grid5000-smoke](../experiments/grid5000-smoke/README.md), com alvo `chuc` (A100), imagem `debian13-big` e os tratamentos do `publication-smoke`.
+
+**[VALIDADO] Local (ReproHPC `4fd5c80`, CI Linux e Nix verde).** 303 testes passam e 1 é pulado; todas as linhas novas e alteradas estão cobertas. Os testes cobrem: staging e recusa de transferência corrompida; repasse do sinal de checkpoint, num shell real; decodificação do exit status; escritas via `sudo-g5k` e via helper instalado, inclusive helper ausente, alterado ou gravável; a allowlist do helper; a sequência de escritas do PCAD preservada na refatoração; provisionamento que para na primeira falha; recibo retido quando o provisionamento falha; e o fluxo `experiment deploy` seguido de `experiment run` no nó implantado. No estudo, 217 testes e 4 subtestes passam, incluindo a validação do `grid5000-smoke` e o plano de deployment dele num job deploy simulado.
+
+**[PENDENTE]**
+- Validação de campo no Grid'5000, pelo checklist de `external/reprohpc/docs/clusters.md`: formato real do `exit_code` em `oarstat -J`, entrega do SIGUSR2, `sudo-g5k` em lote, chaves de host dos nós implantados, acesso ao repositório da NVIDIA, Podman rootless com CDI e armazenamento local, `sm_80` no build e a imagem no home de Lille.
+- Fixar a impressão digital da chave do repositório da NVIDIA depois da primeira execução verificada.
+- Confirmação do site para escritas de clock e potência de GPU no `chuc`.
+- A fase 2 (portas e adaptadores, política de site, taxonomia de capacidades) continua planejada; as regras de uso do Grid'5000 seguem no adaptador OAR.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.
