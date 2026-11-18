@@ -2317,6 +2317,10 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 **[VALIDADO] Live policy and local recovery.** At 10:09 BRT on 18 November, read-only PCAD previews with the published controller read 10 running and 25 submitted jobs as the limits for `short`, and 8 and 15 for `medium`. The `short` quota had two running jobs and seven submitted across Tupi and Grace. All 128 framework tests passed on Linux, covering 124 of 126 changed executable Python lines. Regression tests exercised a full quota, a limit change between sessions and a competing submission. [ReproHPC CI](https://github.com/pedrorigon/reprohpc/actions/runs/44310628883)
 
 
+### DEC-057 Verified PCAD output and workstation diagnostics
+
+**Decision, 2026-11-18.** Publish verified session directories under the PCAD project. Ingest them on the workstation with the frozen stencil extractor and ReproHPC's generic tabulation and base R diagnostics. Use the initial 50% uncertain-volume floor, 20% time floor, 300 s publication cap and 1800 s unpublished-work cap. Require field qualification and verified independent custody for the new official cohort. Preserve historical outputs and their classifications. [Integrated workflow and qualification plan](reprohpc-integration.md#publication-limits-and-official-results)
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.

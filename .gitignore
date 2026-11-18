@@ -58,3 +58,8 @@ report/etapa2/*.build.log
 
 # Configuração local da sincronização com o nó (usuário, chave e caminhos)
 report/etapa2/sync.local.env
+
+# Operational state and immutable experiment data
+/.reprohpc/
+/experiments-raw-output/
+/experiments-results/

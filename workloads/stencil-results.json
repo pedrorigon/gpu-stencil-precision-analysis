@@ -1,0 +1,14 @@
+{
+  "schema": "reprohpc.results/1",
+  "collect": "stencil-collect.sh",
+  "extract": "stencil_extract.py",
+  "metrics": [
+    {
+      "name": "kernel_time_per_sim_s",
+      "unit": "s",
+      "type": "number",
+      "diagnostics": true
+    }
+  ],
+  "group_by": ["node"]
+}

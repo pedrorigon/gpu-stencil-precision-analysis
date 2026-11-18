@@ -42,6 +42,7 @@
             worker = "${framework.worker}/libexec/reprohpc.pyz";
         in {
           REPROHPC_WORKER = worker;
+          REPROHPC_REVISION = reprohpc.rev or "";
           REPROHPC_PROFILES = "${framework.profiles}/share/reprohpc/profiles";
         };
       controllerPackages = pkgs: {

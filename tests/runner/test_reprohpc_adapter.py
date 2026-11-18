@@ -4,6 +4,8 @@ import csv
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -64,6 +66,29 @@ def test_native_plan_supports_canonical_strategies_and_rejects_wrong_workload(tm
                      "--factor", "workload_id=hs3d-unified-smoke") == 0
     with pytest.raises(ReproError, match="does not belong"):
         module.materialize_design(ROOT, tmp_path / "incompatible", plan, settings())
+
+
+def test_native_plan_rejects_unused_factors(tmp_path):
+    plan = tmp_path / "plan.csv"
+    assert make_plan(plan, "--factor", "precision=fp32", "--factor", "unused=1", *SAMPLE_CASES) == 0
+    with pytest.raises(ReproError, match="Unsupported stencil factors: unused"):
+        adapter().materialize_design(ROOT, tmp_path / "unsupported", plan, settings())
+
+
+@pytest.mark.parametrize(("native_valid", "raw", "status", "value"), [
+    ("true", "0.00021", "valid", 0.00021),
+    ("false", "0.00021", "invalid", 0.00021),
+    ("true", "NaN", "invalid", None),
+])
+def test_station_extractor_preserves_stencil_eligibility(tmp_path, native_valid, raw, status, value):
+    path = tmp_path / "stencil"
+    path.mkdir()
+    source = "stencil/runs.csv"
+    (tmp_path / source).write_text(f"valid,kernel_time_per_sim_s\n{native_valid},{raw}\n")
+    module = ROOT / "workloads/stencil_extract.py"
+    result = subprocess.check_output([sys.executable, str(module), str(tmp_path)], text=True)
+    assert json.loads(result) == [{"metric": "kernel_time_per_sim_s", "value": value,
+                                  "status": status, "source": source}]
 
 
 def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, monkeypatch):

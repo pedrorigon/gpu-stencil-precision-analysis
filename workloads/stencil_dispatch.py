@@ -13,6 +13,7 @@ from reprohpc.io import ReproError, read_json, sha256, write_json
 
 BUILD_RECORD = "stencil-build.json"
 NATIVE_INT_MAX = 2**31 - 1
+PLAN_COLUMNS = {"run_order", "trial_id", "replicate", "repeat", "seed", "application", "workload_id", "cuda_graph"}
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -29,6 +30,9 @@ def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dic
     registry = catalog_root / "strategies.json"
     canonical = "strategy_id" in planned[0]
     require(canonical != ("precision" in planned[0]), "Select one of the precision and strategy_id factors")
+    known = PLAN_COLUMNS | ({"strategy_id", "implementation_id"} if canonical else {"precision"})
+    unsupported = set(planned[0]) - known
+    require(not unsupported, f"Unsupported stencil factors: {', '.join(sorted(unsupported))}")
     catalog = catalog_root / ("strategy-catalog.json" if canonical else "strategies.json")
     strategies = {app: {item["id"]: item for item in items if item["active"]}
                   for app, items in read_json(catalog)["applications"].items()}

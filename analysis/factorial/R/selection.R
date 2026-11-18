@@ -3,7 +3,7 @@
 # semente SR é a do bloco. Padrão: a primeira tentativa válida (ordem de início; sem instante, o número da tentativa).
 # Sensibilidade: todas as tentativas válidas. Só entram linhas com valid = true e sem violação de invariante de tempo.
 
-DESIGN_KEY <- c("node", "application", "precision", "workload_id", "replicate")
+DESIGN_KEY <- c("node", "campaign", "application", "precision", "workload_id", "replicate")
 CELL_KEY <- c("node", "application", "precision", "workload_id")
 
 order_attempts <- function(d) {

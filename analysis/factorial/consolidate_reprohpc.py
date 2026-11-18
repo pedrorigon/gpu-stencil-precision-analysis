@@ -11,20 +11,21 @@ import tarfile
 from tempfile import TemporaryDirectory
 
 from reprohpc.config import require
-from reprohpc.io import ReproError, verify_session, write_json
+from reprohpc.io import ReproError, open_session, verify_session, write_json
+from reprohpc.storage import published_attempts
 
 TABLES = {"runs.csv": "runs_all.csv", "validation.csv": "validation_all.csv",
           "sentinels.csv": "sentinels_all.csv"}
 
 
-def csv_rows(archive: tarfile.TarFile, name: str) -> list[dict]:
+def csv_rows(archive, name: str) -> list[dict]:
     stream = archive.extractfile(name)
     require(stream is not None, f"Expected a regular table: {name}")
     with TextIOWrapper(stream, encoding="utf-8", newline="") as text:
         return list(csv.DictReader(text))
 
 
-def campaign_tables(archive: tarfile.TarFile, prefix: str) -> dict:
+def campaign_tables(archive, prefix: str) -> dict:
     tables = defaultdict(list)
     names = archive.getnames()
     for name, table in TABLES.items():
@@ -45,10 +46,17 @@ def consolidate(runs: list[Path], output: Path, include_validation: bool = False
     problems = []
     common_identity = None
     used_ranges = set()
+    campaigns = {}
     generated_design = {}
     for run in runs:
         require(run.is_dir(), f"Campaign directory does not exist: {run}")
-        for session in sorted(run.glob("session-*")):
+        published = published_attempts(run)
+        published_names = {path.name for path in published}
+        for marker in sorted(run.glob(".started/*.json")):
+            if not published_names.intersection((f"session-{marker.stem}", f"attempt-{marker.stem}")):
+                sources.append({"directory": str(marker), "state": "unpublished"})
+                problems.append(f"Missing receipt: {marker}")
+        for session in sorted(set(published) | set(run.glob("session-*"))):
             if not (session / "receipt.json").is_file():
                 sources.append({"directory": str(session), "state": "unpublished"})
                 problems.append(f"Missing receipt: {session}")
@@ -59,7 +67,7 @@ def consolidate(runs: list[Path], output: Path, include_validation: bool = False
                       "node": report["allocation"]["host"], "sha256": receipt["sha256"],
                       "state": report["state"], "included_blocks": [], "other_attempts": []}
             sources.append(source)
-            with tarfile.open(session / receipt["archive"]) as archive:
+            with open_session(session, receipt) as archive:
                 config = json.load(archive.extractfile("experiment.json"))
                 metadata = config["metadata"]
                 row_mode = "completed_rows" in report
@@ -103,12 +111,15 @@ def consolidate(runs: list[Path], output: Path, include_validation: bool = False
                     require(identity == common_identity, "Native design and commit must match across inputs")
                     planned = f"{first}..{last}"
                     require(1 <= first <= last, f"Invalid native range in {session}: {planned}")
-                    ids = {(node, order) for order in range(first, last + 1)}
+                    orders = set(range(first, last + 1))
+                    ids = {(node, order) for order in orders}
                     require(not (used_ranges & ids), f"Repeated accepted native rows for {node}: {planned}")
+                    require(campaigns.setdefault(node, campaign) == campaign,
+                            f"Select one campaign for {node} before consolidating")
                     used_ranges |= ids
                     tables_at_batch = campaign_tables(archive, prefix)
                     rows = tables_at_batch["runs_all.csv"]
-                    require({int(row["run_order"]) for row in rows} == {order for _, order in ids},
+                    require({int(row["run_order"]) for row in rows} == orders,
                             f"Native rows differ from the planned range: {planned}")
                     last_row = {row["run_order"]: row for row in rows}
                     for name, records in tables_at_batch.items():

@@ -66,6 +66,9 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   if (!file.exists(runs_path)) stop("runs_all.csv ausente em ", input_dir)
   runs <- read_runs(runs_path, contract)
   if (!nrow(runs)) stop("runs_all.csv sem linhas")
+  if (anyDuplicated(distinct(runs, node, campaign)$node)) {
+    stop("Select one campaign per node for the current factorial analysis")
+  }
   evo <- read_optional(file.path(input_dir, "evolution_all.csv"), "evolution_all", contract)
   sent <- read_optional(file.path(input_dir, "sentinels_all.csv"), "sentinels_all", contract)
   rec <- inputs_record(input_dir, paths, root, id, plan,

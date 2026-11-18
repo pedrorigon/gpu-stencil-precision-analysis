@@ -9,18 +9,23 @@ Start from the repository root on an authorized workstation. Open the pinned Nix
 ```bash
 nix develop .#controller
 mkdir -p results/tmp
-reprohpc run --site pcad --node tupi4 --mode batch --scheduler-host "$PCAD_SSH_ALIAS" --embed-worker \
-  --qos short --gpus 1 --cpus 2 --controls pcad \
+reprohpc run --name stencil-publication-pilot --site pcad --node tupi4 --mode batch --scheduler-host "$PCAD_SSH_ALIAS" --embed-worker \
+  --qos short --gpus 1 --cpus 4 --exclusive --controls pcad \
   --template workloads/stencil.sh --stage workloads/stencil_dispatch.py \
+  --stage workloads/stencil-collect.sh --stage workloads/stencil_extract.py \
+  --result-contract workloads/stencil-results.json --io-profile workloads/pcad-io-pilot.json \
+  --signal-before-s 300 --flush-margin-s 90 \
   --prepare --prepare-timeout-s 600 --prepared-identity stencil-build.json --timeout-s 180 \
   --source '~/gpu-stencil-precision-analysis' --revision "$(git rev-parse HEAD)" \
   --image gpu-stencil-env:nixpkgs-6f06d20 \
   --image-archive '~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz' \
-  --arg=--protocol=smoke \
+  --arg=--protocol=smoke --arg=--region-seconds=2 --arg=--max-repetitions=100000 \
   --factor 'precision=["fp32","fp64"]' --seeds paired --seed 20261118 --replicates 2 \
   --case '{"application":"fletcher","workload_id":"fl-tti-unified-smoke"}' \
   --case '{"application":"hotspot3d","workload_id":"hs3d-unified-smoke"}' \
   --artifact stencil/runs.csv --artifact stencil/campaign.json --artifact stencil/MANIFEST.sha256 \
+  --results-dir '~/gpu-stencil-precision-analysis/experiments-raw-output' \
+  --log-dir '~/gpu-stencil-precision-analysis/.reprohpc/logs/slurm' \
   --plan-csv results/tmp/stencil-smoke.csv --state results/tmp/stencil-smoke --dry-run
 ```
 
@@ -30,7 +35,7 @@ For PCAD `short`, the controller queries `sacctmgr` and requests the reported `M
 
 For each PCAD batch session with a selected QoS, ReproHPC reads the current per-user execution and submission limits. Jobs in the same QoS share the user's quota across Tupi, Grace and other partitions. Slurm controls when queued jobs start. If all submission slots are in use, `--chain` waits for capacity and rechecks the live limits. Use `reprohpc status --state STATE` to see the deferral. Without a running chain, use `reprohpc run --resume --state STATE` to retry. The wait preserves the checkpoint and planned rows. [Slurm per-user QoS limits](https://slurm.schedmd.com/sacctmgr.html)
 
-The source revision must be accessible from the allocated node. Supply an incremental Git bundle with `--stage source.bundle --source-bundle source.bundle` after verifying that the node's source has the prerequisite commit. For larger bundles use authorized shared storage and set its path with `--source-bundle`. Source checkout, container load, compilation, CTest and workloads run inside the verified allocation. Use `reprohpc image build --flake . --attribute container --output IMAGE.tar.gz` on a workstation or allocated compute node to package the pinned CUDA 12.9 recipe. The application's build identity includes template design, image identity, toolkit version and compiled binary hashes.
+Stage the templates and extractor from a clean checkout at the intended stencil SHA. The Nix shell records the locked ReproHPC revision. The source revision must be accessible from the allocated node. Supply an incremental Git bundle with `--stage source.bundle --source-bundle source.bundle` after verifying that the node's source has the prerequisite commit. For larger bundles use authorized shared storage and set its path with `--source-bundle`. Source checkout, container load, compilation, CTest and workloads run inside the verified allocation. Use `reprohpc image build --flake . --attribute container --output IMAGE.tar.gz` on a workstation or allocated compute node to package the pinned CUDA 12.9 recipe. The application's build identity includes template design, image identity, toolkit version and compiled binary hashes.
 
 ## Plan factors and recover rows
 
@@ -42,7 +47,7 @@ For a short simulation with a longer measurement window, set `--arg=--region-sec
 
 `reprohpc status --state STATE` checks the recorded attempt. `reprohpc run --resume --state STATE` verifies previous receipts and continues from the first uncommitted row. Use `--chain MAX_SESSIONS` for sequential scheduler continuation, and `--rows-per-session` when a protocol needs an explicit row limit. On resume with automatic calibration, ReproHPC checks the same GPU, driver, power limit and prepared workload identity, then verifies the previous clock under load before accepting new rows. Under a forced termination, recover unpublished evidence from the original compute node in a new authorized allocation.
 
-For continuation, append the following options to the pilot command. The framework archives the build products and native design on the first allocation. Subsequent allocations restore them from a verified receipt, generate a fresh runtime checkout and verify the same prepared identity before measuring.
+For continuation, append the following options to the pilot command. The framework publishes the build products and native design on the first allocation. Subsequent allocations restore them from a verified receipt, generate a fresh runtime checkout and verify the same prepared identity before measuring.
 
 ```bash
 --prepared-artifact stencil-build.json --prepared-artifact 'stencil-layout/*' \
@@ -54,12 +59,25 @@ For continuation, append the following options to the pilot command. The framewo
 
 ## Verify and analyze
 
+Copy a finished execution directory from the PCAD project to the workstation with the approved transfer path. Keep the relative experiment, node and execution ID in both roots. Workstation ingestion verifies raw receipts, runs the frozen stencil extractor to tabulate the declared metrics, and generates the three R diagnostics for each configuration. It also retains invalid or missing metrics in the tables and never excludes outliers automatically. Run scientific consolidation separately using the study's native accuracy and performance data.
+
 ```bash
+RUN_DIRECTORY="experiments-raw-output/$EXPERIMENT/$NODE/$EXECUTION_ID"
+RESULT_DIRECTORY="experiments-results/$EXPERIMENT/$NODE/$EXECUTION_ID"
 reprohpc results "$RUN_DIRECTORY"
-python3 analysis/factorial/consolidate_reprohpc.py "$RUN_DIRECTORY" --into results/processed/stencil-run
+reprohpc ingest "$RUN_DIRECTORY" --into "$RESULT_DIRECTORY/diagnostics-v1" --extractor workloads/stencil_extract.py
+python3 analysis/factorial/consolidate_reprohpc.py "$RUN_DIRECTORY" --into "$RESULT_DIRECTORY/factorial-input"
 ```
 
-Consolidation matches accepted rows to the generated plan and publishes the native CSV and its metadata with the analysis tables. It retains failed or unpublished attempts in the provenance. Use `--include-validation` to export smoke or acceptance measurements to a separate destination. Audit exact artifact hashes and eligibility before quantitative comparisons. [Factorial analysis](../analysis/factorial/run_analysis.R)
+The sequence plot shows chronological observations and visible session boundaries. Histograms describe the marginal distribution, and normal Q-Q plots flag departures from that reference distribution. Use the index to inspect missing or small groups before interpreting either shape. Consolidation matches accepted rows to the generated plan and publishes the native CSV and its metadata with the analysis tables. It retains failed or unpublished attempts in the provenance. Use `--include-validation` to export smoke or acceptance measurements to a separate destination. The current factorial model expects one campaign per node. Keep independent campaigns separate until the model explicitly represents them. Audit exact artifact hashes and eligibility before quantitative comparisons. [Factorial analysis](../analysis/factorial/run_analysis.R)
+
+## Publication limits and official results
+
+PCAD workers collect on node scratch and publish immutable directories under the shared project path. ReproHPC adjusts the walltime reserve from the bytes and files observed, per-treatment forecasts and verified publication phase timings. The pilot profile starts at 4 MiB/s for each shared-storage phase and 20 MiB/s for source hashing. It caps in-allocation publication at 300 s and the measurement window including reserved publication at 1800 s. The 50% volume and 20% time margins are floors. These settings require I/O qualification under representative concurrent load before scientific use. For qualification, vary files and bytes for light and heavy workloads, measure local hash, durable write and verification on both families, and record reserve overruns, unpublished exposure, queue churn and GPU time spent closing. Compare the fixed floor and adaptive admission on the same frozen plans across multiple time windows. Retain the measured profile and logs with each run.
+
+The integrated scientific cohort starts with explicitly registered `full` campaigns under a frozen experimental plan. Require the two published commits, the driver and image identity, verified controls and receipts, and the 15 approved replicate blocks for that protocol. Retain the planned and actual order, input digests, numerical reference metadata, all required accuracy fields and raw timing/telemetry. Promoting a campaign also requires independent custody, a checksum-verified raw copy on the workstation, and a reviewed eligibility record. Smoke and qualification runs remain operational evidence. Archived reports and raw data keep their original classification.
+
+Only the new shared raw root and project-local log path are used for new PCAD executions. Keep the existing image cache and legacy output in place during cutover. Inventory legacy path ownership and consumers, verify that its jobs and dependency chains are terminal, then verify a copy against its original manifests before archiving project-owned legacy paths. Keep external resources such as `RTM-NVIDIA` outside the migration. The cluster checkout can continue developing because each experiment stages its own frozen source, and the legacy commit remains available for reproducing its protocol.
 
 ## Historical evidence and validation boundaries
 
