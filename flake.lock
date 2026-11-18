@@ -23,11 +23,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795004709,
-        "narHash": "sha256-pi1vK+FTDKOftWkBumuEOjup9+ialqqBWMYxHYIFGnY=",
+        "lastModified": 1795007279,
+        "narHash": "sha256-q2fnFXDRl+CEaW3lttJtQQyxniVSKsYlT5XqqXnuKDk=",
         "ref": "main",
-        "rev": "f2a6731c9c280196a5b8ec935f72d09dc41948c8",
-        "revCount": 20,
+        "rev": "1dc207b7f6efb2cfcae2ee48916613a00a49cde4",
+        "revCount": 21,
         "type": "git",
         "url": "https://github.com/pedrorigon/reprohpc.git"
       },

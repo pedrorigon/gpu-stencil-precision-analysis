@@ -2310,6 +2310,12 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[PENDENTE] Grace run.** Slurm accepted the self-contained job 838550 with both live short limits. It awaits resources on grace2. [Queue and durable output locations](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
 
+### DEC-056 Live PCAD quota checks for campaign sessions
+
+**Decision, 2026-11-18.** Keep campaign fragmentation and row order independent of the scheduler quota. Read `MaxJobsPU` and `MaxSubmitPU` for the selected PCAD QoS before submitting each session. Count the user's jobs across partitions. Slurm enforces the running limit when assigning allocations. A full submission quota defers the next session without consuming an attempt. The controller records the observation for preview, status and submission evidence. [Execution contract](reprohpc-integration.md#run-a-pcad-pilot)
+
+**[VALIDADO] Live policy and local recovery.** At 10:09 BRT on 18 November, read-only PCAD previews with the published controller read 10 running and 25 submitted jobs as the limits for `short`, and 8 and 15 for `medium`. The `short` quota had two running jobs and seven submitted across Tupi and Grace. All 128 framework tests passed on Linux, covering 124 of 126 changed executable Python lines. Regression tests exercised a full quota, a limit change between sessions and a competing submission. [ReproHPC CI](https://github.com/pedrorigon/reprohpc/actions/runs/44310628883)
+
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.

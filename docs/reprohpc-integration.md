@@ -28,6 +28,8 @@ Omit `--dry-run` after review. For Grace choose `--node grace1` or `--node grace
 
 For PCAD `short`, the controller queries `sacctmgr` and requests the reported `MaxWall` as both Slurm `--time` and `--time-min`. The dry run performs the same read-only query. The batch job releases its allocation after publishing the final receipt and exiting. [Slurm time limit and backfill floor](https://slurm.schedmd.com/sbatch.html#OPT_time-min)
 
+For each PCAD batch session with a selected QoS, ReproHPC reads the current per-user execution and submission limits. Jobs in the same QoS share the user's quota across Tupi, Grace and other partitions. Slurm controls when queued jobs start. If all submission slots are in use, `--chain` waits for capacity and rechecks the live limits. Use `reprohpc status --state STATE` to see the deferral. Without a running chain, use `reprohpc run --resume --state STATE` to retry. The wait preserves the checkpoint and planned rows. [Slurm per-user QoS limits](https://slurm.schedmd.com/sacctmgr.html)
+
 The source revision must be accessible from the allocated node. Supply an incremental Git bundle with `--stage source.bundle --source-bundle source.bundle` after verifying that the node's source has the prerequisite commit. For larger bundles use authorized shared storage and set its path with `--source-bundle`. Source checkout, container load, compilation, CTest and workloads run inside the verified allocation. Use `reprohpc image build --flake . --attribute container --output IMAGE.tar.gz` on a workstation or allocated compute node to package the pinned CUDA 12.9 recipe. The application's build identity includes template design, image identity, toolkit version and compiled binary hashes.
 
 ## Plan factors and recover rows
@@ -67,7 +69,7 @@ Grid'5000 remains covered by local scheduler contracts. Live validation is PCAD-
 
 ## Verification record
 
-The current ReproHPC pin passed 113 tests and Nix checks on Linux and macOS. Tests covered 276 of 282 changed executable Python lines. The independent starter produced four verified pairs. An OAR preview generated an eight-row CSV locally. The stencil controller passed 190 tests and four subtests with the published pin. [ReproHPC CI](https://github.com/pedrorigon/reprohpc/actions/runs/44303735100)
+The current ReproHPC pin passed 128 tests and Nix checks on Linux and macOS. Tests covered 124 of 126 executable Python lines changed by the quota update. The independent starter produced four verified pairs in a prior local run. An OAR preview generated an eight-row CSV locally. The stencil controller passed 190 tests and four subtests with the published pin. [ReproHPC CI](https://github.com/pedrorigon/reprohpc/actions/runs/44310628883)
 
 The CPU numeric comparison and third-party integrity checks passed. The CUDA OCI derivations matched the baseline for both x86_64 and aarch64. The x86_64 image built, passed the ReproHPC archive check and imported the portable worker at `/opt/reprohpc`. Checkpoint continuation now preserves the verified build outputs across allocations. [Initial runtime evidence](../research-logbook/experiments/EXP-20261118-01-reprohpc-runtime.md)
 
