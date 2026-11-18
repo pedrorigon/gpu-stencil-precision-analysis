@@ -96,7 +96,7 @@ def prepare(args) -> None:
     smoke = design == SMOKE_DESIGN
     build_args = ["environment/build.sh"]
     if smoke and not args.design_sha256:
-        build_args += ["stencil_compare", "fletcher_fp32", "fletcher_fp64", "hotspot3d"]
+        build_args += ["stencil_compare", "fletcher", "fletcher_fp64", "hotspot3d"]
     build_output = checked(container + build_args, stdout=subprocess.PIPE).stdout
     (output / "build.log").write_text(build_output)
     build = build_output.splitlines()[-1]
@@ -125,9 +125,12 @@ def measure(args) -> None:
     build = read_json(workspace / BUILD_RECORD)
     source = workspace / "source"
     platform = read_json(source / relative_file(args.platform))
-    platform.update(cpu_affinity=None, concurrency_policy="record", require_clean_git=True,
-                    keep_state_max_bytes=0, warmup_runs=0)
+    platform.update(cpu_affinity=None, require_clean_git=True, keep_state_max_bytes=0)
     platform["controls"] = {"policy": "record"}
+    if args.batch is None:
+        platform.update(concurrency_policy="record", warmup_runs=0)
+    elif args.require_sm_clock is not None:
+        platform["controls"]["expect_sm_clock_mhz"] = args.require_sm_clock
     write_json(output / "platform.json", platform)
     container = podman(build["image_id"], source, output, build["image_id"])
     # The existing runner owns FP64 references, CUDA timings and the stencil CSV schema.
@@ -177,6 +180,7 @@ def main() -> int:
     experiment.add_argument("--platform", default="experiments/platforms/default.json")
     experiment.add_argument("--batch", type=int)
     experiment.add_argument("--ranges")
+    experiment.add_argument("--require-sm-clock", type=int)
     experiment.add_argument("application", nargs="?", choices=("fletcher", "hotspot3d"))
     experiment.add_argument("precision", nargs="?", choices=("fp32", "fp64"))
     args = parser.parse_args()

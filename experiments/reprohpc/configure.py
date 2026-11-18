@@ -27,7 +27,7 @@ def options(parser, *, controller=False):
     parser.add_argument("--scratch", default="/scratch/$USER")
     parser.add_argument("--results", default="~/reprohpc-results")
     parser.add_argument("--governor", help="Explicit opt-in to the requested PCAD governor")
-    parser.add_argument("--gpu-clock", type=int, help="Optional preselected graphics clock on the tested device")
+    parser.add_argument("--gpu-clock", type=int, help="Require a preselected graphics clock in native batches")
     parser.add_argument("--numa", type=int, help="Optional process memory binding to one node")
     parser.add_argument("--design", help="Path to a pinned native stencil design")
     parser.add_argument("--platform", default=None if controller else "experiments/platforms/default.json")
@@ -75,7 +75,7 @@ def render(args, *, adapter_source=None, native_batches=None, native_sha256=None
         controls["governor"] = args.governor
     if args.gpu_clock:
         mutations.append("gpu_clock_mhz")
-        controls["gpu_clock_mhz"] = {"value": args.gpu_clock, "baseline": "default", "required": False}
+        controls["gpu_clock_mhz"] = {"value": args.gpu_clock, "baseline": "default", "required": bool(native_batches)}
     if args.numa is not None:
         controls["numa_nodes"] = {"value": [args.numa], "required": False}
     arm = args.partition == "grace"
@@ -84,6 +84,8 @@ def render(args, *, adapter_source=None, native_batches=None, native_sha256=None
     if native_batches:
         ranges = ",".join(batch.selector for batch in native_batches)
         command += ["--batch", "{block}", "--ranges", ranges]
+        if args.gpu_clock:
+            command += ["--require-sm-clock", str(args.gpu_clock)]
         design.update(replicates=len(native_batches), stop_on_invalid_block=True)
     elif not args.design:
         command += ["{application}", "{precision}"]

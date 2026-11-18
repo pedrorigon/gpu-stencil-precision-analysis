@@ -3,6 +3,7 @@
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 from reprohpc.config import Experiment
 from reprohpc.design import make_plan
@@ -97,6 +98,69 @@ def test_outer_trial_selects_one_native_row_and_keeps_accuracy():
             assert len(matches) == 1 and matches[0]["accuracy"] == "1"
 
 
+def test_migration_smoke_prepares_existing_cmake_targets(tmp_path, monkeypatch):
+    import importlib.util
+    import re
+
+    spec = importlib.util.spec_from_file_location("stencil_workload", ADAPTER / "stencil_workload.py")
+    workload = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(workload)
+    output = tmp_path / "output"
+    output.mkdir()
+    monkeypatch.setenv("REPROHPC_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("REPROHPC_OUTPUT_DIR", str(output))
+    (tmp_path / "source").symlink_to(ROOT, target_is_directory=True)
+    monkeypatch.setattr(workload, "copy_source", lambda *_: None)
+    monkeypatch.setattr(workload, "image_identity", lambda *_: "image")
+    monkeypatch.setattr(workload, "podman", lambda *_: [])
+    commands = []
+
+    def checked(command, **_):
+        commands.append(command)
+        stdout = "/work/build\n" if command[0] == "environment/build.sh" else "release 12.9, V12.9.86"
+        return SimpleNamespace(stdout=stdout)
+
+    monkeypatch.setattr(workload, "checked", checked)
+    workload.prepare(SimpleNamespace(source=ROOT, revision="a" * 40, image="image", bundle=None,
+                                     archive=None, archive_sha256=None, design=workload.SMOKE_DESIGN,
+                                     design_sha256=None))
+
+    targets = commands[0][1:]
+    cmake = (ROOT / "CMakeLists.txt").read_text()
+    assert all(re.search(rf"^add_\w+\({target}(?:\s|\))", cmake, re.MULTILINE) for target in targets)
+    assert "fletcher" in targets and "fletcher_fp64" in targets
+
+
+def test_native_batch_keeps_platform_warmup_and_passes_clock_to_nvml_check(tmp_path, monkeypatch):
+    import importlib.util
+
+    from reprohpc.io import read_json, write_json
+
+    spec = importlib.util.spec_from_file_location("stencil_workload", ADAPTER / "stencil_workload.py")
+    workload = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(workload)
+    output = tmp_path / "output"
+    (output / "stencil").mkdir(parents=True)
+    source = tmp_path / "source"
+    source.mkdir()
+    write_json(source / "platform.json", {"warmup_runs": 1, "concurrency_policy": "wait"})
+    write_json(tmp_path / workload.BUILD_RECORD, {"image_id": "image", "design": "design.csv", "build": "/work/build"})
+    (output / "stencil/runs.csv").write_text("run_order,status,valid\n1,ok,true\n")
+    monkeypatch.setenv("REPROHPC_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("REPROHPC_OUTPUT_DIR", str(output))
+    monkeypatch.setattr(workload, "podman", lambda *_: ["podman"])
+    commands = []
+    monkeypatch.setattr(workload, "checked", commands.append)
+
+    workload.measure(SimpleNamespace(platform="platform.json", application=None, precision=None,
+                                     batch=1, ranges="1..1", require_sm_clock=1800))
+
+    platform = read_json(output / "platform.json")
+    assert platform["warmup_runs"] == 1 and platform["concurrency_policy"] == "wait"
+    assert platform["controls"]["expect_sm_clock_mhz"] == 1800
+    assert commands[0][-2:] == ["--select", "run_order=1..1"]
+
+
 def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
     from itertools import chain
 
@@ -116,7 +180,7 @@ def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
         args = entry.argparse.Namespace(revision="HEAD", partition="tupi", image=None, archive=None,
             scratch=None, node="tupi1", validation_smoke=False, set="full", design=None, platform=None,
             batch_rows=127, embedded_bundle=None, bundle=None, archive_sha256=None, source="~/stencil",
-            adapter=None, governor=None, gpu_clock=None, numa=None, walltime_s=900, exclude=[], results="~/results")
+            adapter=None, governor=None, gpu_clock=1800, numa=None, walltime_s=900, exclude=[], results="~/results")
         config = Experiment.parse(entry.campaign_config(args))
     finally:
         sys.path[:] = before
@@ -128,6 +192,8 @@ def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
     assert all(last - first < 127 for first, last in ranges)
     assert config.design.stop_on_invalid_block
     assert config.resources.hosts == ("tupi1",)
+    assert config.controls["gpu_clock_mhz"].required
+    assert config.workload.command[-2:] == ("--require-sm-clock", "1800")
     assert "{workspace}/stencil_workload.py" in config.workload.command
     assert "--design-sha256" in config.workload.prepare[-1]
     assert subprocess.run([sys.executable, str(worker), "--version"], check=True, capture_output=True).stdout.strip()
