@@ -12,6 +12,7 @@ from reprohpc.config import require
 from reprohpc.io import ReproError, read_json, sha256, write_json
 
 BUILD_RECORD = "stencil-build.json"
+NATIVE_INT_MAX = 2**31 - 1
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -75,6 +76,8 @@ def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dic
                 "smoke_warmup_ms": args.warmup_ms,
                 "accuracy_evolution": {"fraction": 0.04 if validation else 0.1},
                 "phases": ["references", "randomized_performance"]}
+    if args.max_repetitions is not None:
+        metadata["max_repetitions"] = args.max_repetitions
     if args.sentinel_workload:
         require(any(row["workload_id"] == args.sentinel_workload for row in rows), "Sentinel workload is outside the plan")
         metadata["sentinel"] = {"workload_id": args.sentinel_workload, "precision": args.sentinel_precision}
@@ -166,6 +169,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protocol", choices=("custom", "smoke", "full", "validation", "acceptance"), default="custom")
     parser.add_argument("--region-seconds", type=float)
+    parser.add_argument("--max-repetitions", type=int)
     parser.add_argument("--warmup-ms", type=float, default=500)
     parser.add_argument("--nvml-interval-ms", type=int, default=20)
     parser.add_argument("--host-memory", choices=("pinned", "pageable"), default="pinned")
@@ -176,6 +180,8 @@ def main() -> int:
     try:
         require(args.warmup_ms >= 0 and args.nvml_interval_ms > 0 and (args.region_seconds is None or args.region_seconds > 0),
                 "Invalid native sampling or warmup duration")
+        require(args.max_repetitions is None or 0 < args.max_repetitions <= NATIVE_INT_MAX,
+                "The repetition cap must fit a positive native integer")
         phase = os.environ["REPROHPC_PHASE"]
         if phase == "prepare":
             prepare(args)

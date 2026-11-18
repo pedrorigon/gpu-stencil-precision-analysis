@@ -69,6 +69,17 @@ class FactorialAnalysis(unittest.TestCase):
     def table(self, name, run="primeira"):
         return read_csv(self.out / run / "tables" / f"{name}.csv")
 
+    def test_clean_design_writes_an_empty_failure_table(self):
+        source = Path(self.tmp.name) / "clean"
+        generated = rscript(FACTORIAL / "simulate_runs.R", "--output", source, "--blocks", "3", "--clean")
+        self.assertEqual(generated.returncode, 0, generated.stdout + generated.stderr)
+        analysis = self.analyse(source, "clean", "--no-figures")
+        self.assertEqual(analysis.returncode, 0, analysis.stdout + analysis.stderr)
+        with (self.out / "clean" / "tables" / "t3_falhas_resultados.csv").open() as stream:
+            failures = csv.DictReader(stream)
+            self.assertIn("resultado", failures.fieldnames)
+            self.assertEqual(list(failures), [])
+
     # (a) a análise roda de ponta a ponta e grava as saídas esperadas
     def test_end_to_end_writes_expected_outputs(self):
         self.assertEqual(self.first.returncode, 0, self.first.stdout + self.first.stderr)

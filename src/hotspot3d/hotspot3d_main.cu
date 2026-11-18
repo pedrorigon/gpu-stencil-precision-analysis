@@ -877,7 +877,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     stencil::Repetitions reps;
     reps.min_region_s = o.min_region_s;
     reps.max_repetitions = o.max_repetitions;
-    reps.kernel_s.push_back(kernel_region_s);
+    reps.add_kernel_time(kernel_region_s);
     const auto tx0 = HostClock::now();
     while (reps.want_more(steps)) {
         const auto tr0 = HostClock::now();
@@ -894,7 +894,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         }
         ev_kernels.record_stop(execution_stream);
         CUDA_CHECK(cudaGetLastError());
-        reps.kernel_s.push_back(ev_kernels.seconds());
+        reps.add_kernel_time(ev_kernels.seconds());
     }
     reps.extra_host_s = HostClock::seconds(tx0, HostClock::now());
     if (nvml.available()) nvml.mark_region_end();

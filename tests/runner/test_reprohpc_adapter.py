@@ -31,7 +31,7 @@ def make_plan(path, *options):
 
 def settings(**values):
     return SimpleNamespace(**({"protocol": "smoke", "region_seconds": None, "warmup_ms": 20,
-                               "sentinel_workload": None, "sentinel_precision": "fp32"} | values))
+                               "max_repetitions": None, "sentinel_workload": None, "sentinel_precision": "fp32"} | values))
 
 
 def test_materialization_preserves_cli_order_and_seeds(tmp_path):
@@ -39,7 +39,7 @@ def test_materialization_preserves_cli_order_and_seeds(tmp_path):
     assert make_plan(plan, "--factor", 'precision=["fp32","fp64"]', *SAMPLE_CASES,
                      "--replicates", "2", "--seed", "20261117", "--seeds", "paired") == 0
     module = adapter()
-    rows = module.materialize_design(ROOT, tmp_path / "native", plan, settings())
+    rows = module.materialize_design(ROOT, tmp_path / "native", plan, settings(region_seconds=2, max_repetitions=100000))
     with plan.open(newline="") as stream:
         original = list(csv.DictReader(stream))
     assert len(rows) == 8
@@ -49,6 +49,7 @@ def test_materialization_preserves_cli_order_and_seeds(tmp_path):
     metadata = json.loads((tmp_path / "native/design.meta.json").read_text())
     assert metadata["reprohpc_plan_sha256"] == sha256(plan)
     assert metadata["measurement_use"] == "automation_validation_only"
+    assert (metadata["min_region_s"], metadata["max_repetitions"]) == (2, 100000)
 
 
 def test_native_plan_supports_canonical_strategies_and_rejects_wrong_workload(tmp_path):
@@ -90,3 +91,11 @@ def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, mo
     module.execute(args, "run")
     assert commands[1][-2:] == ["--select", "run_order=3..3"]
     assert json.loads((output / "platform.json").read_text())["cpu_affinity"] == [2, 3]
+
+
+@pytest.mark.parametrize("value", ["0", "-1", str(2**31)])
+def test_dispatch_rejects_nonrepresentable_repetition_caps(value, monkeypatch, capsys):
+    module = adapter()
+    monkeypatch.setattr(module.sys, "argv", [str(DISPATCH), "--max-repetitions", value])
+    assert module.main() == 1
+    assert "positive native integer" in capsys.readouterr().err

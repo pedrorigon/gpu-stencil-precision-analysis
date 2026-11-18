@@ -32,6 +32,7 @@
       mkFonts = pkgs: pkgs.makeFontsConf {
         fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts pkgs.liberation_ttf ];
       };
+      gifFontDirectory = pkgs: "${pkgs.liberation_ttf}/share/fonts/truetype";
 
       reproPackages = pkgs: reprohpc.packages.${pkgs.stdenv.hostPlatform.system};
       reproPython = pkgs: analysis: pkgs.python3.withPackages (ps:
@@ -55,6 +56,7 @@
           pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
         ] ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.util-linux pkgs.numactl ];
         FONTCONFIG_FILE = mkFonts pkgs;
+        STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
         LC_ALL = "C";
       } // reproHpcEnv pkgs);
 
@@ -109,7 +111,10 @@
               lib.optionalString analysis ", R $(Rscript -e 'cat(as.character(getRversion()))')"
             }, driver em ''${STENCIL_HOST_DRIVER_DIR:-?}" >&2
           '';
-        } // lib.optionalAttrs analysis { FONTCONFIG_FILE = fonts; }
+        } // lib.optionalAttrs analysis {
+          FONTCONFIG_FILE = fonts;
+          STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
+        }
           // lib.optionalAttrs withReproHpc (reproHpcEnv pkgs));
 
       # Imagem OCI do shell node para nós sem Nix (PCAD: Podman; também Apptainer/Singularity), DEC-018. Ao

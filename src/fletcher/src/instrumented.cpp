@@ -297,7 +297,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     stencil::Repetitions reps;
     reps.min_region_s = o.min_region_s;
     reps.max_repetitions = o.max_repetitions;
-    reps.kernel_s.push_back(kernel_region_s);
+    reps.add_kernel_time(kernel_region_s);
     while (reps.want_more(st)) {
         const auto tr0 = HostClock::now();
         driver->resetState();
@@ -308,7 +308,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
             driver->insertSource(iSource, Source(dt, it - 1));
             driver->propagate();
         }
-        reps.kernel_s.push_back(driver->endRegion());
+        reps.add_kernel_time(driver->endRegion());
     }
     const auto tk_end = HostClock::now();
     reps.extra_host_s = HostClock::seconds(tk1, tk_end);

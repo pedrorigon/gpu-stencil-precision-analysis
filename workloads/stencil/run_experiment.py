@@ -151,6 +151,8 @@ class UnifiedCampaign(R.Campaign):
         if self.v2 and mode == "benchmark" and self.min_region_s:
             # Desenho v2 (DEC-041): repetições internas até a região mínima, em toda medição (sentinela inclusive).
             row_options += ["--min-region-s", f"{float(self.min_region_s):g}"]
+            if cap := self.design_meta.get("max_repetitions"):
+                row_options += ["--max-repetitions", str(cap)]
         return super().command(wid, precision, outdir, run_id, mode, nvml, [*extra, *row_options])
 
     def prepare(self):

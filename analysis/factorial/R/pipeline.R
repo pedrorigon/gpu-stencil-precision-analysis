@@ -272,7 +272,7 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
 
   # ---- T3: falhas finais, censuras, resultados que não são falhas, não finitos e linhas pendentes ----
   t3_status <- coverage %>% filter(situacao != "medida_valida") %>%
-    mutate(resultado = ifelse(situacao == "pendente", "pendente (sem tentativa válida nem resultado final)", status_final)) %>%
+    mutate(resultado = if_else(situacao == "pendente", "pendente (sem tentativa válida nem resultado final)", status_final)) %>%
     group_by(node, application, precision, workload_id, resultado) %>%
     summarise(n_linhas_desenho = n(), blocos = paste(sort(unique(replicate)), collapse = ";"), .groups = "drop")
   t3_nf <- acc %>% filter(nao_finito) %>% group_by(node, application, precision, workload_id) %>%

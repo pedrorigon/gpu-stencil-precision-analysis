@@ -12,6 +12,7 @@ Uso: analysis/render_comparison_gifs.py <campanha> <saída> [--stride 2] [--pane
 import argparse
 import json
 import os
+from pathlib import Path
 import sys
 
 import numpy as np
@@ -30,8 +31,9 @@ BG, INK, MUTED = (255, 255, 255), (33, 33, 33), (92, 92, 92)
 VALUE_STOPS = [(0.0, (8, 48, 107)), (0.25, (10, 111, 156)), (0.46, (214, 232, 240)), (0.5, (250, 250, 250)), (0.54, (245, 220, 212)), (0.75, (196, 60, 40)), (1.0, (102, 0, 0))]
 DIFF_STOPS = [(0.0, (0, 0, 4)), (0.25, (60, 15, 110)), (0.5, (140, 41, 129)), (0.7, (222, 73, 104)), (0.85, (254, 159, 109)), (1.0, (252, 253, 191))]
 DIFF_LOG_MIN, DIFF_LOG_MAX = -14.0, 1.0
-FONT_REG = "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"
-FONT_BOLD = "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"
+FONT_DIRECTORY = Path(os.environ.get("STENCIL_GIF_FONT_DIR", "/usr/share/fonts/truetype/liberation2"))
+FONT_REG = FONT_DIRECTORY / "LiberationSans-Regular.ttf"
+FONT_BOLD = FONT_DIRECTORY / "LiberationSans-Bold.ttf"
 
 
 def ramp(stops, n):

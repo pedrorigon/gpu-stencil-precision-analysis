@@ -49,6 +49,12 @@ def campaign(tmp):
 
 
 class StepsAndOptions(unittest.TestCase):
+    def test_auto_affinity_uses_allowed_cpus_when_gpu_local_cpu_is_zero(self):
+        with mock.patch.object(C, "available_affinity", return_value={0, 2, 3}), \
+             mock.patch.object(C, "gpu_local_cpus", return_value={0}), \
+             mock.patch.object(C, "performance_cpus", return_value=set()):
+            self.assertEqual(C.resolve_cpus("auto", 0), [2, 3])
+
     def test_fletcher_steps_follow_the_float_division_of_the_binary(self):
         self.assertEqual(C.workload_steps(FL), 500)
         self.assertEqual(C.workload_steps(dict(FL, tmax="0.016")), 16)
@@ -70,7 +76,13 @@ class StepsAndOptions(unittest.TestCase):
             with mock.patch.object(C, "executable", return_value="/bin/hotspot3d"):
                 cmd = camp.command(HS["workload_id"], "fp32", "out", "id")
                 self.assertEqual(cmd[cmd.index("--min-region-s") + 1], "2")
-                self.assertNotIn("--min-region-s", camp.command(HS["workload_id"], "fp64", "out", "id", mode="validate"))
+                self.assertNotIn("--max-repetitions", cmd)
+                camp.design_meta["max_repetitions"] = 100000
+                expanded = camp.command(HS["workload_id"], "fp32", "out", "id")
+                self.assertEqual(expanded[expanded.index("--max-repetitions") + 1], "100000")
+                validation = camp.command(HS["workload_id"], "fp64", "out", "id", mode="validate")
+                self.assertNotIn("--min-region-s", validation)
+                self.assertNotIn("--max-repetitions", validation)
                 camp.v2 = False
                 self.assertNotIn("--min-region-s", camp.command(HS["workload_id"], "fp32", "out", "id"))
 

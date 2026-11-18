@@ -64,15 +64,14 @@ inline std::string checksum_hex(std::uint64_t c) {
 struct Repetitions {
     double min_region_s = 0;     // 0: uma repetição, como antes
     int max_repetitions = 10000;
-    std::vector<double> kernel_s;  // tempo de kernel de cada repetição (eventos CUDA)
     double restore_s = 0;          // restauração do estado inicial entre repetições (host)
     double extra_host_s = 0;       // do fim da primeira repetição ao fim da última (host)
 
-    double total() const {
-        double t = 0;
-        for (double v : kernel_s) t += v;
-        return t;
+    void add_kernel_time(double seconds) {
+        kernel_s.push_back(seconds);
+        total_s += seconds;
     }
+    double total() const { return total_s; }
     bool want_more(int steps) const {
         if (steps <= 0 || min_region_s <= 0) return false;
         return static_cast<int>(kernel_s.size()) < max_repetitions && total() < min_region_s;
@@ -100,6 +99,10 @@ struct Repetitions {
         for (double v : kernel_s) w.value(v);
         w.end_array();
     }
+
+private:
+    std::vector<double> kernel_s;
+    double total_s = 0;
 };
 
 }  // namespace stencil

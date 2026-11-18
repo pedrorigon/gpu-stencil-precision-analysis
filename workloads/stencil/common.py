@@ -15,12 +15,16 @@ import re
 import socket
 import struct
 import subprocess
-import time
 
-from reprohpc.environment import cpu_list as _cpu_list, gpu_local_cpus as parse_gpu_local_cpus, select_cpus
+from reprohpc.environment import (
+    gpu_compute_apps as compute_apps, gpu_cpu_affinity as gpu_local_cpus, gpu_device_uuid as device_uuid,
+    performance_cpus, select_cpus, wait_for_gpu_idle as wait_for_exclusive_gpu,
+    wait_for_gpu_temperature as wait_for_temperature,
+)
 from reprohpc.io import sha256, write_json
-from reprohpc.process import Placement, run_process as execute_process
+from reprohpc.process import Placement, available_affinity, run_process as execute_process
 
+MEASUREMENT_THREADS = 2
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Estratégias de precisão implementadas por aplicação (DEC-004; --help do HotSpot3D, precision.hpp do Fletcher).
@@ -217,85 +221,6 @@ def run_env(extra=None):
     return env
 
 
-def nvidia_smi(args):
-    try:
-        p = subprocess.run(["nvidia-smi", *args], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return None, str(e)
-    return (p.stdout if p.returncode == 0 else None), p.stderr
-
-
-def device_uuid(index):
-    """UUID do dispositivo `index` na ordem PCI (a mesma usada nos processos medidos)."""
-    out, _ = nvidia_smi(["--query-gpu=index,uuid", "--format=csv,noheader"])
-    if out is None:
-        return None
-    for line in out.strip().splitlines():
-        i, uuid = [x.strip() for x in line.split(",", 1)]
-        if int(i) == int(index):
-            return uuid
-    return None
-
-
-def compute_apps(uuid):
-    """Processos de computação no dispositivo (lista de dicts) ou None se a consulta falhar."""
-    out, _ = nvidia_smi(["--query-compute-apps=gpu_uuid,pid,process_name,used_memory",
-                         "--format=csv,noheader,nounits"])
-    if out is None:
-        return None
-    apps = []
-    for line in out.strip().splitlines():
-        parts = [x.strip() for x in line.split(",")]
-        if len(parts) >= 4 and (uuid is None or parts[0] == uuid):
-            apps.append({"pid": parts[1], "name": parts[2], "used_mib": parts[3]})
-    return apps
-
-
-def wait_for_exclusive_gpu(uuid, policy, max_wait_s, poll_s, log):
-    """Aplica a política de concorrência antes de uma execução medida.
-
-    policy: "wait" (espera até max_wait_s e então segue sinalizando), "flag" (segue sinalizando) ou
-    "abort" (interrompe). Devolve (apps_encontrados_na_ultima_consulta, segundos_esperados).
-    """
-    start = time.monotonic()
-    while True:
-        apps = compute_apps(uuid)
-        if apps is None or not apps:
-            return (apps, time.monotonic() - start)
-        if policy == "abort":
-            raise RuntimeError(f"GPU ocupada por outros processos: {apps}")
-        waited = time.monotonic() - start
-        if policy == "flag" or waited >= max_wait_s:
-            return (apps, waited)
-        log(f"  GPU ocupada por {[(a['pid'], os.path.basename(a['name'])) for a in apps]}; "
-            f"aguardando ({waited:.0f}/{max_wait_s:.0f} s)")
-        time.sleep(poll_s)
-
-
-def gpu_local_cpus(index):
-    """Return the GPU-local CPUs reported by the driver."""
-    output, _ = nvidia_smi(["topo", "-m"])
-    return parse_gpu_local_cpus(output or "", index)
-
-
-def _core_of(cpu):
-    base = f"/sys/devices/system/cpu/cpu{cpu}/topology/"
-    try:
-        with open(base + "physical_package_id") as f1, open(base + "core_id") as f2:
-            return (f1.read().strip(), f2.read().strip())
-    except OSError:
-        return (str(cpu),)
-
-
-def performance_cpus():
-    """CPUs de desempenho de um processador híbrido (PMU cpu_core do kernel); vazio se ele não for híbrido."""
-    try:
-        with open("/sys/devices/cpu_core/cpus") as f:
-            return _cpu_list(f.read())
-    except OSError:
-        return set()
-
-
 def resolve_cpus(spec, device_index):
     """CPUs em que os processos medidos são fixados (sched_setaffinity), sem privilégios.
 
@@ -308,39 +233,14 @@ def resolve_cpus(spec, device_index):
         return None
     if isinstance(spec, list):
         return sorted(int(c) for c in spec)
-    allowed = os.sched_getaffinity(0)
-    local = (gpu_local_cpus(device_index) or allowed) & allowed
-    candidates = (local - {0}) or allowed
-    return select_cpus(candidates, None, performance_cpus(), 2, _core_of)
+    allowed = available_affinity()
+    local = (gpu_local_cpus(device_index) or allowed) & (allowed - {0})
+    return select_cpus(allowed, local, performance_cpus(), MEASUREMENT_THREADS)
 
 
 def node_name():
     """Nome curto do nó, como `hostname -s`."""
     return socket.gethostname().split(".")[0]
-
-
-def gpu_temperature(uuid):
-    out, _ = nvidia_smi(["--query-gpu=uuid,temperature.gpu", "--format=csv,noheader,nounits"])
-    for line in (out or "").strip().splitlines():
-        u, temp = [x.strip() for x in line.split(",", 1)]
-        if u == uuid:
-            try:
-                return int(temp)
-            except ValueError:
-                return None
-    return None
-
-
-def wait_for_temperature(uuid, max_c, max_wait_s, poll_s, log):
-    """Temperatura da GPU antes de uma execução; com max_c, espera esfriar até max_c (no máximo max_wait_s).
-    Devolve (temperatura, segundos_esperados)."""
-    start = time.monotonic()
-    temp = gpu_temperature(uuid)
-    while max_c is not None and temp is not None and temp > max_c and time.monotonic() - start < max_wait_s:
-        log(f"  GPU a {temp} °C; aguardando <= {max_c} °C")
-        time.sleep(poll_s)
-        temp = gpu_temperature(uuid)
-    return temp, time.monotonic() - start
 
 
 def controls_status(device):
