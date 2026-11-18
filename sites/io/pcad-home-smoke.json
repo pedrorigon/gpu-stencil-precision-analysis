@@ -1,0 +1,14 @@
+{
+  "write_mib_s": 4,
+  "verify_mib_s": 4,
+  "hash_mib_s": 20,
+  "metadata_s": 0.05,
+  "close_s": 20,
+  "guard_s": 15,
+  "default_trial_s": 120,
+  "default_trial_mib": 40,
+  "default_trial_files": 160,
+  "max_publish_s": 300,
+  "max_unpublished_s": 1800,
+  "commit_every_s": 20
+}

@@ -2374,6 +2374,15 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[VALIDADO] Local.** Um teste novo confirma a ausência das cópias e a presença dos hashes no modo delegado; o modo autônomo continua coberto pelos testes de retomada. Consumidor: 209 testes e 4 subtestes passam. **[PENDENTE]** Medir o volume por ensaio no próximo smoke do PCAD.
 
+### DEC-061: pontos de commit dentro da alocação (D9)
+
+**Decisão, 18/11/2026.** O worker publica checkpoints verificados entre ensaios, em `sessions/<sessão>/checkpoint-NNNN/`, quando passa `commit_every_s` e há linhas novas aceitas. Cada checkpoint é um snapshot completo; os arquivos inalterados vêm do commit anterior por hardlink e são conferidos por inode, e um índice local evita recalcular hashes de arquivos que não mudaram. A publicação final da sessão parte do último checkpoint. `published_attempts` devolve a publicação mais recente de cada sessão, então retomada, recuperação, ingestão e consolidação seguem iguais. Cada commit reinicia a janela de trabalho não publicado, e o teto de 1800 s deixa de encerrar a sessão (achado P20).
+
+- PCAD: `sites/io/pcad-home.json` faz commit a cada 900 s; `sites/io/pcad-home-smoke.json`, usado pelo `publication-smoke`, a cada 20 s.
+- Um checkpoint que falha interrompe a coleta e guarda o diagnóstico em `report.checkpoints`. A pausa entre ensaios muda o histórico térmico do ensaio seguinte; as análises encontram cada commit em `report.checkpoints`.
+
+**[VALIDADO] Local (ReproHPC `9cdae38`).** Os testes cobrem snapshots com hardlinks, retomada depois do último checkpoint de uma sessão interrompida, recuperação que substitui o checkpoint, falha de checkpoint, reaproveitamento de hash e cópia quando o hardlink falha. 238 testes passam e 1 é pulado. **[PENDENTE]** Validação no PCAD, incluindo hardlinks no `/home` compartilhado.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.

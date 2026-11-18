@@ -9,5 +9,6 @@
   "default_trial_mib": 40,
   "default_trial_files": 160,
   "max_publish_s": 300,
-  "max_unpublished_s": 1800
+  "max_unpublished_s": 1800,
+  "commit_every_s": 900
 }

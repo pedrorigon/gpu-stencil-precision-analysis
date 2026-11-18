@@ -83,7 +83,7 @@
   "publication": {
     "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output",
     "log_dir": "~/gpu-stencil-precision-analysis/.reprohpc/logs/slurm",
-    "io_profile": "sites/io/pcad-home.json",
+    "io_profile": "sites/io/pcad-home-smoke.json",
     "signal_before_s": 300,
     "flush_margin_s": 90
   },
