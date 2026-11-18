@@ -72,4 +72,4 @@ python3 analysis/telemetry/telemetry_overhead.py decide --stage 1 --into experim
 
 ## Results
 
-Pending.
+**Attempt 1, no measurement.** Session A1 (job 838726, run `bc6fbaa0`) started at 18:24 BRT on `tupi4` and failed at 18:39:17 in preparation: the `custom` protocol builds every target and runs the full CTest suite (29 tests), and the 900 s preparation limit expired during CTest. The failure is published (receipt `80edc37c...`, zero rows). The container removal also exceeded its 10 s limit, so the scratch release raced with the still-running container and failed (`release_failed: Directory not empty`); ReproHPC is being fixed for that. The preparation limit rises to 1800 s, as in the scientific draft; resumed sessions reuse the published build and skip preparation. The registered protocol is unchanged and the A/B restarts with new runs for both arms.

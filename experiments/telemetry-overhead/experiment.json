@@ -62,7 +62,7 @@
       "--max-repetitions=100000"
     ],
     "timeout_s": 600,
-    "prepare_timeout_s": 900,
+    "prepare_timeout_s": 1800,
     "rows_per_session": 20
   },
   "controls": {
