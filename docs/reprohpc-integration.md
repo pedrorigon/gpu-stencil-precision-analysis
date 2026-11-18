@@ -34,6 +34,8 @@ The executor's `plan.csv` is the authoritative order, seed and replicate map. Th
 
 The template accepts `--arg=--protocol=smoke`, `validation`, `acceptance`, `full` and `custom`. These flags select native measurement and eligibility rules. The `full` protocol checks the approved 15 replicates. Choose suitable treatment levels, a sentinel if the protocol requires one, and scientifically justified calibration workloads. The reordered and newly seeded design constitutes a new collection protocol. Keep it separate from historical DEC-041/047 campaigns until paired equivalence has been measured.
 
+For a short simulation with a longer measurement window, set `--arg=--region-seconds=2 --arg=--max-repetitions=100000`. The native design records the cap. Each repetition restarts from the same state and contributes to the kernel region using the existing CUDA events. Validity still requires the planned region, and the simulation repeat count remains distinct from the scientific replicate and the Slurm session.
+
 `reprohpc status --state STATE` checks the recorded attempt. `reprohpc run --resume --state STATE` verifies previous receipts and continues from the first uncommitted row. Use `--chain MAX_SESSIONS` for sequential scheduler continuation, and `--rows-per-session` when a protocol needs an explicit row limit. On resume with automatic calibration, ReproHPC checks the same GPU, driver, power limit and prepared workload identity, then verifies the previous clock under load before accepting new rows. Under a forced termination, recover unpublished evidence from the original compute node in a new authorized allocation.
 
 ## Verify and analyze

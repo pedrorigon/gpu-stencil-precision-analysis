@@ -30,23 +30,19 @@ python3 workloads/stencil/strategy_registry.py fletcher fp16-tensor --implementa
 
 ## Execuções novas e leitura histórica
 
-O gerador com `--catalog-v2` escolhe uma implementação por estratégia e grava os quatro campos
+The archived generator with `--catalog-v2` selected one implementation per strategy. The native adapter records
 `strategy_id`, `implementation_id`, `kernel_version` e `strategy_label`. `precision` conserva o id usado
 pelo executável, pelas referências FP64/FP32, pelos caminhos dos estados, pela consolidação e pelo cálculo
 dos contrastes. O runner confere o SHA-256 e arquiva o catálogo em `inputs/strategy-catalog.json` junto
 com o desenho. O mesmo mapeamento pode ser lido com `strategy_registry.py --catalog <snapshot>`.
 
-Para escolher versões explícitas, forneça um CSV como este a `--implementations`:
-
-```csv
-application,strategy_id,implementation_id
-fletcher,fp16-tensor,tc16v8
-fletcher,fp64-int8-emulated,tci8fp64v5
-```
+Select an explicit implementation per case in a new ReproHPC plan.
 
 ```bash
-Rscript experiments/design/precision_factorial.R --set smoke --catalog-v2 \
-  --implementations versions.csv smoke_catalog_v2.csv
+reprohpc plan --template workloads/stencil.sh --stage workloads/stencil_dispatch.py \
+  --case '{"application":"fletcher","workload_id":"fl-tti-unified-smoke","strategy_id":"fp16-tensor","implementation_id":"tc16v8"}' \
+  --case '{"application":"fletcher","workload_id":"fl-tti-unified-smoke","strategy_id":"fp64-int8-emulated","implementation_id":"tci8fp64v5"}' \
+  --plan-csv smoke_catalog_v2.csv
 ```
 
 O runner aceita `--select strategy_id=fp16-tensor`. A análise registra a tabela de identidades quando os

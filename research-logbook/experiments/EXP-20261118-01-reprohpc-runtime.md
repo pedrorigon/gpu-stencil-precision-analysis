@@ -37,3 +37,7 @@ Both jobs stage stencil revision `1219a56e08fad12c6b2496958f802d95a086e63c` and 
 - Controller state lives in `results/tmp/reprohpc-pcad-20261118.gvTrRd/{tupi,grace}-state/`. Each directory has the frozen plan and submission ledger. The durable PCAD result directories are `~/reprohpc-results/runtime-validation-20261118/94b7ec81fcae44f88ac9b0741dcee2d6/` for Tupi and `~/reprohpc-results/runtime-validation-20261118/6c8ed8716ffb42038cb5eec350866ecc/` for Grace.
 
 Run `squeue --me -j 838510,838509` through the PCAD frontend to see current state. From the workstation in the pinned controller shell, use `reprohpc status --state STATE_DIRECTORY` for the recorded job and any successors. Verify each published archive before analyzing it. [Execution guide](../../docs/reprohpc-integration.md)
+
+## Terminal evidence
+
+Slurm recorded both jobs as `FAILED` with exit `1:0`. Job 838510 ran on tupi4 from 01:48:44 to 01:48:45 BRT and stopped before preparation because `policy0` had no reversible range for `base`. Job 838509 ran on grace2 from 05:06:45 to 05:11:47 BRT. It verified the aarch64 OCI identity, the CPU controls and 2490 MHz graphics under both scout workloads. The memory/graphics pair was rejected by the PCAD wrapper. The HotSpot3D FP32 measurement reached the 10,000-repeat cap at 0.879673 seconds of kernel time, and the native validator rejected it with `region_short`. Both published receipts verified against the archived plan and contained zero accepted rows. [Follow-up protocol](EXP-20261118-02-reprohpc-field-followup.md)

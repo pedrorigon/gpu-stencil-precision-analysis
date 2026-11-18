@@ -2290,6 +2290,12 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[PENDENTE] Field verification.** Jobs 838510 (Tupi) and 838509 (Grace) were accepted into `short`. At the recorded check they were waiting for resources. PCAD evidence from this revision remains pending. [Job records and test protocol](../research-logbook/experiments/EXP-20261118-01-reprohpc-runtime.md)
 
+### DEC-053 ReproHPC follow-up on PCAD
+
+**Decision, 2026-11-18.** Preserve the two-second kernel timing criterion. Record a larger simulation cap for small workloads, and compute the accumulated duration in constant time per simulation. Restore the ACPI CPUFreq path using the exposed ordinary state below the boost marker. Keep native eligibility and the outer ReproHPC checkpoint separate at the artifact boundary. [Follow-up protocol](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md)
+
+**[VALIDADO] Prior terminal evidence.** Slurm recorded failed jobs 838510 and 838509. Tupi stopped at CPUFreq validation. Grace verified graphics calibration with a graphics-only lock and then rejected a short native kernel region. The verified archives contain zero completed rows. [Earlier job receipts](../research-logbook/experiments/EXP-20261118-01-reprohpc-runtime.md#terminal-evidence)
+
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
