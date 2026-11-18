@@ -7,7 +7,7 @@
 | A — Investigation and audit | Inspected the experiment runners, platform tools and tests, both official course documents, and the full Grid'5000 guide. Verified the existing private ReproHPC repository and cloned its initial README commit. The audit rates each mechanism and ties the recommendation to a published source and acceptance test. |
 | B — Architecture | ReproHPC provides a flake-locked Python controller and a portable zipapp. The stencil flake pins the ReproHPC source commit and shares its existing `nixpkgs` revision with the dependency. |
 | C — Implementation | ReproHPC resolves independent experiment directories and owns planning, job submission, control enforcement, monitoring, provenance, publication and recovery. The stencil definition declares the native design, CUDA workload and analysis. |
-| D — Local verification | The suites cover Slurm/OAR contracts, submission loss, resume, placement, controls, rollback and archive integrity. Checked the Slurm key parser against PCAD output and the full native preview against all 15,360 original rows. |
+| D — Local verification | `nix flake check` passed 63 framework tests on x86_64 Linux. The stencil controller shell passed 346 runner and analysis tests using the exact unpublished ReproHPC revision through a local flake input override. The full preview preserved all 15,360 rows in 120 ordered batches. All four frozen design CSVs and their metadata retained their original checksums. The x86_64 and aarch64 CUDA OCI derivations matched the pre-migration derivations. |
 | E — PCAD | Verified live discovery, Slurm admission, and execution on allocated nodes. Grace recovery published a verified archive of eight trials. All eight were excluded by the GPU exclusivity check. Tupi and a Grace run with the corrected worker remain pending. |
 | F — Grid'5000 | OAR and Kadeploy paths exercised under local provider contracts. Reservation, launch, deployment, sensor visibility and controls on actual nodes require the future field checklist. |
 
@@ -72,7 +72,7 @@ The `.#container` target builds the established CUDA OCI environment. The adapte
 into the container at execution.
 The PCAD worker runs with the node's Python and stages the pinned workload in the allocated sandbox.
 The private Git input uses the workstation's GitHub Git credentials. License selection remains with
-the ReproHPC owner.
+the ReproHPC owner. [Nix flake inputs and lock files](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-flake.html)
 
 For a local unpublished ReproHPC revision, override the flake input with the same commit from the
 sibling clone. The override leaves the shared `flake.lock` available for other checkouts.

@@ -21,7 +21,10 @@ inputs_record <- function(input_dir, paths, root, id, plan, options) {
   manifests <- substring(manifests, nchar(file.path(input_dir, "")) + 1)
   files <- c(sort(known[file.exists(file.path(input_dir, known))]), sort(unique(manifests)))
   git <- git_identity(root)
-  rel <- function(p) sub(paste0("^", normalizePath(root), "/"), "", normalizePath(p))
+  # Preserve the provenance keys used by the schema even when the files move.
+  plan_hashes <- list("docs/09-plano-de-analise.md" = sha256_file(paths$doc),
+                      "analysis/factorial/plan.json" = sha256_file(paths$plan))
+  contract_hash <- list("analysis/factorial/contrato_colunas.csv" = sha256_file(paths$contract))
   list(
     schema = "factorial_analysis_inputs/1", id = id,
     input_dir = normalizePath(input_dir),
@@ -29,8 +32,8 @@ inputs_record <- function(input_dir, paths, root, id, plan, options) {
       p <- file.path(input_dir, f)
       list(name = f, sha256 = sha256_file(p), bytes = file.size(p))
     }),
-    plan = setNames(list(sha256_file(paths$doc), sha256_file(paths$plan)), c(rel(paths$doc), rel(paths$plan))),
-    contract = setNames(list(sha256_file(paths$contract)), rel(paths$contract)),
+    plan = plan_hashes,
+    contract = contract_hash,
     analysis = list(commit = git$commit, dirty = git$dirty, r_version = R.version.string,
                     packages = lapply(setNames(nm = c("dplyr", "tidyr", "readr", "ggplot2", "nlme", "jsonlite", "digest")),
                                       function(p) as.character(utils::packageVersion(p)))),

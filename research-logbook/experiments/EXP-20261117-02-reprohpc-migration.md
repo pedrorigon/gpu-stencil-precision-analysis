@@ -86,7 +86,8 @@ The preview and downloaded failed-build receipt provide no estimate of performan
 
 Slurm recorded job 838489 as COMPLETED on grace1, exit `0:0`, after 16 seconds. The recovered
 archive for job 838485 has SHA-256 `8fac57f189ca1d3a7f41e5bc8845019b337afc2dc4e252c871a9681aaf871c65`.
-The verified receipt contains eight attempted trials and zero complete blocks. Each trial's native
+The 1,073 manifest entries and trial artifact hashes were verified locally. The receipt contains eight
+attempted trials and zero complete blocks. Each trial's native
 runner finished with exit code 0 and recorded one `ok`, `valid=True` row. The worker classified all
 eight as protocol-invalid because telemetry reported foreign GPU compute processes. The scheduler
 granted an exclusive node. The receipt verifies governor application and restoration, and reports
