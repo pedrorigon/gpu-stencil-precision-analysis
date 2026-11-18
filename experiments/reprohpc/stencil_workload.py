@@ -46,16 +46,24 @@ def checked(args: list[str], **kwargs) -> subprocess.CompletedProcess:
 
 def copy_source(source: Path, destination: Path, revision: str, bundle: Path | None) -> None:
     require(len(revision) == 40 and all(c in "0123456789abcdef" for c in revision), "Pass a full Git commit ID")
-    checked(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks", str(source), str(destination)])
+    checked(["git", "clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", str(source.expanduser()), str(destination)])
     if bundle:
-        checked(["git", "-C", str(destination), "fetch", "--quiet", str(bundle), "HEAD"])
+        checked(["git", "-C", str(destination), "fetch", "--quiet", str(bundle.expanduser()), "HEAD"])
     checked(["git", "-C", str(destination), "checkout", "--quiet", "--detach", revision])
 
 
 def image_identity(image: str, archive: Path | None, checksum: str | None) -> str:
     present = subprocess.run(["podman", "image", "exists", image], env=environment()).returncode == 0
     if not present:
-        require(archive and archive.is_file() and checksum, "Stage a checked container image archive before using this node")
+        archive = archive.expanduser() if archive else None
+        require(archive and archive.is_file(), "Stage a checked container image archive before using this node")
+        if checksum is None:
+            sums = archive.with_name(archive.name + ".sha256").read_text().splitlines()
+            entries = [line.split(maxsplit=1) for line in sums]
+            matches = [value for value, name in (entry for entry in entries if len(entry) == 2)
+                       if name.lstrip("*") == archive.name]
+            require(len(matches) == 1, "Container checksum file must identify the chosen archive")
+            checksum = matches[0]
         require(sha256(archive) == checksum, "Container archive checksum mismatch")
         with gzip.open(archive, "rb") if archive.suffix == ".gz" else archive.open("rb") as stream:
             _load_image(stream)
@@ -83,9 +91,11 @@ def prepare(args) -> None:
     identity = image_identity(args.image, args.archive, args.archive_sha256)
     container = podman(args.image, source, output, identity)
     design = relative_file(args.design)
+    digest = sha256(source / design)
+    require(not args.design_sha256 or digest == args.design_sha256, "The staged native design differs from the planned digest")
     smoke = design == SMOKE_DESIGN
     build_args = ["environment/build.sh"]
-    if smoke:
+    if smoke and not args.design_sha256:
         build_args += ["stencil_compare", "fletcher_fp32", "fletcher_fp64", "hotspot3d"]
     build_output = checked(container + build_args, stdout=subprocess.PIPE).stdout
     (output / "build.log").write_text(build_output)
@@ -95,7 +105,7 @@ def prepare(args) -> None:
     nvcc = checked(container + ["nvcc", "--version"], capture_output=True).stdout
     require("release 12.9," in nvcc, "This stencil protocol requires CUDA 12.9")
     record = {"revision": args.revision, "image_id": identity, "image": args.image, "build": build, "nvcc": nvcc,
-              "design": design, "design_sha256": sha256(source / design),
+              "design": design, "design_sha256": digest,
               "design_metadata_sha256": sha256((source / design).with_suffix(".meta.json")),
               "smoke_only": smoke}
     write_json(workspace / BUILD_RECORD, record)
@@ -125,12 +135,27 @@ def measure(args) -> None:
                "--build-dir", build["build"], "--platform", "/measurements/platform.json",
                "--output-root", "/measurements", "--campaign-id", "stencil"]
     command += native_selection(args.application, args.precision)
+    selected_orders = None
+    if args.batch is not None:
+        require(not args.application and args.ranges, "A native batch requires a frozen run-order range list")
+        ranges = args.ranges.split(",")
+        require(1 <= args.batch <= len(ranges), "Native batch is outside the frozen plan")
+        selector = ranges[args.batch - 1]
+        first, last = map(int, selector.split(".."))
+        require(1 <= first <= last, "Invalid native run-order range")
+        selected_orders = set(range(first, last + 1))
+        command += ["--select", f"run_order={selector}"]
     checked(container + command)
     with (output / "stencil" / "runs.csv").open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     recorded = [row for row in rows if row["status"] == "ok" and row["valid"].lower() == "true"]
     if args.application and args.precision:
         require(len(recorded) == 1 and len(rows) == 1, "Expected one valid stencil row")
+    elif selected_orders is not None:
+        terminal = {int(row["run_order"]) for row in rows if row["valid"].lower() == "true"
+                    or row["status"] in {"domain_unsupported", "resource_unavailable", "failed_final", "censored"}}
+        require(terminal == selected_orders and all(int(row["run_order"]) in selected_orders for row in rows),
+                "Native batch did not reach a terminal outcome for every planned row")
     else:
         metadata = read_json((source / build["design"]).with_suffix(".meta.json"))
         require(len({row["run_order"] for row in rows}) == metadata["n_runs"], "Incomplete native stencil design")
@@ -144,11 +169,14 @@ def main() -> int:
     setup.add_argument("--revision", required=True)
     setup.add_argument("--image", required=True)
     setup.add_argument("--design", default=SMOKE_DESIGN)
+    setup.add_argument("--design-sha256")
     setup.add_argument("--archive", type=Path)
     setup.add_argument("--archive-sha256")
     setup.add_argument("--bundle", type=Path)
     experiment = steps.add_parser("measure")
     experiment.add_argument("--platform", default="experiments/platforms/default.json")
+    experiment.add_argument("--batch", type=int)
+    experiment.add_argument("--ranges")
     experiment.add_argument("application", nargs="?", choices=("fletcher", "hotspot3d"))
     experiment.add_argument("precision", nargs="?", choices=("fp32", "fp64"))
     args = parser.parse_args()

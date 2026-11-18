@@ -31,6 +31,22 @@ malhas cúbicas até encher a GPU, e vídeos e histogramas por estratégia (DEC-
 O catálogo canônico e a seleção das versões dos kernels são descritos em
 [`docs/10-catalogo-de-estrategias.md`](docs/10-catalogo-de-estrategias.md).
 
+## Run a new experiment
+
+On `feat/reprohpc-implement`, start new PCAD campaigns with the pinned ReproHPC worker.
+The stencil entry point reads a committed design, prepares the workload, then delegates job submission,
+allocation checks, environmental controls, artifact publication and resume to ReproHPC.
+
+```bash
+python3 experiments/reprohpc/run.py run --set smoke --partition tupi \
+  --scheduler-host "$PCAD_SSH_ALIAS" --worker "$REPROHPC_WORKER" \
+  --state results/tmp/stencil-smoke --dry-run
+```
+
+Omit `--dry-run` to submit the reviewed request. For a long design, choose `--set full`
+and a specific node. Existing campaigns retain the scripts and data format of their pinned commit.
+[Package, run and resume instructions](docs/reprohpc-integration.md)
+
 ## Estrutura do código e da coleta
 | Caminho | Conteúdo |
 |---|---|

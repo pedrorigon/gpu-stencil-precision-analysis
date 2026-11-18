@@ -1,5 +1,12 @@
 # Ambiente experimental, build e reprodução
 
+## Current PCAD entry point
+
+On `feat/reprohpc-implement`, launch new stencil campaigns through
+`python3 experiments/reprohpc/run.py run`. The command delegates to the pinned ReproHPC package.
+The procedures below document the original acquisition protocol and its pinned jobs. Use them to
+reproduce or administer those sessions at their original revision. [ReproHPC setup and commands](../docs/reprohpc-integration.md)
+
 > O inventário **oficial** de cada campanha é o coletado automaticamente em
 > `data/raw/<campanha>/environment/` (`collect_env.sh`). As tabelas abaixo resumem o que foi observado na
 > preparação (30–31/10/2026) e servem de orientação, não de evidência de uma execução específica.

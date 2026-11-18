@@ -95,3 +95,39 @@ def test_outer_trial_selects_one_native_row_and_keeps_accuracy():
             filters = dict(item.split("=", 1) for item in module.native_selection(app, precision)[1::2])
             matches = [row for row in rows if all(row[k] == v for k, v in filters.items())]
             assert len(matches) == 1 and matches[0]["accuracy"] == "1"
+
+
+def test_pcad_entry_point_preserves_native_order_at_job_boundaries(tmp_path):
+    from itertools import chain
+
+    from reprohpc.config import Experiment
+    from reprohpc.cli import pack
+
+    worker = tmp_path / "reprohpc.pyz"
+    pack(worker)
+    import importlib.util
+
+    before = sys.path[:]
+    try:
+        sys.path.insert(0, str(ADAPTER))
+        spec = importlib.util.spec_from_file_location("stencil_entry", ADAPTER / "run.py")
+        entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        args = entry.argparse.Namespace(revision="HEAD", partition="tupi", image=None, archive=None,
+            scratch=None, node="tupi1", validation_smoke=False, set="full", design=None, platform=None,
+            batch_rows=127, embedded_bundle=None, bundle=None, archive_sha256=None, source="~/stencil",
+            adapter=None, governor=None, gpu_clock=None, numa=None, walltime_s=900, exclude=[], results="~/results")
+        config = Experiment.parse(entry.campaign_config(args))
+    finally:
+        sys.path[:] = before
+    trial_plan = make_plan(config.design)
+    blocks = config.metadata["native_batches"]
+    ranges = [tuple(map(int, block["run_order"].split(".."))) for block in blocks]
+    assert [t["block"] for t in trial_plan["trials"]] == list(range(1, len(ranges) + 1))
+    assert list(chain.from_iterable(range(first, last + 1) for first, last in ranges)) == list(range(1, 15361))
+    assert all(last - first < 127 for first, last in ranges)
+    assert config.design.stop_on_invalid_block
+    assert config.resources.hosts == ("tupi1",)
+    assert "{workspace}/stencil_workload.py" in config.workload.command
+    assert "--design-sha256" in config.workload.prepare[-1]
+    assert subprocess.run([sys.executable, str(worker), "--version"], check=True, capture_output=True).stdout.strip()
