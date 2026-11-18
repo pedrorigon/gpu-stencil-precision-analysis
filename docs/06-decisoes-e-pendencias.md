@@ -2306,7 +2306,9 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[VALIDADO] Field checkpoint and scheduler policy.** Tupi job 838549 received the live short QoS limit as both time options, published two eligible rows and ten verified prepared files, then released the node after 5 min 31 s. Local tests recovered prepared executables after scratch loss. [Receipts and job history](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
 
-**[PENDENTE] Field continuation.** Jobs 838553 and 838550 were accepted with both limits and awaited resources on tupi4 and grace2 respectively. Use the durable receipts to confirm the restored artifacts, reverified clock and remaining rows after dispatch. [Queue and durable output locations](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
+**[VALIDADO] Field continuation.** Job 838553 restored the ten prepared files, reverified the 2505 MHz graphics clock and accepted rows 3 and 4. The two verified Tupi receipts consolidate into the four planned rows in order. The second allocation ended in 1 min 16 s. [Continuation evidence](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
+
+**[PENDENTE] Grace run.** Slurm accepted the self-contained job 838550 with both live short limits. It awaits resources on grace2. [Queue and durable output locations](../research-logbook/experiments/EXP-20261118-02-reprohpc-field-followup.md#published-preparation-snapshots)
 
 
 ## 4. Propostas operacionais ainda não aprovadas
