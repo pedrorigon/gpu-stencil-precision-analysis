@@ -1,0 +1,80 @@
+{
+  "design_sha256": "93a8ac4b6655f26b623272aabe807dab2258b697eec5474a3aea3b5c86ab8b8c",
+  "problems": [
+    "Missing receipt: /Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead/tupi5/20261119T012629Z_756a217c2310_71334c77d52b_1a0cffa6375a4a9183048d9b09b7704b/.started/0001.json"
+  ],
+  "rows_by_table": {
+    "evolution_all.csv": 62,
+    "runs_all.csv": 40
+  },
+  "schema": "stencil_reprohpc_consolidation/1",
+  "sources": [
+    {
+      "directory": "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead/tupi5/20261119T012629Z_756a217c2310_71334c77d52b_1a0cffa6375a4a9183048d9b09b7704b/.started/0001.json",
+      "state": "unpublished"
+    },
+    {
+      "directory": "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead/tupi5/20261119T012629Z_756a217c2310_71334c77d52b_1a0cffa6375a4a9183048d9b09b7704b/sessions/0002/attempt-0002",
+      "included_blocks": [],
+      "included_rows": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "job": "838756",
+      "node": "tupi5",
+      "other_attempts": [],
+      "sha256": "26ba20d4937b5c331f705b14672b9b75551e40836edcecfd2191918dc8ba7614",
+      "state": "incomplete"
+    },
+    {
+      "directory": "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead/tupi5/20261119T012629Z_756a217c2310_71334c77d52b_1a0cffa6375a4a9183048d9b09b7704b/sessions/0003/attempt-0003",
+      "included_blocks": [],
+      "included_rows": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "job": "838759",
+      "node": "tupi5",
+      "other_attempts": [],
+      "sha256": "f9c85d56f1e84b3db46b780209ca224925230daa938cc50ffb7d6b3d8759d746",
+      "state": "incomplete"
+    }
+  ],
+  "stencil_commit": "71334c77d52b98619d9f83b6ac4cb4338b0fbd21"
+}

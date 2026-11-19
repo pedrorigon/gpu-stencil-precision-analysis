@@ -1,0 +1,27 @@
+{
+  "analysis": "factorial-input",
+  "command": [
+    "python3",
+    "analysis/factorial/consolidate_reprohpc.py",
+    "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead/tupi5/20261119T012629Z_756a217c2310_71334c77d52b_1a0cffa6375a4a9183048d9b09b7704b",
+    "--into",
+    "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-results/telemetry-overhead/tupi5/20261119T012629Z_756a217c2310_71334c77d52b_1a0cffa6375a4a9183048d9b09b7704b/.analysis-2kz4_b4c/result",
+    "--include-validation"
+  ],
+  "finished_utc": "2026-11-19T03:19:07.803252+00:00",
+  "framework_revision": "756a217c23103fbcef8cf24394b64991ffae71ea",
+  "inputs": [
+    {
+      "path": "sessions/0002/attempt-0002",
+      "sha256": "26ba20d4937b5c331f705b14672b9b75551e40836edcecfd2191918dc8ba7614"
+    },
+    {
+      "path": "sessions/0003/attempt-0003",
+      "sha256": "f9c85d56f1e84b3db46b780209ca224925230daa938cc50ffb7d6b3d8759d746"
+    }
+  ],
+  "project_dirty": false,
+  "project_revision": "71334c77d52b98619d9f83b6ac4cb4338b0fbd21",
+  "schema": 1,
+  "started_utc": "2026-11-19T03:19:07.515009+00:00"
+}

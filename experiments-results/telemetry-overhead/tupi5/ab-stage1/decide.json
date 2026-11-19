@@ -1,0 +1,72 @@
+{
+  "classes": {
+    "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64": "equivalent",
+    "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64": "equivalent",
+    "overall": "equivalent"
+  },
+  "confidence": 0.94,
+  "estimates": {
+    "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64": {
+      "high": 1.0005426995773916,
+      "low": 0.9987586313936376,
+      "ratio": 0.9997227306643458
+    },
+    "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64": {
+      "high": 0.9998967944685079,
+      "low": 0.9980441633898451,
+      "ratio": 0.99897800517254
+    },
+    "overall": {
+      "high": 0.9997994960380446,
+      "low": 0.9990581180530557,
+      "ratio": 0.9994239798219896
+    }
+  },
+  "excluded": [],
+  "interval_s": 0.5,
+  "margin": 0.01,
+  "metric": "kernel_time_per_sim_s",
+  "outcome": "equivalent",
+  "pairs": 40,
+  "resamples": 10000,
+  "sampled": "experiments-results/telemetry-overhead/tupi5/20261119T012629Z_756a217c2310_71334c77d52b_1a0cffa6375a4a9183048d9b09b7704b/factorial-input/runs_all.csv",
+  "secondary": {
+    "energy_region_mj": {
+      "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64": {
+        "high": 1.009826699287441,
+        "low": 0.9883226766759693,
+        "ratio": 0.9993941946863014
+      },
+      "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64": {
+        "high": 1.0149272129302915,
+        "low": 0.9796051323836881,
+        "ratio": 0.9963229230325498
+      },
+      "overall": {
+        "high": 0.9987704681577002,
+        "low": 0.9810501047735394,
+        "ratio": 0.9898767885568633
+      }
+    },
+    "time_total_s": {
+      "fletcher/fl-tti-c184-a16-t0.5/fp32-vs-fp64": {
+        "high": 1.0430411076264836,
+        "low": 0.9996072540070384,
+        "ratio": 1.017794482007463
+      },
+      "hotspot3d/hs3d-512x512x8-s5000/fp32-vs-fp64": {
+        "high": 0.9974099523836591,
+        "low": 0.9945167002539788,
+        "ratio": 0.9958597934029074
+      },
+      "overall": {
+        "high": 1.0093337910947098,
+        "low": 0.9984612113550925,
+        "ratio": 1.0031292988433702
+      }
+    }
+  },
+  "seed": 20261111,
+  "stage": 1,
+  "unsampled": "experiments-results/telemetry-overhead/tupi5/20261119T012636Z_756a217c2310_71334c77d52b_a0afd61f9022407d897aaff76fc9afe9/factorial-input/runs_all.csv"
+}

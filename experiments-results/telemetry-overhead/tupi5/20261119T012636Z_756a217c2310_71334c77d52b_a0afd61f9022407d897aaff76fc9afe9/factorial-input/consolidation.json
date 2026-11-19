@@ -1,0 +1,72 @@
+{
+  "design_sha256": "93a8ac4b6655f26b623272aabe807dab2258b697eec5474a3aea3b5c86ab8b8c",
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 62,
+    "runs_all.csv": 40
+  },
+  "schema": "stencil_reprohpc_consolidation/1",
+  "sources": [
+    {
+      "directory": "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead/tupi5/20261119T012636Z_756a217c2310_71334c77d52b_a0afd61f9022407d897aaff76fc9afe9/sessions/0001/attempt-0001",
+      "included_blocks": [],
+      "job": "838752",
+      "node": "tupi5",
+      "other_attempts": [],
+      "sha256": "da94b07fcc96331af66dea0bccddc8a17a044104a594398696b970901f53514e",
+      "state": "failed"
+    },
+    {
+      "directory": "/Users/pedrorigon/Desktop/gpu-stencil-precision-analysis/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead/tupi5/20261119T012636Z_756a217c2310_71334c77d52b_a0afd61f9022407d897aaff76fc9afe9/sessions/0002/attempt-0002",
+      "included_blocks": [],
+      "included_rows": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "job": "838757",
+      "node": "tupi5",
+      "other_attempts": [],
+      "sha256": "9dfe0977f44dbdfd667c849eb7a262c92d38f9d0db2f7023218df86f90486331",
+      "state": "incomplete"
+    }
+  ],
+  "stencil_commit": "71334c77d52b98619d9f83b6ac4cb4338b0fbd21"
+}

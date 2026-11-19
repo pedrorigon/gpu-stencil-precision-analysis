@@ -77,3 +77,26 @@ python3 analysis/telemetry/telemetry_overhead.py decide --stage 1 --into experim
 **Attempt 2 on `tupi4`.** Sessions A1 (job 838727) and B1 (job 838732) completed rows 1 to 20 of each arm by 19:25:44. A 47 min gap followed: background SSH stopped authenticating on the workstation, so B2 was submitted only at 20:12, by which time another user's job (838733, limit 1 day) held `tupi4`. B2 (838740) and A2 (838741) stay queued there; rows 1 to 20 were not inspected.
 
 **Amendment before any further data (22:30 BRT, at the user's request to use the first `tupi` node to free).** Attempt 3 runs both arms on `tupi5`, whose current job ends by 23:38. Its sessions are A1 (sampled, rows 1 to 20), B (unsampled, rows 1 to 40 in one session) and A2 (sampled, rows 21 to 40), submitted so that Slurm runs them back to back on one node without depending on the workstation; a stage 2 would follow the same shape over rows 41 to 80. The trial list is byte-identical to the registered plan (only the session metadata differs), and the margin, intervals, decision rule and extension are unchanged. Whichever attempt first completes stage 1 is analysed; the other attempt's queued sessions are cancelled before they measure.
+
+**Attempt 3 on `tupi5`.** The coordinator cancelled attempt 2's queued sessions once `tupi5` started first (23:38).
+
+- A1 (job 838751) failed after 57 s with a transient interpreter fault while reading the image archive: `SystemError: unknown opcode` in the node's Python 3.11 `gzip` module. Repeated gzip round trips on the node passed and the stdlib bytecode is the system's own, so the fault was not reproducible; nothing was measured and the session stayed unpublished.
+- B (job 838752) had started behind it; it was stopped with `USR1` during preparation, before any measurement, and published with zero rows, so that the amended order A1, B, A2 could be kept.
+- A1 (job 838756, session 0002) ran 23:43:24 to 23:58:47 (rows 1 to 20); B (job 838757, session 0002) 23:58:48 to 00:16:08 (rows 1 to 40); A2 (job 838759, session 0003) 00:16:10 to 00:18:28 (rows 21 to 40). Slurm ran them back to back.
+
+The workstation verified every publication. The 40 trials paired without exclusions.
+
+| Estimand (kernel time per simulation) | Ratio sampled/unsampled | 94% interval | Class |
+| --- | --- | --- | --- |
+| Overall | 0.99942 | 0.99906 to 0.99980 | equivalent |
+| Fletcher FP32/FP64 contrast | 0.99972 | 0.99876 to 1.00054 | equivalent |
+| HotSpot3D FP32/FP64 contrast | 0.99898 | 0.99804 to 0.99990 | equivalent |
+
+**Decision (rule 1): telemetry at 0.5 s is equivalent within ±1%; the cohort keeps `monitor_interval_s` 0.5. No stage 2.** The overall interval excludes 1 by 0.06%, far inside the margin; with the sampled sessions first and last, session timing explains a difference of that size as well as telemetry does.
+
+Secondary outcomes, descriptive only:
+
+- `energy_region_mj`: overall 0.98988 (0.98105 to 0.99877), so the sampled arm measured about 1% less region energy; the contrasts are imprecise. Energy stays descriptive until its validation (docs/09 section 6), which should keep this in view.
+- `time_total_s`: overall 1.00313 (0.99846 to 1.00933). The Fletcher FP32/FP64 contrast is 1.01779 (0.99961 to 1.04304): total time includes host work outside the kernel region, and a differential of up to 4% is not excluded. Revisit before using `time_total_s` as a confirmatory metric.
+
+Evidence: raw executions on the workstation under `experiments-raw-output/telemetry-overhead/tupi5/` (outside Git); per-arm analyses and the decision with its pairs under `experiments-results/telemetry-overhead/tupi5/`. Attempt 2's published `tupi4` sessions (rows 1 to 20 of each arm) are not part of the decision.
