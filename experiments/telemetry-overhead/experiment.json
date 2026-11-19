@@ -106,6 +106,28 @@
       "execution": {
         "monitor_interval_s": 0
       }
+    },
+    "tupi5-sampled": {
+      "site": "pcad",
+      "node": "tupi5",
+      "runtime": {
+        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
+      },
+      "execution": {
+        "monitor_interval_s": 0.5,
+        "rows_per_session": 20
+      }
+    },
+    "tupi5-unsampled": {
+      "site": "pcad",
+      "node": "tupi5",
+      "runtime": {
+        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
+      },
+      "execution": {
+        "monitor_interval_s": 0,
+        "rows_per_session": 40
+      }
     }
   },
   "analyses": [
