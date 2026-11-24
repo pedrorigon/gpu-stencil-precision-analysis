@@ -2399,7 +2399,8 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 - Validação de campo no Grid'5000, pelo checklist de `external/reprohpc/docs/clusters.md`: formato real do `exit_code` em `oarstat -J`, entrega do SIGUSR2, `sudo-g5k` em lote, chaves de host dos nós implantados, acesso ao repositório da NVIDIA, Podman rootless com CDI e armazenamento local, `sm_80` no build e a imagem no home de Lille.
 - Fixar a impressão digital da chave do repositório da NVIDIA depois da primeira execução verificada.
 - Confirmação do site para escritas de clock e potência de GPU no `chuc`.
-- A fase 2 (portas e adaptadores, política de site, taxonomia de capacidades) continua planejada; as regras de uso do Grid'5000 seguem no adaptador OAR.
+
+A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-site-e-capacidades-dos-schedulers).
 
 ### DEC-063: experimento de sobrecarga da telemetria registrado (D11)
 
@@ -2410,6 +2411,16 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 - **Regra de parada.** Estágio 1 com os blocos 1 a 10 em sessões A, B, B, A; intervalos de bootstrap de blocos de 94% (duas olhadas, α nominal de 0,03). Tudo dentro de ±1% mantém 0,5 s; sobrecarga material passa a 1,0 s ou escala ao usuário; inconclusivo estende uma vez aos blocos 11 a 20 (B, A, A, B), e um estágio 2 inconclusivo adota 1,0 s.
 
 **[VALIDADO] Resultado, 19/11/2026 ([EXP-20261118-05](../research-logbook/experiments/EXP-20261118-05-telemetry-overhead.md)).** A tentativa 3 rodou no `tupi5`, por emenda registrada antes dos dados: o `tupi4` foi tomado por outro job durante uma falha de SSH em segundo plano, e a primeira A1 do `tupi5` caiu com um erro transitório do interpretador antes de medir. Nos 40 pares, sem exclusões, a razão global do tempo de kernels por simulação foi 0,99942 (IC de 94%: 0,99906 a 0,99980); os contrastes FP32/FP64 ficaram em 0,99972 (Fletcher) e 0,99898 (HotSpot3D), todos dentro de ±1%. **Decisão: a coorte mantém a telemetria a 0,5 s; não há estágio 2.** Desfechos secundários, descritivos: energia da região 1% menor no braço amostrado, e o contraste do Fletcher em `time_total_s` (1,018; IC até 1,043) pede revisão antes de usar o tempo total como métrica confirmatória.
+
+### DEC-064 — Políticas de site e capacidades dos schedulers
+
+**Integração, 24/11/2026.** O estudo fixa `471093e` em `external/reprohpc`. A interface dos schedulers expõe o transporte do worker, o aviso de walltime, as consultas por QoS e o suporte a alocações de implantação. As políticas de site decidem quando aplicar o `MaxWall` e a cota do PCAD e verificam os limites de antecedência, fila e horário do Grid'5000. A restrição Bronze considera a fila efetiva, inclusive a fila padrão do perfil. Os comandos `discover` e `validate` informam as capacidades do adaptador e a política de site junto das observações. A aceitação vem do scheduler e a alocação é verificada no worker. [Refatoração do ReproHPC](https://github.com/pedrorigon/reprohpc/commit/dac2deb220b463dc0b0a942390ec641d6a48cdc4) · [Revisão fixada](https://github.com/pedrorigon/reprohpc/commit/471093ef8461e6035b5440e442b7a83d3e1febca)
+
+**[VALIDADO] Compatibilidade.** A revisão `471093e` passou 314 testes no ReproHPC, o `nix flake check` em x86_64-linux e 155 testes do runner do estudo. Durante a refatoração, o controller Nix do estudo passou 235 testes e quatro subtestes do runner e da análise. Os nove alvos dos quatro experimentos produziram os mesmos hashes de configuração e CSVs idênticos ao comparar o pin novo com `ccf32396` usando uma thread de compactação nos dois casos. O CI do ReproHPC também passou. [GitHub Actions](https://github.com/pedrorigon/reprohpc/actions/runs/45456518693)
+
+**[VALIDADO] Bundles e recibos.** Na configuração padrão do Git, 12 gerações locais do mesmo intervalo produziram dez hashes. Com uma thread, as 12 gerações produziram o mesmo SHA-256. O recibo de implantação v2 vincula a definição à revisão Git declarada. O worker verifica essa revisão ao preparar o código e registra o hash do bundle efetivamente usado. O teste integrado simulou a implantação e a execução com dois bundles diferentes do mesmo commit. A retomada reutilizou o bundle congelado. Recibos v1 continuam a exigir os bytes originais.
+
+**[PENDENTE] Validação em campo.** Em 24/11, o PCAD recusou a autenticação SSH da sessão com `Permission denied (publickey)`. O smoke da fase 2 depende do acesso ao PCAD. O Grid'5000 segue o checklist e as condições da DEC-062.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
