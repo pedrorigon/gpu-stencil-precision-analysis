@@ -2325,7 +2325,7 @@ de cálculo, evidência de convergência por carga e campo para estimativas util
 
 **[VALIDADO] Tupi end to end.** Job 838595 completed all four planned rows on tupi4 and published a verified receipt. The workstation produced the native input and four R diagnostic PDFs after correcting sparse-group histogram binning. [Tupi measurements and artifact paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#tupi-end-to-end-result)
 
-**[PENDENTE] Grace and qualification.** Slurm accepted job 838596 for Grace with the field-tested worker. It awaits resources. Qualification of the shared-storage reserve and hardware continuation with the new receipt format remain open. [Grace and receipt paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#pcad-pilot-and-correction)
+**[PENDENTE] Grace and qualification.** The Slurm accounting query on 24/11 confirmed job 838596 was cancelled before allocation on 18/11 at 17:45:52 BRT. Qualification of the shared-storage reserve and hardware continuation with the new receipt format remain open. [Grace and receipt paths](../research-logbook/experiments/EXP-20261118-03-reprohpc-publication.md#pcad-pilot-and-correction) · [Phase 2 smoke](../research-logbook/experiments/EXP-20261124-01-reprohpc-phase2-smoke.md)
 
 ### DEC-058: arquitetura do ReproHPC aprovada depois da auditoria (D1 a D13) e fase 0
 
@@ -2420,7 +2420,11 @@ A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-sit
 
 **[VALIDADO] Bundles e recibos.** Na configuração padrão do Git, 12 gerações locais do mesmo intervalo produziram dez hashes. Com uma thread, as 12 gerações produziram o mesmo SHA-256. O recibo de implantação v2 vincula a definição à revisão Git declarada. O worker verifica essa revisão ao preparar o código e registra o hash do bundle efetivamente usado. O teste integrado simulou a implantação e a execução com dois bundles diferentes do mesmo commit. A retomada reutilizou o bundle congelado. Recibos v1 continuam a exigir os bytes originais.
 
-**[PENDENTE] Validação em campo.** Em 24/11, o PCAD recusou a autenticação SSH da sessão com `Permission denied (publickey)`. O smoke da fase 2 depende do acesso ao PCAD. O Grid'5000 segue o checklist e as condições da DEC-062.
+**[VALIDADO] Preparação na estação de trabalho.** O controller fixado verificou a cópia dos três checkpoints e do recibo final do smoke histórico `838717` e reproduziu quatro CSVs da análise arquivada. O gerador R também reproduziu o CSV do rascunho `precision-reduced-v3` byte a byte. Foram verificados 15 blocos completos de 18 tratamentos, 270 linhas por alvo em Tupi e Grace, com FP64 por aplicação e carga em cada bloco. O protocolo permanece em rascunho, com níveis, contrastes e regras de aceitação a fechar no pré-registro. A evidência da checagem do desenho está em `results/tmp/reprohpc-phase2-20261124/design-audit/`. [Ensaio de análise](../research-logbook/experiments/EXP-20261124-01-reprohpc-phase2-smoke.md#ensaio-de-verificação-e-análise-na-estação-de-trabalho)
+
+**[PENDENTE] Validação em campo.** Em 24/11, o acesso ao PCAD funcionou com o alias `gppd` e o agente SSH da sessão gráfica. O Slurm aceitou o smoke da fase 2 como job `840398` na Grace e `840399` na `tupi3`. A fila registrou ambos como pendentes, sem horário de início previsto. A `tupi3` foi escolhida pelo menor horário de término entre as alocações Tupi em curso. As duas execuções usam o mesmo plano operacional de quatro linhas. O Grid'5000 segue o checklist e as condições da DEC-062. [Registro do smoke](../research-logbook/experiments/EXP-20261124-01-reprohpc-phase2-smoke.md)
+
+**Decisão de 24/11/2026.** Consolidar as revisões do estudo e do ReproHPC em `main` para a retomada em outra estação. O estudo fixa o ReproHPC em `471093ef8461e6035b5440e442b7a83d3e1febca`, e `catalog-v1` identifica a base de R0. O diário identifica cada smoke pelos SHAs e recibos da execução.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.

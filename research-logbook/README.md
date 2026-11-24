@@ -24,6 +24,7 @@ marcos documentados, com os pré-registros identificados quando disponíveis.
 | EXP-20261117-02 | [ReproHPC migration validation](experiments/EXP-20261117-02-reprohpc-migration.md) | Grace archive verified. GPU exclusivity failed on all eight trials. Tupi queued | DEC-051 |
 | EXP-20261118-01 | [Flag-driven execution and runtime validation](experiments/EXP-20261118-01-reprohpc-runtime.md) | Both PCAD jobs ended with zero accepted rows | DEC-052 |
 | EXP-20261118-02 | [ReproHPC PCAD follow-up](experiments/EXP-20261118-02-reprohpc-field-followup.md) | Tupi continued with four verified rows. Grace queued | DEC-053 to DEC-055 |
+| EXP-20261124-01 | [Smoke da fase 2 no PCAD](experiments/EXP-20261124-01-reprohpc-phase2-smoke.md) | [PENDENTE] Job 840398 na Grace e 840399 na tupi3 | DEC-064 |
 
 ## Como registrar um experimento
 
