@@ -2443,11 +2443,24 @@ A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-sit
 
 **[VALIDADO] Local (Ubuntu x86_64, sem Nix, R nem GPU).** ReproHPC: 345 testes passam e 3 são pulados (dependem de R), em Python 3.12 e 3.10; na linha de base de `471093e` eram 311 e 3. Os testes novos cobrem 12 intercalações de morte (graciosa ou abrupta, em três pontos) com `recover` antes ou depois da retomada, evidência alterada antes e depois da selagem, layout legado, fixação de nó no worker e no controlador, blocos atômicos e isolamento do worker. Os nove alvos dos quatro experimentos produzem os mesmos hashes de configuração com `471093e` e com o branch. Estudo: 154 testes do runner e 4 subtestes passam, 1 pulado.
 
+**[VALIDADO] Ensaio local após a publicação de `3996cc3`.** A sessão registrada no histórico do Claude Code interrompeu o worker com SIGKILL depois do segundo checkpoint. A retomada exigiu uma decisão. `--close-stranded` preservou as linhas 1–2 e a sessão seguinte aceitou 3–6. O `recover` tardio publicou `evidence-0001` sem linhas aceitas. O relatório e a afinidade observada confirmaram o isolamento do worker em relação à carga e às irmãs SMT na estação.
+
+**[VALIDADO] Reprodução do desenho com R.** Na retomada do trabalho, `reprohpc experiment design experiments/precision-tradeoff` executou o gerador com R 4.3.3 e jsonlite 1.8.8 em um ambiente temporário. O CSV gerado e o versionado coincidem byte a byte, com SHA-256 `2f8ce58c06cc0b3edb974d35c4f606edfa6ff9776786af3655148529870ff07c`.
+
 **[PENDENTE]**
-- Resultado do CI do ReproHPC no branch publicado (o `nix flake check` não roda nesta máquina) e integração de `fix/campaign-integrity` e `feat/campaign-integrity` em `main`.
-- Validação de campo no PCAD: retomada com `--close-stranded`, `recover` depois de sucessão, fixação de nó numa cadeia com alvo de partição e `controller_placement` no Tupi (CPU híbrida) e na Grace.
-- Conferir, com R, que o gerador de `precision-tradeoff` reproduz o CSV commitado (o teste é pulado sem `Rscript`).
-- Protocolo de overhead direto × ReproHPC e P0.4 (pontos de extensão fora do núcleo).
+- Resultado do CI do ReproHPC para `3996cc3`. A API do GitHub retornou 404 na consulta. As referências remotas confirmam que `fix/campaign-integrity` e `feat/campaign-integrity` ainda aguardam integração em `main`.
+- Validação de campo de `--close-stranded`, recuperação tardia, fixação de nó e `controller_placement`. A consulta ao Slurm encontrou todos os nós Tupi e Grace alocados e os smokes anteriores `840398` e `840399` pendentes.
+- Comparação de overhead entre execução direta e execução pelo ReproHPC.
+
+### DEC-066 — Pontos de extensão do ReproHPC (P0.4)
+
+**Implementação e publicação, 24/11/2026.** O ReproHPC publicou `0263282434f3a78d30c01ccddba21edf3c04264b` em `refactor/extension-points`, a partir de `3996cc3`. O estudo fixa essa revisão em `external/reprohpc` no branch `feat/campaign-integrity`. As regras de admissão, execução e controle de PCAD e Grid’5000 são fornecidas por adaptadores dentro do ReproHPC. O provedor NVIDIA concentra inventário, controles, telemetria, calibração e configuração de dispositivos na carga. Os pontos de extensão de site, escalonador, privilégio e dispositivo aceitam pacotes Python instalados. A seleção dos adaptadores embutidos continua compatível com as configurações congeladas e a API do consumidor. O exemplo do template agora inclui o aquecimento já previsto no protocolo do piloto (F22). [Arquitetura e contratos de extensão](../external/reprohpc/docs/architecture.md#installed-extensions)
+
+**Objetivo, hipótese e critério de aceite.** Desacoplar políticas específicas do núcleo. A hipótese é que a seleção pelos adaptadores preserva o comportamento dos alvos existentes. O risco principal é uma divergência na configuração, na verificação de controles ou no empacotamento do worker. O aceite local exige hashes iguais aos de `3996cc3`, testes de regressão e a execução de um site fictício pelo controlador e pelo zipapp.
+
+**[VALIDADO] Local.** Os hashes de configuração e plano dos nove alvos coincidem com `3996cc3`. O ReproHPC passou 350 testes em cada versão do Python, 3.10 e 3.12, incluindo R, um pacote de extensão fictício e a verificação de que o núcleo não embute regras específicas de site ou fabricante. O runner do estudo passou 155 testes e 4 subtestes. O wheel gerou um zipapp que validou alvos PCAD e Grid’5000. O mesmo zipapp repetiu o ensaio local de interrupção, retomada e recuperação, confirmou a aceitação única das seis linhas, a publicação tardia de evidência e o isolamento de CPU com SMT.
+
+**[PENDENTE]** Confirmação do CI da revisão publicada, incluindo `nix flake check`, integração em `main` e validação de campo. A consulta ao GitHub para a revisão publicada retornou HTTP 404. O ensaio local exercitou execução e recuperação em CPU. A verificação nos clusters e a medição de overhead seguem as condições da DEC-062 e da DEC-065.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
