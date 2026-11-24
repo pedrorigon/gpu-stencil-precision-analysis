@@ -2426,6 +2426,29 @@ A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-sit
 
 **Decisão de 24/11/2026.** Consolidar as revisões do estudo e do ReproHPC em `main` para a retomada em outra estação. O estudo fixa o ReproHPC em `471093ef8461e6035b5440e442b7a83d3e1febca`, e `catalog-v1` identifica a base de R0. O diário identifica cada smoke pelos SHAs e recibos da execução.
 
+### DEC-065 — Integridade de campanhas no ReproHPC (roadmap P0.1, P0.2, código do P0.3 e P1.8)
+
+**Implementação, 24/11/2026.** Depois da auditoria arquitetural somente leitura de 24/11 (achados F01 a F23, apresentada no chat), o usuário autorizou começar a implementação do roadmap e, em seguida, o commit e a publicação. O ReproHPC recebeu o commit `3996cc3` no branch `fix/campaign-integrity` (publicado no GitHub, a partir de `471093e`). O estudo fixa esse commit em `external/reprohpc`, no branch `feat/campaign-integrity`, e o `docs/reprohpc-integration.md` descreve o comportamento novo.
+
+- **Aceitação monotônica (F02).** Uma publicação verificada sela as linhas que contém. Antes de cada checkpoint, o worker repete as verificações de fim de sessão (entradas, CSV do plano, binários preparados e artefatos aceitos). Uma falha posterior na mesma sessão revoga só as linhas depois do último checkpoint e as lista em `revoked_rows`. Uma sessão sem publicação final bloqueia a retomada até ser recuperada no nó dela ou fechada com `--close-stranded`, que aceita só os checkpoints verificados e registra o fechamento (`closed_sessions` no relatório novo e `closed` no marcador). Um `recover` depois de uma sessão posterior publica `evidence-SESSÃO/`, que nunca carrega linhas aceitas; o mesmo vale quando a evidência de linhas seladas mudou no scratch. A ordem entre `recover` e `resume` deixa de poder duplicar ou retirar linhas aceitas.
+- **Posicionamento fixo (F01).** O padrão passa a ser `placement: pinned`: o controlador lê no escalonador o nó do primeiro job alocado e fixa as ressubmissões nele (`--nodelist` no Slurm, `host IN` no OAR), e o worker recusa, antes de escrever qualquer arquivo, uma sessão de execução já iniciada em outro nó. `--placement any` mantém o comportamento anterior, de uma execução por nó.
+- **Blocos atômicos (F03).** `design.blocks: atomic` (opcional; o padrão `splittable` mantém o comportamento atual) só aceita as linhas de uma réplica quando a mesma sessão conclui o bloco inteiro. Com perfil de publicação, a sessão só começa um bloco se a previsão dele inteiro couber na alocação; senão termina na fronteira (`block_boundary`, retomável). Os relatórios listam `split_blocks` e `partial_block`.
+- **Isolamento do controlador (F04, parte de código).** Depois da preparação e antes da calibração, o worker se fixa nas CPUs da alocação fora dos núcleos da carga e das irmãs SMT. `nvidia-smi`, Podman e conmon herdam esse conjunto, e o relatório registra `controller_placement`. O protocolo de overhead direto × ReproHPC continua por fazer.
+- **Proveniência de análises (F09) e contrato (F10).** O `analysis.json` (schema 2) registra o comando declarado e argumentos relativos à raiz do projeto, sem caminhos da estação. O contrato passa a descrever a ordem real: controles aplicados antes da preparação, coberta por teste.
+- **Limite do worker embutido.** O worker já ocupava 151.772 dos 160.000 caracteres permitidos em base64 e passou a 160.228. O limite sobe para 512.000, abaixo do teto padrão de 4 MB para scripts do Slurm.
+
+**Mudanças de operação.** Depois de um SIGTERM, SIGKILL ou queda de nó, `run --resume` falha até haver `recover` ou `--close-stranded`. Uma execução fixada espera pelo nó dela. No modo inline, uma tentativa que não termina fica no ledger com estado `error`.
+
+**Decisão de protocolo (usuário, 24/11/2026).** O rascunho científico `precision-reduced-v3` passa a se chamar `precision-tradeoff`, sem sufixo de versão no nome, e adota `design.blocks: atomic`. Cada réplica é um bloco completo dos 18 tratamentos com semente pareada, e os contrastes de estratégia comparam tratamentos dentro do bloco, então um bloco dividido entre sessões misturaria alocações e históricos térmicos diferentes. A análise de diagnóstico desse experimento passa a se chamar `diagnostics`; os experimentos já executados mantêm `diagnostics-v1`, o nome dos seus resultados versionados. Níveis, semente, réplicas e o CSV gerado não mudaram.
+
+**[VALIDADO] Local (Ubuntu x86_64, sem Nix, R nem GPU).** ReproHPC: 345 testes passam e 3 são pulados (dependem de R), em Python 3.12 e 3.10; na linha de base de `471093e` eram 311 e 3. Os testes novos cobrem 12 intercalações de morte (graciosa ou abrupta, em três pontos) com `recover` antes ou depois da retomada, evidência alterada antes e depois da selagem, layout legado, fixação de nó no worker e no controlador, blocos atômicos e isolamento do worker. Os nove alvos dos quatro experimentos produzem os mesmos hashes de configuração com `471093e` e com o branch. Estudo: 154 testes do runner e 4 subtestes passam, 1 pulado.
+
+**[PENDENTE]**
+- Resultado do CI do ReproHPC no branch publicado (o `nix flake check` não roda nesta máquina) e integração de `fix/campaign-integrity` e `feat/campaign-integrity` em `main`.
+- Validação de campo no PCAD: retomada com `--close-stranded`, `recover` depois de sucessão, fixação de nó numa cadeia com alvo de partição e `controller_placement` no Tupi (CPU híbrida) e na Grace.
+- Conferir, com R, que o gerador de `precision-tradeoff` reproduz o CSV commitado (o teste é pulado sem `Rscript`).
+- Protocolo de overhead direto × ReproHPC e P0.4 (pontos de extensão fora do núcleo).
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.

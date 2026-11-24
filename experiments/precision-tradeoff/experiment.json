@@ -1,7 +1,7 @@
 {
   "$schema": "../../external/reprohpc/reprohpc/schemas/experiment-2.schema.json",
   "schema": "reprohpc.experiment/2",
-  "id": "precision-reduced-v3",
+  "id": "precision-tradeoff",
   "title": "Performance and fidelity of reduced-precision strategies (scientific draft)",
   "protocol": {
     "status": "draft",
@@ -50,7 +50,8 @@
     ],
     "replicates": 15,
     "seed": 20261201,
-    "seeds": "paired"
+    "seeds": "paired",
+    "blocks": "atomic"
   },
   "metrics": {
     "catalog": "metrics/catalog.json",
@@ -120,7 +121,7 @@
   },
   "analyses": [
     {
-      "id": "diagnostics-v1",
+      "id": "diagnostics",
       "builtin": "ingest"
     },
     {

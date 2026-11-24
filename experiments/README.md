@@ -7,7 +7,7 @@ Each directory is one versioned experiment (`reprohpc.experiment/2`, DEC-058). I
 | [publication-smoke](publication-smoke/experiment.json) | operational | automation validation | planner, 4 rows | Build, controls, publication and diagnostics on Tupi or Grace, with the treatments of the EXP-20261118-02 pilot |
 | [grid5000-smoke](grid5000-smoke/README.md) | draft | automation validation | planner, 4 rows | The publication-smoke treatments on a Kadeploy-deployed Grid'5000 `chuc` node, with provisioning and helper-based controls (D12, not run) |
 | [telemetry-overhead](telemetry-overhead/README.md) | draft | exploratory | planner, 40 rows per arm | A/B effect of framework telemetry on kernel time before choosing its cadence (D11) |
-| [precision-reduced-v3](precision-reduced-v3/README.md) | draft | scientific | R generator, 270 rows | Reduced-precision performance and fidelity; awaits preregistration |
+| [precision-tradeoff](precision-tradeoff/README.md) | draft | scientific | R generator, 270 rows, atomic blocks | Performance and fidelity of reduced-precision strategies; awaits preregistration |
 | [_archive](_archive/README.md) | historical | | | Exact generators of the archived DEC-028 to DEC-047 designs |
 
 ## Workflow

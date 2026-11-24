@@ -35,11 +35,11 @@ def test_publication_smoke_reproduces_the_registered_pilot_plan(tmp_path):
 
 @pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript generates the design")
 def test_scientific_design_is_reproduced_by_its_generator():
-    result = reprohpc("experiment", "design", "experiments/precision-reduced-v3")
+    result = reprohpc("experiment", "design", "experiments/precision-tradeoff")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["reproduced"] is True
 
 
 def test_draft_experiments_cannot_execute_without_explicit_consent():
-    result = reprohpc("experiment", "run", "experiments/precision-reduced-v3", "--target", "tupi", "--mode", "batch")
+    result = reprohpc("experiment", "run", "experiments/precision-tradeoff", "--target", "tupi", "--mode", "batch")
     assert result.returncode == 2 and "is a draft" in result.stderr
