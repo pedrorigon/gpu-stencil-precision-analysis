@@ -1,0 +1,9 @@
+{
+  "runtime": {
+    "image": "gpu-stencil-env:nixpkgs-6f06d20",
+    "image_archive_sha256": "f8d69bd7ec7001b3f9c9f874006d996945b1bb39e74b59fca4b3c8542812c93c",
+    "worker_python": "python/bin/python3.12",
+    "worker_python_sha256": "46684b41bc16f54a2b8ccf5fe7d885081f9a3662520808dbed0912f697e171dc",
+    "worker_python_archive_sha256": "2e6b3576f96d5b8861e4c265ea6db3d19eb24027bbd6c22f044544989444b20b"
+  }
+}
