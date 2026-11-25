@@ -118,6 +118,7 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   resid <- list()
   rsum <- list()
   rules <- list()
+  session_rules <- list()
   for (i in seq_len(nrow(groups))) {
     g <- groups[i, ]
     d <- primary %>% filter(node == g$node, application == g$application)
@@ -126,7 +127,7 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
     models[[key]] <- mi
     fits[[i]] <- tibble(node = g$node, application = g$application, modelo = mi$kind, n_obs = nrow(mi$data),
                         n_celulas = length(mi$beta), n_blocos = mi$n_blocks, n_blocos_sessoes = mi$n_block_sessions,
-                        notas = paste(unique(mi$notes), collapse = " | "))
+                        notas = paste(unique(mi$notes), collapse = " | "), estrutura = mi$structure)
     if (length(mi$notes)) note("modelo", sprintf("%s/%s (%s): %s", g$node, g$application, mi$kind, paste(unique(mi$notes), collapse = " | ")))
     vc <- variance_components(mi)
     vcs[[i]] <- vc %>% mutate(node = g$node, application = g$application, modelo = mi$kind, .before = 1)
@@ -137,7 +138,12 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
     rules[[i]] <- replicate_rule(vc, paired_sd(d, refs), plan, max(PLANNED_BLOCKS, n_distinct(d$replicate))) %>%
       mutate(node = g$node, application = g$application, blocos_observados = n_distinct(d$replicate),
              sessoes_no_piloto = n_distinct(pilot$session_label), .before = 1)
+    if (identical(mi$kind, "sessao_interacao")) {
+      session_rules[[i]] <- session_rule(vc, length(mi$beta), plan) %>%
+        mutate(node = g$node, application = g$application, sessoes_observadas = nlevels(mi$data$sessao), .before = 1)
+    }
   }
+  if (length(session_rules)) wt(bind_rows(session_rules), "regra_sessoes")
   wt(bind_rows(fits), "modelo_ajustes")
   wt(bind_rows(vcs), "modelo_componentes_variancia")
   wt(bind_rows(rsum), "modelo_residuos_resumo")

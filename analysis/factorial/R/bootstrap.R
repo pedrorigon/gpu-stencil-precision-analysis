@@ -2,7 +2,9 @@
 # Unidade de reamostragem: o bloco (réplica) dentro de cada nó e aplicação; os mesmos blocos sorteados valem para todas
 # as células do grupo (a dependência entre estratégias medidas no mesmo bloco é preservada). Intervalo percentil na escala
 # log. Com poucos blocos o percentil é estreito demais (fator ≈ sqrt((B−1)/B) no erro-padrão): o IC principal é o do
-# modelo misto (model.R); este é a verificação de robustez.
+# modelo misto (model.R); este é a verificação de robustez. Com blocos aninhados em sessões (blocos atômicos), a unidade
+# passa a ser a sessão, que entra com todos os seus blocos (bootstrap de conglomerados): os blocos de uma sessão
+# compartilham a interação estratégia × sessão e não são independentes (model.R; docs/09-emenda-blocos-atomicos.md).
 
 # Matriz R × B de contagens: quantas vezes cada bloco entra em cada reamostra.
 block_weights <- function(B, R, seed) {
@@ -15,6 +17,20 @@ block_weights <- function(B, R, seed) {
     W[k] <- W[k] + 1
   }
   W
+}
+
+# Pesos R × B quando a unidade sorteada contém blocos: cada bloco recebe a contagem da sua unidade. Com uma unidade por
+# bloco, é exatamente block_weights(B, R, seed).
+unit_weights <- function(units, R, seed) {
+  u <- factor(units, levels = unique(units))
+  block_weights(nlevels(u), R, seed)[, as.integer(u), drop = FALSE]
+}
+
+# Unidade de reamostragem de cada bloco (na ordem de `blocks`): a sessão se os blocos estão aninhados em sessões.
+resampling_units <- function(g, blocks) {
+  pairs <- distinct(g, replicate, session_label)
+  if (session_structure(pairs$replicate, pairs$session_label) != "blocos_na_sessao") return(blocks)
+  pairs$session_label[match(blocks, pairs$replicate)]
 }
 
 # Testes pareados por bloco (só para os contrastes exploratórios): t de Student na diferença dos logs e dois testes
@@ -45,7 +61,7 @@ bootstrap_ratios <- function(d, metric, refs, plan, tests = FALSE, sesoi = plan$
   for (g in split(d, list(d$node, d$application), drop = TRUE, sep = "\r")) {
     blocks <- sort(unique(g$replicate))
     B <- length(blocks)
-    W <- block_weights(B, R, seed)
+    W <- unit_weights(resampling_units(g, blocks), R, seed)
     bm <- g %>% group_by(precision, workload_id, replicate) %>% summarise(y = mean(y), .groups = "drop")
     for (w in sort(unique(bm$workload_id))) {
       bw <- bm[bm$workload_id == w, ]

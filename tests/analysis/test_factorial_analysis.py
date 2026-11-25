@@ -111,6 +111,18 @@ class FactorialAnalysis(unittest.TestCase):
         t3 = {r["resultado"] for r in self.table("t3_falhas_resultados")}
         self.assertTrue({"failed_final", "censored", "resource_unavailable", "domain_unsupported", "nao_finito"} <= t3, t3)
 
+    def test_native_attempts_and_the_all_valid_sensitivity_reach_the_tables(self):
+        # Cada linha do desenho mostra quantas tentativas nativas teve; a taxa de inválidas sai por tratamento; a
+        # sensibilidade repete as razões com todas as tentativas válidas (docs/09 §4 e §8).
+        selection = self.table("selecao_linhas_desenho")
+        self.assertTrue(any(int(row["n_tentativas"]) > 1 for row in selection), "nenhuma linha com nova tentativa")
+        self.assertTrue({row["situacao"] for row in selection} <= {"medida_valida", "resultado_declarado", "pendente"})
+        invalid = self.table("qc_invalidas_por_tratamento")
+        self.assertTrue(invalid and all(0 <= float(row["taxa_invalidas"]) <= 1 for row in invalid))
+        self.assertTrue(any(float(row["taxa_invalidas"]) > 0 for row in invalid))
+        variants = {row["variante"] for row in self.table("sensibilidade_razoes")}
+        self.assertEqual(variants, {"primaria", "todas_validas", "primaria_sem_atipicos"})
+
     # (b) as razões estimadas recuperam os efeitos verdadeiros dentro dos IC
     def test_ratios_recover_true_effects(self):
         truth = {(r["node"], r["application"], r["workload_id"], r["precision"], r["referencia"]): float(r["razao_verdadeira"])
@@ -137,6 +149,24 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertEqual(result["n"], 40)
         self.assertGreaterEqual(result["modelo"], 34, result)
         self.assertGreaterEqual(result["bootstrap"], 30, result)
+
+    def test_ci_coverage_when_atomic_blocks_nest_in_sessions(self):
+        # Blocos atômicos: a sessão contém blocos inteiros e uma interação estratégia × sessão comum a eles. O modelo usa
+        # a interação sessão × célula e seus gl ((5 − 1)(6 − 1) = 20); o bootstrap reamostra sessões. Limites fixados pela
+        # teoria antes desta bateria: modelo com 95% nominais, pelo menos 34 de 40 (P ≈ 1,4% de falhar); bootstrap
+        # percentil com 5 conglomerados (cobertura perto de 83% em 400 conjuntos), pelo menos 28 de 40.
+        p = rscript(ROOT / "tests" / "analysis" / "factorial_session_coverage.R", ROOT, 40, 5, 3)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        result = json.loads(p.stdout.strip().splitlines()[-1])
+        self.assertEqual((result["estruturas"], result["modelos"], result["gl"]),
+                         ({"blocos_na_sessao": 40}, {"sessao_interacao": 40}, {"20": 40}), result)
+        self.assertGreaterEqual(result["modelo"], 34, result)
+        self.assertGreaterEqual(result["bootstrap"], 28, result)
+        # Regra de sessões: o erro-padrão previsto com as componentes verdadeiras (0,003) e a dispersão observada das 40
+        # estimativas (erro relativo do desvio-padrão de cerca de 11%), e as componentes recuperadas pelo modelo.
+        self.assertTrue(0.7 <= result["ep_previsto"] / result["dp_estimativas"] <= 1.4, result)
+        for key in ("dp_interacao_medio", "dp_residuo_medio"):
+            self.assertAlmostEqual(result[key], 0.003, delta=0.00075, msg=result)
 
     # (c) o QC marca as violações de invariantes e nenhuma linha com valid diferente de true é usada
     def test_qc_flags_violations_and_never_uses_invalid_rows(self):

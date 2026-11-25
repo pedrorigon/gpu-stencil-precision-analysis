@@ -20,8 +20,9 @@ Perguntas derivadas dos objetivos da Etapa 1 (slide 4). Cada hipótese tem um co
 | Q5. O que falha e por quê? (H5 do `docs/02`) | Relato completo: falhas finais, censuradas, memória insuficiente, domínio não suportado, valores não finitos. | — | T3 |
 | Q6. Qual o efeito de cada dimensão da estratégia? | Estimativa por contrastes em pares que diferem numa só dimensão (arredondamento, armazenamento, cálculo, acumulação, escala, forma de atualização, unidade). | Pares gerados do `strategies.json` | F7 |
 
-A ordem de classificação entre nós (H4) é lida com o ponto de operação ao lado: tupi5 a 2535 MHz, grace1 a 1275 MHz
-(DEC-041, relatório da L40S).
+A ordem de classificação entre nós (H4) é lida com o ponto de operação de cada nó ao lado: a trava de clock registrada
+na sessão (`gpu_lock_mhz`, DEC-072). Na DEC-041 eram tupi5 a 2535 MHz e grace1 a 1275 MHz; a coorte da DEC-047 rodou na
+tupi6 e na grace2 (emenda aprovada, DEC-073).
 
 ## 2. Métricas
 
@@ -64,6 +65,9 @@ recalcula a regra; confere apenas que nenhuma linha com `valid = true` viola as 
 - **Multiplicidade:** contrastes da seção 1 são confirmatórios; os demais são exploratórios, com controle da taxa de
   falsas descobertas (Benjamini–Hochberg, q = 0,05). Intervalos sobrepostos não são usados como teste.
 - **Componentes de variância:** bloco, sessão e resíduo, com IC, para a regra de réplicas (seção 7).
+- **Blocos atômicos (emenda aprovada, DEC-073):** quando cada bloco cabe numa sessão e uma sessão contém vários
+  blocos, o modelo ganha a interação sessão × célula, os contrastes usam os gl dessa interação e o bootstrap reamostra
+  sessões. Especificação e evidência na [emenda](09-emenda-blocos-atomicos.md).
 
 ## 6. Energia
 
@@ -76,7 +80,8 @@ O desenho tem 15 blocos. Depois dos blocos 1 a 3 (em ao menos três sessões), e
 meia-largura esperada do IC de 95% dos contrastes da seção 1. Se a meta de **0,5%** já for atingida com k blocos, as
 réplicas de tempo das estratégias determinísticas podem parar em k; as estratégias SR seguem até 15 sementes. A regra
 olha apenas a largura dos intervalos, nunca as estimativas dos efeitos. A decisão é registrada no `docs/06` antes de
-qualquer estimativa de efeito ser examinada.
+qualquer estimativa de efeito ser examinada. Com blocos atômicos, a regra conta sessões e blocos por sessão (tabela
+`regra_sessoes`; [emenda](09-emenda-blocos-atomicos.md), DEC-073).
 
 ## 8. Controle de qualidade e valores atípicos
 
