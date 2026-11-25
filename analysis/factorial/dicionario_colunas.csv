@@ -1,0 +1,84 @@
+arquivo,coluna,unidade,papel,origem,valores
+runs_all,node,,identificador,registro,
+runs_all,campaign,,identificador,registro,
+runs_all,application,,fator,desenho,hotspot3d; fletcher
+runs_all,precision,,fator,desenho,ids de catalogs/strategy-catalog.json
+runs_all,workload_id,,fator,desenho,ids dos catálogos de carga
+runs_all,replicate,,desenho,desenho,1..número de blocos
+runs_all,session,,identificador,registro,
+runs_all,slurm_job_id,,identificador,registro,
+runs_all,run_order,,desenho,desenho,1..linhas do desenho
+runs_all,attempt,,status,registro,1..max_attempts
+runs_all,final_attempt,,status,derivada,TRUE; FALSE
+runs_all,status,,status,registro,ok; failed; timeout; failed_final; censored; resource_unavailable; domain_unsupported
+runs_all,contaminated,,status,medida,TRUE; FALSE
+runs_all,valid,,status,derivada,TRUE; FALSE; vazio = desconhecido
+runs_all,invalid_reasons,,status,derivada,status; contaminated; concurrency_unknown; no_samples; sm_clock; mem_clock; power_limit; region_short
+runs_all,retry_reason,,status,registro,
+runs_all,start_utc,ISO 8601 UTC,proveniencia,registro,
+runs_all,start_temp_c,°C,covariavel,medida,
+runs_all,cells,células,covariavel,desenho,
+runs_all,steps,passos,covariavel,desenho,
+runs_all,cell_updates,células × passos,covariavel,derivada,
+runs_all,repetitions,repetições,covariavel,registro,
+runs_all,kernel_time_per_sim_s,s,resposta,medida,> 0
+runs_all,kernel_time_per_sim_min_s,s,resposta,medida,> 0
+runs_all,kernel_time_per_sim_max_s,s,resposta,medida,> 0
+runs_all,kernel_region_s,s,resposta,medida,> 0
+runs_all,kernel_region_total_s,s,resposta,derivada,> 0
+runs_all,region_wall_s,s,resposta,medida,> 0
+runs_all,repetitions_capped,,status,registro,TRUE; FALSE
+runs_all,time_total_s,s,resposta,medida,> 0
+runs_all,energy_region_mj,mJ,resposta,medida,≥ 0
+runs_all,energy_region_s,s,covariavel,medida,> 0
+runs_all,power_instant_max_mw,mW,covariavel,medida,≥ 0
+runs_all,final_checksum,,proveniencia,medida,
+runs_all,acc_checksum_match,,status,derivada,TRUE; FALSE
+runs_all,evolution_status,,status,registro,ok; reference_missing; manifest_mismatch; compare_error
+runs_all,evolution_rows,amostras,status,registro,
+runs_all,rounding_seed,,desenho,desenho,texto; vazio nas determinísticas
+runs_all,accuracy,,desenho,desenho,1/0 ou true/false
+runs_all,precision_storage,,fator,desenho,formatos do catálogo
+runs_all,precision_compute,,fator,desenho,formatos do catálogo
+runs_all,precision_accumulation,,fator,desenho,formatos do catálogo
+runs_all,precision_tile,,fator,desenho,formatos do catálogo
+runs_all,precision_model,,fator,desenho,formatos do catálogo
+runs_all,storage_scaled,,fator,desenho,TRUE; FALSE
+runs_all,fp64_kind,,fator,desenho,native; emulated; hybrid_native_reconstruction; n/a
+runs_all,rounding,,fator,desenho,nearest; stochastic
+runs_all,update_form,,fator,desenho,absolute; delta
+runs_all,acc_relative_l2_error,adimensional,resposta,medida,≥ 0; não finito é resultado
+runs_all,acc_max_abs_error,unidade do campo (K no HotSpot3D),resposta,medida,≥ 0
+runs_all,acc_max_abs_error_rel_running_plane_max,adimensional,resposta,derivada,≥ 0
+runs_all,acc_max_abs_error_rel_running_plane_max_interior,adimensional,resposta,derivada,≥ 0
+runs_all,acc_n_compared,valores,status,registro,> 0
+runs_all,acc_nonfinite_candidate,valores,resposta,medida,≥ 0
+runs_all,acc_q_relative_l2_error,adimensional,resposta,medida,≥ 0
+runs_all,acc_q_max_abs_error,unidade do campo q,resposta,medida,≥ 0
+runs_all,acc_q_max_abs_error_rel_running_plane_max,adimensional,resposta,derivada,≥ 0
+runs_all,acc_q_max_abs_error_rel_running_plane_max_interior,adimensional,resposta,derivada,≥ 0
+runs_all,acc_q_n_compared,valores,status,registro,> 0
+runs_all,acc_criterion_pass,,status,derivada,TRUE; FALSE
+runs_all,acc_criterion_metric,,proveniencia,registro,
+runs_all,output_nonfinite_count,valores,resposta,medida,≥ 0
+runs_all,output_saturated_count,valores,resposta,medida,≥ 0
+evolution_all,application,,fator,desenho,
+evolution_all,precision,,fator,desenho,
+evolution_all,workload_id,,fator,desenho,
+evolution_all,rounding_seed,,desenho,desenho,
+evolution_all,field,,identificador,registro,temperature; p; q
+evolution_all,run_order,,desenho,desenho,
+evolution_all,step,passo,covariavel,registro,1/10 dos passos
+evolution_all,relative_l2_error,adimensional,resposta,medida,≥ 0
+evolution_all,max_abs_error,unidade do campo,resposta,medida,≥ 0
+evolution_all,node,,identificador,registro,
+sentinels_all,node,,identificador,registro,
+sentinels_all,session,,identificador,registro,
+sentinels_all,kernel_time_per_sim_s,s,resposta,medida,> 0
+sentinels_all,campaign,,identificador,registro,
+sentinels_all,application,,fator,desenho,
+sentinels_all,precision,,fator,desenho,
+sentinels_all,workload_id,,fator,desenho,
+sentinels_all,tag,,desenho,registro,start; end
+sentinels_all,start_utc,ISO 8601 UTC,proveniencia,registro,
+sentinels_all,valid,,status,derivada,TRUE; FALSE; vazio = desconhecido
