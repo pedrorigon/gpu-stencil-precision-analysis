@@ -22,14 +22,15 @@ git submodule status external/reprohpc | grep -q '^ ' && test -z "$(git -C exter
 oarsub --project ufrgs -q default -t deploy -l host=1,walltime=2:00:00 -p "cluster = 'chuc'" -I
 
 # In that shell: preview the Kadeploy command and provisioning hashes, then apply
-deploy=(experiment deploy experiments/grid5000-smoke --target chuc --image debian13-big
+deploy=(experiment deploy validations/grid5000-smoke --target chuc --deployment sites/deployment/grid5000.json --image debian13-big
         --image-revision "$KAENV_VERSION" --provision sites/grid5000/provision-debian13.sh)
 reprohpc "${deploy[@]}"
 reprohpc "${deploy[@]}" --apply --receipt ~/grid5000-smoke.receipt.json
 
 # On the deployed node, as the ordinary user: connect, repeat the first three commands, then run
 ssh "$(head -n 1 "$OAR_FILE_NODES")"
-reprohpc experiment run experiments/grid5000-smoke --target chuc --mode allocation --allow-draft \
+reprohpc experiment run validations/grid5000-smoke --target chuc --deployment sites/deployment/grid5000.json \
+  --mode allocation --allow-draft \
   --allocation-receipt ~/grid5000-smoke.receipt.json --state ~/.reprohpc/grid5000-smoke
 ```
 

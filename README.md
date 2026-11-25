@@ -63,8 +63,11 @@ test suites and checks that every generated design is reproduced by its generato
 | [`applications/`](applications/README.md) | Application manifests and workload catalogs; `shared/stencil/` holds the execution template, dispatcher and native instrumentation |
 | [`catalogs/`](catalogs/), [`metrics/`](metrics/catalog.json), [`sites/`](sites/) | Strategy catalogs, metric catalog with collector and extractor; PCAD publication rates, shared target bases (`sites/targets/`) and deployment profiles |
 | [`experiments/`](experiments/README.md) | Versioned experiments (`reprohpc.experiment/2`), their designs and the archived historical generators |
+| [`validations/`](validations/README.md) | Infrastructure tests, operational protocols and links to their evidence |
 | [`external/reprohpc/`](external/reprohpc/README.md) | ReproHPC framework as a Git submodule (GPL-2.0-only) |
-| `experiments-raw-output/`, `experiments-results/` | Raw evidence (outside Git) and per-execution analyses (versioned for new experiments), DEC-058 |
+| `experiments-raw-output/`, `experiments-results/` | Local raw scientific evidence and versioned derived results |
+| `validations-raw-output/`, `validations-results/` | Local validation evidence and selected derived results |
+| `raw-archive/` | Git LFS archives of completed registered scientific executions. [Custody policy](docs/campanhas.md) |
 | [`analysis/`](analysis/) | Factorial analysis, validation and visualization |
 | `results/raw/<id>/` | Dados brutos de cada execução, imutáveis depois que ela termina; `<id>` = `<commit7>-<experimento>-<nó>-<UTC>` (DEC-041) |
 | `results/processed/<id>/` | O que a análise produz a partir deles, com `inputs.json` (origens e SHA-256); uma análise de vários nós tem identificador próprio |

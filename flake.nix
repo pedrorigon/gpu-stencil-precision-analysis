@@ -74,8 +74,9 @@
         packages = [
           (reproPython pkgs true)
           (reproPackages pkgs).environment-tools
-          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.git pkgs.openssh pkgs.rsync pkgs.curl pkgs.cacert
+          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.git pkgs.git-lfs pkgs.openssh pkgs.rsync pkgs.curl pkgs.cacert
           pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
+          pkgs.zstd
         ] ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.util-linux pkgs.numactl ];
         FONTCONFIG_FILE = mkFonts pkgs;
         STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
@@ -228,7 +229,8 @@
       checks = forAllSystems (pkgs: {
         study = pkgs.runCommand "stencil-study-checks" {
           nativeBuildInputs = [ (reproPython pkgs true) (mkREnv pkgs) pkgs.git pkgs.fontconfig pkgs.bash
-                                pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gawk pkgs.gnugrep ];
+                                pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gawk pkgs.gnugrep
+                                pkgs.git-lfs pkgs.gnutar pkgs.zstd ];
           FONTCONFIG_FILE = mkFonts pkgs;
           STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
           LC_ALL = "C";
@@ -241,9 +243,9 @@
           git add -A
           git -c user.name=check -c user.email=check@example.invalid commit -qm check
           python3 -m pytest -q -p no:cacheprovider tests/runner tests/analysis
-          for experiment in experiments/*/; do
-            if grep -q '"generator"' "$experiment/experiment.json"; then
-              reprohpc experiment design "$experiment" > /dev/null
+          for spec in experiments/*/experiment.json validations/*/experiment.json; do
+            if test -f "$spec" && grep -q '"generator"' "$spec"; then
+              reprohpc experiment design "$(dirname "$spec")" > /dev/null
             fi
           done
           touch "$out"

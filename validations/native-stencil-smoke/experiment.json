@@ -1,0 +1,151 @@
+{
+  "$schema": "../../external/reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "native-stencil-smoke",
+  "title": "Native stencil execution and publication smoke",
+  "protocol": {
+    "status": "draft",
+    "measurement_use": "automation_validation_only",
+    "notes": "One full-size atomic block for the integrated field validation (DEC-076)."
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-c184-a16-t0.5",
+          "fl-tti-c376-a16-t0.5"
+        ],
+        "precision": [
+          "fp64",
+          "fp32",
+          "bf16",
+          "fp8e4m3s"
+        ]
+      }
+    },
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-512x512x8-s5000",
+          "hs3d-1024x1024x8-s5000"
+        ],
+        "precision": [
+          "fp64",
+          "fp32",
+          "fp16",
+          "bf16",
+          "fp8e4m3s"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "csv",
+    "csv": "design/design.csv",
+    "generator": [
+      "Rscript",
+      "../../experiments/precision-tradeoff/design/generate.R"
+    ],
+    "replicates": 1,
+    "seed": 20261201,
+    "seeds": "paired",
+    "blocks": "atomic"
+  },
+  "metrics": {
+    "catalog": "metrics/catalog.json",
+    "select": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj",
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ],
+    "diagnostics": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=full",
+      "--region-seconds=2",
+      "--typed-outcomes",
+      "--max-attempts=3",
+      "--terminal-status=domain_unsupported",
+      "--terminal-status=resource_unavailable",
+      "--measurement-use=automation_validation_only"
+    ],
+    "timeout_s": 1800,
+    "prepare_timeout_s": 1800,
+    "placement": "pinned"
+  },
+  "outcomes": {
+    "accept_terminal": [
+      "invalid_terminal",
+      "censored"
+    ],
+    "operational_retries": 1
+  },
+  "controls": {
+    "policy": "pcad",
+    "calibrate_clock": true,
+    "calibration_filter": {
+      "workload_id": [
+        "fl-tti-c376-a16-t0.5",
+        "hs3d-1024x1024x8-s5000"
+      ]
+    },
+    "calibration_scope": "experiment"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "publication": {
+    "io_profile": "sites/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "extends": "sites/targets/stencil-x86_64.json"
+    },
+    "grace": {
+      "site": "pcad/grace",
+      "extends": "sites/targets/stencil-aarch64.json"
+    }
+  },
+  "analyses": [
+    {
+      "id": "diagnostics",
+      "builtin": "ingest"
+    },
+    {
+      "id": "factorial-input",
+      "command": [
+        "python3",
+        "analysis/factorial/consolidate_reprohpc.py",
+        "{run}",
+        "--into",
+        "{output}",
+        "--include-validation"
+      ],
+      "environment": [
+        "python3",
+        "-c",
+        "import platform; print('Python', platform.python_version(), platform.python_implementation())"
+      ]
+    }
+  ],
+  "layout": {
+    "raw": "validations-raw-output",
+    "results": "validations-results"
+  }
+}

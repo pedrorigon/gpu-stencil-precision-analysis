@@ -35,15 +35,18 @@ def make_plan(path, *options):
 
 def settings(**values):
     return SimpleNamespace(**({"protocol": "smoke", "region_seconds": None, "warmup_ms": 20,
-                               "max_repetitions": None, "sentinel_workload": None, "sentinel_precision": "fp32"} | values))
+                               "max_repetitions": None, "sentinel_workload": None, "sentinel_precision": "fp32",
+                               "measurement_use": None} | values))
 
 
-def test_materialization_preserves_cli_order_and_seeds(tmp_path):
+@pytest.mark.parametrize(("protocol", "measurement_use"), [("smoke", None), ("full", "automation_validation_only")])
+def test_materialization_preserves_cli_order_and_seeds(tmp_path, protocol, measurement_use):
     plan = tmp_path / "plan.csv"
     assert make_plan(plan, "--factor", 'precision=["fp32","fp64"]', *SAMPLE_CASES,
                      "--replicates", "2", "--seed", "20261117", "--seeds", "paired") == 0
     module = adapter()
-    rows = module.materialize_design(ROOT, tmp_path / "native", plan, settings(region_seconds=2, max_repetitions=100000))
+    rows = module.materialize_design(ROOT, tmp_path / "native", plan, settings(
+        protocol=protocol, measurement_use=measurement_use, region_seconds=2, max_repetitions=100000))
     with plan.open(newline="") as stream:
         original = list(csv.DictReader(stream))
     assert len(rows) == 8

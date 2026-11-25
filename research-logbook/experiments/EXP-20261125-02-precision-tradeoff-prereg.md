@@ -132,5 +132,5 @@ No HotSpot3D, o armazenamento compacto tira a carga grande da DRAM, e o par de c
 ## 11. Antes de registrar
 
 1. ~~Decidir D1 a D8~~ (feito em 25/11/2026, DEC-075).
-2. Rodar o piloto R5 depois da validação de campo (P0.2) e fixar J, K e a semente.
+2. Rodar o [piloto R5](../../experiments/precision-replication-pilot/README.md) depois da validação de campo (P0.2), com autorização específica, e fixar J, K e a semente.
 3. Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.

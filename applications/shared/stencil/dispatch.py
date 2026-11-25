@@ -70,13 +70,15 @@ def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dic
         writer.writerows(rows)
     reps = len({row["replicate"] for row in rows})
     validation = args.protocol in ("acceptance", "validation")
+    measurement_use = args.measurement_use or {
+        "smoke": "automation_validation_only", "validation": "strategy_validation",
+        "acceptance": "strategy_validation", "full": "scientific_measurement",
+    }.get(args.protocol, "exploratory")
     metadata = {"schema": "unified_stencil_experiment/2", "generator": "ReproHPC flag-driven plan",
                 "reprohpc_plan_sha256": sha256(plan), "output_sha256": sha256(design), "registry_sha256": sha256(registry),
                 "set": args.protocol, "experiment": f"stencil-{args.protocol}", "replicates": reps,
                 "n_runs": len(rows), "constants": {"cuda_graph": False},
-                "measurement_use": {"smoke": "automation_validation_only", "validation": "strategy_validation",
-                                    "acceptance": "strategy_validation", "full": "scientific_measurement"
-                                    }.get(args.protocol, "exploratory"),
+                "measurement_use": measurement_use,
                 "min_region_s": args.region_seconds if args.region_seconds is not None else (0.05 if args.protocol == "smoke" else 2),
                 "smoke_warmup_ms": args.warmup_ms,
                 "accuracy_evolution": {"fraction": 0.04 if validation else 0.1},
@@ -232,6 +234,8 @@ def execute(args, phase: str) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--protocol", choices=("custom", "smoke", "full", "validation", "acceptance"), default="custom")
+    parser.add_argument("--measurement-use", choices=("automation_validation_only", "exploratory"),
+                        help="Mark a validation or sizing pilot that uses the full workload protocol")
     parser.add_argument("--region-seconds", type=float)
     parser.add_argument("--max-repetitions", type=int)
     parser.add_argument("--warmup-ms", type=float, default=500)

@@ -1,0 +1,142 @@
+"""Check scientific archive admission and the exact payload sent to Git LFS."""
+
+from datetime import datetime, timedelta, timezone
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+from reprohpc.api import ReproError, publish_session, sha256, write_json
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("archive_raw", ROOT / "tools/archive_raw.py")
+ARCHIVE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ARCHIVE)
+
+
+@pytest.fixture
+def execution(tmp_path, monkeypatch):
+    repo = tmp_path / "study"
+    repo.mkdir()
+    monkeypatch.chdir(repo)
+    ARCHIVE.git("init", "-q")
+    ARCHIVE.git("config", "user.name", "Study tests")
+    ARCHIVE.git("config", "user.email", "tests@example.invalid")
+    definition = repo / "experiments/example/experiment.json"
+    definition.parent.mkdir(parents=True)
+    prereg = repo / "prereg.md"
+    prereg.write_text("Frozen protocol\n")
+    protocol = {"status": "registered", "measurement_use": "scientific", "preregistration": "prereg.md"}
+    write_json(definition, {"id": "example", "protocol": protocol})
+    shutil.copyfile(ROOT / ".gitattributes", repo / ".gitattributes")
+    ARCHIVE.git("add", ".")
+    ARCHIVE.git("commit", "-qm", "test: set up registered study")
+    rel = definition.relative_to(repo).as_posix()
+    record = {"id": "example", "project_revision": ARCHIVE.git("rev-parse", "HEAD").decode().strip(),
+              "specification": {"path": rel, "sha256": sha256(definition)}, "protocol": protocol,
+              "preregistration": {"path": "prereg.md", "sha256": sha256(prereg)}}
+    metadata = {"experiment": record, "staged_provenance": {"definitions": [rel]}}
+    campaign = repo / "experiments-raw-output/example/tupi1/execution"
+    campaign.mkdir(parents=True)
+    write_json(campaign / "identity.json", {"config_sha256": "config"})
+    write_json(campaign / "execution.json", {"run_id": "run", "execution_id": "execution", "config_sha256": "config",
+                                             "experiment": {"metadata": metadata}})
+    (campaign / ".started").mkdir()
+    write_json(campaign / ".started/0001.json", {"publication_state": "published"})
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    write_json(scratch / "experiment.json", {"metadata": metadata})
+    write_json(scratch / "report.json", {"state": "completed", "session_id": "0001", "run_id": "run",
+                                        "plan_sha256": "plan", "config_sha256": "config"})
+    (scratch / "metrics.csv").write_text("seconds\n0.3\n")
+    publish_session(scratch, campaign / "sessions/0001/attempt-0001")
+    return repo, campaign
+
+
+def test_only_closed_registered_scientific_executions_are_eligible(execution):
+    repo, campaign = execution
+    name, sources = ARCHIVE.verified_run(repo, campaign)
+    assert name.as_posix() == "raw-archive/example/tupi1/execution.tar.zst"
+    assert any(path.name == "artifacts" for path in sources)
+
+    validation = repo / "validations-raw-output/example/tupi1/execution"
+    validation.parent.mkdir(parents=True)
+    campaign.rename(validation)
+    with pytest.raises(ReproError, match="inside experiments-raw-output"):
+        ARCHIVE.verified_run(repo, validation)
+    validation.rename(campaign)
+
+    marker = campaign / ".started/0001.json"
+    write_json(marker, {"publication_state": "pending"})
+    with pytest.raises(ReproError, match="not been closed"):
+        ARCHIVE.verified_run(repo, campaign)
+    write_json(marker, {"publication_state": "published"})
+    header = json.loads((campaign / "execution.json").read_text())
+    header["experiment"]["metadata"]["experiment"]["protocol"]["measurement_use"] = "exploratory"
+    write_json(campaign / "execution.json", header)
+    with pytest.raises(ReproError, match="registered scientific"):
+        ARCHIVE.verified_run(repo, campaign)
+
+
+def test_quota_refuses_missing_stale_uncertain_and_oversized_usage(tmp_path):
+    now = datetime(2026, 11, 25, 18, tzinfo=timezone.utc)
+    receipt = tmp_path / "usage.json"
+    observed = {"account": "Owner", "scope": "account", "metric": "stored_bytes_upper_bound",
+                "bytes": 8_800_000_000, "verified_at": "2026-11-25T18:00:00Z", "source": "account inventory"}
+
+    with pytest.raises(ReproError, match="Missing"):
+        ARCHIVE.check_quota(None, "owner", 1, now)
+    write_json(receipt, observed)
+    assert ARCHIVE.check_quota(receipt, "owner", 200_000_000, now) == 9_000_000_000
+    with pytest.raises(ReproError, match="above"):
+        ARCHIVE.check_quota(receipt, "owner", 200_000_001, now)
+    with pytest.raises(ReproError, match="stale"):
+        ARCHIVE.check_quota(receipt, "owner", 1, now + timedelta(minutes=16))
+    with pytest.raises(ReproError, match="whole-account"):
+        ARCHIVE.check_quota(receipt, "another-owner", 1, now)
+    write_json(receipt, observed | {"metric": "monthly_gib_hours"})
+    with pytest.raises(ReproError, match="whole-account"):
+        ARCHIVE.check_quota(receipt, "owner", 1, now)
+    with pytest.raises(ReproError, match="per-file limit"):
+        ARCHIVE.publish(None, None, None, 2_000_000_001, receipt, None)
+
+
+def test_unverifiable_quota_stops_before_any_git_write(monkeypatch, tmp_path):
+    def read_remote(*args):
+        if args[:2] == ("remote", "get-url"):
+            return b"git@github.com:owner/study.git\n"
+        if args == ("lfs", "env"):
+            return b"Endpoint=https://github.com/owner/study.git/info/lfs (auth=none)\n"
+        if args[0] == "ls-remote":
+            return b"0000000000000000000000000000000000000000\trefs/heads/main\n"
+        pytest.fail(f"Quota check must precede git {args[0]}")
+
+    monkeypatch.setattr(ARCHIVE, "git", read_remote)
+    receipt = tmp_path / "billing.json"
+    write_json(receipt, {"usageItems": []})
+    with pytest.raises(ReproError, match="Quota evidence needs"):
+        ARCHIVE.publish(None, None, None, 100, receipt, None)
+
+
+@pytest.mark.skipif(not shutil.which("git-lfs") or not shutil.which("zstd"), reason="requires Git LFS and Zstandard")
+def test_archive_commit_contains_a_pointer_and_sidecar_only(execution, tmp_path):
+    repo, campaign = execution
+    (campaign / "unsealed.log").write_text("This log is outside the verified receipts")
+    path, sources = ARCHIVE.verified_run(repo, campaign)
+    archive = tmp_path / path.name
+    ARCHIVE.compress(campaign, sources, archive)
+    subprocess.run(["zstd", "-tq", str(archive)], check=True)
+    contents = subprocess.check_output(["tar", "--zstd", "-tf", str(archive)], text=True)
+    assert "/receipt.json" in contents and "/metrics.csv" in contents
+    assert "unsealed.log" not in contents
+    oid, size = sha256(archive), archive.stat().st_size
+    base = ARCHIVE.git("rev-parse", "HEAD").decode().strip()
+    archive_commit = ARCHIVE.stage_archive(base, path, archive, oid, size, tmp_path / "index")
+    assert ARCHIVE.git("show", f"{archive_commit}:{path}").decode().splitlines()[-2:] == [
+        f"oid sha256:{oid}", f"size {size}"]
+    assert ARCHIVE.git("show", f"{archive_commit}:{path}.sha256").decode().strip() == f"{oid}  {path.name}"
+    assert ARCHIVE.git("rev-parse", "HEAD").decode().strip() == base
+    assert not ARCHIVE.git("status", "--porcelain", "-uno")

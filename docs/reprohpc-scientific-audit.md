@@ -29,7 +29,7 @@ Live PCAD discovery returned Slurm 23.02.6, exclusive Tupi/Grace partitions, 24-
 
 ## [PROPOSTA] Direct execution and ReproHPC overhead
 
-The question is whether the controller changes the measured workload time or its variability by a practically relevant amount. DEC-063 established telemetry overhead on one node under its declared conditions. This comparison covers the controller, publication and checkpoint paths as additional sources of cost. [Measurement and analysis definitions](05-metricas-e-validacao.md) · [Prior telemetry comparison](../experiments/telemetry-overhead/README.md)
+The question is whether the controller changes the measured workload time or its variability by a practically relevant amount. DEC-063 established telemetry overhead on one node under its declared conditions. This comparison covers the controller, publication and checkpoint paths as additional sources of cost. [Measurement and analysis definitions](05-metricas-e-validacao.md) · [Prior telemetry comparison](../validations/telemetry-overhead/README.md)
 
 | Arm | Execution and framework sampling |
 |---|---|
@@ -52,7 +52,7 @@ Use the application timer as the primary outcome and keep outer wall time and al
 |---|---|---|---|
 | P0.1 | Aceitação monotônica entre checkpoint, `recover` e `resume` | Concluído | Testado localmente e integrado |
 | P0.2 | Posicionamento e integridade de blocos | Concluído | Testes de nó fixo e blocos atômicos integrados |
-| P0.3 | Isolamento do controlador e protocolo de overhead | Em andamento | Isolamento integrado. Protocolo direto × ReproHPC implementado em `experiments/controller-overhead`; piloto após a validação (DEC-072) |
+| P0.3 | Isolamento do controlador e protocolo de overhead | Em andamento | Isolamento integrado. Protocolo direto × ReproHPC implementado em `validations/controller-overhead`; piloto após a validação (DEC-072) |
 | P0.4 | Extensões de provedores e privilégios | Concluído | Integrado com testes de contrato e equivalência dos alvos |
 | P1.1 | Compilação direta para o modelo canônico | Concluído | `00a69e7` e `8652f3f` em `main`. Nove alvos equivalentes |
 | P1.2 | Perfis de implantação e `doctor` | Concluído | `8a35de0`. Dois perfis de usuário mantêm o plano e a impressão científica. `doctor` só lê |

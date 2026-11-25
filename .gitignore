@@ -63,4 +63,6 @@ report/etapa2/sync.local.env
 # experiments on (D5); the earlier publication pilot stays local.
 /.reprohpc/
 /experiments-raw-output/
-/experiments-results/pcad-publication-smoke/
+# Technical validations never publish raw data or logs (DEC-076): their raw tree stays local and outside Git LFS.
+/validations-raw-output/
+/validations-results/pcad-publication-smoke/

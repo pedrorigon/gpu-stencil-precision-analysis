@@ -14,7 +14,7 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-DRIVER = ROOT / "experiments/controller-overhead/overhead.py"
+DRIVER = ROOT / "validations/controller-overhead/overhead.py"
 
 
 def module(path: Path, name: str):

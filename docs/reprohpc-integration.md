@@ -9,14 +9,16 @@ applications/<name>/application.json   entrypoint, preparation, artifacts, param
 catalogs/, metrics/, sites/io/         strategy catalogs, metric catalog and extractor, PCAD publication rates
 experiments/<id>/experiment.json       applications and levels, design, metrics, PCAD targets, analyses
 experiments-raw-output/<id>/<node>/<execution-id>/                 raw evidence, outside Git
-experiments-results/<id>/<node>/<execution-id>/<analysis-id>/      analyses, versioned for new experiments
+experiments-results/<id>/<node>/<execution-id>/<analysis-id>/      versioned scientific analyses
+validations/<id>/experiment.json                                  technical validation definitions
+validations-raw-output/ and validations-results/                   local raw and selected derived validation evidence
 ```
 
 ## Run an experiment
 
 **Nix is required for this study** (DEC-072). The controller, the worker, the worker's Python and the images come from the pinned flake; the PCAD nodes, which have no Nix, receive those artifacts. `nix develop .#controller` exports `REPROHPC_WORKER`, `REPROHPC_WORKER_PYTHON_X86_64` and `REPROHPC_WORKER_PYTHON_AARCH64`, and sets `REPROHPC_REVISION` only for a clean submodule at the committed gitlink.
 
-Operational paths live in [sites/deployment/pcad.json](../sites/deployment/pcad.json) and [sites/deployment/grid5000.json](../sites/deployment/grid5000.json), outside the scientific fingerprint: the remote checkout and bundle base, the image and interpreter archives, and the result and log directories. Without its profile a target fails to compile. Each target pins the SHA-256 of its image archive and of its worker interpreter, archive and binary. Stage the interpreters once beside the images, and check their SHA-256 on PCAD against the experiments:
+Operational paths live in [sites/deployment/pcad.json](../sites/deployment/pcad.json), [sites/deployment/pcad-validation.json](../sites/deployment/pcad-validation.json) and [sites/deployment/grid5000.json](../sites/deployment/grid5000.json), outside the scientific fingerprint: the remote checkout and bundle base, the image and interpreter archives, and the result and log directories. Without its profile a target fails to compile. Each target pins the SHA-256 of its image archive and of its worker interpreter, archive and binary. Stage the interpreters once beside the images, and check their SHA-256 on PCAD against the experiments:
 
 ```bash
 # A Nix store path starts with its hash, so name each copy as the profile expects.
@@ -30,14 +32,14 @@ Open the pinned shell with `nix develop .#controller` and set `PCAD_SSH_ALIAS` t
 
 ```bash
 nix develop .#controller
-reprohpc experiment validate experiments/publication-smoke --deployment sites/deployment/pcad.json
-reprohpc experiment command experiments/publication-smoke --target tupi --deployment sites/deployment/pcad.json
-reprohpc experiment run experiments/publication-smoke --target tupi --deployment sites/deployment/pcad.json \
+reprohpc experiment validate validations/publication-smoke --deployment sites/deployment/pcad-validation.json
+reprohpc experiment command validations/publication-smoke --target tupi --deployment sites/deployment/pcad-validation.json
+reprohpc experiment run validations/publication-smoke --target tupi --deployment sites/deployment/pcad-validation.json \
   --scheduler-host "$PCAD_SSH_ALIAS" --worker "$REPROHPC_WORKER" --embed-worker \
   --state results/tmp/publication-smoke-tupi --plan-csv results/tmp/publication-smoke-tupi.csv --dry-run
 ```
 
-Omit `--dry-run` after review. The `grace` target uses the aarch64 image archive. `publication-smoke` reproduces the treatments, seed and order of the EXP-20261118-02 pilot byte for byte (plan CSV `64e56289`). For PCAD `short`, the controller queries `sacctmgr` and requests the reported `MaxWall` as both Slurm `--time` and `--time-min`; the dry run performs the same read-only query. Before each session it reads the per-user execution and submission limits of the QoS, shared across partitions; `--chain` waits for capacity. `reprohpc status --state STATE` shows a deferral. [Slurm time limit and backfill floor](https://slurm.schedmd.com/sbatch.html#OPT_time-min) · [Slurm per-user QoS limits](https://slurm.schedmd.com/sacctmgr.html)
+Field execution awaits explicit authorization (DEC-076). The `grace` target uses the aarch64 image archive. `publication-smoke` reproduces the treatments, seed and order of the EXP-20261118-02 pilot byte for byte (plan CSV `64e56289`). For PCAD `short`, the controller queries `sacctmgr` and requests the reported `MaxWall` as both Slurm `--time` and `--time-min`; the dry run performs the same read-only query. Before each session it reads the per-user execution and submission limits of the QoS, shared across partitions; `--chain` waits for capacity. `reprohpc status --state STATE` shows a deferral. [Slurm time limit and backfill floor](https://slurm.schedmd.com/sbatch.html#OPT_time-min) · [Slurm per-user QoS limits](https://slurm.schedmd.com/sacctmgr.html)
 
 Select GPU control through `controls` in the experiment: `"calibrate_clock": true` with a `calibration_filter` verifies a stable lock under the planned loads, and `settings` can fix a graphics clock or clock pair. Check `nvidia-smi` readings and the verified receipt before using measurements. [PCAD control tools](https://gppd-hpc.inf.ufrgs.br/#orgd6f0ec9)
 
@@ -69,16 +71,16 @@ Since DEC-065, each verified checkpoint seals its rows, and a later failure in t
 
 ## Verify and analyze
 
-Copy a finished execution directory from the PCAD project to the same relative path under `experiments-raw-output/` on the workstation with the approved transfer path, then run the analyses the experiment declares:
+Fetch a finished validation with its deployment profile and run its declared analyses on the workstation.
 
 ```bash
-RUN="experiments-raw-output/publication-smoke/$NODE/$EXECUTION_ID"
+RUN="validations-raw-output/publication-smoke/$NODE/$EXECUTION_ID"
 reprohpc results "$RUN"
-reprohpc experiment analyze experiments/publication-smoke --run "$RUN" --analysis diagnostics-v1
-reprohpc experiment analyze experiments/publication-smoke --run "$RUN" --analysis factorial-input
+reprohpc experiment analyze validations/publication-smoke --run "$RUN" --analysis diagnostics-v1
+reprohpc experiment analyze validations/publication-smoke --run "$RUN" --analysis factorial-input
 ```
 
-Each analysis lands in `experiments-results/<experiment>/<node>/<execution-id>/<analysis-id>/` and refuses an existing destination. The builtin diagnostics (`diagnostics-v1` in the executed experiments, `diagnostics` in `precision-tradeoff`) verify the raw receipts, run the frozen extractor and render, per configuration, the sequence plot, histogram and normal Q-Q plot of each diagnostic metric the experiment selects. They keep invalid or missing observations in the tables and never exclude outliers automatically. `factorial-input` matches accepted rows to the plan and exports the native tables. Its `analysis.json` (schema 3) records the declared command, its project-relative arguments, the project revision, the input receipt hashes, the platform, the declared Python environment (`environment.txt`) and the SHA-256 of every output; records written before DEC-065 still carry the workstation's absolute paths. Run analyses meant for the record with `--require-clean`. The builtin tables also carry `attempt_id`, `treatment_id`, `gpu_uuid`, a `reason` for each invalid or missing value, and `reconciliation.csv` with the state of every planned row (columns in ReproHPC's `schemas/tables-1.json`). The sequence plot shows chronological observations and session boundaries; histograms describe the marginal distribution; normal Q-Q plots flag departures from that reference distribution. The current factorial model expects one campaign per node. Audit exact artifact hashes and eligibility before quantitative comparisons. [Factorial analysis](../analysis/factorial/run_analysis.R)
+Each analysis lands in the definition's results layout and refuses an existing destination. The builtin diagnostics (`diagnostics-v1` in the executed experiments, `diagnostics` in `precision-tradeoff`) verify the raw receipts, run the frozen extractor and render, per configuration, the sequence plot, histogram and normal Q-Q plot of each diagnostic metric the experiment selects. They keep invalid or missing observations in the tables and never exclude outliers automatically. `factorial-input` matches accepted rows to the plan and exports the native tables. Its `analysis.json` (schema 3) records the declared command, its project-relative arguments, the project revision, the input receipt hashes, the platform, the declared Python environment (`environment.txt`) and the SHA-256 of every output; records written before DEC-065 still carry the workstation's absolute paths. Run analyses meant for the record with `--require-clean`. The builtin tables also carry `attempt_id`, `treatment_id`, `gpu_uuid`, a `reason` for each invalid or missing value, and `reconciliation.csv` with the state of every planned row (columns in ReproHPC's `schemas/tables-1.json`). The sequence plot shows chronological observations and session boundaries; histograms describe the marginal distribution; normal Q-Q plots flag departures from that reference distribution. The current factorial model expects one campaign per node. Audit exact artifact hashes and eligibility before quantitative comparisons. [Factorial analysis](../analysis/factorial/run_analysis.R)
 
 ## Publication limits and official results
 
@@ -92,7 +94,7 @@ Only the new shared raw root and project-local log path are used for new PCAD ex
 
 The former PCAD orchestration, experiment definitions and tests are reproducible from the previous contract revision `c216ebc`. Use a detached worktree for a historical protocol. Archived designs and sidecars keep their original bytes and can be read without a historical checkout. Earlier receipts remain readable by the analysis adapter. [Archived designs](../research-logbook/artifacts/designs/README.md) · [Earlier PCAD validation record](../research-logbook/experiments/EXP-20261117-02-reprohpc-migration.md)
 
-Grid'5000 support (OAR job staging and walltime warning, the `grid5000` control backend, Kadeploy provisioning and deployed-node runs) is covered by local tests only (DEC-062). Live validation stays PCAD-only until it is authorized. The deployment smoke targets a `chuc` node, with a provisioning script adapted from a colleague's Kadeploy postinstall. Scheduler acceptance establishes admission. The worker verifies the actual allocation, and hardware controls and resume require eligible measurements from that node. [Deployment smoke](../experiments/grid5000-smoke/README.md) · [Grid'5000 guide](grid5000-operational-and-experimental-guide.md)
+Grid'5000 support (OAR job staging and walltime warning, the `grid5000` control backend, Kadeploy provisioning and deployed-node runs) is covered by local tests only (DEC-062). Live validation stays PCAD-only until it is authorized. The deployment smoke targets a `chuc` node, with a provisioning script adapted from a colleague's Kadeploy postinstall. Scheduler acceptance establishes admission. The worker verifies the actual allocation, and hardware controls and resume require eligible measurements from that node. [Deployment smoke](../validations/grid5000-smoke/README.md) · [Grid'5000 guide](grid5000-operational-and-experimental-guide.md)
 
 ## Verification record
 

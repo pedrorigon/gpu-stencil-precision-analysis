@@ -1,6 +1,6 @@
 # Validação de campo da revisão integrada: submissões de 25/11
 
-**[PENDENTE] Estado desconhecido.** Em 25/11/2026, às 00h55 BRT (03h55 UTC), a validação de campo da DEC-070 foi submetida ao PCAD com o `publication-smoke`: uma cadeia de duas sessões na Tupi e um job na Grace. O Slurm aceitou os dois jobs da Tupi. A submissão da Grace perdeu a conexão SSH durante o `sbatch` e ficou registrada com aceitação desconhecida. Depois disso o PCAD ficou inacessível, e nenhum estado posterior foi consultado. Este registro guarda o que se sabe pelos artefatos locais e o procedimento para resolver as duas submissões. [DEC-070](../../docs/06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Registro anterior](EXP-20261124-02-reprohpc-consolidated-validation.md)
+**[VALIDADO] Desfecho das submissões anteriores.** Em 25/11/2026, às 00h55 BRT (03h55 UTC), o Slurm aceitou a cadeia de dois jobs na Tupi. A tentativa de submissão da Grace perdeu a conexão durante o `sbatch`. A consulta posterior ao PCAD confirmou a falha da primeira sessão da Tupi e o encerramento da segunda sem coleta. A busca pelo rótulo da Grace em `squeue` e `sacct` não encontrou job. [DEC-070](../../docs/06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Registro anterior](EXP-20261124-02-reprohpc-consolidated-validation.md)
 
 ## Identidades
 
@@ -34,27 +34,41 @@ Os artefatos ficam fora do Git em `results/tmp/final-validation-20261125/`:
 
 O retrato da fila tirado antes da submissão (`queue-before-submission.txt`) não é reproduzido aqui porque lista jobs de outros usuários.
 
-## Procedimento quando o PCAD voltar
+## Resultado da revisão anterior
 
-1. Consultar o estado sem carga no frontend: `reprohpc status --state results/tmp/final-validation-20261125/tupi` e o mesmo para a Grace. Conferir `840490` e `840491` no `sacct`.
-2. Grace: `reprohpc reconcile --state results/tmp/final-validation-20261125/grace` adota o job visível com o rótulo acima. Se o `sacct` e o `squeue` confirmarem que não há job, registrar a ausência com `--confirm-no-job`.
-3. Para cada job concluído: `reprohpc experiment fetch experiments/publication-smoke --target T` e conferir os recibos na chegada. Registrar aqui o resultado com os critérios da DEC-070: dois recibos verificados na Tupi (cadeia no mesmo nó), um na Grace, registro da trava criado na primeira execução e reverificado depois, evidência NVML e RAPL, intérprete fixado conferido, controles restaurados com releitura e nenhuma sessão sem publicação.
-4. **[DECIDIDO, usuário em 25/11/2026, DEC-075]** Estes jobs ficam como evidência da revisão `ab92add`/`1a0efdf`. A validação de campo passa a valer para a revisão com a implementação do roteiro da auditoria (ReproHPC 0.4.0) e é feita uma vez, ao fim da implementação, numa única alocação.
+- **840490**, `tupi1`, Slurm `FAILED` (1:0). O recibo da sessão 0001 registra 102 arquivos e SHA-256 de manifesto `4cc0ef9cf2bb55afadf3e54f738aa9eb406bf3d928045c0a0bed3622f894100c`. A sessão isolou o controlador, preparou os artefatos e terminou com zero linhas aceitas por falta de trava de GPU verificada. O controle do PCAD reprovou os pares com memória em 10.501 MHz por exceder a faixa aceita pelo helper (100–4.000 MHz). Nas tentativas só com graphics clock, as amostras sob carga continuaram em 2.535 MHz enquanto o pedido variava de 2.505 a 2.445 MHz. A causa dessa falta de alteração não foi demonstrada. A cópia local integral do recibo e dos artefatos segue pendente.
+- **840491**, `tupi1`, Slurm `COMPLETED` (0:0), estado ReproHPC `chain_skipped`. A guarda do sucessor impediu a coleta porque a primeira sessão não publicou progresso retomável.
+- **Grace.** A busca pelo rótulo exato da sessão 0001 desde 24/11 no `sacct` e a consulta em `squeue` retornaram vazias. O ledger local conserva a submissão na situação original.
+
+O recibo antigo pode ser copiado com `reprohpc experiment fetch validations/publication-smoke --target tupi --deployment sites/deployment/pcad.json --from "$PCAD_SSH_ALIAS" --execution "$OLD_EXECUTION"`. O perfil científico nessa chamada aponta para o caminho histórico no PCAD, e o destino local vem da definição de validação. Para novas validações use `sites/deployment/pcad-validation.json`.
 
 ## Plano da validação final (uma alocação)
 
-**Quando:** depois de terminada a implementação. **Onde:** na família, Tupi ou Grace, cujo nó tiver a liberação prevista mais próxima (`squeue --start` e `sinfo`, consultas só de leitura). **Alocação:** exclusiva, uma GPU, QoS `short` (4 h), com os comandos executados no nó em `--mode allocation`. O estudo chega ao nó pelo bundle de `runtime.bundle_base` até o commit, e o worker vai embutido; nenhum push é necessário.
+**[PENDENTE] Autorização explícita para executar.** Usar uma alocação exclusiva, uma GPU e o limite `MaxWall` da QoS `short`. Selecionar o nó elegível de Tupi ou Grace com a menor liberação prevista, consultada no Slurm na ocasião. Conferir previamente se a política de clock do nó permite os controles do protocolo, à luz da falha anterior. Se o controle exigido falhar novamente, registrar o desfecho e encerrar a validação dessa revisão. A alocação cobre comandos `--mode allocation` no nó.
+
+No controlador, reproduzir os dois desenhos e conferir os planos de 4 e 18 linhas com o [perfil de validação](../../sites/deployment/pcad-validation.json). Registrar a revisão do estudo, o gitlink e o SHA-256 do worker de `nix develop .#controller`. No nó, usar um checkout dessa revisão, o `reprohpc.pyz` com o SHA-256 conferido e o CPython fixado para a arquitetura. Conferir o tarball do intérprete com `worker_python_archive_sha256`, extrair em scratch do nó e conferir `worker_python_sha256` em [sites/targets](../../sites/targets). A imagem é conferida pelo runtime. Todas as compilações e execuções ocorrem no nó.
 
 | Passo | Comando (resumo) | O que valida em campo |
 |---|---|---|
-| 1 | `publication-smoke`, sessão 0001 (2 linhas no alvo `tupi`; no `grace`, as 4 linhas numa sessão, sem o passo 2) | Build e CTest na imagem, controles `pcad` com restauração, calibração com registro da trava do experimento, NVML e RAPL, checkpoints, publicação, `worker_cpu_s`, `trials_sha256`, definições conferidas pela revisão, alvos com `extends` |
+| 1 | `validations/publication-smoke`, sessão 0001, duas linhas | Teste dos binários na imagem, controles `pcad`, calibração com registro, NVML e RAPL, checkpoints, publicação, `worker_cpu_s`, `trials_sha256`, revisão das definições, alvos com `extends` |
 | 2 | `reprohpc run --resume --state ESTADO`, sessão 0002 | Retomada na mesma alocação com `placement: pinned` e artefatos preparados reaproveitados |
-| 3 | `publication-smoke`, nova execução | Reverificação da trava registrada, sem nova calibração |
-| 4 | `precision-tradeoff --allow-draft` num alvo de validação com `execution.rows_per_session: 18`, acrescentado ao preparar a validação, que roda só o bloco 1 | Camada nativa em GPU, bloco atômico com previsão pelo perfil de E/S, linhas de acurácia do bloco 1 com referência FP64, desfechos tipados, extrator com `reason` em linhas reais. A evidência é exploratória e não entra na análise científica |
+| 3 | `validations/publication-smoke`, novo estado, primeira sessão e retomada | Reverificação da trava registrada. Publicações da nova execução preservadas |
+| 4 | `validations/native-stencil-smoke --allow-draft` | CTest do build completo, camada nativa em GPU, um bloco atômico de 18 linhas, referências FP64, desfechos tipados e extrator de métricas com `reason`. O protocolo identifica a evidência como técnica |
 | 5 | Na estação: `experiment fetch`, `experiment analyze … --require-clean` | Recibos conferidos na chegada; `reconciliation.csv`, `attempt_id`, `gpu_uuid`, `reason` e índice com sessões e jobs em dados reais; `analysis.json` schema 3 |
 
-**Aceite:** recibos verificados em todas as publicações; trava criada no passo 1 e reverificada no passo 3; controles restaurados com releitura; nenhuma sessão sem publicação; no passo 4, 18 linhas aceitas ou com desfecho tipado e a acurácia só nelas; reconciliação sem linha `attempted` sem motivo.
+Os comandos no nó usam o intérprete e o worker conferidos. `STATE` é a raiz do estado dessa validação no armazenamento de trabalho. A primeira sessão do smoke retorna 1 quando alcança seu limite de duas linhas. Só retome após confirmar `state: incomplete`, `stop_reason: session_limit` e duas linhas no relatório publicado.
 
-**Fica só com validação local** (exige mais de uma alocação, outro site ou recursos ausentes): cadeias de dependência entre jobs, recuperação de sessão abandonada em outra alocação, a segunda família de GPU, multinó, leases entre hosts e Grid'5000. O piloto R5 (P0.6) e o piloto de overhead (P1.4) precisam de várias alocações e vêm depois.
+```bash
+rh() { "$WORKER_PYTHON" "$WORKER" "$@"; }
+profile=sites/deployment/pcad-validation.json
+rh experiment run validations/publication-smoke --target "$TARGET" --node "$NODE" \
+  --deployment "$profile" --mode allocation --state "$STATE/publication"
+rh run --resume --state "$STATE/publication"
+# Repetir as duas chamadas com outro estado para verificar o reuso do registro da trava.
+rh experiment run validations/native-stencil-smoke --target "$TARGET" --node "$NODE" \
+  --deployment "$profile" --mode allocation --state "$STATE/native" --allow-draft
+```
 
-**Depois do aceite:** tag `v0.4.0` na revisão validada do ReproHPC (DEC-072, DEC-075).
+**Aceite.** Verificar todos os recibos e os estados no ledger. Conferir criação e reverificação da trava, CPU do controlador, isolamento, controles de host restaurados com releitura e o estado declarado dos controles de GPU delegados ao Slurm. O smoke nativo deve publicar as 18 linhas aceitas ou com desfecho tipado, medir acurácia quando elegível e reconciliar toda linha com o resultado ou o motivo. Conferir os SHA-256 do intérprete e do worker, de cada recibo e das análises. Guardar as evidências no layout de validação.
+
+Uma alocação mede a cobertura da família selecionada. Cadeias entre jobs, recuperação em outra alocação, a segunda família, multinó, leases entre hosts e Grid'5000 mantêm a evidência local. O [piloto R5](../../experiments/precision-replication-pilot/README.md) e o piloto de overhead precisam de alocações próprias e autorização posterior.

@@ -38,7 +38,7 @@ def test_the_smoke_plans_its_deployment_inside_a_deploy_job(tmp_path):
     nodes.write_text(f"{HOST}\n")
     environment = {**os.environ, "PATH": f"{binary}:{os.environ['PATH']}", "OAR_JOB_ID": JOB_ID,
                    "OAR_FILE_NODES": str(nodes)}
-    result = subprocess.run([sys.executable, "-m", "reprohpc", "experiment", "deploy", "experiments/grid5000-smoke",
+    result = subprocess.run([sys.executable, "-m", "reprohpc", "experiment", "deploy", "validations/grid5000-smoke",
                              "--target", "chuc", "--image", "debian13-big", "--image-revision", "2026111800",
                              "--provision", str(SCRIPT.relative_to(ROOT)), "--deployment", "sites/deployment/grid5000.json",
                              "--allow-unrevisioned-stage"],

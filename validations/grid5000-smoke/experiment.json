@@ -93,6 +93,10 @@
   "publication": {
     "flush_margin_s": 90
   },
+  "layout": {
+    "raw": "validations-raw-output",
+    "results": "validations-results"
+  },
   "targets": {
     "chuc": {
       "site": "grid5000/lille",

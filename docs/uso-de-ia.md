@@ -14,3 +14,13 @@ A disciplina permite o uso de IA e exige que ele seja declarado nas apresentaç�
 | 4. Fluxo e critérios | Cada achado da auditoria foi confirmado por um teste ou simulação que falhava antes da correção. Testes e simulações rodaram localmente (Python, R e Nix) antes e depois de cada mudança. Afirmações da auditoria corrigidas e registradas: a correção do aninhamento, a atribuição da campanha sem cópia final, as tentativas nativas já presentes nas tabelas e, depois do relatório, a referência FP64 por linha, que só ocorre no bloco 1 (DEC-075) |
 | 5. Verificação humana | O usuário aprovou a DEC-073 e as decisões D1 a D8 (DEC-075) e autorizou os commits. **[PENDENTE]** A revisão do código e dos resultados pelo usuário e a validação de campo |
 | 6. O que a IA produziu | Código e testes do ReproHPC (portão de definições, identidades, reconciliação, motivos de ausência, exclusões, estimativa, `extends`, ambiente herdado, template e guia); no estudo, o modelo para blocos atômicos e a simulação de cobertura, o bootstrap hierárquico do overhead, o extrator com motivos, o dicionário de dados, o check do flake e os documentos `docs/campanhas.md`, `docs/09-emenda-blocos-atomicos.md`, `docs/checklist-figuras.md`, EXP-20261125-01 e o rascunho EXP-20261125-02. A lista completa está no relatório final da sessão e no `docs/06` (DEC-074) |
+
+## 25/11/2026 — Continuidade e preparação da validação integrada
+
+| Item | Registro |
+|---|---|
+| Ferramenta e autonomia | Codex baseado em GPT-6, usado para continuidade autônoma autorizada. A execução de campo depende de autorização explícita |
+| Dados | Histórico local do Claude Code, repositórios, log de GitHub Actions e registros técnicos das submissões já existentes no PCAD |
+| Fluxo e aceite | Confronto do histórico com Git e Slurm. Reprodução do erro de CI com uma máscara de dois CPUs, testes dirigidos, confirmação no GitHub Actions e testes locais dos desenhos e da custódia |
+| Verificação humana | A autorização e as escolhas constam na DEC-076. A revisão humana desta implementação e a coleta de campo ficam pendentes |
+| Produção | Correção de afinidade automática e testes no ReproHPC. No estudo, perfis, layouts e testes de validação, arquivador LFS, desenho do piloto R5, documentação e registro do desfecho das submissões antigas |

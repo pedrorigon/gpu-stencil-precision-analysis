@@ -69,6 +69,11 @@ def consolidate(runs: list[Path], output: Path, include_validation: bool = False
             with open_session(session, receipt) as archive:
                 config = json.load(archive.extractfile("experiment.json"))
                 metadata = config["metadata"]
+                if not include_validation and (experiment := metadata.get("experiment")):
+                    protocol = experiment["protocol"]
+                    require(protocol["status"] == "registered" and protocol["measurement_use"] == "scientific",
+                            "Only a registered scientific experiment enters the primary analysis; "
+                            "use --include-validation for separate exploratory analysis")
                 row_mode = "completed_rows" in report
                 if row_mode:
                     planned_rows = {row["trial_id"]: int(row["run_order"]) for row in csv_rows(archive, "plan.csv")}

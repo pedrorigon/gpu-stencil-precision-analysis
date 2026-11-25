@@ -1,6 +1,6 @@
 # Telemetry overhead A/B on tupi4 (D11, registered)
 
-Registered on 18 November 2026, before any A/B measurement. The user delegated the open protocol choices to this analysis. Code: [telemetry_overhead.py](../../analysis/telemetry/telemetry_overhead.py); experiment: [telemetry-overhead](../../experiments/telemetry-overhead/README.md).
+Registered on 18 November 2026, before any A/B measurement. The user delegated the open protocol choices to this analysis. [Analysis](../../analysis/telemetry/telemetry_overhead.py) · [Validation definition](../../validations/telemetry-overhead/README.md)
 
 ## Question
 
@@ -55,7 +55,9 @@ There are no other looks. A failed session is resumed on the same plan (D8), and
 
 The clock is unlocked in both arms, so the result describes the sampling cost under default boost; locking removes boost variance but not CPU or driver interference. Each arm builds its own binaries, which earlier differed only by per-translation-unit seeds (EXP-20261118-02); the build identities of both arms are recorded. The result applies to `tupi4` and these workloads.
 
-## Procedure
+## Procedure at the recorded revision
+
+The commands retain the paths of the revision that ran. The current validation profile and the preserved derived data are documented in [validations](../../validations/README.md).
 
 ```bash
 nix develop .#controller
@@ -99,4 +101,4 @@ Secondary outcomes, descriptive only:
 - `energy_region_mj`: overall 0.98988 (0.98105 to 0.99877), so the sampled arm measured about 1% less region energy; the contrasts are imprecise. Energy stays descriptive until its validation (docs/09 section 6), which should keep this in view.
 - `time_total_s`: overall 1.00313 (0.99846 to 1.00933). The Fletcher FP32/FP64 contrast is 1.01779 (0.99961 to 1.04304): total time includes host work outside the kernel region, and a differential of up to 4% is not excluded. Revisit before using `time_total_s` as a confirmatory metric.
 
-Evidence: raw executions on the workstation under `experiments-raw-output/telemetry-overhead/tupi5/` (outside Git); per-arm analyses and the decision with its pairs under `experiments-results/telemetry-overhead/tupi5/`. Attempt 2's published `tupi4` sessions (rows 1 to 20 of each arm) are not part of the decision.
+The original workstation stored the raw executions under `experiments-raw-output/telemetry-overhead/tupi5/`. DEC-076 moved the per-arm analyses and decision pairs to the current derived evidence path. The decision used the completed `tupi5` arms. [Preserved validation results](../../validations-results/telemetry-overhead/tupi5/)

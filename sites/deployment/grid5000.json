@@ -10,7 +10,7 @@
         "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
       },
       "publication": {
-        "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output"
+        "results_dir": "~/gpu-stencil-precision-analysis/validations-raw-output"
       }
     }
   }

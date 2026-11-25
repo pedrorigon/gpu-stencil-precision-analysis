@@ -496,7 +496,7 @@ Conte com tempo de implantação além do tempo medido. O tutorial menciona 5–
 
 ### Fluxo automatizado pelo ReproHPC
 
-**Implementado, sem teste de campo (DEC-062).** `reprohpc experiment deploy` roda o `kadeploy3` nos nós do job deploy verificado, instala o helper de controle com uma regra sudo limitada a ele e executa a pós-instalação do projeto, adaptada do script de um colega, antes de gravar o recibo. No nó implantado, `reprohpc experiment run --mode allocation --allocation-receipt` executa como usuário comum. No ambiente padrão, as escritas usam `sudo-g5k`. O procedimento completo está em [grid5000-smoke](../experiments/grid5000-smoke/README.md).
+**Implementado, sem teste de campo (DEC-062).** `reprohpc experiment deploy` roda o `kadeploy3` nos nós do job deploy verificado, instala o helper de controle com uma regra sudo limitada a ele e executa a pós-instalação do projeto, adaptada do script de um colega, antes de gravar o recibo. No nó implantado, `reprohpc experiment run --mode allocation --allocation-receipt` executa como usuário comum. No ambiente padrão, as escritas usam `sudo-g5k`. O procedimento completo está em [grid5000-smoke](../validations/grid5000-smoke/README.md).
 
 ### Matriz de controles
 

@@ -132,8 +132,7 @@
         "analysis/factorial/consolidate_reprohpc.py",
         "{run}",
         "--into",
-        "{output}",
-        "--include-validation"
+        "{output}"
       ],
       "environment": [
         "python3",

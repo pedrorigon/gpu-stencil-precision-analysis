@@ -29,7 +29,7 @@ marcos documentados, com os pré-registros identificados quando disponíveis.
 | EXP-20261118-05 | [Telemetry overhead A/B](experiments/EXP-20261118-05-telemetry-overhead.md) | [VALIDADO] Registered; 0.5 s telemetry equivalent within ±1% on tupi5 | DEC-063 |
 | EXP-20261124-01 | [Smoke da fase 2 no PCAD](experiments/EXP-20261124-01-reprohpc-phase2-smoke.md) | Jobs 840398 e 840399 cancelados antes de obter nó | DEC-064 → DEC-070 |
 | EXP-20261124-02 | [Validação consolidada do ReproHPC](experiments/EXP-20261124-02-reprohpc-consolidated-validation.md) | [PENDENTE] Verificação local concluída. Jobs 840484 e 840485 cancelados antes de obter nó; nova submissão após a implementação | DEC-070 e DEC-071 |
-| EXP-20261125-01 | [Validação de campo: submissões de 25/11](experiments/EXP-20261125-01-reprohpc-field-validation.md) | [PENDENTE] Tupi: jobs 840490 → 840491 aceitos. Grace: aceitação desconhecida (SSH). PCAD inacessível desde então. Plano da validação final numa alocação | DEC-070, DEC-075 |
+| EXP-20261125-01 | [Validação de campo: submissões de 25/11](experiments/EXP-20261125-01-reprohpc-field-validation.md) | Jobs anteriores na Tupi encerrados com zero linhas; busca da tentativa Grace vazia. Validação final aguarda autorização | DEC-070, DEC-075, DEC-076 |
 | EXP-20261125-02 | [Pré-registro do `precision-tradeoff`](experiments/EXP-20261125-02-precision-tradeoff-prereg.md) | Decisões D1 a D8 aprovadas (DEC-075); registro após o piloto R5 | P0.4 → registro do experimento |
 
 ## Como registrar um experimento
