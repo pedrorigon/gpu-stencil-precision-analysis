@@ -11,6 +11,7 @@ import sys
 from reprohpc.api import (CENSORED_EXIT, INVALID_TERMINAL_EXIT, ReproError, read_control_record, read_json, require,
                           sha256, write_json)
 
+
 BUILD_RECORD = "stencil-build.json"
 NATIVE_INT_MAX = 2**31 - 1
 PLAN_COLUMNS = {"run_order", "trial_id", "replicate", "repeat", "seed", "application", "workload_id", "cuda_graph"}
@@ -126,6 +127,58 @@ def prepare(args) -> None:
         shutil.copyfile(layout / name, output / name)
 
 
+def prior_attempts(output: Path, first: int, last: int) -> Path | None:
+    """The native attempts of these rows in earlier sessions, from the history ReproHPC copied into this trial.
+
+    An earlier settled attempt only reruns when its atomic block was revoked; it is evidence, not a failure to count."""
+    history = os.environ.get("REPROHPC_TRIAL_HISTORY")
+    if not history:
+        return None
+    index = read_json(Path(history))
+    require(index.get("schema") == "reprohpc.trial-history/1", "Unsupported ReproHPC trial history")
+    rows = []
+    for attempt in index["attempts"]:
+        runs = Path(history).parent / attempt["directory"] / "stencil" / "runs.csv"
+        if attempt["status"] == "ok" or not runs.is_file():
+            continue
+        rows += [{**row, "session": f"reprohpc-{attempt['session']}"} for row in read_csv(runs)
+                 if first <= int(row["run_order"]) <= last]
+    if not rows:
+        return None
+    path = output / "prior-attempts.csv"
+    columns = list(dict.fromkeys(key for row in rows for key in row))
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def rowstate(source: Path):
+    """The DEC-041 rules from the checked-out revision, the same module the native runner applies."""
+    sys.path.insert(0, str(source / "applications/shared/stencil"))
+    import rowstate as module
+
+    return module
+
+
+def typed_outcome(args, rows: list[dict], prior: Path | None, row: int, source: Path) -> int:
+    """DEC-041 through the framework: results and final failures settle the row; a new failure stops the session."""
+    S = rowstate(source)
+    attempts = [item for item in rows if int(item["run_order"]) == row]
+    require(bool(attempts), f"The native runner recorded no attempt for row {row}")
+    final = attempts[-1]
+    if final["valid"].lower() == "true" or final["status"] in args.terminal_status:
+        return 0
+    if final["status"] in S.FINAL_FAILURES:
+        return CENSORED_EXIT if final["status"] == "censored" else INVALID_TERMINAL_EXIT
+    earlier = [item for item in read_csv(prior) if int(item["run_order"]) == row] if prior else []
+    if S.row_done(earlier + attempts, True, args.max_attempts):
+        # Invalid measurements in the sessions DEC-041 allows: the row ends without a valid sample.
+        return INVALID_TERMINAL_EXIT
+    raise ReproError(f"Row {row} ended with {final['status']}, valid={final['valid']}; the next session repeats it")
+
+
 def execute(args, phase: str) -> int:
     workspace = Path(os.environ["REPROHPC_WORKSPACE"])
     output = Path(os.environ["REPROHPC_OUTPUT_DIR"])
@@ -150,7 +203,7 @@ def execute(args, phase: str) -> int:
     require(phase == "run", f"Unsupported executor phase: {phase}")
     platform = {"device": 0, "nvml_interval_ms": args.nvml_interval_ms, "warmup_runs": 0, "warmup_ms": args.warmup_ms,
                 "host_memory": args.host_memory, "cpu_affinity": observed.affinity,
-                "require_clean_git": True, "concurrency_policy": "record", "max_attempts": 1,
+                "require_clean_git": True, "concurrency_policy": "record", "max_attempts": args.max_attempts,
                 "controls": {"policy": "record", "reprohpc_record": str(controls)}}
     if clock and clock.required and clock.tolerance == 0:
         platform["controls"]["expect_sm_clock_mhz"] = clock.value
@@ -158,18 +211,21 @@ def execute(args, phase: str) -> int:
     command = ["python3", str(source / "applications/shared/stencil/run_experiment.py"), "--design", str(layout / "design.csv"),
                "--build-dir", build_dir, "--platform", str(output / "platform.json"), "--output-root", str(output),
                "--campaign-id", "stencil", "--select", f"run_order={first}..{last}"]
+    prior = prior_attempts(output, first, last) if args.typed_outcomes else None
+    if prior:
+        command += ["--retry-failed", "--prior-attempts", str(prior)]
     env = {**os.environ, "STENCIL_IMAGE_ID": os.environ.get("REPROHPC_IMAGE_ID", "")}
     if build["tested_binaries"]:
         env["STENCIL_TESTED_BINARIES"] = str(source / build["tested_binaries"])
     subprocess.run(command, env=env, check=True)
     rows = read_csv(output / "stencil" / "runs.csv")
+    require(all(first <= int(row["run_order"]) <= last for row in rows), "Stencil results include an undispatched row")
+    if args.typed_outcomes:
+        require(first == last, "Typed stencil outcomes require a single dispatched row")
+        return typed_outcome(args, rows, prior, first, source)
     terminal = {int(row["run_order"]) for row in rows if row["valid"].lower() == "true" or row["status"] in args.terminal_status}
-    require(terminal == set(range(first, last + 1)) and all(first <= int(row["run_order"]) <= last for row in rows),
+    require(terminal == set(range(first, last + 1)),
             "Stencil results do not cover every dispatched row with a declared terminal outcome")
-    if getattr(args, "typed_outcomes", False):
-        require(first == last and len(rows) == 1, "Typed stencil outcomes require a single dispatched row")
-        if rows[0]["valid"].lower() != "true":
-            return CENSORED_EXIT if rows[0]["status"] == "censored" else INVALID_TERMINAL_EXIT
     return 0
 
 
@@ -182,7 +238,10 @@ def main() -> int:
     parser.add_argument("--nvml-interval-ms", type=int, default=20)
     parser.add_argument("--host-memory", choices=("pinned", "pageable"), default="pinned")
     parser.add_argument("--terminal-status", action="append", default=[], choices=("domain_unsupported", "resource_unavailable", "censored"))
-    parser.add_argument("--typed-outcomes", action="store_true", help="Return the framework's typed status for a terminal row")
+    parser.add_argument("--typed-outcomes", action="store_true",
+                        help="Apply DEC-041 with the framework's typed exits and the row's earlier attempts")
+    parser.add_argument("--max-attempts", type=int, default=1,
+                        help="Native repetitions of an invalid measurement within the session (DEC-041 uses 3)")
     parser.add_argument("--sentinel-workload")
     parser.add_argument("--sentinel-precision", default="fp32")
     args = parser.parse_args()

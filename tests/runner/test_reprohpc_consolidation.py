@@ -89,3 +89,36 @@ def test_flag_driven_rows_are_verified_and_exported_with_the_plan(tmp_path):
     assert report["sources"][0]["included_rows"] == [1]
     assert (output / "design.csv").read_bytes() == design.read_bytes()
     assert report["rows_by_table"]["runs_all.csv"] == 1
+
+
+def test_typed_final_rows_are_exported_as_results_with_their_framework_status(tmp_path):
+    scratch = tmp_path / "scratch"
+    for trial, rows in (("b0001-c0001-r001", "1,1,ok,true\n"), ("b0001-c0002-r001", "2,1,timeout,false\n2,1,censored,false\n")):
+        native = scratch / "trials" / trial / "stencil"
+        native.mkdir(parents=True)
+        (native / "runs.csv").write_text("run_order,session,status,valid\n" + rows)
+    (scratch / "plan.csv").write_text("run_order,trial_id\n1,b0001-c0001-r001\n2,b0001-c0002-r001\n")
+    preparation = scratch / "preparation/001"
+    preparation.mkdir(parents=True)
+    design = preparation / "design.csv"
+    design.write_text("run_order,precision\n1,fp32\n2,fp64\n")
+    plan_hash = sha256(scratch / "plan.csv")
+    write_json(preparation / "design.meta.json", {"output_sha256": sha256(design), "reprohpc_plan_sha256": plan_hash,
+                                                 "measurement_use": "scientific_measurement"})
+    for trial in ("b0001-c0001-r001", "b0001-c0002-r001"):
+        write_json(scratch / "trials" / trial / "stencil/campaign.json", {"git": {"commit": "a" * 40},
+                                                                           "design_sha256": sha256(design)})
+    write_json(scratch / "experiment.json", {"metadata": {}})
+    write_json(scratch / "report.json", {"run_id": "typed", "allocation": {"job_id": "300", "host": "grace1"},
+                                         "state": "completed", "completed_blocks": [1], "completed_rows": [1, 2],
+                                         "plan_csv_sha256": plan_hash, "trials": [
+                                             {"block": 1, "trial_id": "b0001-c0001-r001", "status": "ok"},
+                                             {"block": 1, "trial_id": "b0001-c0002-r001", "status": "censored"}]})
+    run = tmp_path / "run"
+    publish_session(scratch, run / "session-0001")
+    report = MOD.consolidate([run], tmp_path / "output")
+    assert report["sources"][0]["included_rows"] == [1, 2] and report["sources"][0]["other_attempts"] == []
+    with (tmp_path / "output/runs_all.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert [(row["run_order"], row["status"], row["reprohpc_status"], row["final_attempt"]) for row in rows] == [
+        ("1", "ok", "ok", "True"), ("2", "timeout", "censored", "False"), ("2", "censored", "censored", "True")]

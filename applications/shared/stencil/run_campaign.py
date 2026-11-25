@@ -432,8 +432,13 @@ class Campaign:
         return [r for r in self.rows if not S.row_done(self.attempt_log.get(r["run_order"], []), retry, attempts)]
 
     def load_attempts(self):
-        """Tentativas registradas em runs.csv, por linha do desenho (run_order), na ordem do arquivo."""
+        """Tentativas registradas em runs.csv, por linha do desenho (run_order), na ordem do arquivo. As de sessões
+        anteriores (--prior-attempts) vêm antes e contam para a DEC-041, mas não são copiadas para este runs.csv."""
         log_ = {}
+        prior = getattr(self.args, "prior_attempts", None)
+        if prior:
+            for a in C.read_csv(prior):
+                log_.setdefault(a["run_order"], []).append(a)
         if os.path.exists(self.runs_csv):
             for a in C.read_csv(self.runs_csv):
                 log_.setdefault(a["run_order"], []).append(a)
@@ -606,6 +611,8 @@ def argument_parser():
                     help="executa apenas linhas com COL=VAL, ou COL=A..B (faixa de inteiros); repetível; registrado em campaign.json")
     ap.add_argument("--resume", action="store_true", help="continua campanha existente sem repetir execuções")
     ap.add_argument("--retry-failed", action="store_true", help="na retomada, refaz linhas cuja última tentativa falhou")
+    ap.add_argument("--prior-attempts", help="CSV com as tentativas desta linha em sessões anteriores; só para as regras "
+                                             "da DEC-041, sem cópia para runs.csv")
     ap.add_argument("--stop-file", help="se este arquivo existir, a campanha termina entre duas linhas, sem erro")
     ap.add_argument("--dry-run", action="store_true", help="mostra os comandos sem executar")
     return ap

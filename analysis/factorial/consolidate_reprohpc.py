@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from reprohpc.api import ReproError, open_session, published_attempts, require, verify_session, write_json
 
+SETTLED = ("ok", "invalid_terminal", "censored")
 TABLES = {"runs.csv": "runs_all.csv", "validation.csv": "validation_all.csv",
           "sentinels.csv": "sentinels_all.csv"}
 
@@ -98,7 +99,8 @@ def consolidate(runs: list[Path], output: Path, include_validation: bool = False
                         require(1 <= block <= len(batch_map), f"Invalid native batch in {session}: {block}")
                         first, last = map(int, batch_map[block - 1]["run_order"].split(".."))
                         eligible = block in report["completed_blocks"]
-                    if not eligible or trial["status"] != "ok":
+                    # Final failures and censored rows are results too (docs/09, section 4); other attempts stay listed.
+                    if not eligible or trial["status"] not in SETTLED:
                         source["other_attempts"].append(trial["trial_id"])
                         continue
                     prefix = f"trials/{trial['trial_id']}/stencil"
@@ -123,7 +125,7 @@ def consolidate(runs: list[Path], output: Path, include_validation: bool = False
                     for name, records in tables_at_batch.items():
                         for row in records:
                             item = dict(row, node=node, campaign=campaign, native_session=row.get("session", ""),
-                                        session=job, reprohpc_trial=trial["trial_id"])
+                                        session=job, reprohpc_trial=trial["trial_id"], reprohpc_status=trial["status"])
                             if row.get("run_dir"):
                                 item["run_dir"] = f"{prefix}/{row['run_dir']}"
                             if name == "runs_all.csv":

@@ -14,11 +14,13 @@ ACCURACY_COLUMNS = {"relative_l2_error": "acc_relative_l2_error", "max_abs_error
 
 
 def native_row(trial: Path) -> dict:
+    """The design row's first valid attempt, or its last attempt when none is valid (docs/09, section 4)."""
     with (trial / RUNS_CSV).open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
-    if len(rows) != 1:
-        raise ValueError(f"Expected one native row, received {len(rows)}")
-    return rows[0]
+    orders = {row.get("run_order") for row in rows}
+    if not rows or len(orders) != 1:
+        raise ValueError(f"Expected the attempts of one native row, received {len(rows)} attempts of {len(orders)} rows")
+    return next((row for row in rows if row.get("valid", "").lower() == "true"), rows[-1])
 
 
 def finite(text: str | None) -> float | None:
