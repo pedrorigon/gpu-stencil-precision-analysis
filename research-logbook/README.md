@@ -18,14 +18,19 @@ marcos documentados, com os pré-registros identificados quando disponíveis.
 | EXP-20261108-01 | [Primeiro estudo padronizado e propagação](experiments/EXP-20261108-01-estudo-padronizado.md) | Coletado, resultados preliminares | DEC-021/028/029 → desenho v2 |
 | EXP-20261112-01 | [Validação de estratégias em Ada](experiments/EXP-20261112-01-validacao-estrategias.qmd) | [VALIDADO] 2.560 linhas válidas em dois nós | DEC-045 → critérios da DEC-046 e hipóteses do artigo |
 | EXP-20261113-01 | [Conferência do critério e do domínio](experiments/EXP-20261113-01-criterio-dominio.md) | [VALIDADO] Job 837807, seis tratamentos | DEC-046 → campanha DEC-047 |
-| EXP-20261116-01 | [Fatorial completo d285fc3](experiments/EXP-20261116-01-fatorial-d285fc3.md) | Em coleta na consulta de 17/11 | DEC-047 → análise do fatorial histórico |
+| EXP-20261116-01 | [Fatorial completo d285fc3](experiments/EXP-20261116-01-fatorial-d285fc3.md) | Em coleta na última consulta, em 17/11. Estado e custódia dos brutos não verificados desde então ([campanhas](../docs/campanhas.md)) | DEC-047 → análise do fatorial histórico |
 | EXP-20261116-02 | [Versões dos kernels Tensor Core](experiments/EXP-20261116-02-kernels-tensor-core.md) | Evidência parcial na Tupi. Grace pendente | DEC-048 → seleção de versões e E8 |
 | EXP-20261117-01 | [Refinamento FP64 e adequação](experiments/EXP-20261117-01-refinamento-dec050.md) | Reanálise local verificada. Job 838455 interrompido por falha de serialização | DEC-050 → R1, seleção R2 e E2 |
 | EXP-20261117-02 | [ReproHPC migration validation](experiments/EXP-20261117-02-reprohpc-migration.md) | Grace archive verified. GPU exclusivity failed on all eight trials. Tupi queued | DEC-051 |
 | EXP-20261118-01 | [Flag-driven execution and runtime validation](experiments/EXP-20261118-01-reprohpc-runtime.md) | Both PCAD jobs ended with zero accepted rows | DEC-052 |
 | EXP-20261118-02 | [ReproHPC PCAD follow-up](experiments/EXP-20261118-02-reprohpc-field-followup.md) | Tupi continued with four verified rows. Grace queued | DEC-053 to DEC-055 |
+| EXP-20261118-03 | [Verified result publication and workstation diagnostics](experiments/EXP-20261118-03-reprohpc-publication.md) | Job 838591 on grace2 ended with zero accepted rows (collector clock check), fixed with a regression test | Phase 0 |
+| EXP-20261118-04 | [Phase 0 acceptance on tupi4](experiments/EXP-20261118-04-reprohpc-phase0-acceptance.md) | [VALIDADO] Jobs 838710 and 838717 completed four rows; commit points with hard links (DEC-061) | Phase 0 accepted |
+| EXP-20261118-05 | [Telemetry overhead A/B](experiments/EXP-20261118-05-telemetry-overhead.md) | [VALIDADO] Registered; 0.5 s telemetry equivalent within ±1% on tupi5 | DEC-063 |
 | EXP-20261124-01 | [Smoke da fase 2 no PCAD](experiments/EXP-20261124-01-reprohpc-phase2-smoke.md) | Jobs 840398 e 840399 cancelados antes de obter nó | DEC-064 → DEC-070 |
 | EXP-20261124-02 | [Validação consolidada do ReproHPC](experiments/EXP-20261124-02-reprohpc-consolidated-validation.md) | [PENDENTE] Verificação local concluída. Jobs 840484 e 840485 cancelados antes de obter nó; nova submissão após a implementação | DEC-070 e DEC-071 |
+| EXP-20261125-01 | [Validação de campo: submissões de 25/11](experiments/EXP-20261125-01-reprohpc-field-validation.md) | [PENDENTE] Tupi: jobs 840490 → 840491 aceitos. Grace: aceitação desconhecida (SSH). PCAD inacessível desde então. Plano da validação final numa alocação | DEC-070, DEC-075 |
+| EXP-20261125-02 | [Pré-registro do `precision-tradeoff`](experiments/EXP-20261125-02-precision-tradeoff-prereg.md) | Decisões D1 a D8 aprovadas (DEC-075); registro após o piloto R5 | P0.4 → registro do experimento |
 
 ## Como registrar um experimento
 
