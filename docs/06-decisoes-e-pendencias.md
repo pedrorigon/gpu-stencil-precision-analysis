@@ -2448,7 +2448,7 @@ A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-sit
 **[VALIDADO] Reprodução do desenho com R.** Na retomada do trabalho, `reprohpc experiment design experiments/precision-tradeoff` executou o gerador com R 4.3.3 e jsonlite 1.8.8 em um ambiente temporário. O CSV gerado e o versionado coincidem byte a byte, com SHA-256 `2f8ce58c06cc0b3edb974d35c4f606edfa6ff9776786af3655148529870ff07c`.
 
 **[PENDENTE]**
-- Resultado do CI do ReproHPC para `3996cc3`. A API do GitHub retornou 404 na consulta. As referências remotas confirmam que `fix/campaign-integrity` e `feat/campaign-integrity` ainda aguardam integração em `main`.
+- A consulta ao CI do ReproHPC para `3996cc3` retornou 404. A integração das mudanças em `main` está registrada na DEC-067.
 - Validação de campo de `--close-stranded`, recuperação tardia, fixação de nó e `controller_placement`. A consulta ao Slurm encontrou todos os nós Tupi e Grace alocados e os smokes anteriores `840398` e `840399` pendentes.
 - Comparação de overhead entre execução direta e execução pelo ReproHPC.
 
@@ -2460,7 +2460,25 @@ A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-sit
 
 **[VALIDADO] Local.** Os hashes de configuração e plano dos nove alvos coincidem com `3996cc3`. O ReproHPC passou 350 testes em cada versão do Python, 3.10 e 3.12, incluindo R, um pacote de extensão fictício e a verificação de que o núcleo não embute regras específicas de site ou fabricante. O runner do estudo passou 155 testes e 4 subtestes. O wheel gerou um zipapp que validou alvos PCAD e Grid’5000. O mesmo zipapp repetiu o ensaio local de interrupção, retomada e recuperação, confirmou a aceitação única das seis linhas, a publicação tardia de evidência e o isolamento de CPU com SMT.
 
-**[PENDENTE]** Confirmação do CI da revisão publicada, incluindo `nix flake check`, integração em `main` e validação de campo. A consulta ao GitHub para a revisão publicada retornou HTTP 404. O ensaio local exercitou execução e recuperação em CPU. A verificação nos clusters e a medição de overhead seguem as condições da DEC-062 e da DEC-065.
+**Validação posterior.** O `nix flake check` local e a integração em `main` estão registrados na DEC-067. **[PENDENTE]** Resultado do CI remoto e validação de campo. O ensaio local exercitou execução e recuperação em CPU. A verificação nos clusters e a medição de overhead seguem as condições da DEC-062 e da DEC-065.
+
+### DEC-067 — Consolidação do P0.4 em main
+
+**[VALIDADO] Nix local, 24/11/2026.** `nix flake check --print-build-logs` passou em Linux x86_64 sobre uma cópia do commit `0263282` do ReproHPC com Nix 2.35.6 em um ambiente temporário isolado. A checagem abrangeu pacote, worker e controlador com o Nixpkgs fixado.
+
+**Integração.** Foram usados os resultados locais da suíte Python e do flake após a API do GitHub retornar HTTP 404 para o CI. Os dois avanços foram fast-forward. `main` do ReproHPC passou a `0263282434f3a78d30c01ccddba21edf3c04264b`, seguido por `main` do estudo em `5d30c4d6aed32fcf272b7ae00cc13fb15b582905`. As referências remotas e locais foram conferidas, e o gitlink do estudo aponta para o commit integrado do ReproHPC. **[PENDENTE]** Confirmação do resultado do GitHub Actions.
+
+### DEC-068 — Compilação direta do experimento congelado (P1.1)
+
+**Implementação e publicação, 24/11/2026.** O ReproHPC publicou `00a69e7449088ed2aeccb19141b9b9a40716bebb` em `refactor/canonical-experiment`. O estudo fixa esse commit em `external/reprohpc` no branch `feat/canonical-experiment`. Cada alvo é compilado diretamente para o objeto `Experiment` usado pelo worker. O mesmo contrato de opções de execução serve às duas entradas da CLI. O parser principal interpreta `reprohpc experiment run` uma vez e `experiment command` continua exibindo os flags equivalentes. As especificações versionadas, os planos arquivados e as campanhas congeladas mantêm seus formatos.
+
+**Objetivo, hipótese e aceite.** Remover a reinterpretação de argumentos da compilação declarativa. O risco principal é mudar a precedência de perfis, controles, coleta ou opções de execução. Comparar configuração e plano com `0263282`, inclusive nos alvos que usam CSV, calibração e Git bundle, e exercitar a passagem do recibo de deploy no comando real.
+
+**[VALIDADO] Compatibilidade local.** Os nove alvos do estudo têm os mesmos hashes de configuração e plano da revisão integrada. As nove prévias de comando coincidem após normalizar o diretório temporário do bundle. O teste de execução observa uma única construção do parser e preserva o recibo de deploy e as opções do controlador.
+
+**[VALIDADO] Suítes finais.** O ReproHPC passou 350 testes em cada uma das versões Python 3.10, 3.12 e 3.13. Em 3.13, a suíte rodou dentro de `nix flake check`, que também aprovou o pacote, o worker e o controlador em Linux x86_64. O runner do estudo passou 155 testes e 4 subtestes, incluindo a reprodução do CSV com R.
+
+**[PENDENTE]** Integração do P1.1 em `main` nos dois repositórios. A consulta ao GitHub Actions para o commit publicado retornou HTTP 404.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
