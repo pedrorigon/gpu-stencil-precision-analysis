@@ -1,0 +1,17 @@
+{
+  "schema": "reprohpc.deployment/1",
+  "targets": {
+    "chuc": {
+      "account": "ufrgs",
+      "runtime": {
+        "source": "~/gpu-stencil-precision-analysis",
+        "bundle_base": "d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29",
+        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
+        "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
+      },
+      "publication": {
+        "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output"
+      }
+    }
+  }
+}

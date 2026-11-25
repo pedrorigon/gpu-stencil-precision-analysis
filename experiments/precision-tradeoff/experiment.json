@@ -72,10 +72,21 @@
   "execution": {
     "arguments": [
       "--protocol=full",
-      "--region-seconds=2"
+      "--region-seconds=2",
+      "--typed-outcomes",
+      "--max-attempts=3",
+      "--terminal-status=domain_unsupported",
+      "--terminal-status=resource_unavailable"
     ],
     "timeout_s": 1800,
     "prepare_timeout_s": 1800
+  },
+  "outcomes": {
+    "accept_terminal": [
+      "invalid_terminal",
+      "censored"
+    ],
+    "operational_retries": 1
   },
   "controls": {
     "policy": "pcad",
@@ -85,7 +96,8 @@
         "fl-tti-c376-a16-t0.5",
         "hs3d-1024x1024x8-s5000"
       ]
-    }
+    },
+    "calibration_scope": "experiment"
   },
   "resources": {
     "qos": "short",
@@ -94,13 +106,9 @@
     "exclusive": true
   },
   "runtime": {
-    "source": "~/gpu-stencil-precision-analysis",
-    "bundle_base": "d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29",
     "image": "gpu-stencil-env:nixpkgs-6f06d20"
   },
   "publication": {
-    "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output",
-    "log_dir": "~/gpu-stencil-precision-analysis/.reprohpc/logs/slurm",
     "io_profile": "sites/io/pcad-home.json",
     "signal_before_s": 300,
     "flush_margin_s": 90
@@ -109,13 +117,19 @@
     "tupi": {
       "site": "pcad/tupi",
       "runtime": {
-        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
+        "image_archive_sha256": "7baa014bc279a5587e78dfa75b8cba588dd846f82314acb96bdab01f25ba9ab5",
+        "worker_python": "python/bin/python3.12",
+        "worker_python_sha256": "5d57be9687bd2c6612900d06ab99ec5f1237d866ddfea06bdcb856e4844ce638",
+        "worker_python_archive_sha256": "6774c7f49ee21c1723f7ac91961a5bf9f3ee3ae6e4d82ff58bd358958b546461"
       }
     },
     "grace": {
       "site": "pcad/grace",
       "runtime": {
-        "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz"
+        "image_archive_sha256": "f8d69bd7ec7001b3f9c9f874006d996945b1bb39e74b59fca4b3c8542812c93c",
+        "worker_python": "python/bin/python3.12",
+        "worker_python_sha256": "46684b41bc16f54a2b8ccf5fe7d885081f9a3662520808dbed0912f697e171dc",
+        "worker_python_archive_sha256": "2e6b3576f96d5b8861e4c265ea6db3d19eb24027bbd6c22f044544989444b20b"
       }
     }
   },
