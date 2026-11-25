@@ -9,6 +9,8 @@ import sys
 
 import pytest
 
+from conftest import needs_bundle_history
+
 ROOT = Path(__file__).resolve().parents[2]
 EXPERIMENTS = sorted(path.parent.name for path in (ROOT / "experiments").glob("*/experiment.json"))
 PILOT_PLAN_SHA256 = "64e56289d0e02bf002605a5fdce82d6da088bd5b5d93d8480dec294ac22d0285"
@@ -30,6 +32,8 @@ def reprohpc(*args: str) -> subprocess.CompletedProcess:
 
 @pytest.mark.parametrize("name", EXPERIMENTS)
 def test_every_experiment_validates_for_every_target(name):
+    if name in DEPLOYMENT:
+        needs_bundle_history(DEPLOYMENT[name])
     result = reprohpc("experiment", "validate", f"experiments/{name}", *deployment(name), "--allow-unrevisioned-stage")
     assert result.returncode == 0, result.stderr
     assert all(target["trials"] > 0 for target in json.loads(result.stdout)["targets"].values())
@@ -48,6 +52,7 @@ def test_experiments_keep_no_deployment_paths_and_need_their_profile(name):
 
 
 def test_publication_smoke_reproduces_the_registered_pilot_plan(tmp_path):
+    needs_bundle_history(DEPLOYMENT["publication-smoke"])
     plan = tmp_path / "plan.csv"
     result = reprohpc("experiment", "plan", "experiments/publication-smoke", "--target", "tupi",
                       *deployment("publication-smoke"), "--allow-unrevisioned-stage", "--plan-csv", str(plan))

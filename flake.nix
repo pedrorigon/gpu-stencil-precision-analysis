@@ -223,5 +223,31 @@
       packages = forAllSystems (pkgs: (controllerPackages pkgs) // {
         container = mkImage pkgs (mkStencilShell pkgs { analysis = false; });
       }) // forDarwinSystems controllerPackages;
+      # `nix flake check`: the GPU-free suites (runner and analysis) and the reproduction of the generated designs.
+      # The copy gets a local commit because ReproHPC reads definitions and staged scripts from the project revision.
+      checks = forAllSystems (pkgs: {
+        study = pkgs.runCommand "stencil-study-checks" {
+          nativeBuildInputs = [ (reproPython pkgs true) (mkREnv pkgs) pkgs.git pkgs.fontconfig pkgs.bash
+                                pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gawk pkgs.gnugrep ];
+          FONTCONFIG_FILE = mkFonts pkgs;
+          STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
+          LC_ALL = "C";
+        } ''
+          cp -r ${self} source
+          chmod -R u+w source
+          cd source
+          export HOME="$TMPDIR"
+          git init -q
+          git add -A
+          git -c user.name=check -c user.email=check@example.invalid commit -qm check
+          python3 -m pytest -q -p no:cacheprovider tests/runner tests/analysis
+          for experiment in experiments/*/; do
+            if grep -q '"generator"' "$experiment/experiment.json"; then
+              reprohpc experiment design "$experiment" > /dev/null
+            fi
+          done
+          touch "$out"
+        '';
+      });
     };
 }

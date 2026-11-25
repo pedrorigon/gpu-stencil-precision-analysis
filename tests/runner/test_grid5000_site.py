@@ -9,6 +9,8 @@ import sys
 
 import pytest
 
+from conftest import needs_bundle_history
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "sites/grid5000/provision-debian13.sh"
 JOB_ID = "8"
@@ -25,6 +27,7 @@ def test_the_provisioning_script_grants_no_general_privilege_and_names_no_node(f
 
 
 def test_the_smoke_plans_its_deployment_inside_a_deploy_job(tmp_path):
+    needs_bundle_history("sites/deployment/grid5000.json")
     binary = tmp_path / "bin"
     binary.mkdir()
     job = {JOB_ID: {"job_id": int(JOB_ID), "job_user": getpass.getuser(), "state": "Running", "types": ["deploy"],
