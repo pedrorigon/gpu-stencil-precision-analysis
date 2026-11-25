@@ -72,8 +72,8 @@ Use the application timer as the primary outcome and keep outer wall time and al
 | P3 | Campanhas, emendas, RO-Crate/PROV, HTML e interoperabilidade | Concluído | Cadeia de eventos verificável, importação ReFrame e Ramble e exportação RO-Crate 1.1 com SHA-256 |
 | PCAD | Retirar jobs da revisão anterior | Concluído | `840398` e `840399` cancelados antes de obter nó |
 | Local | Validar implementação consolidada | Concluído | 399 testes do framework em Python 3.12 e 3.10, testes do estudo e nove alvos (DEC-071) |
-| PCAD | Um job na Tupi com liberação prevista mais próxima | Pendente | Elegibilidade e previsão conferidas na submissão |
-| PCAD | Um job na Grace com liberação prevista mais próxima | Pendente | Mesma revisão e critérios da Tupi |
+| PCAD | Um job na Tupi com liberação prevista mais próxima | Em andamento | Job `840484` submetido à partição em 25/11 02h03 UTC, aguardando recursos |
+| PCAD | Um job na Grace com liberação prevista mais próxima | Em andamento | Job `840485`, mesma revisão e critérios da Tupi, aguardando recursos |
 | Ciência | Piloto e estudo direto × ReproHPC | Pendente | Piloto na validação consolidada. Equivalência avaliada com replicação própria |
 | Ciência | Fechar pré-registro de `precision-tradeoff` | Pendente | Controles, unidade experimental, contrastes e critérios fixados |
 

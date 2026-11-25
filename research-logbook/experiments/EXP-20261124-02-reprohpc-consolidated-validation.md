@@ -1,6 +1,6 @@
 # Validação consolidada do ReproHPC até P3
 
-**[PENDENTE]** A verificação local da revisão consolidada terminou em 24/11/2026. Os dois jobs de validação operacional no PCAD seguem a DEC-070 e serão registrados aqui na submissão. [Decisão da validação](../../docs/06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Implementação](../../docs/06-decisoes-e-pendencias.md#dec-071--implementação-consolidada-de-p12-a-p3-no-reprohpc)
+**[PENDENTE]** A verificação local da revisão consolidada terminou em 24/11/2026. Às 23h03 BRT, o Slurm aceitou o job `840484` na partição Tupi e o `840485` na Grace, com a mesma revisão. Ambos aguardavam recursos com prioridade 31933 na consulta seguinte. [Decisão da validação](../../docs/06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Implementação](../../docs/06-decisoes-e-pendencias.md#dec-071--implementação-consolidada-de-p12-a-p3-no-reprohpc)
 
 ## Objetivo e método
 
@@ -13,6 +13,10 @@ A validação verifica se a revisão que conclui P1.2 a P3 mantém o fluxo do es
 | Revisão do ReproHPC | `8a35de00126392258c76f9017305bb87cbd09db0` |
 | Revisão de comparação | `00a69e7`, o `main` anterior |
 | Controller | Wheel construído do commit limpo e instalado em ambiente novo com Python 3.12.3. A estação não tem Nix |
+| Revisão do estudo | `47fd981af011bbf10f43299cc61a9b10425b0428` |
+| SHA-256 do worker embutido | `fe7d57ad11bd360e81a102a5e7f246edbbfcf4fcc72e8d1f4ec2a76e9afec486` |
+| SHA-256 do bundle de `d285fc3` a `47fd981` | `0f1efd002d15b8dc301fad9067ca0bcfcdbd7a4645c1871af90352fe6d07502d`, 967.465 bytes |
+| SHA-256 do plano CSV | `64e56289d0e02bf002605a5fdce82d6da088bd5b5d93d8480dec294ac22d0285` nos dois alvos |
 
 ## Verificação local
 
@@ -37,6 +41,19 @@ A consulta de 25/11/2026 às 01h51 UTC no frontend usou só `sinfo -N` e `scontr
 ## Configuração dos jobs
 
 Os alvos `tupi` e `grace` do `publication-smoke` usam o provedor `nvidia-nvml` e registram RAPL como evidência observacional. O plano tem as mesmas quatro linhas de Fletcher e HotSpot3D em FP32 e FP64, com semente e ordem do CSV `64e56289`. Os controles da política `pcad`, a calibração de clock e a publicação seguem a configuração já validada.
+
+## Submissão
+
+A consulta das 02h03m00s UTC, imediatamente anterior à submissão, encontrou as seis Tupi e as duas Grace alocadas. Na Tupi, os términos previstos mais próximos eram os da `tupi3`, `tupi4` e `tupi5`, entre 08h30 e 08h32 BRT de 25/11. Três jobs pendentes de prioridade 33074 pediam esses três nós nominalmente, e outros três dependiam de jobs anteriores nos mesmos nós. As duas Grace tinham término previsto às 10h58 BRT.
+
+Fixar o nó de menor término colocaria o job atrás dos pedidos nominais. Por isso, cada job foi submetido à partição da família. O Slurm o inicia no primeiro nó elegível que liberar, e a fixação do ReproHPC mantém a execução nesse nó. A requisição pediu um nó exclusivo, uma GPU, quatro CPUs e o QoS `short`, com quatro horas em `--time` e `--time-min` e aviso 300 segundos antes do fim. A cota tinha zero jobs em execução e zero submetidos.
+
+| Alvo | Job | Run ID | ID de execução | SHA-256 da configuração congelada |
+|---|---|---|---|---|
+| Tupi | `840484` | `b28e17b8ec624a609e6ddcd9c4e1108b` | `20261125T020324Z_8a35de001263_47fd981af011_b28e17b8ec624a609e6ddcd9c4e1108b` | `eb2e21b9e8b14947e22f54421947f1e4ede1e20135fdc4e0f1ce979efeba2abe` |
+| Grace | `840485` | `e7af24f09b3f4462a00958e253ece9e3` | `20261125T020330Z_8a35de001263_47fd981af011_e7af24f09b3f4462a00958e253ece9e3` | `c9201371e40e13842a7c30512d999828ce76b1d9647475d6fc0c14d7a3c4395d` |
+
+A prévia, o plano, as consultas à fila e as respostas das submissões estão em `results/tmp/consolidated-validation-20261124/`. O estado congelado de cada alvo fica no subdiretório com o nome do alvo. O destino remoto é `~/gpu-stencil-precision-analysis/experiments-raw-output/publication-smoke/<nó>/<id-de-execução>/`.
 
 ## Critério de aceite
 
