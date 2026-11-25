@@ -59,7 +59,7 @@ Use the application timer as the primary outcome and keep outer wall time and al
 | P1.3 | Desfechos, retentativas e inventário de tentativas | Concluído | Cada tentativa falha fica em `trial-retries` e no relatório. `results --inventory` lista sessões não publicadas |
 | P1.4 | Auditoria de baseline e `restore` | Em andamento | Clock de aplicação residual detectado e baseline reaplicado com releitura. Uma trava de clock residual da GPU não é observável pelo `nvidia-smi` e fica registrada como `unobservable` |
 | P1.5 | CPU efetiva, eventos por ensaio e afinidade de contêiner | Concluído | Violação transitória de boost detectada. Eventos de clock por ensaio e afinidade pelo processo do contêiner |
-| P1.6 | Despacho por aplicação e registro de controles | Em andamento | `reprohpc.results/2`, `read_control_record` e `reprohpc.contrib.nvidia` em uso pelo estudo. O runner nativo mantém a própria camada de validade, e nenhum experimento usa o despacho por aplicação |
+| P1.6 | Despacho por aplicação e registro de controles | Em andamento | `read_control_record` e `reprohpc.contrib.nvidia` em uso pelo estudo. O runner nativo só registra controles e mantém a validade dentro da região, que é do estudo. Nenhum experimento usa o despacho por aplicação |
 | P1.7 | Cadeia resiliente a desconexões | Em andamento | Testada com Slurm simulado: o sucessor só mede após recibo retomável. Validação no PCAD pendente |
 | P1.8 | Proveniência relativa e testes de contrato | Concluído | Integração e verificação local registradas na DEC-065 |
 | P1.9 | Validação de campo no Grid’5000 | Pendente | Checklist do site e autorização de acesso e uso |
