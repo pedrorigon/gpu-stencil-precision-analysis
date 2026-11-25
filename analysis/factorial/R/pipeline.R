@@ -1,33 +1,13 @@
-# Orquestração da análise do fatorial v2 (docs/09). Uma chamada lê as entradas, confere a qualidade, ajusta os modelos,
-# grava tabelas, figuras e proveniência em <saída>/<id>/ e devolve os caminhos. Sem passo manual; sementes do plano.
+# Produz tabelas e figuras auditáveis a partir da consolidação por ensaio.
 
-PLANNED_BLOCKS <- 15L  # docs/09 §7: o desenho v2 tem 15 blocos (plan.json não traz o total)
-
-analysis_paths <- function(root) {
-  directory <- factorial_directory(root)
-  list(root = root, plan = file.path(directory, "plan.json"),
-       doc = file.path(root, "docs", "09-plano-de-analise.md"),
-       contract = file.path(directory, "contrato_colunas.csv"),
-       theme = file.path(root, "analysis", "theme_article.R"),
-       rmd = file.path(directory, "analise_fatorial.Rmd"))
-}
-
-# Proveniência: arquivos de entrada com SHA-256, hashes do plano (docs/09 e plan.json) e do contrato, commit da análise.
-# Sem instante de execução (que vai para execucao.json): o arquivo é igual em duas execuções sobre os mesmos dados.
-inputs_record <- function(input_dir, paths, root, id, plan, options) {
-  known <- c("runs_all.csv", "evolution_all.csv", "sentinels_all.csv", "validation_all.csv", "consolidation.json")
-  # MANIFEST de cada campanha restaurada pela consolidação: <entrada>/<nó>/<campanha>/MANIFEST.sha256 (até dois níveis).
-  manifests <- Sys.glob(file.path(input_dir, c("MANIFEST*", "*/MANIFEST*", "*/*/MANIFEST*")))
-  manifests <- substring(manifests, nchar(file.path(input_dir, "")) + 1)
-  files <- c(sort(known[file.exists(file.path(input_dir, known))]), sort(unique(manifests)))
+inputs_record <- function(input_dir, plan_path, contract, root, id, plan, options) {
+  files <- sort(list.files(input_dir))
   git <- git_identity(root)
-  # Preserve the provenance keys used by the schema even when the files move.
-  plan_hashes <- list("docs/09-plano-de-analise.md" = sha256_file(paths$doc),
-                      "analysis/factorial/plan.json" = sha256_file(paths$plan))
-  contract_hash <- list("analysis/factorial/contrato_colunas.csv" = sha256_file(paths$contract))
+  plan_hashes <- list(analysis_plan = sha256_file(plan_path),
+                      methodology = sha256_file(file.path(root, "docs", "09-plano-de-analise.md")))
+  contract_hash <- list(columns = sha256_file(contract))
   list(
-    schema = "factorial_analysis_inputs/1", id = id,
-    input_dir = normalizePath(input_dir),
+    schema = "factorial_analysis_inputs/2", id = id,
     files = lapply(files, function(f) {
       p <- file.path(input_dir, f)
       list(name = f, sha256 = sha256_file(p), bytes = file.size(p))
@@ -42,17 +22,16 @@ inputs_record <- function(input_dir, paths, root, id, plan, options) {
     options = options)
 }
 
-run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TRUE, render = FALSE,
-                                   replicate_rule_only = FALSE, force = FALSE) {
+run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
+                                   figures = TRUE, replicate_rule_only = FALSE, scope_complete = FALSE) {
   fix_locale()
   reset_warnings()
-  paths <- analysis_paths(root)
-  plan <- load_plan(paths$plan)
-  contract <- read_contract(paths$contract)
-  if (!grepl("^[A-Za-z0-9._-]+$", id)) stop("--id: use só letras, números, ponto, hífen e sublinhado")
+  plan <- load_plan(plan_path)
+  contract_path <- file.path(factorial_directory(root), "columns.csv")
+  contract <- read_contract(contract_path)
+  if (!grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", id)) stop("Identificador de análise inválido")
   out <- file.path(output_dir, id)
-  if (dir.exists(out) && length(list.files(out)) && !force) stop(out, " já existe e não está vazio: use outro --id (ou --force)")
-  clear_previous_outputs(out)
+  if (file.exists(out) || dir.exists(out)) stop(out, " já existe")
   tables <- file.path(out, "tables")
   figdir <- file.path(out, "figures")
   dir.create(tables, recursive = TRUE, showWarnings = FALSE)
@@ -62,18 +41,25 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   sesoi <- plan$sesoi$time_ratio
 
   # ---- Entradas e proveniência ----
+  planned <- read_csv(file.path(input_dir, "planned.csv"), col_types = cols(
+    .default = col_character(), run_order = col_integer(), replicate = col_integer(),
+    accuracy = col_double(), attempts = col_integer()), progress = FALSE) %>%
+    mutate(accuracy = accuracy == 1)
+  if (!nrow(planned) || anyDuplicated(planned[DESIGN_KEY])) stop("Plano consolidado vazio ou com ensaios duplicados")
   runs_path <- file.path(input_dir, "runs_all.csv")
-  if (!file.exists(runs_path)) stop("runs_all.csv ausente em ", input_dir)
-  runs <- read_runs(runs_path, contract)
-  if (!nrow(runs)) stop("runs_all.csv sem linhas")
-  if (anyDuplicated(distinct(runs, node, campaign)$node)) {
-    stop("Select one campaign per node for the current factorial analysis")
-  }
+  runs <- if (file.exists(runs_path)) read_runs(runs_path, contract) else NULL
   evo <- read_optional(file.path(input_dir, "evolution_all.csv"), "evolution_all", contract)
-  sent <- read_optional(file.path(input_dir, "sentinels_all.csv"), "sentinels_all", contract)
-  rec <- inputs_record(input_dir, paths, root, id, plan,
-                       list(figures = figures, render = render, replicate_rule_only = replicate_rule_only))
+  rec <- inputs_record(input_dir, plan_path, contract_path, root, id, plan,
+                       list(figures = figures, replicate_rule_only = replicate_rule_only, scope_complete = scope_complete))
   write_json_file(rec, file.path(out, "inputs.json"))
+  finish <- function(fig_index = list()) finish_outputs(out, tables, fig_index)
+  if (is.null(runs) || !nrow(runs)) {
+    coverage <- design_coverage(planned, planned[0, ], plan)
+    wt(coverage, "selecao_linhas_desenho")
+    if (!replicate_rule_only) wt(hypothesis_indicators(planned, NULL, NULL, plan, FALSE), "hipoteses")
+    return(finish())
+  }
+  if (nrow(anti_join(runs, planned, by = DESIGN_KEY))) stop("Tentativas de ensaios fora do plano")
 
   # ---- Controle de qualidade (§3, §4, §8) ----
   qc <- qc_apply(runs)
@@ -91,9 +77,10 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   sel <- select_attempts(runs)
   all_valid <- flag_outliers(sel$all_valid, plan)
   primary <- sel$primary %>% left_join(all_valid %>% select(row_id, atipico, desvio_relativo, desvio_mad), by = "row_id")
-  if (!nrow(primary)) stop("nenhuma tentativa válida utilizável em runs_all.csv")
-  coverage <- design_coverage(runs, primary, plan)
+  coverage <- design_coverage(planned, primary, plan)
   acc_sel <- select_accuracy(runs)
+  acc <- acceptance_rows(acc_sel, plan)
+  t2 <- acceptance_table(acc)
   wt(coverage %>% arrange(!!!syms(DESIGN_KEY)), "selecao_linhas_desenho")
   wt(bind_rows(primary %>% transmute(row_id, uso = "tempo_primaria"),
                all_valid %>% transmute(row_id, uso = "tempo_sensibilidade"),
@@ -101,6 +88,12 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   wt(all_valid %>% filter(atipico %in% TRUE) %>%
        select(all_of(ROW_ID_COLS), session, kernel_time_per_sim_s, desvio_relativo, desvio_mad, n_celula) %>%
        arrange(row_id), "atipicos")
+  tukey <- all_valid %>% group_by(!!!syms(CELL_KEY)) %>%
+    summarise(q1 = quantile(kernel_time_per_sim_s, .25), q3 = quantile(kernel_time_per_sim_s, .75),
+              limite_inferior = q1 - 1.5 * (q3 - q1), limite_superior = q3 + 1.5 * (q3 - q1),
+              marcados = sum(kernel_time_per_sim_s < limite_inferior | kernel_time_per_sim_s > limite_superior),
+              .groups = "drop")
+  wt(tukey, "limites_tukey")
   sizes <- runs %>% filter(!is.na(cells)) %>% group_by(application, workload_id) %>%
     summarise(cells = max(cells), .groups = "drop") %>% arrange(application, cells, workload_id)
   missing_size <- setdiff(unique(primary$workload_id), sizes$workload_id)
@@ -111,13 +104,24 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   }
 
   # ---- Modelo misto por nó e aplicação (§5), resíduos, componentes de variância e regra de réplicas (§7) ----
-  groups <- primary %>% distinct(node, application) %>% arrange(node, application)
+  groups <- primary %>% group_by(node, application) %>%
+    summarise(estimavel = n() > n_distinct(precision, workload_id), .groups = "drop") %>%
+    filter(estimavel) %>% select(-estimavel) %>% arrange(node, application)
+  if (!nrow(groups)) {
+    if (!replicate_rule_only) {
+      hypotheses <- hypothesis_indicators(planned, acc, NULL, plan, scope_complete)
+      wt(hypotheses, "hipoteses")
+      wt(t2, "t2_aprovacao")
+      wt(completion_report(coverage, val, hypotheses, tibble(), plan, input_dir, scope_complete),
+         "criterios_conclusao")
+    }
+    return(finish())
+  }
   models <- list()
   fits <- list()
   vcs <- list()
   resid <- list()
   rsum <- list()
-  rules <- list()
   session_rules <- list()
   for (i in seq_len(nrow(groups))) {
     g <- groups[i, ]
@@ -134,11 +138,8 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
     r <- model_residuals(mi) %>% mutate(node = g$node, application = g$application, .before = 1)
     resid[[i]] <- r
     rsum[[i]] <- residual_summary(r) %>% mutate(node = g$node, application = g$application, .before = 1)
-    pilot <- d %>% filter(replicate %in% sort(unique(d$replicate))[seq_len(min(plan$replicates$pilot_blocks, n_distinct(d$replicate)))])
-    rules[[i]] <- replicate_rule(vc, paired_sd(d, refs), plan, max(PLANNED_BLOCKS, n_distinct(d$replicate))) %>%
-      mutate(node = g$node, application = g$application, blocos_observados = n_distinct(d$replicate),
-             sessoes_no_piloto = n_distinct(pilot$session_label), .before = 1)
-    if (identical(mi$kind, "sessao_interacao")) {
+    expected <- planned %>% filter(node == g$node, application == g$application)
+    if (identical(mi$kind, "sessao_interacao") && pilot_sizing_ready(expected, d, plan)) {
       session_rules[[i]] <- session_rule(vc, length(mi$beta), plan) %>%
         mutate(node = g$node, application = g$application, sessoes_observadas = nlevels(mi$data$sessao), .before = 1)
     }
@@ -147,8 +148,6 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   wt(bind_rows(fits), "modelo_ajustes")
   wt(bind_rows(vcs), "modelo_componentes_variancia")
   wt(bind_rows(rsum), "modelo_residuos_resumo")
-  replicate_tbl <- bind_rows(rules)
-  wt(replicate_tbl, "regra_replicas")
   residuals_all <- bind_rows(resid)
   fig_index <- list()
   if (figures) {
@@ -157,7 +156,7 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   }
   if (replicate_rule_only) {
     note("execucao", "--replicate-rule-only: só controle de qualidade, ajuste e regra de réplicas (nenhuma estimativa de efeito gravada)")
-    return(finish_outputs(out, tables, fig_index, list(plan = plan, out = out), paths, render = render))
+    return(finish(fig_index))
   }
 
   # ---- Q1: razões contra FP64 e FP32 (modelo misto; robustez por bootstrap de blocos) ----
@@ -166,6 +165,14 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
     model_ratios(mi, refs, plan) %>% mutate(node = groups$node[i], application = groups$application[i], modelo = mi$kind, .before = 1)
   })
   boot_primary <- bootstrap_ratios(primary, "kernel_time_per_sim_s", refs, plan)
+  if (!nrow(t1_model)) {
+    hypotheses <- hypothesis_indicators(planned, acc, NULL, plan, scope_complete)
+    wt(hypotheses, "hipoteses")
+    wt(t2, "t2_aprovacao")
+    wt(completion_report(coverage, val, hypotheses, tibble(), plan, input_dir, scope_complete),
+       "criterios_conclusao")
+    return(finish(fig_index))
+  }
   t1 <- t1_model %>%
     mutate(classificacao = classify_ratio(ic95_inf, ic95_sup, ic90_inf, ic90_sup, sesoi,
                                           c("mais_rapida", "mais_lenta", "equivalente", "indeterminada"))) %>%
@@ -185,6 +192,8 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   sens <- bind_rows(
     boot_primary %>% mutate(variante = "primaria"),
     bootstrap_ratios(all_valid, "kernel_time_per_sim_s", refs, plan) %>% mutate(variante = "todas_validas"),
+    bootstrap_ratios(primary %>% filter(replicate != 1), "kernel_time_per_sim_s", refs, plan) %>%
+      mutate(variante = "primaria_sem_bloco_1"),
     bootstrap_ratios(primary %>% filter(!(atipico %in% TRUE)), "kernel_time_per_sim_s", refs, plan) %>%
       mutate(variante = "primaria_sem_atipicos")) %>%
     mutate(classificacao = classify_ratio(ic95_inf, ic95_sup, ic90_inf, ic90_sup, sesoi,
@@ -225,13 +234,12 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   wt(energy_tbl, "energia_descritiva")
 
   # ---- Fidelidade (Q2, T2), evolução (F4) e Pareto (Q4) ----
-  acc <- acceptance_rows(acc_sel, plan)
-  t2 <- acceptance_table(acc)
   wt(t2, "t2_aprovacao")
   wt(accuracy_summary(acc, plan), "acuracia_resumo")
   mism <- acc %>% filter(confere_registro %in% FALSE)
   if (nrow(mism)) note("acuracia", sprintf("%d linhas com aprovação registrada diferente da recalculada pelo plano", nrow(mism)))
-  evo_p <- if (!is.null(evo) && nrow(evo)) evolution_prepare(evo) else NULL
+  evo_keys <- c(DESIGN_KEY, "session", "framework_attempt", "attempt")
+  evo_p <- if (!is.null(evo) && nrow(evo)) evolution_prepare(semi_join(evo, acc_sel, by = evo_keys)) else NULL
   if (!is.null(evo_p)) {
     if (any(evo_p$n_distintos > 1)) note("evolucao", "amostras repetidas com valores diferentes: usada a mediana")
     wt(evolution_slopes(evo_p), "evolucao_erro_inclinacoes")
@@ -252,11 +260,13 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   h3 <- map_dfr(seq_len(nrow(groups)), function(i) {
     mi <- models[[paste(groups$node[i], groups$application[i], sep = "\r")]]
     halves <- workload_halves(sizes %>% filter(application == groups$application[i], workload_id %in% mi$cells$workload_id))
-    model_interaction(mi, refs, halves, plan) %>% mutate(node = groups$node[i], application = groups$application[i], .before = 1)
+    compatible <- mi$kind == "sessao_interacao" || (mi$kind == "bloco" && mi$structure == "uma_sessao_por_bloco")
+    model_interaction(mi, refs, halves, plan) %>%
+      mutate(node = groups$node[i], application = groups$application[i], modelo = mi$kind,
+             confirmatorio = compatible, .before = 1)
   })
   if (nrow(h3)) {
-    h3 <- h3 %>% mutate(classificacao = classify_ratio(ic95_inf, ic95_sup, ic90_inf, ic90_sup, sesoi,
-                                                       c("ganho_maior_nas_grandes", "ganho_menor_nas_grandes", "equivalente", "indeterminada"))) %>%
+    h3 <- h3 %>% filter(application == plan$hypotheses$h3$application) %>%
       arrange(node, application, referencia, precision)
   }
   wt(h3, "h3_interacao_carga")
@@ -281,7 +291,9 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
 
   # ---- T3: falhas finais, censuras, resultados que não são falhas, não finitos e linhas pendentes ----
   t3_status <- coverage %>% filter(situacao != "medida_valida") %>%
-    mutate(resultado = if_else(situacao == "pendente", "pendente (sem tentativa válida nem resultado final)", status_final)) %>%
+    mutate(resultado = case_when(situacao == "pendente" ~ "pendente",
+                                 reprohpc_status == "invalid_terminal" & status_final == "ok" ~ "invalid_terminal",
+                                 TRUE ~ status_final)) %>%
     group_by(node, application, precision, workload_id, resultado) %>%
     summarise(n_linhas_desenho = n(), blocos = paste(sort(unique(replicate)), collapse = ";"), .groups = "drop")
   t3_nf <- acc %>% filter(nao_finito) %>% group_by(node, application, precision, workload_id) %>%
@@ -297,12 +309,9 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
   # ---- Lista de investigação (§9) e critérios de conclusão (§10) ----
   inv <- investigation_list(all_valid, cv, acc, agree$ranks, gm, plan)
   wt(inv, "lista_investigacao")
-  drift <- sentinel_drift(sent, plan)
-  wt(drift, "deriva_sentinelas")
-  ctx <- list(coverage = coverage, primary = primary, validity = val, investigation = inv, sentinel_drift = drift,
-              replicate_rule = replicate_tbl, consolidation = consolidation_status(input_dir), t2 = t2,
-              planned_blocks = PLANNED_BLOCKS)
-  wt(completion_report(ctx, plan), "criterios_conclusao")
+  hypotheses <- hypothesis_indicators(planned, acc, h3, plan, scope_complete && !any(coverage$situacao == "pendente"))
+  wt(hypotheses, "hipoteses")
+  wt(completion_report(coverage, val, hypotheses, t1, plan, input_dir, scope_complete), "criterios_conclusao")
 
   # ---- Figuras F1–F7 ----
   labels <- strategy_labels(runs)
@@ -316,81 +325,16 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, figures = TR
     fig_index$f6 <- fig_rank_agreement(agree$ranks, agree$kendall, sizes, plan, figdir)
     fig_index$f7 <- fig_dimension_contrasts(dimc, plan, figdir, labels = labels)
   }
-  finish_outputs(out, tables, fig_index, list(plan = plan, out = out), paths, render = render)
+  finish(fig_index)
 }
 
-# Com --force numa pasta já usada, só as saídas da própria análise saem antes de gravar (nada de tabelas ou figuras de
-# uma execução anterior misturadas às novas); outros arquivos da pasta ficam.
-OUTPUT_FILES <- c("inputs.json", "outputs.sha256", "execucao.json", "relatorio_qc.md", "analise_fatorial.html",
-                  "analise_fatorial.md")
-clear_previous_outputs <- function(out) {
-  unlink(file.path(out, c("tables", "figures")), recursive = TRUE)
-  unlink(file.path(out, OUTPUT_FILES))
-}
-
-# Índice de figuras, relatório de QC, avisos, hashes das tabelas e, se pedido, o relatório renderizado.
-finish_outputs <- function(out, tables, fig_index, res, paths, render) {
+finish_outputs <- function(out, tables, fig_index) {
   figs <- bind_rows(fig_index)
   if (!nrow(figs)) figs <- tibble(figura = character(), arquivo = character(), descricao = character())
   write_table(figs %>% arrange(figura, arquivo), tables, "figuras")
-  write_qc_report(out, tables)
   write_table(warnings_table(), tables, "avisos")
-  csvs <- sort(list.files(tables, pattern = "\\.csv$"))
-  writeLines(sprintf("%s  tables/%s", vapply(file.path(tables, csvs), sha256_file, ""), csvs), file.path(out, "outputs.sha256"))
-  write_json_file(list(created_utc = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), r_version = R.version.string,
-                       tables = length(csvs), figures = nrow(figs)), file.path(out, "execucao.json"))
-  if (render) render_report(out, paths)
-  invisible(c(res, list(tables = tables, figures = figs)))
-}
-
-# Relatório de controle de qualidade em Markdown (não precisa de pandoc), a partir das tabelas gravadas.
-write_qc_report <- function(out, tables) {
-  rd <- function(name) {
-    p <- file.path(tables, paste0(name, ".csv"))
-    if (!file.exists(p)) return(NULL)
-    read_csv(p, col_types = cols(.default = col_character()), progress = FALSE, na = "")
-  }
-  kt <- function(df, n = 40) {
-    if (is.null(df)) return("*(não gerada nesta execução)*")
-    if (!nrow(df)) return("*(nenhuma linha)*")
-    body <- knitr::kable(utils::head(df, n), format = "pipe")
-    c(body, if (nrow(df) > n) sprintf("\n*Primeiras %d de %d linhas; tabela completa em `tables/`.*", n, nrow(df)))
-  }
-  inp <- jsonlite::fromJSON(file.path(out, "inputs.json"), simplifyVector = FALSE)
-  lines <- c(
-    "# Relatório de controle de qualidade — fatorial v2", "",
-    sprintf("Análise `%s`, commit `%s`; plano: %s.", inp$id, inp$analysis$commit %||% "desconhecido",
-            paste(sprintf("`%s` %s", names(inp$plan), substr(unlist(inp$plan), 1, 12)), collapse = ", ")), "",
-    "Gerado por `analysis/factorial/run_analysis.R` (docs/09 §3, §4, §8 e §10). Nenhuma linha é removida sem registro.", "",
-    "## Invariantes por linha válida (§8)", "", kt(rd("qc_resumo_invariantes")), "",
-    "## Violações", "", kt(rd("qc_violacoes")), "",
-    "## Invariantes de grupo (checksums, atributos, constantes)", "", kt(rd("qc_invariantes_grupo")), "",
-    "## Status e motivos fora da taxonomia", "", kt(rd("qc_taxonomia")), "",
-    "## Validade por nó, aplicação e status (§3)", "", kt(rd("qc_validade_status")), "",
-    "## Motivos de invalidade", "", kt(rd("qc_validade_motivos")), "",
-    "## Ajustes do modelo misto (§5)", "", kt(rd("modelo_ajustes")), "",
-    "## Componentes de variância", "", kt(rd("modelo_componentes_variancia")), "",
-    "## Resumo dos resíduos", "", kt(rd("modelo_residuos_resumo")), "",
-    "## Critérios de conclusão (§10)", "", kt(rd("criterios_conclusao")), "",
-    "## Avisos", "", kt(warnings_table(), 200), "")
-  writeLines(lines, file.path(out, "relatorio_qc.md"))
-}
-
-# Renderiza analysis/factorial/analise_fatorial.Rmd para HTML (com pandoc) ou Markdown (knitr, sem pandoc).
-render_report <- function(out, paths) {
-  params <- list(saida = normalizePath(out), raiz = normalizePath(paths$root))
-  work <- tempfile("analise_fatorial_")
-  dir.create(work)
-  if (rmarkdown::pandoc_available()) {
-    rmarkdown::render(paths$rmd, output_dir = out, output_file = "analise_fatorial.html", params = params,
-                      intermediates_dir = work, knit_root_dir = work, envir = new.env(parent = globalenv()), quiet = TRUE)
-  } else {
-    note("relatorio", "pandoc ausente: relatório gravado em Markdown (knitr), sem HTML")
-    env <- new.env(parent = globalenv())
-    env$params <- params
-    owd <- setwd(work)
-    on.exit(setwd(owd), add = TRUE)
-    knitr::knit(paths$rmd, output = file.path(out, "analise_fatorial.md"), envir = env, quiet = TRUE)
-  }
-  unlink(work, recursive = TRUE)
+  paths <- sort(list.files(tables, pattern = "[.]csv$"))
+  writeLines(sprintf("%s  tables/%s", vapply(file.path(tables, paths), sha256_file, ""), paths),
+             file.path(out, "outputs.sha256"))
+  invisible(list(out = out, tables = tables, figures = figs))
 }

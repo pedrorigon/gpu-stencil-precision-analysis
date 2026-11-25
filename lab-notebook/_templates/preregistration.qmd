@@ -1,0 +1,37 @@
+---
+title: "N. Pré-registro do experimento"
+---
+
+**Estado** [PROPOSTA] · **Data do pré-registro** a preencher · **Revisão do pré-registro** a preencher
+
+## Antes da execução
+
+### 1. Contexto e motivação
+
+Relacione a fase R0–R8, o experimento E1–E9, as decisões e os registros anteriores que motivaram a coleta.
+Defina o objetivo, o mecanismo a isolar e a importância de um resultado negativo.
+
+### 2. Perguntas, hipóteses e expectativas
+
+| Pergunta | Hipótese e previsão | Justificativa anterior à coleta | Observação que a contraria |
+|---|---|---|---|
+| A preencher | A preencher | Fonte ou experimento anterior | Contraste, métrica e condição |
+
+### 3. Metodologia experimental
+
+| Item | Especificação fixada |
+|---|---|
+| Unidade experimental e fatores | Aplicação, workload, GPU, estratégia, implementação, réplica e semente |
+| Carga e referência | Entradas, hashes, malha, passos, tempo físico, contornos e FP64 |
+| Ambiente | Commit, estado Git, toolchain, imagem, arquitetura e versão do driver |
+| Controles | Alocação, clocks, potência, afinidade, temperatura, aquecimento e interferência |
+| Desenho | Gerador, configuração, hash, níveis, blocos, replicações, ordem e sementes |
+| Métricas | Janela, cálculo, unidades, instrumentação e observáveis físicos |
+| Critérios | Corretude, equivalência, adequação, validade, cobertura e política de parada |
+| Riscos | Hipóteses de comparabilidade, falhas esperadas e forma de registro |
+
+## Plano de análise
+
+Registre os estimandos, as comparações, os critérios das hipóteses, as sensibilidades, as condições de encerramento e o tratamento de dados ausentes. Prepare as tabelas e os gráficos em R no [caderno de acompanhamento](index.qmd).
+
+Após registrar a revisão, documente emendas, interpretações e conclusões em entradas posteriores que citem este documento.

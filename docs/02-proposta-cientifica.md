@@ -1,6 +1,6 @@
 # 02 — Proposta científica vigente (Etapa 1 atualizada)
 
-> **Fonte primária [ETAPA 1]:** [`../references/oficiais/etapa-1-atualizada.pdf`](../references/oficiais/etapa-1-atualizada.pdf) (14 páginas). Esta é a **versão atualizada**; substitui os slides antigos.  
+> **Fonte primária [ETAPA 1]:** [`references/oficiais/etapa-1-atualizada.pdf`](references/oficiais/etapa-1-atualizada.pdf) (14 páginas). Esta é a **versão atualizada**; substitui os slides antigos.
 > Conteúdo `[ETAPA 1]`: apresentado na proposta; `[PROPOSTA]`: ideia nova para a Etapa 2; `[PENDENTE]`: não validado.
 
 ## 1. Título e motivação — slides 1–3

@@ -1,4 +1,4 @@
-# Leitura das entradas pelo contrato de colunas (analysis/factorial/contrato_colunas.csv; docs/09 §11).
+# Leitura das entradas pelo contrato de colunas (analysis/factorial/columns.csv; docs/09 §11).
 # Coluna obrigatória ausente: erro. Coluna opcional ausente: preenchida com NA e registrada em avisos. Valor que não
 # pode ser interpretado: NA e aviso com a contagem. Colunas fora do contrato ficam como texto.
 
@@ -24,7 +24,7 @@ read_with_contract <- function(path, key, contract) {
   if (length(missing_opt)) {
     note("leitura", sprintf("%s: colunas opcionais ausentes, preenchidas com NA: %s", file, paste(missing_opt, collapse = ", ")))
   }
-  for (col in missing_opt) raw[[col]] <- NA_character_
+  for (col in missing_opt) raw[[col]] <- rep(NA_character_, nrow(raw))
   for (i in seq_len(nrow(spec))) {
     col <- spec$coluna[i]
     type <- spec$tipo[i]
@@ -53,15 +53,10 @@ read_runs <- function(path, contract) {
   d <- read_with_contract(path, "runs_all", contract)
   miss <- missing_columns(d)
   d$row_id <- seq_len(nrow(d))
-  if ("session" %in% miss) note("leitura", "sem a coluna session: o modelo trata cada bloco como uma única sessão")
-  if ("campaign" %in% miss) d$campaign <- "campanha"
-  d$campaign[is.na(d$campaign)] <- "campanha"
-  d$session_label <- paste(d$campaign, ifelse(is.na(d$session), "s?", d$session), sep = "/")
-  # Linhas de acurácia: marcadas pelo desenho ou, sem a marca, com alguma métrica de fidelidade gravada.
-  has_acc <- !is.na(d$acc_relative_l2_error) | !is.na(d$acc_max_abs_error) | !is.na(d$acc_max_abs_error_rel_running_plane_max) |
-    !is.na(d$acc_max_abs_error_rel_running_plane_max_interior)
-  d$accuracy_row <- if ("accuracy" %in% miss) has_acc else (d$accuracy %in% TRUE) | (is.na(d$accuracy) & has_acc)
-  d$stochastic <- is_stochastic(d$rounding, d$precision)
+  if (any(!nz(d$campaign) | !nz(d$session) | !nz(d$trial_id)))
+    stop("Identidade incompleta de tentativa em ", path)
+  d$session_label <- paste(d$campaign, d$session, sep = "/")
+  d$accuracy_row <- d$accuracy %in% TRUE
   attr(d, "missing_columns") <- miss
   d
 }

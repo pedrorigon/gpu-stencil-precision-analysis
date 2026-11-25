@@ -1,12 +1,12 @@
 {
-  "$schema": "../../external/reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
   "schema": "reprohpc.experiment/2",
   "id": "publication-smoke",
   "title": "Operational check of build, controls, publication and diagnostics on PCAD",
   "protocol": {
     "status": "operational",
     "measurement_use": "automation_validation_only",
-    "notes": "Same treatments, seed and order as the 4-row pilot of EXP-20261118-02 (plan CSV 64e56289); operational evidence only. Since DEC-071 the targets sample NVIDIA telemetry through NVML and record observational RAPL host energy. The Tupi target splits the four rows into two sessions, so a dependency chain keeps them on one node"
+    "notes": "Quatro tratamentos FP32/FP64 para validação exclusiva de infraestrutura e publicação."
   },
   "applications": {
     "fletcher": {
@@ -15,7 +15,7 @@
         "workload_id": [
           "fl-tti-unified-smoke"
         ],
-        "precision": [
+        "strategy_id": [
           "fp32",
           "fp64"
         ]
@@ -27,7 +27,7 @@
         "workload_id": [
           "hs3d-unified-smoke"
         ],
-        "precision": [
+        "strategy_id": [
           "fp32",
           "fp64"
         ]
@@ -42,7 +42,7 @@
     "order": "shuffle"
   },
   "metrics": {
-    "catalog": "metrics/catalog.json",
+    "catalog": "applications/integration/metrics/catalog.json",
     "select": [
       "kernel_time_per_sim_s",
       "time_total_s",
@@ -63,10 +63,7 @@
       "--protocol=smoke",
       "--region-seconds=2",
       "--max-repetitions=100000",
-      "--typed-outcomes",
-      "--max-attempts=3",
-      "--terminal-status=domain_unsupported",
-      "--terminal-status=resource_unavailable"
+      "--max-attempts=3"
     ],
     "timeout_s": 180,
     "prepare_timeout_s": 600,
@@ -85,7 +82,7 @@
     "policy": "pcad",
     "calibrate_clock": true,
     "calibration_filter": {
-      "precision": [
+      "strategy_id": [
         "fp32"
       ]
     },
@@ -98,36 +95,36 @@
     "exclusive": true
   },
   "publication": {
-    "io_profile": "sites/io/pcad-home-smoke.json",
+    "io_profile": "experiments/_config/io/pcad-home-smoke.json",
     "signal_before_s": 300,
     "flush_margin_s": 90
   },
   "layout": {
-    "raw": "validations-raw-output",
-    "results": "validations-results"
+    "raw": ".reprohpc/validations/raw",
+    "results": ".reprohpc/validations/results"
   },
   "targets": {
     "tupi": {
       "site": "pcad/tupi",
-      "extends": "sites/targets/stencil-x86_64.json",
+      "extends": "experiments/_config/targets/stencil-x86_64.json",
       "device_provider": "nvidia-nvml"
     },
     "grace": {
       "site": "pcad/grace",
-      "extends": "sites/targets/stencil-aarch64.json",
+      "extends": "experiments/_config/targets/stencil-aarch64.json",
       "device_provider": "nvidia-nvml"
     }
   },
   "analyses": [
     {
-      "id": "diagnostics-v1",
+      "id": "diagnostics",
       "builtin": "ingest"
     },
     {
       "id": "factorial-input",
       "command": [
         "python3",
-        "analysis/factorial/consolidate_reprohpc.py",
+        "analysis/factorial/consolidate.py",
         "{run}",
         "--into",
         "{output}",

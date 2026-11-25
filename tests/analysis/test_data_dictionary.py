@@ -1,28 +1,20 @@
-"""The data dictionary documents every column of the frozen analysis contract (reference standard §10.5)."""
+"""The analysis reads types, units and provenance from one column dictionary."""
 
 import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-FACTORIAL = ROOT / "analysis" / "factorial"
-ROLES = {"identificador", "fator", "desenho", "resposta", "covariavel", "status", "proveniencia"}
-ORIGINS = {"medida", "derivada", "registro", "desenho"}
 
 
-def rows(name: str) -> list[dict]:
-    with (FACTORIAL / name).open(newline="", encoding="utf-8") as stream:
-        return list(csv.DictReader(stream))
-
-
-def test_dictionary_and_contract_name_the_same_columns():
-    contract = {(row["arquivo"], row["coluna"]) for row in rows("contrato_colunas.csv")}
-    dictionary = [(row["arquivo"], row["coluna"]) for row in rows("dicionario_colunas.csv")]
-    assert len(dictionary) == len(set(dictionary)), "repeated dictionary entries"
-    assert set(dictionary) == contract
-
-
-def test_every_entry_has_a_role_and_an_origin_and_responses_have_units():
-    for row in rows("dicionario_colunas.csv"):
-        assert row["papel"] in ROLES and row["origem"] in ORIGINS, row
+def test_column_contract_is_unique_and_covers_canonical_identity():
+    with (ROOT / "analysis/factorial/columns.csv").open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    identities = {(row["arquivo"], row["coluna"]) for row in rows}
+    assert len(identities) == len(rows)
+    assert {("runs_all", c) for c in ("trial_id", "strategy_id", "implementation_id", "kernel_version",
+                                     "reprohpc_accepted", "valid", "kernel_time_per_sim_s")} <= identities
+    for row in rows:
+        assert row["tipo"] in {"chr", "int", "lgl", "num"} and row["obrigatoria"] in {"sim", "nao"}
+        assert row["descricao"] and row["papel"] and row["origem"]
         if row["papel"] == "resposta":
-            assert row["unidade"], f"response without unit: {row['coluna']}"
+            assert row["unidade"], row["coluna"]

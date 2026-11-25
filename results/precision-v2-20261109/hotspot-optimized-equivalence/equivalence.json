@@ -1,7 +1,0 @@
-{
-  "old_state": "data/raw/precision-v2-hotspot-validation-20261109/runs/00007_tcbf16x9_64_r1_g0/final_state.bin",
-  "new_state": "results/precision-v2-20261109/hotspot-optimized-equivalence/final_state.bin",
-  "old_sha256": "66c4d4b62ea317b06138e64b288f4cdf9c4fa211eb16ab88445db2314ba7bd9c",
-  "new_sha256": "66c4d4b62ea317b06138e64b288f4cdf9c4fa211eb16ab88445db2314ba7bd9c",
-  "bitwise_equal": true
-}

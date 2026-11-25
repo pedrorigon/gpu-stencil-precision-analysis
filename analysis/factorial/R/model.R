@@ -1,10 +1,4 @@
-# Modelo misto por nó e aplicação (docs/09 §5; plan.json "model"):
-#   log(T) ~ estratégia × carga + (1 | bloco) + (1 | bloco:sessão)
-# ajustado com nlme::lme (REML) na parametrização de médias de célula (y ~ 0 + célula, uma célula por estratégia × carga),
-# que gera o mesmo espaço de efeitos fixos de precision * workload_id e torna os contrastes diretos. Razões e IC vêm de
-# L·β e L·V·L' com t nos graus de liberdade do nlme. Se o ajuste aninhado falha (ou a sessão coincide com o bloco), cai
-# para (1 | bloco) e, por fim, para mínimos quadrados generalizados sem efeito aleatório; o modelo usado fica registrado.
-#
+# Modelo misto por nó e aplicação, com a estrutura aprovada na DEC-073.
 # Blocos atômicos (vários blocos inteiros por sessão) invertem o aninhamento: o bloco fica dentro da sessão, e a fórmula
 # do plano degenera em (1 | bloco). Interceptos de sessão se cancelam nos contrastes dentro do bloco, mas uma interação
 # estratégia × sessão (estado da alocação que afeta estratégias de modo diferente) é comum aos blocos da sessão; tratá-los
@@ -15,13 +9,10 @@
 # entre células quando as sessões são as unidades. Simulação em tests/analysis/factorial_session_coverage.R; emenda
 # ao plano em docs/09-emenda-blocos-atomicos.md (DEC-073, aprovada em 25/11/2026).
 
-# Estrutura de blocos e sessões de um grupo: "blocos_na_sessao" (cada bloco numa só sessão e alguma sessão com vários
-# blocos: blocos atômicos), "uma_sessao_por_bloco" (sessão = bloco) ou "sessoes_no_bloco" (algum bloco atravessa sessões;
-# inclui sessões que cortam blocos pela ordem de execução).
 session_structure <- function(block, session) {
   pairs <- unique(data.frame(block = as.character(block), session = as.character(session)))
-  if (!nrow(pairs) || any(duplicated(pairs$block))) return("sessoes_no_bloco")
-  if (any(duplicated(pairs$session))) "blocos_na_sessao" else "uma_sessao_por_bloco"
+  if (anyDuplicated(pairs$block)) stop("Um bloco atômico aparece em mais de uma sessão aceita")
+  if (anyDuplicated(pairs$session)) "blocos_na_sessao" else "uma_sessao_por_bloco"
 }
 
 # Graus de liberdade da interação sessão × célula numa tabela possivelmente incompleta (conectada).
@@ -47,7 +38,6 @@ fit_time_model <- function(d, metric = "kernel_time_per_sim_s") {
     forms$sessao_interacao <- list(random = inter, control = ctrl)
     forms$sessao_interacao_sem_apvar <- list(random = inter, control = modifyList(ctrl, list(apVar = FALSE)))
   }
-  if (n_blocks >= 2 && n_block_sessions > n_blocks) forms$aninhado <- list(random = ~ 1 | bloco/sessao, control = ctrl)
   if (n_blocks >= 2) forms$bloco <- list(random = ~ 1 | bloco, control = ctrl)
   notes <- character()
   fit <- NULL
@@ -226,34 +216,6 @@ variance_components <- function(mi) {
   bind_rows(comps, tibble(componente = "residuo", dp = fit$sigma, ic95_inf = sig[1], ic95_sup = sig[2]))
 }
 
-# Regra de réplicas (docs/09 §7): meia-largura esperada do IC de 95% de um contraste dentro do bloco (Q1) com k blocos.
-# Pelo modelo: o contraste perde o efeito do bloco; o da sessão sai só quando as duas execuções caem na mesma sessão, e
-# a regra supõe o pior caso (sessões diferentes): Var(d) = 2(σ²_res + σ²_sessão); meia-largura = t(k−1)·sqrt(Var(d)/k).
-# Empírica: desvio-padrão das diferenças pareadas de cada contraste nos blocos observados (quantil 95% e máximo entre
-# contrastes). A regra olha só larguras, nunca estimativas de efeito; a meta é a meia-largura relativa exp(h) − 1.
-replicate_rule <- function(vc, contrasts_sd, plan, max_blocks = 15L) {
-  target <- plan$replicates$target_halfwidth
-  lv <- plan$replicates$ci
-  k <- seq(2L, max_blocks)
-  s2 <- function(name) {
-    v <- vc$dp[vc$componente == name]
-    if (!length(v) || is.na(v)) 0 else v^2
-  }
-  var_d <- 2 * (s2("residuo") + s2("sessao"))
-  tq <- qt(1 - (1 - lv) / 2, k - 1)
-  model_hw <- exp(tq * sqrt(var_d / k)) - 1
-  sds <- contrasts_sd[is.finite(contrasts_sd)]
-  emp <- if (length(sds)) {
-    vapply(k, function(kk) {
-      h <- exp(qt(1 - (1 - lv) / 2, kk - 1) * sds / sqrt(kk)) - 1
-      c(quantile(h, 0.95, names = FALSE), max(h))
-    }, numeric(2))
-  } else matrix(NA_real_, 2, length(k))
-  tibble(blocos = k, meia_largura_modelo = model_hw, meia_largura_p95_contrastes = emp[1, ],
-         meia_largura_max_contrastes = emp[2, ], n_contrastes = length(sds), meta = target,
-         meta_atingida = model_hw <= target & !is.na(emp[1, ]) & emp[1, ] <= target)
-}
-
 # Regra de sessões para blocos atômicos (docs/09-emenda-blocos-atomicos.md; DEC-073). Com J sessões de K blocos cada, um contraste
 # dentro do bloco perde os interceptos de sessão e de bloco e fica com Var = 2(σ²_sessão×célula / J + σ²_res / (J·K)),
 # com (J − 1)(C − 1) gl (C células). Meia-largura relativa exp(t·ep) − 1 contra a meta do plano. Mais blocos por sessão
@@ -261,7 +223,7 @@ replicate_rule <- function(vc, contrasts_sd, plan, max_blocks = 15L) {
 session_rule <- function(vc, n_cells, plan, sessions = 2:12, per_session = 1:6) {
   s2 <- function(name) {
     v <- vc$dp[vc$componente == name]
-    if (!length(v) || is.na(v)) 0 else v^2
+    if (length(v) == 1L && is.finite(v) && v >= 0) v^2 else NA_real_
   }
   lv <- plan$replicates$ci
   tidyr::crossing(sessoes = sessions, blocos_por_sessao = per_session) %>%
@@ -269,22 +231,4 @@ session_rule <- function(vc, n_cells, plan, sessions = 2:12, per_session = 1:6) 
            ep = sqrt(2 * (s2("sessao_celula") / sessoes + s2("residuo") / blocos)),
            meia_largura = exp(qt(1 - (1 - lv) / 2, gl) * ep) - 1,
            meta = plan$replicates$target_halfwidth, meta_atingida = meia_largura <= meta)
-}
-
-# Desvio-padrão das diferenças pareadas por bloco (s − referência, mesma carga) nos dados primários de um grupo.
-paired_sd <- function(d, refs, metric = "kernel_time_per_sim_s") {
-  bm <- d %>% filter(is.finite(.data[[metric]]), .data[[metric]] > 0) %>%
-    group_by(precision, workload_id, replicate) %>% summarise(y = mean(log(.data[[metric]])), .groups = "drop")
-  out <- c()
-  done <- character()
-  for (ref in intersect(refs, unique(bm$precision))) {
-    r <- bm %>% filter(precision == ref) %>% select(workload_id, replicate, y_ref = y)
-    # O contraste entre as duas referências entra uma vez só (fp32 contra fp64 tem a mesma dispersão que o inverso).
-    x <- bm %>% filter(precision != ref, !(precision %in% done)) %>% inner_join(r, by = c("workload_id", "replicate")) %>%
-      group_by(precision, workload_id) %>%
-      summarise(n = n(), s = if (n() > 1) sd(y - y_ref) else NA_real_, .groups = "drop")
-    out <- c(out, x$s)
-    done <- c(done, ref)
-  }
-  out
 }

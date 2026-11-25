@@ -1,0 +1,201 @@
+"""ReproHPC application adapter for the two stencil solvers."""
+
+import argparse
+import csv
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from reprohpc.api import (CENSORED_EXIT, INVALID_TERMINAL_EXIT, ReproError, read_control_record,
+                          read_json, require, sha256, write_json)
+
+import common as C
+import rowstate as S
+import strategy_registry as registry
+from measurement import Measurement
+
+
+BUILD_RECORD = "stencil-build.json"
+NATIVE_INT_MAX = 2**31 - 1
+FROZEN_COLUMNS = {"run_order", "trial_id", "replicate", "repeat", "seed", "application", "workload_id",
+                  "strategy_id", "implementation_id", "cuda_graph"}
+
+
+def plan_treatments(source: Path, planned: list[dict]) -> list[dict]:
+    require(bool(planned), "The ReproHPC plan contains no treatments")
+    require(not set(planned[0]) - FROZEN_COLUMNS, "Unsupported stencil factors in the plan")
+    catalogue = source / "applications/integration/strategy-catalog.json"
+    workloads = C.load_workloads(C.workload_catalogs(source))
+    rows = []
+    for index, item in enumerate(planned, 1):
+        app, workload_id = item["application"], item["workload_id"]
+        require(workloads.get(workload_id, {}).get("application") == app, f"Workload {workload_id} does not belong to {app}")
+        strategy, binary = registry.resolve(app, item["strategy_id"], item.get("implementation_id"), catalogue)
+        replicate, seed = int(item["replicate"]), int(item["seed"])
+        require(index == int(item["run_order"]) and replicate >= 1 and 0 <= seed < 2**64, "Invalid treatment order, replicate or seed")
+        require(item.get("cuda_graph", "0") in ("0", "False"), "The stencil protocol fixes CUDA Graphs off")
+        stochastic = strategy["numerical"]["rounding"] == "SR"
+        rows.append({"run_order": index, "trial_id": item["trial_id"], "seed": item["seed"], "application": app,
+                     "strategy_id": strategy["id"], "strategy_label": strategy["label"],
+                     "implementation_id": binary["id"], "kernel_version": binary["kernel_version"],
+                     "precision": binary["id"], "workload_id": workload_id, "replicate": replicate,
+                     "rounding_seed": item["seed"], "stochastic": str(stochastic).upper(),
+                     "accuracy": int(replicate == 1 or stochastic), "cuda_graph": 0})
+    return rows
+
+
+def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dict]:
+    layout.mkdir()
+    rows = plan_treatments(source, C.read_csv(plan))
+    catalogue = source / "applications/integration/strategy-catalog.json"
+    design = layout / "design.csv"
+    with design.open("x", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    write_json(design.with_suffix(".meta.json"),
+               {"schema": "stencil-native-design/1", "reprohpc_plan_sha256": sha256(plan),
+                "output_sha256": sha256(design), "strategy_catalog_sha256": sha256(catalogue),
+                "measurement_use": args.measurement_use, "n_runs": len(rows)})
+    return rows
+
+
+def prepare(args) -> None:
+    workspace = Path(os.environ["REPROHPC_WORKSPACE"])
+    output = Path(os.environ["REPROHPC_OUTPUT_DIR"])
+    source, layout = Path(os.environ["REPROHPC_SOURCE_DIR"]), workspace / "stencil-layout"
+    design_rows = materialize_design(source, layout, Path(os.environ["REPROHPC_PLAN_CSV"]), args)
+    light = args.protocol == "smoke" and {row["precision"] for row in design_rows} <= {"fp32", "fp64"}
+    build_args = [str(source / "applications/build.sh")]
+    if light:
+        build_args += ["stencil_compare", "fletcher", "fletcher_fp64", "hotspot3d"]
+    build_output = subprocess.check_output(build_args, text=True)
+    (output / "build.log").write_text(build_output)
+    build = build_output.splitlines()[-1]
+    build_dir = Path(build).resolve()
+    require(build_dir.is_relative_to(source), "Build path is outside the staged stencil source")
+    if light:
+        subprocess.run(["python3", str(source / "tests/numerical/test_stencil_compare.py"), "--build-dir", build], check=True)
+    else:
+        subprocess.run(["ctest", "--test-dir", build, "--output-on-failure"], check=True)
+    binaries = sorted(build_dir.glob("fletcher*/fletcher_CUDA")) + [build_dir / "hotspot3d", build_dir / "stencil_compare"]
+    checksums = {str(path.relative_to(build_dir)): sha256(path) for path in binaries}
+    digest_file = "tested-binaries.sha256"
+    (build_dir / digest_file).write_text("".join(f"{value}  {name}\n" for name, value in checksums.items()))
+    nvcc = subprocess.check_output(["nvcc", "--version"], text=True)
+    require("release 12.9," in nvcc, "This stencil protocol requires CUDA 12.9")
+    state = {"build": str(build_dir.relative_to(source)), "nvcc": nvcc,
+             "design_sha256": sha256(layout / "design.csv"), "binaries_sha256": checksums,
+             "tested_binaries": str((build_dir / digest_file).relative_to(source)), "cuda_tests": not light}
+    write_json(workspace / BUILD_RECORD, state)
+    write_json(output / BUILD_RECORD, state)
+    for name in ("design.csv", "design.meta.json"):
+        shutil.copyfile(layout / name, output / name)
+
+
+def prior_attempts(row):
+    """Use the worker's prior evidence without copying it into the current result."""
+    history = os.environ.get("REPROHPC_TRIAL_HISTORY")
+    if not history:
+        return []
+    path = Path(history)
+    index = read_json(path)
+    require(index.get("schema") == "reprohpc.trial-history/1", "Unsupported ReproHPC trial history")
+    rows = []
+    for attempt in index["attempts"]:
+        runs = path.parent / attempt["directory"] / "stencil/runs.csv"
+        if attempt["status"] == "ok" or not runs.is_file():
+            continue
+        rows.extend({**r, "session": str(attempt["session"])} for r in C.read_csv(runs)
+                    if r["trial_id"] == row["trial_id"])
+    return rows
+
+
+def typed_outcome(rows, prior):
+    final = rows[-1]
+    if S.attempt_valid(final) or final["status"] in S.OUTCOMES:
+        return 0
+    if final["status"] == "censored":
+        return CENSORED_EXIT
+    if S.row_done(prior + rows):
+        return INVALID_TERMINAL_EXIT
+    raise ReproError(f"Row {final['run_order']} ended with {final['status']}, valid={final['valid']}; retry in a later session")
+
+
+def execute(args, phase):
+    source = Path(os.environ["REPROHPC_SOURCE_DIR"])
+    workspace = Path(os.environ["REPROHPC_WORKSPACE"])
+    output = Path(os.environ["REPROHPC_OUTPUT_DIR"])
+    design = workspace / "stencil-layout/design.csv"
+    execution = read_json(workspace / BUILD_RECORD)
+    require(execution["design_sha256"] == sha256(design), "Prepared stencil design changed")
+    build = source / execution["build"]
+    first, last = (int(os.environ[f"REPROHPC_{key}_ROW"]) for key in ("FIRST", "LAST"))
+    entries = C.read_csv(os.environ["REPROHPC_ROWS_CSV"])
+    require(first == last and len(entries) == 1 and int(entries[0]["run_order"]) == first,
+            "The stencil adapter measures one dispatched row at a time")
+    row = C.read_csv(design)[first - 1]
+    require(row["trial_id"] == entries[0]["trial_id"] and int(row["run_order"]) == first,
+            "Dispatched row differs from the prepared design")
+    if phase in ("clock-scout", "clock-verify"):
+        subprocess.run([sys.executable, str(source / "applications/integration/probe_load.py"), "--design", str(design),
+                        "--row", str(first), "--build-dir", str(build), "--host-memory", args.host_memory,
+                        "--seconds", os.environ["REPROHPC_CALIBRATION_SECONDS"],
+                        "--soak", os.environ["REPROHPC_CALIBRATION_SOAK_S"], "--output", str(output / "probe")],
+                       check=True)
+        return 0
+    require(phase == "run", f"Unsupported executor phase: {phase}")
+    control_path = Path(os.environ["REPROHPC_CONTROL_RECORD"])
+    controls = read_control_record(control_path)
+    workload = C.load_workloads(C.workload_catalogs(source))[row["workload_id"]]
+    if args.operation == "measurement":
+        prior = prior_attempts(row)
+        rows = Measurement(build, execution, row, workload, output, args, control_path, controls, prior).run()
+        return typed_outcome(rows, prior)
+    from probes import collect
+
+    return collect(args, build, execution, row, workload, output, controls)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--protocol", choices=("smoke", "full"), required=True)
+    parser.add_argument("--measurement-use", choices=("automation_validation_only", "exploratory"))
+    parser.add_argument("--operation", choices=("measurement", "fields", "refinement", "profile"), default="measurement")
+    parser.add_argument("--region-seconds", type=float)
+    parser.add_argument("--max-repetitions", type=int)
+    parser.add_argument("--warmup-ms", type=float, default=500)
+    parser.add_argument("--nvml-interval-ms", type=int, default=20)
+    parser.add_argument("--host-memory", choices=("pinned", "pageable"), default="pinned")
+    parser.add_argument("--max-attempts", type=int, default=1)
+    parser.add_argument("--retain-fields", action="store_true")
+    parser.add_argument("--fixed-steps", type=int)
+    parser.add_argument("--horizontal-refinement", action="store_true")
+    parser.add_argument("--profile-launch-count", type=int, default=3)
+    args = parser.parse_args()
+    args.measurement_use = args.measurement_use or (
+        "automation_validation_only" if args.protocol == "smoke" else "scientific_measurement")
+    try:
+        require(args.warmup_ms >= 0 and args.nvml_interval_ms > 0 and
+                (args.region_seconds is None or args.region_seconds > 0), "Invalid sampling or warmup duration")
+        require(args.max_attempts > 0 and args.profile_launch_count > 0, "Expected positive attempt and profile limits")
+        require(args.max_repetitions is None or 0 < args.max_repetitions <= NATIVE_INT_MAX,
+                "The repetition cap must fit a positive native integer")
+        require(args.fixed_steps is None or args.fixed_steps > 0 and args.operation == "fields",
+                "Fixed steps belong to an untimed fields experiment")
+        require(not args.horizontal_refinement or args.operation == "refinement",
+                "Horizontal refinement requires an FP64 refinement experiment")
+        phase = os.environ["REPROHPC_PHASE"]
+        if phase == "prepare":
+            prepare(args)
+            return 0
+        return execute(args, phase)
+    except (ReproError, OSError, KeyError, IndexError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"stencil workload: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

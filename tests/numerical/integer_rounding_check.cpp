@@ -1,4 +1,4 @@
-// Teste de try_quantize56 e try_scaled_quotient (src/common/integer_rounding.hpp; DEC-048, versão 5 do tci8fp64) no
+// Teste de try_quantize56 e try_scaled_quotient (applications/common/integer_rounding.hpp; DEC-048, versão 5 do tci8fp64) no
 // host, contra as expressões que as funções da versão 1 (integer_tensor.cuh) calculam. Compilado sem contração de
 // multiplicação e soma (-ffp-contract=off), como os kernels de Tensor Core (-fmad=false).
 // - quantização: todos os campos de expoente (0 a 2046), shift de -8 a 70, mantissas sorteadas e os padrões em volta de

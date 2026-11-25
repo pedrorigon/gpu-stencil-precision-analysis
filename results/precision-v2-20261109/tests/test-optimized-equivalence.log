@@ -1,3 +1,0 @@
-warning: Git tree '/home/pedrorigon/Desktop/stencil-gpu-precision-analysis/gpu-stencil-precision-analysis' is dirty
-ambiente Nix: CUDA 12.9, cmake version 4.1.6, driver em /lib/x86_64-linux-gnu
-full 64^3 / 2000-step optimized state identical: True

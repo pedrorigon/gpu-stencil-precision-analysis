@@ -1,6 +1,6 @@
 # Checklist das figuras da análise fatorial
 
-Aplicação da checklist gráfica do padrão metodológico (§16.5) às figuras F1 a F7 do plano (`analysis/factorial/plan.json`, `analysis/factorial/R/figures.R`) e ao diagnóstico de resíduos. "Sim" vem da leitura do código; os itens que dependem do texto ou do julgamento ficam **a verificar** na redação de cada relatório. Revisar esta tabela sempre que uma figura mudar.
+Aplicação da checklist gráfica do padrão metodológico (§16.5) às figuras F1 a F7 do plano (`experiments/precision-tradeoff/analysis-plan.json`, `analysis/factorial/R/figures.R`) e ao diagnóstico de resíduos. "Sim" vem da leitura do código; os itens que dependem do texto ou do julgamento ficam **a verificar** na redação de cada relatório. Revisar esta tabela sempre que uma figura mudar.
 
 | Item da §16.5 | F1 razões | F2 distribuições | F3 Pareto | F4 evolução do erro | F5 interação | F6 concordância | F7 contrastes | Resíduos |
 |---|---|---|---|---|---|---|---|---|

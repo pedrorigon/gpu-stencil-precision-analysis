@@ -1,0 +1,3 @@
+# Aulas da disciplina (fontes locais ausentes)
+
+O `AGENTS.md` e o [`docs/03`](../../03-fundamentacao-metodologica.md) citam os PDFs das 13 aulas de Análise de Desempenho (INF01146, professor Lucas Mello Schnorr) nesta pasta, por aula (`aula-01/`, `aula-02/`, …). Os PDFs não estão neste checkout: os links do `docs/03` para eles não abrem aqui. **[PENDENTE]** Copiar os PDFs do material da disciplina para esta pasta, com os nomes que o `docs/03` usa, ou registrar no `AGENTS.md` onde eles ficam. Até lá, a síntese do `docs/03` e os requisitos do [`docs/01`](../../01-requisitos-e-avaliacao.md) são as referências disponíveis no repositório.

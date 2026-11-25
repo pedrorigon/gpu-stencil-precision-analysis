@@ -56,12 +56,16 @@ bootstrap_ratios <- function(d, metric, refs, plan, tests = FALSE, sesoi = plan$
   eq <- plan$equivalence$ci
   probs <- c((1 - lv) / 2, 1 - (1 - lv) / 2, (1 - eq) / 2, 1 - (1 - eq) / 2)
   d <- d %>% filter(is.finite(.data[[metric]]), .data[[metric]] > 0) %>% mutate(y = log(.data[[metric]]))
-  if (!nrow(d)) return(tibble())
+  empty <- tibble(node = character(), application = character(), workload_id = character(), precision = character(),
+                  referencia = character(), metrica = character(), razao = double(), ic95_inf = double(), ic95_sup = double(),
+                  ic90_inf = double(), ic90_sup = double(), n_blocos = integer(), n_blocos_ref = integer(), reamostras_validas = integer())
+  if (!nrow(d)) return(empty)
   out <- list()
   for (g in split(d, list(d$node, d$application), drop = TRUE, sep = "\r")) {
     blocks <- sort(unique(g$replicate))
     B <- length(blocks)
-    W <- unit_weights(resampling_units(g, blocks), R, seed)
+    units <- resampling_units(g, blocks)
+    W <- unit_weights(units, R, seed)
     bm <- g %>% group_by(precision, workload_id, replicate) %>% summarise(y = mean(y), .groups = "drop")
     for (w in sort(unique(bm$workload_id))) {
       bw <- bm[bm$workload_id == w, ]
@@ -79,7 +83,7 @@ bootstrap_ratios <- function(d, metric, refs, plan, tests = FALSE, sesoi = plan$
         q <- vapply(seq_along(others), function(j) {
           v <- LR[, j]
           v <- v[is.finite(v)]
-          if (length(v) < 2 || sum(A[, others[j]]) < 2 || sum(A[, ref]) < 2) rep(NA_real_, 5)
+          if (length(v) < 2 || n_distinct(units[A[, others[j]]]) < 2 || n_distinct(units[A[, ref]]) < 2) rep(NA_real_, 5)
           else c(quantile(v, probs, names = FALSE, type = 7), length(v))
         }, numeric(5))
         row <- tibble(node = g$node[1], application = g$application[1], workload_id = w, precision = others,
@@ -88,14 +92,17 @@ bootstrap_ratios <- function(d, metric, refs, plan, tests = FALSE, sesoi = plan$
                       ic95_inf = exp(q[1, ]), ic95_sup = exp(q[2, ]), ic90_inf = exp(q[3, ]), ic90_sup = exp(q[4, ]),
                       n_blocos = colSums(A)[others], n_blocos_ref = sum(A[, ref]), reamostras_validas = q[5, ])
         if (tests) {
-          pt_ <- t(vapply(others, function(s) paired_tests(X[, s] - X[, ref], sesoi), numeric(3)))
+          pt_ <- t(vapply(others, function(s) {
+            paired <- tapply(X[, s] - X[, ref], units, mean, na.rm = TRUE)
+            paired_tests(paired, sesoi)
+          }, numeric(3)))
           row <- bind_cols(row, as_tibble(pt_))
         }
         out[[length(out) + 1]] <- row
       }
     }
   }
-  bind_rows(out) %>% arrange(node, application, workload_id, referencia, precision)
+  bind_rows(empty, out) %>% arrange(node, application, workload_id, referencia, precision)
 }
 
 # Benjamini–Hochberg (q do plano) sobre os testes exploratórios; o número de testes é o de p-valores não ausentes.

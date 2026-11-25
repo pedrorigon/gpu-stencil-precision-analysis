@@ -1,9 +1,4 @@
-# Seleção das tentativas (docs/09 §4) e valores atípicos (§8).
-# Linha do desenho = (nó, aplicação, estratégia, carga, bloco): no desenho v2 há uma linha por combinação e bloco, e a
-# semente SR é a do bloco. Padrão: a primeira tentativa válida (ordem de início; sem instante, o número da tentativa).
-# Sensibilidade: todas as tentativas válidas. Só entram linhas com valid = true e sem violação de invariante de tempo.
-
-DESIGN_KEY <- c("node", "campaign", "application", "precision", "workload_id", "replicate")
+DESIGN_KEY <- c("node", "campaign", "trial_id")
 CELL_KEY <- c("node", "application", "precision", "workload_id")
 
 order_attempts <- function(d) {
@@ -13,25 +8,24 @@ order_attempts <- function(d) {
 }
 
 select_attempts <- function(runs) {
-  cand <- runs %>% filter(valid %in% TRUE, qc_tempo_ok) %>% order_attempts()
+  cand <- runs %>% filter(reprohpc_accepted %in% TRUE, valid %in% TRUE, qc_tempo_ok) %>% order_attempts()
   primary <- cand %>% group_by(!!!syms(DESIGN_KEY)) %>% slice(1) %>% ungroup()
   list(primary = primary, all_valid = cand)
 }
 
 # Acurácia: primeira tentativa válida de cada linha de acurácia do desenho, com n_compared > 0.
 select_accuracy <- function(runs) {
-  runs %>% filter(valid %in% TRUE, qc_acc_ok) %>% order_attempts() %>%
+  runs %>% filter(reprohpc_accepted %in% TRUE, valid %in% TRUE, qc_acc_ok) %>% order_attempts() %>%
     group_by(!!!syms(DESIGN_KEY)) %>% slice(1) %>% ungroup()
 }
 
 # Linhas do desenho sem tentativa válida e o resultado final declarado de cada uma (§4 e §10).
-design_coverage <- function(runs, primary, plan) {
-  final <- runs %>% order_attempts() %>% group_by(!!!syms(DESIGN_KEY)) %>%
-    summarise(n_tentativas = n(), status_final = last(status), .groups = "drop")
+design_coverage <- function(planned, primary, plan) {
   declared <- c("failed_final", plan$censored_status, plan$outcomes_not_failures)
-  final %>% left_join(primary %>% transmute(!!!syms(DESIGN_KEY), usada = TRUE), by = DESIGN_KEY) %>%
+  planned %>% left_join(primary %>% transmute(!!!syms(DESIGN_KEY), usada = TRUE), by = DESIGN_KEY) %>%
     mutate(usada = usada %in% TRUE,
-           situacao = case_when(usada ~ "medida_valida", status_final %in% declared ~ "resultado_declarado",
+           situacao = case_when(usada ~ "medida_valida",
+                                state == "accepted" & (status_final %in% declared | reprohpc_status == "invalid_terminal") ~ "resultado_declarado",
                                 TRUE ~ "pendente"))
 }
 
@@ -45,7 +39,7 @@ flag_outliers <- function(d, plan, metric = "kernel_time_per_sim_s") {
            .med = median(.y), .mad = mad(.y), .med_t = median(.data[[metric]]),
            desvio_mad = ifelse(.mad > 0, (.y - .med) / .mad, NA_real_),
            desvio_relativo = .data[[metric]] / .med_t - 1,
-           atipico = abs(.y - .med) > k * .mad & abs(desvio_relativo) > rmin,
+           atipico = abs(.y - .med) > k * .mad & abs(desvio_relativo) >= rmin,
            n_celula = n()) %>%
     ungroup() %>% select(-.y, -.med, -.mad, -.med_t)
 }

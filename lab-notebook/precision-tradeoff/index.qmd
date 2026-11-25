@@ -1,0 +1,74 @@
+---
+title: "2. Desempenho e fidelidade"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+O [piloto de dimensionamento](../precision-replication-pilot/index.qmd) estima quantas alocações e blocos são necessários para a meta de precisão em Q1. Com esse desenho, estimaremos razões de tempo por nó e carga, a adequação dos campos de Fletcher e HotSpot3D e a interação entre armazenamento e tamanho da malha térmica. [Pré-registro e critérios](preregistration.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-tradeoff")
+show_evidence(snapshot)
+```
+
+### Cobertura, desfechos e qualidade
+
+```{r}
+#| echo: false
+#| results: asis
+show_coverage(snapshot)
+show_table(snapshot, "criterios_conclusao")
+show_table(snapshot, "t3_falhas_resultados", 30)
+```
+
+### Q1. Estimativas de tempo
+
+As razões comparam cada estratégia com FP64 ou FP32. Os intervalos e as sensibilidades ficam associados à edição da análise.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "t1_razoes_tempo", 24, c("node", "application", "workload_id", "precision",
+                                             "referencia", "razao", "ic95_inf", "ic95_sup"))
+```
+
+```{r}
+#| echo: false
+#| results: asis
+figures <- report_table(snapshot, "figuras")
+if (!is.null(figures) && nrow(figures)) {
+  shown <- figures[figures$figura %in% c("F1", "F3", "F4", "F5"), ]
+  for (i in seq_len(nrow(shown))) {
+    path <- artifact(snapshot, file.path("factorial", "figures", paste0(basename(shown$arquivo[i]), ".png")))
+    if (!is.null(path)) {
+      description <- htmltools::htmlEscape(shown$descricao[i], attribute = TRUE)
+      cat(sprintf('<figure><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>\n\n',
+                  base64enc::dataURI(file = path, mime = "image/png"), description, description))
+    }
+  }
+}
+```
+
+### Indicadores de P9-H2b e P9-H3
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "hipoteses")
+```
+
+## Interpretação e avaliação das hipóteses
+
+**Revisão científica pendente.** Registre a edição analisada, o responsável e a data. Distinga o efeito observado por carga e nó da interpretação física. Anote divergências de protocolo, campos ausentes, sensibilidade ao primeiro bloco e ameaças à generalização.
+
+## Próxima investigação
+
+Registre após a revisão a observação que motivará o próximo desenho e a evidência necessária para testar sua explicação.

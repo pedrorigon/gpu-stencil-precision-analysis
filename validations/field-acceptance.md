@@ -1,0 +1,27 @@
+# Aceite de campo da integração PCAD
+
+**[PENDENTE]** Após autorização específica, usar uma alocação exclusiva com uma GPU em Tupi ou Grace, escolhida pela liberação prevista entre os nós elegíveis. Conferir limite da QoS e a verificação da trava sob carga. A falha de trava atribuída ao ambiente em tentativas anteriores motiva conferir o controle antes de aceitar qualquer linha.
+
+## Preparação
+
+Reproduzir o desenho de 18 linhas, conferir os planos dos dois smokes, registrar a revisão limpa do estudo, o gitlink, SHA-256 do worker, artefato de imagem e intérprete da arquitetura. Verificar esses hashes no nó. Usar os comandos de alocação do ReproHPC com [perfil PCAD de validação](_config/pcad.json). [Contrato operacional](../docs/reprohpc-integration.md)
+
+| Passo | Ação | Aceite |
+|---|---|---|
+| 1 | `publication-smoke` | Preparo e testes leves, políticas PCAD, calibração, NVML e RAPL conforme o alvo, checkpoint, recibo, isolamento do controlador |
+| 2 | Retomar o mesmo estado na alocação | Preparação restaurada e mesmo plano e nó. No alvo que limita a sessão a duas linhas, exigir `incomplete` com `session_limit` antes da retomada |
+| 3 | Repetir com estado próprio | A trava registrada é reverificada e as publicações têm identidades distintas |
+| 4 | `native-stencil-smoke` | CTest da matriz, 18 ensaios em bloco atômico, FP64, desfechos tipados e extrator com motivo para métricas ausentes |
+| 5 | Buscar e derivar localmente | Conferir recibos, `reconciliation.csv`, `attempt_id`, `gpu_uuid`, `reason`, nós, jobs e proveniência da análise |
+
+```bash
+rh() { "$WORKER_PYTHON" "$WORKER" "$@"; }
+profile=validations/_config/pcad.json
+rh experiment run validations/publication-smoke --target "$TARGET" --node "$NODE" \
+  --deployment "$profile" --mode allocation --state "$STATE/publication"
+rh run --resume --state "$STATE/publication"
+rh experiment run validations/native-stencil-smoke --target "$TARGET" --node "$NODE" \
+  --deployment "$profile" --mode allocation --state "$STATE/native" --allow-draft
+```
+
+Registre a restauração dos controles, os SHA-256 e as lacunas. Se um controle obrigatório falhar, preserve o diagnóstico e encerre a validação da revisão. O aceite de uma família cobre a família medida. A outra família, retomada entre alocações, Grid’5000 e overhead exigem suas próprias validações. O R5 depende deste aceite e de autorização própria. [Protocolo R5](../experiments/precision-replication-pilot/README.md)

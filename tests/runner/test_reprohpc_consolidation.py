@@ -1,124 +1,114 @@
-"""Translate verified stencil receipts without treating unfinished blocks as measurements."""
+"""Consolidation uses structured receipts and retains the full planned denominator."""
 
 import csv
-import importlib.util
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 import pytest
 
 from reprohpc.api import ReproError, publish_session, sha256, write_json
+from reprohpc.design import write_plan_csv
+from reprohpc.io import digest
+
+from dispatch import materialize_design
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("reprohpc_consolidation",
-                                              ROOT / "analysis/factorial/consolidate_reprohpc.py")
-MOD = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MOD)
+sys.path.insert(0, str(ROOT / "analysis"))
+from factorial.consolidate import consolidate
 
 
-def fixture(tmp_path, name):
-    root = tmp_path / f"scratch-{name}"
-    campaign = root / "trials/b0001/stencil"
-    campaign.mkdir(parents=True)
-    (campaign / "runs.csv").write_text("run_order,session,status,valid,run_dir\n"
-                                       "1,1,ok,false,runs/failed\n1,1,ok,true,runs/accepted\n")
-    (campaign / "sentinels.csv").write_text("session,tag\n1,start\n")
-    evolution = campaign / "runs/accepted/evolution.csv"
-    evolution.parent.mkdir(parents=True)
-    evolution.write_text("step,error\n1,0\n")
-    write_json(campaign / "campaign.json", {"git": {"commit": "a"*40}, "design_sha256": "b"*64})
-    write_json(root / "experiment.json", {"metadata": {
-        "measurement_use": "reprohpc_native", "native_batches": [{"run_order": "1..1"}, {"run_order": "2..2"}]}})
-    write_json(root / "report.json", {"run_id": name, "allocation": {"job_id": "100", "host": "tupi1"},
-        "state": "incomplete", "completed_blocks": [1], "trials": [
-            {"block": 1, "trial_id": "b0001", "status": "ok"},
-            {"block": 2, "trial_id": "b0002", "status": "invalid"}]})
-    run = tmp_path / name
-    publish_session(root, run / "session-0001")
+def fixture(tmp_path, execution="first", *, use="scientific", complete=False):
+    run = tmp_path / "sample/tupi1" / execution
+    scratch = tmp_path / f"scratch-{execution}"
+    preparation = scratch / "preparation"
+    preparation.mkdir(parents=True)
+    ids = ["b0001-c0001-r001", "b0001-c0002-r001", "b0001-c0003-r001"]
+    trials = [{"trial_id": label, "block": 1, "repeat": 1, "seed": 123,
+               "factors": {"application": "fletcher", "strategy_id": strategy, "workload_id": "fl-tti-unified-smoke"}}
+              for label, strategy in zip(ids, ("fp64", "fp32", "e4m3-state"))]
+    plan = {"trials": trials}
+    write_json(scratch / "plan.json", plan)
+    write_plan_csv(scratch / "plan.csv", plan)
+    rows = materialize_design(ROOT, preparation / "001", scratch / "plan.csv",
+                              SimpleNamespace(measurement_use="scientific_measurement" if use == "scientific" else use))
+    design_sha = sha256(preparation / "001/design.csv")
+    catalog = "applications/integration/strategy-catalog.json"
+    record = {"id": "sample", "project_revision": "a"*40, "target": "tupi",
+              "protocol": {"status": "registered", "measurement_use": use},
+              "applications": {"fletcher": {"catalogs": {catalog: sha256(ROOT / catalog)}}}}
+    write_json(scratch / "experiment.json", {"metadata": {"experiment": record}})
+    statuses = [["ok", "ok"], ["timeout", "censored"]] + ([["ok"]] if complete else [])
+    history = []
+    for trial, row, attempts in zip(trials, rows, statuses):
+        location = scratch / "trials" / trial["trial_id"] / "stencil"
+        location.mkdir(parents=True)
+        evidence = [{**row, "session": "0001", "attempt": idx, "status": status,
+                     "valid": status == "ok" and idx == len(attempts), "run_dir": f"runs/a{idx}"}
+                    for idx, status in enumerate(attempts, 1)]
+        with (location / "runs.csv").open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(evidence[0]))
+            writer.writeheader()
+            writer.writerows(evidence)
+        write_json(location / "campaign.json", {"schema": "stencil-native-trial/1", "session": "0001",
+                   "git": {"commit": record["project_revision"], "dirty": False},
+                   "design_sha256": design_sha, "design_row": {key: str(value) for key, value in row.items()}})
+        history.append({**trial, "status": attempts[-1]})
+    samples = scratch / "trials" / ids[0] / "stencil/runs/a2/evolution.csv"
+    samples.parent.mkdir(parents=True)
+    samples.write_text("step,field\n1,p\n")
+    write_json(scratch / "report.json", {"state": "completed" if complete else "incomplete", "run_id": execution,
+               "session_id": "0001", "allocation": {"job_id": "100", "host": "tupi1"},
+               "config_sha256": "config", "plan_sha256": digest(plan), "plan_csv_sha256": sha256(scratch / "plan.csv"),
+               "completed_rows": [1, 2, 3] if complete else [1], "trials": history})
+    publish_session(scratch, run / "sessions/0001/attempt-0001")
+    (run / ".started").mkdir()
+    write_json(run / ".started/0001.json", {"publication_state": "published"})
+    if not complete:
+        write_json(run / ".started/0002.json", {"publication_state": "pending"})
     return run
 
 
-def test_consolidation_retains_native_attempts_and_allocation_identity(tmp_path):
-    run = fixture(tmp_path, "first")
-    (run / "session-0002").mkdir()
-    output = tmp_path / "tables"
-    report = MOD.consolidate([run], output)
-    with (output / "runs_all.csv").open() as stream:
-        rows = list(csv.DictReader(stream))
-    assert len(rows) == 2 and report["sources"][0]["other_attempts"] == ["b0002"]
-    assert [row["final_attempt"] for row in rows] == ["False", "True"]
-    assert all(row["session"] == "100" and row["native_session"] == "1" for row in rows)
-    with (output / "evolution_all.csv").open() as stream:
-        assert next(csv.DictReader(stream))["run_dir"] == rows[1]["run_dir"]
-    assert report["sources"][1]["state"] == "unpublished" and len(report["problems"]) == 1
+def table(folder, name):
+    with (folder / f"{name}.csv").open(newline="") as stream:
+        return list(csv.DictReader(stream))
 
 
-def test_consolidation_rejects_duplicate_rows_on_the_same_node(tmp_path):
-    first = fixture(tmp_path, "first")
-    second = fixture(tmp_path, "second")
-    with pytest.raises(ReproError, match="Repeated accepted native rows"):
-        MOD.consolidate([first, second], tmp_path / "tables")
-    assert not (tmp_path / "tables").exists()
+def test_acceptance_is_distinct_from_native_validity_and_preserves_unattempted_rows(tmp_path):
+    run = fixture(tmp_path)
+    output = tmp_path / "analysis"
+    report = consolidate([run], output)
+    assert len(report["problems"]) == 1
+    assert [(r["run_order"], r["state"], int(r["attempts"])) for r in table(output, "planned")] == [
+        ("1", "accepted", 1), ("2", "attempted", 1), ("3", "not_attempted", 0)]
+    rows = table(output, "runs_all")
+    assert [row["reprohpc_accepted"] for row in rows] == ["True", "True", "False", "False"]
+    assert [row["final_attempt"] for row in rows] == ["False", "True", "False", "True"]
+    assert all(row["session"] == "0001" and row["job"] == "100" for row in rows)
+    assert table(output, "evolution_all")[0]["run_dir"] == rows[1]["run_dir"]
 
 
-def test_flag_driven_rows_are_verified_and_exported_with_the_plan(tmp_path):
-    scratch = tmp_path / "scratch"
-    native = scratch / "trials/b0001-c0001-r001/stencil"
-    native.mkdir(parents=True)
-    (native / "runs.csv").write_text("run_order,session,status,valid\n1,1,ok,true\n")
-    (scratch / "plan.csv").write_text("run_order,trial_id\n1,b0001-c0001-r001\n2,b0001-c0002-r001\n")
-    preparation = scratch / "preparation/001"
-    preparation.mkdir(parents=True)
-    design = preparation / "design.csv"
-    design.write_text("run_order,precision\n1,fp32\n2,fp64\n")
-    design_hash = sha256(design)
-    plan_hash = sha256(scratch / "plan.csv")
-    write_json(preparation / "design.meta.json", {"output_sha256": design_hash, "reprohpc_plan_sha256": plan_hash,
-                                                 "measurement_use": "automation_validation_only"})
-    write_json(native / "campaign.json", {"git": {"commit": "a" * 40}, "design_sha256": design_hash})
-    write_json(scratch / "experiment.json", {"metadata": {}})
-    write_json(scratch / "report.json", {"run_id": "sample", "allocation": {"job_id": "200", "host": "tupi4"},
-                                         "state": "incomplete", "completed_blocks": [], "completed_rows": [1],
-                                         "plan_csv_sha256": plan_hash,
-                                         "trials": [{"block": 1, "trial_id": "b0001-c0001-r001", "status": "ok"}]})
-    run = tmp_path / "run"
-    publish_session(scratch, run / "session-0001")
-    output = tmp_path / "output"
-    with pytest.raises(ReproError, match="validation run"):
-        MOD.consolidate([run], output)
-    report = MOD.consolidate([run], output, include_validation=True)
-    assert report["sources"][0]["included_rows"] == [1]
-    assert (output / "design.csv").read_bytes() == design.read_bytes()
-    assert report["rows_by_table"]["runs_all.csv"] == 1
+def test_typed_terminal_rows_are_not_pending(tmp_path):
+    run = fixture(tmp_path, complete=True)
+    output = tmp_path / "analysis"
+    consolidate([run], output)
+    assert [r["state"] for r in table(output, "planned")] == ["accepted"] * 3
+    assert table(output, "planned")[1]["reprohpc_status"] == "censored"
 
 
-def test_typed_final_rows_are_exported_as_results_with_their_framework_status(tmp_path):
-    scratch = tmp_path / "scratch"
-    for trial, rows in (("b0001-c0001-r001", "1,1,ok,true\n"), ("b0001-c0002-r001", "2,1,timeout,false\n2,1,censored,false\n")):
-        native = scratch / "trials" / trial / "stencil"
-        native.mkdir(parents=True)
-        (native / "runs.csv").write_text("run_order,session,status,valid\n" + rows)
-    (scratch / "plan.csv").write_text("run_order,trial_id\n1,b0001-c0001-r001\n2,b0001-c0002-r001\n")
-    preparation = scratch / "preparation/001"
-    preparation.mkdir(parents=True)
-    design = preparation / "design.csv"
-    design.write_text("run_order,precision\n1,fp32\n2,fp64\n")
-    plan_hash = sha256(scratch / "plan.csv")
-    write_json(preparation / "design.meta.json", {"output_sha256": sha256(design), "reprohpc_plan_sha256": plan_hash,
-                                                 "measurement_use": "scientific_measurement"})
-    for trial in ("b0001-c0001-r001", "b0001-c0002-r001"):
-        write_json(scratch / "trials" / trial / "stencil/campaign.json", {"git": {"commit": "a" * 40},
-                                                                           "design_sha256": sha256(design)})
-    write_json(scratch / "experiment.json", {"metadata": {}})
-    write_json(scratch / "report.json", {"run_id": "typed", "allocation": {"job_id": "300", "host": "grace1"},
-                                         "state": "completed", "completed_blocks": [1], "completed_rows": [1, 2],
-                                         "plan_csv_sha256": plan_hash, "trials": [
-                                             {"block": 1, "trial_id": "b0001-c0001-r001", "status": "ok"},
-                                             {"block": 1, "trial_id": "b0001-c0002-r001", "status": "censored"}]})
-    run = tmp_path / "run"
-    publish_session(scratch, run / "session-0001")
-    report = MOD.consolidate([run], tmp_path / "output")
-    assert report["sources"][0]["included_rows"] == [1, 2] and report["sources"][0]["other_attempts"] == []
-    with (tmp_path / "output/runs_all.csv").open() as stream:
-        rows = list(csv.DictReader(stream))
-    assert [(row["run_order"], row["status"], row["reprohpc_status"], row["final_attempt"]) for row in rows] == [
-        ("1", "ok", "ok", "True"), ("2", "timeout", "censored", "False"), ("2", "censored", "censored", "True")]
+def test_consolidation_rejects_validation_as_science(tmp_path):
+    run = fixture(tmp_path, use="automation_validation_only")
+    with pytest.raises(ReproError, match="scientific execution"):
+        consolidate([run], tmp_path / "analysis")
+    assert consolidate([run], tmp_path / "validation", include_validation=True)
+
+
+def test_consolidation_rejects_repeated_node_and_tampering(tmp_path):
+    first, second = fixture(tmp_path), fixture(tmp_path, "second")
+    with pytest.raises(ReproError, match="one execution per node"):
+        consolidate([first, second], tmp_path / "analysis")
+    artifact = next(first.glob("sessions/*/*/artifacts/plan.csv"))
+    artifact.chmod(0o600)
+    artifact.write_text("bad data\n")
+    with pytest.raises(ReproError, match="checksum, size or mode"):
+        consolidate([first], tmp_path / "analysis")

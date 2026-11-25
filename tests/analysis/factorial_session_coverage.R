@@ -12,7 +12,7 @@ per_session <- if (length(args) >= 4) as.integer(args[4]) else 3L
 source(file.path(root, "analysis", "factorial", "modules.R"))
 load_factorial_modules(root)
 fix_locale()
-plan <- load_plan(file.path(root, "analysis", "factorial", "plan.json"))
+plan <- load_plan(file.path(root, "experiments", "precision-tradeoff", "analysis-plan.json"))
 plan$bootstrap$resamples <- 2000L
 
 SIGMA <- c(sessao = 0.006, bloco = 0.003, interacao = 0.003, residuo = 0.003)

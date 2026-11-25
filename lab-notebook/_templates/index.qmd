@@ -1,0 +1,29 @@
+---
+title: "N. Título do experimento"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+Vincule as observações anteriores que motivam a pergunta e o [pré-registro](preregistration.qmd). Prepare as tabelas e figuras em R antes da coleta.
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "id-do-experimento")
+show_evidence(snapshot)
+show_coverage(snapshot)
+```
+
+## Interpretação e avaliação das hipóteses
+
+Registre a edição revisada, autor, data, desvios e limitações. Para cada hipótese, vincule estimativa, incerteza e critério pré-registrado.
+
+## Próxima investigação
+
+Explique a observação que motivou a próxima pergunta e vincule o desenho seguinte.

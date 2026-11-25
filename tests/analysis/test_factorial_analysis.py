@@ -3,7 +3,7 @@
 
   python3 -m pytest tests/analysis/test_factorial_analysis.py -q
 
-Os dados vêm de analysis/factorial/simulate_runs.R (efeitos multiplicativos, blocos e sessões conhecidos, mais
+Os dados vêm de tests/analysis/fixtures/simulate_runs.R (efeitos multiplicativos, blocos e sessões conhecidos, mais
 tentativas inválidas, falhas, censuras, atípicos e não finitos). Os limites dos testes foram fixados antes de rodar:
 cobertura dos IC de 95% do modelo misto em pelo menos 85% dos contrastes (e de 34 em 40 intervalos independentes);
 para o bootstrap percentil de blocos, que com 10 blocos tem cobertura teórica perto de 90% (erro-padrão encolhido
@@ -22,6 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FACTORIAL = ROOT / "analysis" / "factorial"
 RSCRIPT = shutil.which("Rscript")
+PLAN = ROOT / "experiments/precision-tradeoff/analysis-plan.json"
+SIMULATE = ROOT / "tests/analysis/fixtures/simulate_runs.R"
 CELL = ("node", "application", "workload_id")
 
 
@@ -52,7 +54,7 @@ class FactorialAnalysis(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix="fatorial_")
         base = Path(cls.tmp.name)
         cls.data = base / "dados"
-        p = rscript(FACTORIAL / "simulate_runs.R", "--output", cls.data, "--seed", "7", "--blocks", "6")
+        p = rscript(SIMULATE, "--output", cls.data, "--seed", "7", "--blocks", "6")
         assert p.returncode == 0, p.stdout + p.stderr
         cls.out = base / "saida"
         cls.first = cls.analyse(cls.data, "primeira")
@@ -64,14 +66,14 @@ class FactorialAnalysis(unittest.TestCase):
 
     @classmethod
     def analyse(cls, data, ident, *extra):
-        return rscript(FACTORIAL / "run_analysis.R", "--input", data, "--output", cls.out, "--id", ident, *extra)
+        return rscript(FACTORIAL / "run.R", "--input", data, "--output", cls.out, "--id", ident, "--plan", PLAN, *extra)
 
     def table(self, name, run="primeira"):
         return read_csv(self.out / run / "tables" / f"{name}.csv")
 
     def test_clean_design_writes_an_empty_failure_table(self):
         source = Path(self.tmp.name) / "clean"
-        generated = rscript(FACTORIAL / "simulate_runs.R", "--output", source, "--blocks", "3", "--clean")
+        generated = rscript(SIMULATE, "--output", source, "--blocks", "3", "--clean")
         self.assertEqual(generated.returncode, 0, generated.stdout + generated.stderr)
         analysis = self.analyse(source, "clean", "--no-figures")
         self.assertEqual(analysis.returncode, 0, analysis.stdout + analysis.stderr)
@@ -85,12 +87,12 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertEqual(self.first.returncode, 0, self.first.stdout + self.first.stderr)
         for name in ("t1_razoes_tempo", "t2_aprovacao", "t3_falhas_resultados", "qc_resumo_invariantes", "qc_violacoes",
                      "qc_validade_motivos", "selecao_linhas_desenho", "linhas_usadas", "modelo_ajustes",
-                     "modelo_componentes_variancia", "regra_replicas", "sensibilidade_razoes", "exploratorios_bh",
+                     "modelo_componentes_variancia", "hipoteses", "sensibilidade_razoes", "exploratorios_bh",
                      "acuracia_resumo", "evolucao_erro_inclinacoes", "pareto_custo_erro", "h3_interacao_carga",
                      "h4_concordancia_nos", "contrastes_uma_dimensao", "lista_investigacao", "criterios_conclusao",
                      "atipicos", "avisos", "figuras"):
             self.assertTrue((self.dir / "tables" / f"{name}.csv").exists(), name)
-        for name in ("inputs.json", "outputs.sha256", "relatorio_qc.md", "execucao.json"):
+        for name in ("inputs.json", "outputs.sha256"):
             self.assertTrue((self.dir / name).exists(), name)
         figures = self.table("figuras")
         self.assertTrue({f["figura"] for f in figures} >= {"F1", "F2", "F3", "F4", "F5", "F6", "F7"}, figures)
@@ -99,10 +101,10 @@ class FactorialAnalysis(unittest.TestCase):
                 self.assertTrue((self.dir / "figures" / f"{f['arquivo']}.{ext}").stat().st_size > 0, f["arquivo"])
         inputs = json.loads((self.dir / "inputs.json").read_text())
         files = {f["name"]: f["sha256"] for f in inputs["files"]}
-        for name in ("runs_all.csv", "evolution_all.csv", "sentinels_all.csv"):
+        for name in ("runs_all.csv", "evolution_all.csv", "planned.csv"):
             self.assertEqual(files[name], sha256(self.data / name))
-        self.assertEqual(inputs["plan"]["docs/09-plano-de-analise.md"], sha256(ROOT / "docs" / "09-plano-de-analise.md"))
-        self.assertEqual(inputs["plan"]["analysis/factorial/plan.json"], sha256(FACTORIAL / "plan.json"))
+        self.assertEqual(inputs["plan"]["methodology"], sha256(ROOT / "docs" / "09-plano-de-analise.md"))
+        self.assertEqual(inputs["plan"]["analysis_plan"], sha256(PLAN))
         git = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
         if git.returncode == 0:
             self.assertEqual(inputs["analysis"]["commit"], git.stdout.strip())
@@ -115,13 +117,13 @@ class FactorialAnalysis(unittest.TestCase):
         # Cada linha do desenho mostra quantas tentativas nativas teve; a taxa de inválidas sai por tratamento; a
         # sensibilidade repete as razões com todas as tentativas válidas (docs/09 §4 e §8).
         selection = self.table("selecao_linhas_desenho")
-        self.assertTrue(any(int(row["n_tentativas"]) > 1 for row in selection), "nenhuma linha com nova tentativa")
+        self.assertTrue(any(int(row["attempts"]) > 1 for row in selection), "nenhuma linha com nova tentativa")
         self.assertTrue({row["situacao"] for row in selection} <= {"medida_valida", "resultado_declarado", "pendente"})
         invalid = self.table("qc_invalidas_por_tratamento")
         self.assertTrue(invalid and all(0 <= float(row["taxa_invalidas"]) <= 1 for row in invalid))
         self.assertTrue(any(float(row["taxa_invalidas"]) > 0 for row in invalid))
         variants = {row["variante"] for row in self.table("sensibilidade_razoes")}
-        self.assertEqual(variants, {"primaria", "todas_validas", "primaria_sem_atipicos"})
+        self.assertEqual(variants, {"primaria", "todas_validas", "primaria_sem_atipicos", "primaria_sem_bloco_1"})
 
     # (b) as razões estimadas recuperam os efeitos verdadeiros dentro dos IC
     def test_ratios_recover_true_effects(self):
@@ -214,14 +216,32 @@ class FactorialAnalysis(unittest.TestCase):
         warnings = " ".join(w["aviso"] for w in self.table("avisos", "qc"))
         self.assertTrue(all(col in warnings for col in dropped), warnings)
 
+    def test_unattempted_rows_and_incomplete_scope_leave_hypotheses_indeterminate(self):
+        data = Path(self.tmp.name) / "planned-only"
+        data.mkdir()
+        plan = read_csv(self.data / "planned.csv")
+        for row in plan:
+            row.update(state="not_attempted", attempts=0, reprohpc_status="", status_final="")
+        write_csv(data / "planned.csv", plan, list(plan[0]))
+        analysis = self.analyse(data, "partial", "--no-figures")
+        self.assertEqual(analysis.returncode, 0, analysis.stderr)
+        coverage = self.table("selecao_linhas_desenho", "partial")
+        self.assertEqual(len(coverage), len(plan))
+        self.assertEqual({r["situacao"] for r in coverage}, {"pendente"})
+        indicators = self.table("hipoteses", "partial")
+        self.assertEqual({r["indicador"] for r in indicators}, {"indeterminado"})
+        self.assertEqual({r["application"] for r in indicators if r["hipotese"] == "P9-H3"}, {"hotspot3d"})
+
     def test_missing_required_column_is_an_error(self):
         rows = read_csv(self.data / "runs_all.csv")
         data = Path(self.tmp.name) / "dados_sem_valid"
         data.mkdir()
+        for name in ("planned.csv", "consolidation.json"):
+            shutil.copyfile(self.data / name, data / name)
         fields = [f for f in rows[0] if f != "valid"]
         write_csv(data / "runs_all.csv", [{k: r[k] for k in fields} for r in rows], fields)
         p = self.analyse(data, "sem_valid", "--no-figures")
-        self.assertEqual(p.returncode, 2)
+        self.assertNotEqual(p.returncode, 0)
         self.assertIn("colunas obrigatórias ausentes: valid", p.stderr)
 
     # (d) duas execuções gravam tabelas idênticas
@@ -239,10 +259,10 @@ class FactorialAnalysis(unittest.TestCase):
     def test_dimension_contrast_builder_refuses_multi_dimension_pairs(self):
         code = r"""
         source("analysis/factorial/modules.R"); load_factorial_modules(".")
-        source("analysis/factorial/simulate_runs.R")
+        source("tests/analysis/fixtures/simulate_runs.R")
         # Como a análise (pipeline.R): no locale C do shell Nix, o R do macOS escaparia os acentos da mensagem (DIFF-49).
         fix_locale()
-        plan <- load_plan("analysis/factorial/plan.json")
+        plan <- load_plan("experiments/precision-tradeoff/analysis-plan.json")
         dims <- plan$dimensions
         attrs <- SIM_STRATEGIES %>% select(application, precision, all_of(dims)) %>%
           mutate(across(all_of(dims), ~ ifelse(is.na(.x), "NA", as.character(.x))))

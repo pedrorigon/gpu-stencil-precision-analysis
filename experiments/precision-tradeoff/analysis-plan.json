@@ -1,0 +1,160 @@
+{
+  "schema": "factorial_analysis_plan/1",
+  "status": "DEC-041, DEC-046, DEC-073 e DEC-075",
+  "design_schema": "stencil-native-design/1",
+  "document": "docs/09-plano-de-analise.md",
+  "references": {
+    "time": [
+      "fp64",
+      "fp32"
+    ]
+  },
+  "metrics": {
+    "time_primary": "kernel_time_per_sim_s",
+    "time_secondary": [
+      "time_total_s"
+    ],
+    "energy": "energy_region_mj",
+    "accuracy": [
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max",
+      "max_abs_error_rel_running_plane_max_interior"
+    ]
+  },
+  "acceptance": {
+    "hotspot3d": {
+      "metric": "max_abs_error",
+      "limit": 0.001,
+      "fields": [
+        "temperature"
+      ]
+    },
+    "fletcher": {
+      "metric": "max_abs_error_rel_running_plane_max_interior",
+      "limit": 0.1,
+      "fields": [
+        "p",
+        "q"
+      ]
+    }
+  },
+  "validity": {
+    "column": "valid",
+    "reasons": [
+      "status",
+      "contaminated",
+      "concurrency_unknown",
+      "no_samples",
+      "sm_clock",
+      "mem_clock",
+      "power_limit",
+      "region_short"
+    ],
+    "unknown_counts_as_invalid": true
+  },
+  "attempts": {
+    "primary": "first_valid",
+    "sensitivity": "all_valid"
+  },
+  "outcomes_not_failures": [
+    "resource_unavailable",
+    "domain_unsupported"
+  ],
+  "censored_status": [
+    "censored"
+  ],
+  "model": {
+    "formula": "log(kernel_time_per_sim_s) ~ cell + (1 | session) + (1 | session:cell) + (1 | session:block)",
+    "by": [
+      "node",
+      "application"
+    ]
+  },
+  "bootstrap": {
+    "unit": "replicate",
+    "resamples": 10000,
+    "seed": 20261111,
+    "ci": 0.95
+  },
+  "sesoi": {
+    "time_ratio": 0.05,
+    "energy_ratio": 0.05
+  },
+  "equivalence": {
+    "ci": 0.9
+  },
+  "multiplicity": {
+    "method": "BH",
+    "q": 0.05,
+    "scope": "exploratory"
+  },
+  "replicates": {
+    "target_halfwidth": 0.005,
+    "ci": 0.95,
+    "keep_sr_seeds": 15,
+    "pilot_sessions": 3,
+    "pilot_blocks_per_session": 2
+  },
+  "energy": {
+    "min_region_s": null,
+    "note": "Somente descritiva até a validação M1"
+  },
+  "outliers": {
+    "robust_mad": 3.5,
+    "min_relative_deviation": 0.01,
+    "action": "flag_and_investigate"
+  },
+  "investigation": {
+    "triggers": {
+      "outlier": true,
+      "cell_cv_above": 0.01,
+      "nonfinite_or_saturation": true,
+      "rank_shift_between_nodes_above": 10
+    },
+    "controls_seed": 20261112,
+    "controls_per_flagged": 1
+  },
+  "completion": {
+    "max_invalid_rate_per_treatment": 0.05,
+    "max_sentinel_drift": 0.005
+  },
+  "dimensions": [
+    "precision_storage",
+    "precision_compute",
+    "precision_accumulation",
+    "rounding",
+    "update_form",
+    "storage_scaled",
+    "precision_tile"
+  ],
+  "figures": {
+    "F1": "ratio to fp64 and fp32 per strategy, workload and node, with 95% CI",
+    "F2": "full distributions for a subset of cells",
+    "F3": "Pareto front cost x error per workload and node",
+    "F4": "error evolution E(t_k) per strategy",
+    "F5": "interaction: ratio versus workload size by storage width",
+    "F6": "rank agreement between nodes",
+    "F7": "one-dimension contrasts"
+  },
+  "tables": {
+    "T1": "ratios with CI per strategy, workload and node",
+    "T2": "acceptance per strategy and workload",
+    "T3": "failures, censored, resource_unavailable, domain_unsupported, non-finite"
+  },
+  "hypotheses": {
+    "h3": {
+      "application": "hotspot3d",
+      "strategies": [
+        "fp16",
+        "bf16",
+        "e4m3-state"
+      ],
+      "references": [
+        "fp64",
+        "fp32"
+      ],
+      "upper_ratio": 1
+    }
+  }
+}

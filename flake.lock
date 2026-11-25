@@ -23,11 +23,11 @@
         ]
       },
       "locked": {
-        "path": "./external/reprohpc",
+        "path": "./reprohpc",
         "type": "path"
       },
       "original": {
-        "path": "./external/reprohpc",
+        "path": "./reprohpc",
         "type": "path"
       },
       "parent": []

@@ -1,12 +1,12 @@
 {
-  description = "gpu-stencil-precision-analysis: ambiente de software fixado (CUDA, CMake, Python, R, pandoc, fontes)";
+  description = "gpu-stencil-precision-analysis: ambiente de software fixado (CUDA, CMake, Python, R, Quarto, fontes)";
 
   # Versões exatas em flake.lock: atualizar só com `nix flake update`, registrando a mudança em docs/06 (DEC-018).
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  # ReproHPC is the external/reprohpc submodule (DEC-058): its gitlink pins the framework commit.
+  # ReproHPC is the reprohpc submodule (DEC-058): its gitlink pins the framework commit.
   inputs.self.submodules = true;
   inputs.reprohpc = {
-    url = "path:./external/reprohpc";
+    url = "path:./reprohpc";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -25,27 +25,50 @@
       forAllSystems = f: lib.genAttrs systems (system: f (pkgsFor system));
       forDarwinSystems = f: lib.genAttrs darwinSystems (system: f (pkgsFor system));
 
-      # Pacotes de R da análise e fontes dos gráficos (analysis/theme_article.R): os mesmos no Linux e no Mac.
-      mkREnv = pkgs: pkgs.rWrapper.override {
-        packages = with pkgs.rPackages; [
-          dplyr tidyr readr purrr stringr ggplot2 scales jsonlite knitr rmarkdown digest patchwork ggrepel
-        ];
-      };
+      # Pacotes de R da análise e fontes dos gráficos (analysis/theme.R): os mesmos no Linux e no Mac.
+      analysisRPackages = pkgs: with pkgs.rPackages; [
+        dplyr tidyr readr purrr stringr ggplot2 scales jsonlite knitr rmarkdown digest base64enc htmltools
+      ];
+      mkREnv = pkgs: pkgs.rWrapper.override { packages = analysisRPackages pkgs; };
+      # Quarto 1.9.37 uses Pandoc 3.8.3; the locked nixpkgs contains Pandoc 3.7.
+      mkQuarto = pkgs:
+        let
+          version = "3.8.3";
+          assets = {
+            x86_64-linux = { file = "linux-amd64.tar.gz"; hash = "c224fab89f827d3623380ecb7c1078c163c769c849a14ac27e8d3bfbb914c9b4"; };
+            aarch64-linux = { file = "linux-arm64.tar.gz"; hash = "166a5a37387eb10bd4c4f242a8109beef755ac1e8d4eb039c6b5ebd1d918d8d7"; };
+            aarch64-darwin = { file = "arm64-macOS.zip"; hash = "3eaeb3bd10982aecba5dd76158745a4f805afb39ab72a519bba2533c98ce002d"; };
+          };
+          asset = assets.${pkgs.stdenv.hostPlatform.system};
+          pandoc = pkgs.stdenvNoCC.mkDerivation {
+            pname = "stencil-pandoc";
+            inherit version;
+            src = pkgs.fetchurl {
+              url = "https://github.com/jgm/pandoc/releases/download/${version}/pandoc-${version}-${asset.file}";
+              sha256 = asset.hash;
+            };
+            nativeBuildInputs = lib.optional pkgs.stdenv.isDarwin pkgs.unzip;
+            installPhase = ''
+              mkdir -p "$out/bin"
+              install -m755 bin/pandoc "$out/bin/pandoc"
+            '';
+            meta.mainProgram = "pandoc";
+          };
+        in pkgs.quarto.override { inherit pandoc; extraRPackages = analysisRPackages pkgs; };
       mkFonts = pkgs: pkgs.makeFontsConf {
         fontDirectories = [ pkgs.tex-gyre.heros pkgs.tex-gyre.termes pkgs.lmodern pkgs.dejavu_fonts pkgs.liberation_ttf ];
       };
-      gifFontDirectory = pkgs: "${pkgs.liberation_ttf}/share/fonts/truetype";
 
       reproPackages = pkgs: reprohpc.packages.${pkgs.stdenv.hostPlatform.system};
       reproPython = pkgs: analysis: pkgs.python3.withPackages (ps:
-        [ (reproPackages pkgs).reprohpc ps.pytest ] ++ lib.optionals analysis [ ps.numpy ps.pillow ps.matplotlib ]);
+        [ (reproPackages pkgs).reprohpc ps.pytest ] ++ lib.optionals analysis [ ps.numpy ]);
       reproHpcEnv = pkgs:
         let framework = reproPackages pkgs;
             worker = "${framework.worker}/libexec/reprohpc.pyz";
         in {
           REPROHPC_WORKER = worker;
           REPROHPC_PROFILES = "${framework.profiles}/share/reprohpc/profiles";
-          # Pinned worker interpreters to stage beside the image archives (sites/deployment).
+          # Pinned worker interpreters to stage beside the image archives.
           REPROHPC_WORKER_PYTHON_X86_64 = "${framework.worker-python-x86_64}";
           REPROHPC_WORKER_PYTHON_AARCH64 = "${framework.worker-python-aarch64}";
         };
@@ -54,15 +77,15 @@
       reprohpcRevisionHook = ''
         unset REPROHPC_REVISION
         reprohpc_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-        reprohpc_checkout="$reprohpc_root/external/reprohpc"
+        reprohpc_checkout="$reprohpc_root/reprohpc"
         if [ -n "$reprohpc_root" ] && [ -e "$reprohpc_checkout/.git" ]; then
-          reprohpc_pinned="$(git -C "$reprohpc_root" ls-tree HEAD external/reprohpc | awk '{print $3}')"
+          reprohpc_pinned="$(git -C "$reprohpc_root" ls-tree HEAD reprohpc | awk '{print $3}')"
           reprohpc_head="$(git -C "$reprohpc_checkout" rev-parse HEAD 2>/dev/null || true)"
           if [ -n "$reprohpc_head" ] && [ "$reprohpc_head" = "$reprohpc_pinned" ] \
               && [ -z "$(git -C "$reprohpc_checkout" status --porcelain)" ]; then
             export REPROHPC_REVISION="$reprohpc_head"
           else
-            echo "warning: external/reprohpc differs from the committed submodule; new executions are untracked" >&2
+            echo "warning: reprohpc differs from the committed submodule; new executions are untracked" >&2
           fi
         fi
       '';
@@ -74,18 +97,17 @@
         packages = [
           (reproPython pkgs true)
           (reproPackages pkgs).environment-tools
-          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.git pkgs.git-lfs pkgs.openssh pkgs.rsync pkgs.curl pkgs.cacert
+          (mkREnv pkgs) (mkQuarto pkgs) pkgs.fontconfig pkgs.git pkgs.git-lfs pkgs.openssh pkgs.rsync pkgs.curl pkgs.cacert
           pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
           pkgs.zstd
         ] ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.util-linux pkgs.numactl ];
         FONTCONFIG_FILE = mkFonts pkgs;
-        STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
         LC_ALL = "C";
         shellHook = reprohpcRevisionHook;
       } // reproHpcEnv pkgs);
 
       # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
-      # default: node + análise (R, pandoc e fontes das figuras).
+      # default: node + análise (R, Quarto e fontes das figuras).
       mkStencilShell = pkgs: { analysis, withReproHpc ? false }:
         let
           cuda = pkgs.cudaPackages;
@@ -97,14 +119,14 @@
           nativeBuildInputs = [
             cuda.cuda_nvcc cuda.cuda_sanitizer_api cuda.cuda_cuobjdump
             pkgs.cmake pkgs.gnumake (if withReproHpc then reproPython pkgs analysis else pkgs.python3)
-          ] ++ lib.optionals analysis [ rEnv pkgs.pandoc ] ++ [
+          ] ++ lib.optionals analysis [ rEnv (mkQuarto pkgs) ] ++ [
             pkgs.git pkgs.util-linux pkgs.pciutils pkgs.procps pkgs.coreutils pkgs.findutils pkgs.hostname
             pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.curl pkgs.cacert
           ] ++ lib.optionals analysis [ pkgs.fontconfig ]
             ++ lib.optionals withReproHpc [ (reproPackages pkgs).environment-tools ];
           buildInputs = [ cuda.cuda_cudart cuda.cuda_cccl cuda.cuda_nvml_dev ];
 
-          STENCIL_ENV_TAG = "nix";  # toolchain/build.sh usa build/<arch>-sm<cc>-nix
+          STENCIL_ENV_TAG = "nix";  # applications/build.sh usa build/<arch>-sm<cc>-nix
 
           shellHook = ''
             # O driver NVIDIA (libcuda, libnvidia-ml) vem do hospedeiro, pois precisa casar com o módulo do
@@ -137,7 +159,6 @@
           '' + lib.optionalString withReproHpc reprohpcRevisionHook;
         } // lib.optionalAttrs analysis {
           FONTCONFIG_FILE = fonts;
-          STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
         }
           // lib.optionalAttrs withReproHpc (reproHpcEnv pkgs));
 
@@ -225,23 +246,21 @@
         container = mkImage pkgs (mkStencilShell pkgs { analysis = false; });
       }) // forDarwinSystems controllerPackages;
       # `nix flake check`: the GPU-free suites (runner and analysis) and the reproduction of the generated designs.
-      # The copy gets a local commit because ReproHPC reads definitions and staged scripts from the project revision.
       checks = forAllSystems (pkgs: {
         study = pkgs.runCommand "stencil-study-checks" {
-          nativeBuildInputs = [ (reproPython pkgs true) (mkREnv pkgs) pkgs.git pkgs.fontconfig pkgs.bash
+          nativeBuildInputs = [ (reproPython pkgs true) (mkREnv pkgs) (mkQuarto pkgs) pkgs.git pkgs.fontconfig pkgs.bash
                                 pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gawk pkgs.gnugrep
                                 pkgs.git-lfs pkgs.gnutar pkgs.zstd ];
           FONTCONFIG_FILE = mkFonts pkgs;
-          STENCIL_GIF_FONT_DIR = gifFontDirectory pkgs;
           LC_ALL = "C";
         } ''
           cp -r ${self} source
           chmod -R u+w source
           cd source
-          export HOME="$TMPDIR"
+          export GIT_CONFIG_GLOBAL="$TMPDIR/empty-git-config"
+          export XDG_CACHE_HOME="$TMPDIR/stencil-cache"
+          export XDG_DATA_HOME="$TMPDIR/stencil-data"
           git init -q
-          git add -A
-          git -c user.name=check -c user.email=check@example.invalid commit -qm check
           python3 -m pytest -q -p no:cacheprovider tests/runner tests/analysis
           for spec in experiments/*/experiment.json validations/*/experiment.json; do
             if test -f "$spec" && grep -q '"generator"' "$spec"; then

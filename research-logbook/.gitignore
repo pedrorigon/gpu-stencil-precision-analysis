@@ -1,7 +1,0 @@
-/.quarto/
-/_freeze/
-/_site/
-/experiments/*.html
-/experiments/*_files/
-
-**/*.quarto_ipynb

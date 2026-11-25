@@ -6,8 +6,8 @@ sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from testlib import ROOT,Test
 
 t=Test("test_precision_v2_isa")
-flags=("-fmad=false","-DUSE_CUDA","-I"+os.path.join(ROOT,"src/fletcher/backends/cuda"),
-       "-I"+os.path.join(ROOT,"src/fletcher/include"),"-I"+os.path.join(ROOT,"src/fletcher"),"-I"+os.path.join(ROOT,"src/common"))
+flags=("-fmad=false","-DUSE_CUDA","-I"+os.path.join(ROOT,"applications/fletcher/backends/cuda"),
+       "-I"+os.path.join(ROOT,"applications/fletcher/include"),"-I"+os.path.join(ROOT,"applications/fletcher"),"-I"+os.path.join(ROOT,"applications/common"))
 for policy,op,forbidden in (("Tc16","mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32","kernel_propagate_integer_tensor"),
                              ("Tcbf16x9","mma.sync.aligned.m16n8k16.row.col.f32.bf16.bf16.f32","kernel_propagate_integer_tensor"),
                              ("Tci8fp64","mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32",None),
@@ -26,7 +26,7 @@ for policy,op,forbidden in (("Tc16","mma.sync.aligned.m16n8k16.row.col.f32.f16.f
                              ("Tci8fp64v4","mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32",None),
                              ("Tci8fp64v5","mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32",None),
                              ("Fp16nd",".f16", "mma.sync")):
-    ptx=t.device_ptx("src/fletcher/backends/cuda/cuda_driver.cpp",*flags,"-DFLETCHER_PRECISION="+policy)
+    ptx=t.device_ptx("applications/fletcher/backends/cuda/cuda_driver.cpp",*flags,"-DFLETCHER_PRECISION="+policy)
     with open(os.path.join(t.out,policy+".ptx"),"w") as f:f.write(ptx)
     t.check(op in ptx,policy+": intended instruction emitted")
     if forbidden:t.check(forbidden not in ptx,policy+": no unrelated computational backend")

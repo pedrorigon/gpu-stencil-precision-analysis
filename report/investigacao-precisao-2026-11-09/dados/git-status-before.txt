@@ -1,7 +1,0 @@
- M analysis/etapa2_analise.ipynb
-?? analysis/etapa2_apresentacao.py
-?? analysis/etapa2_apresentacao_visuais.R
-?? analysis/etapa2_google_slides.py
-?? analysis/etapa2_slides_build.py
-?? analysis/etapa2_slides_figures.R
-?? analysis/render_comparison_gifs.py

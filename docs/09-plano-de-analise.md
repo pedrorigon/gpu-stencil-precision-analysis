@@ -1,11 +1,6 @@
-# 09 — Plano de análise do fatorial v2 (fixado antes da coleta)
+# 09 — Plano de análise do fatorial
 
-**Status:** [PROPOSTA aprovada com a DEC-041, 10/11/2026]. Este plano é fixado **antes** da primeira consolidação de
-dados de desempenho do desenho v2 e só muda por decisão registrada no `docs/06`, com o motivo e a data. A versão de
-máquina é `analysis/factorial/plan.json`; a análise grava o hash dos dois arquivos em cada saída.
-
-**Escopo:** campanhas do esquema `unified_stencil_experiment/2` (desenho v2), por nó. As campanhas anteriores
-(`data/raw/`, `results/` da Etapa 2) não entram nos modelos deste plano.
+**[ETAPA 1]** Perguntas e métricas partem da proposta vigente. **[PROPOSTA]** Este plano e sua [especificação executável](../experiments/precision-tradeoff/analysis-plan.json) acompanham o [pré-registro confirmatório](../lab-notebook/precision-tradeoff/preregistration.qmd). O desenho final depende do piloto R5.
 
 ## 1. Perguntas, hipóteses e contrastes
 
@@ -18,11 +13,9 @@ Perguntas derivadas dos objetivos da Etapa 1 (slide 4). Cada hipótese tem um co
 | Q3. O efeito depende da carga e do nó? (objetivo 4) | H3: o ganho relativo do armazenamento compacto cresce quando a carga sai da L2 (regime de memória). H4: a ordenação das estratégias por custo é a mesma nos dois nós. | H3: interação estratégia × carga, razão nas cargas grandes contra as pequenas. H4: τ de Kendall entre nós. | F5, F6 |
 | Q4. Qual o compromisso custo × fidelidade? (objetivo 5) | Estimativa: fronteira de Pareto por carga e nó. | Dominância (custo e erro) | F3 |
 | Q5. O que falha e por quê? (H5 do `docs/02`) | Relato completo: falhas finais, censuradas, memória insuficiente, domínio não suportado, valores não finitos. | — | T3 |
-| Q6. Qual o efeito de cada dimensão da estratégia? | Estimativa por contrastes em pares que diferem numa só dimensão (arredondamento, armazenamento, cálculo, acumulação, escala, forma de atualização, unidade). | Pares gerados do `strategies.json` | F7 |
+| Q6. Qual o efeito de cada dimensão da estratégia? | Estimativa por contrastes em pares que diferem numa só dimensão (arredondamento, armazenamento, cálculo, acumulação, escala, forma de atualização, unidade). | Pares gerados do `strategy-catalog.json` | F7 |
 
-A ordem de classificação entre nós (H4) é lida com o ponto de operação de cada nó ao lado: a trava de clock registrada
-na sessão (`gpu_lock_mhz`, DEC-072). Na DEC-041 eram tupi5 a 2535 MHz e grace1 a 1275 MHz; a coorte da DEC-047 rodou na
-tupi6 e na grace2 (emenda aprovada, DEC-073).
+A D1 define Q1 como estimativa primária, H2b e H3 como confirmatórias, com H3 restrita ao HotSpot3D, e H4 e os desfechos como descritivos. H2a, Pareto e os contrastes de uma dimensão permanecem análises descritivas quando os dados permitem. Relacione a ordenação entre nós à trava observada `gpu_lock_mhz`.
 
 ## 2. Métricas
 
@@ -41,7 +34,7 @@ e registra os resultados da DEC-046 conforme gravados na campanha. Ver a seção
 
 ## 3. Regra de validade (única, gravada pelo executor)
 
-Uma execução entra na análise de desempenho só com `valid = true`. A coluna `invalid_reasons` traz os motivos:
+Uma execução entra na análise de desempenho só com `valid = true`, invariantes de tempo satisfeitas e uma publicação que o ReproHPC aceitou. A coluna `invalid_reasons` traz os motivos:
 `status`, `contaminated`, `concurrency_unknown`, `no_samples`, `sm_clock`, `mem_clock`, `power_limit`, `region_short`.
 `mem_clock` exige uma variação do clock de memória maior que 0,5% do maior valor lido na região (DEC-046: 9.000 e
 9.001 MHz são a leitura do NVML, não uma troca de estado).
@@ -56,18 +49,10 @@ recalcula a regra; confere apenas que nenhuma linha com `valid = true` viola as 
 
 ## 5. Modelo e inferência
 
-- Por nó e aplicação: `log(T) ~ estratégia × carga + (1 | bloco) + (1 | bloco:sessão)` (efeitos multiplicativos,
-  Jain 1991; modelos mistos, Bates et al. 2015). Razões e IC a partir do modelo; resíduos inspecionados (quantis,
-  resíduo × ordem, resíduo × temperatura inicial).
-- **Robustez:** razão de médias geométricas com IC por bootstrap de blocos (10.000 reamostras, semente 20261111).
-- **Menor efeito de interesse (SESOI):** 5% em tempo e em energia. Afirmar equivalência só com o IC de 90% inteiro
-  dentro de ±5% (dois testes unilaterais, Lakens 2017).
-- **Multiplicidade:** contrastes da seção 1 são confirmatórios; os demais são exploratórios, com controle da taxa de
-  falsas descobertas (Benjamini–Hochberg, q = 0,05). Intervalos sobrepostos não são usados como teste.
-- **Componentes de variância:** bloco, sessão e resíduo, com IC, para a regra de réplicas (seção 7).
-- **Blocos atômicos (emenda aprovada, DEC-073):** quando cada bloco cabe numa sessão e uma sessão contém vários
-  blocos, o modelo ganha a interação sessão × célula, os contrastes usam os gl dessa interação e o bootstrap reamostra
-  sessões. Especificação e evidência na [emenda](09-emenda-blocos-atomicos.md).
+- Por nó e aplicação, ajustar em logaritmo os efeitos de célula (estratégia × carga). Com vários blocos atômicos por alocação, usar intercepto de sessão, interação sessão × célula e bloco dentro de sessão. Os contrastes usam os graus de liberdade da interação. Com uma sessão por bloco, o modelo de bloco combina os dois efeitos. [Emenda aprovada](09-emenda-blocos-atomicos.md)
+- Usar o IC de 95% para diferenças e de 90% para equivalência dentro da SESOI de ±5%. Para H3 usar o limite superior do IC de 95% abaixo de 1, conforme o pré-registro. H2b exige todos os campos e sementes previstos no escopo. D8 mede acurácia no bloco 1 e nas estratégias SR.
+- Usar 10.000 reamostragens de sessões quando há blocos aninhados e de blocos quando cada bloco ocupa uma sessão. A semente é `20261111`. Comparar a análise principal com todas as tentativas válidas, sem atípicos marcados e sem o bloco 1.
+- Aplicar Benjamini–Hochberg com q = 0,05 aos contrastes exploratórios. Os testes exploratórios pareados respeitam a unidade independente de reamostragem.
 
 ## 6. Energia
 
@@ -76,19 +61,14 @@ Energia só é resultado depois do experimento de validação na tupi1 (DEC-041,
 
 ## 7. Réplicas
 
-O desenho tem 15 blocos. Depois dos blocos 1 a 3 (em ao menos três sessões), estimar as componentes de variância e a
-meia-largura esperada do IC de 95% dos contrastes da seção 1. Se a meta de **0,5%** já for atingida com k blocos, as
-réplicas de tempo das estratégias determinísticas podem parar em k; as estratégias SR seguem até 15 sementes. A regra
-olha apenas a largura dos intervalos, nunca as estimativas dos efeitos. A decisão é registrada no `docs/06` antes de
-qualquer estimativa de efeito ser examinada. Com blocos atômicos, a regra conta sessões e blocos por sessão (tabela
-`regra_sessoes`; [emenda](09-emenda-blocos-atomicos.md), DEC-073).
+A meta é uma meia-largura relativa de 0,5% no IC de 95%. O piloto R5 usa pelo menos três sessões com dois blocos válidos cada, sob a mesma trava no mesmo nó. A tabela `regra_sessoes` usa as variâncias da interação sessão × célula e do resíduo para avaliar \(J\) e \(K\). Os 15 blocos atuais são uma prévia. Fixe \(J\), \(K\) e a semente no pré-registro antes de examinar efeitos confirmatórios.
 
 ## 8. Controle de qualidade e valores atípicos
 
 Invariantes conferidas antes de qualquer modelo: tempos positivos; `kernel_time_per_sim_s ≤ time_total_s`;
 `repetitions ≥ 1`; `n_compared > 0` nas linhas de acurácia; checksum igual entre repetições e entre nós para a
-mesma combinação determinística. Atípico: `|log T − mediana da célula| > 3,5 MAD` **e** desvio relativo acima de 1%.
-Atípicos são marcados e investigados, nunca removidos; a análise mostra o resultado com e sem eles.
+mesma combinação determinística. Atípico: `|log T − mediana da célula| > 3,5 MAD` e desvio relativo de pelo menos 1%.
+A estimativa principal mantém os atípicos marcados. Uma sensibilidade informa o efeito da exclusão e a descrição inclui limites de Tukey.
 
 ## 9. Seleção para investigação dirigida (fase 4 sob demanda)
 
@@ -107,26 +87,8 @@ aprovação final); reprodutibilidade (um clone limpo refaz tabelas e figuras id
 
 ## 11. Contrato de dados (lido pela análise)
 
-The original consolidation command belongs to protocol revision `c216ebc`. The [ReproHPC guide](reprohpc-integration.md#verify-and-analyze) gives the entry point for verified receipts from current campaigns.
-
-Entrada: `runs_all.csv`, `validation_all.csv` (investigações), `evolution_all.csv` e `sentinels_all.csv`, produzidos
-pela consolidação dos recibos verificados. Colunas novas do esquema v2 em `runs.csv`:
-
-| Coluna | Significado |
-|---|---|
-| `valid`, `invalid_reasons` | regra única de validade (seção 3) |
-| `status` | `ok`, `failed`, `timeout`, `failed_final`, `censored`, `resource_unavailable`, `domain_unsupported` |
-| `retry_reason` | motivo da repetição (`sm_clock`, `contaminated`, …) ou vazio |
-| `repetitions` | repetições internas da simulação na região medida |
-| `kernel_time_per_sim_s`, `kernel_time_per_sim_min_s`, `kernel_time_per_sim_max_s` | mediana, mínimo e máximo por repetição |
-| `final_checksum` | checksum do estado final calculado na GPU |
-| `energy_region_mj`, `energy_region_s` | contador de energia NVML nas fronteiras da região |
-| `power_instant_max_mw` | maior potência instantânea na região |
-| `acc_*`, `acc_q_*` | métricas de fidelidade do campo principal e do campo q (Fletcher); inclui `n_compared` |
-| `acc_criterion_pass`, `acc_criterion_metric` | aprovação pelo critério da seção 2 |
+`planned.csv` enumera o plano inteiro, inclusive ensaios sem observação. `runs_all.csv` guarda tentativas com a aceitação do ReproHPC, e `evolution_all.csv` liga cada campo e passo ao ensaio e à tentativa. O [contrato de colunas](../analysis/factorial/columns.csv) registra tipo, unidade, origem e obrigatoriedade. O [esquema de artefatos](stencil-artifact-schema.md) descreve os arquivos de origem.
 
 ## 12. Saídas
 
-Uma execução da análise grava em `results/processed/<id>/`, com `inputs.json` (identificadores dos dados brutos e
-hashes dos `MANIFEST`), o hash deste plano, o commit da análise e as tabelas e figuras F1–F7, T1–T3 e o relatório de
-controle de qualidade. Sementes fixas; nenhum passo manual.
+A síntese publica tabelas T1–T3, indicadores, sensibilidades, diagnósticos e figuras F1–F7 sob `experiments-results/<id>/analyses/<sha256>/`. O manifesto identifica as decisões computadas, os códigos, o ambiente, os arquivos e a cobertura. A análise de adequação κ tem saídas descritivas próprias. A interpretação e as conclusões seguem a revisão no [diário](../lab-notebook/README.md).

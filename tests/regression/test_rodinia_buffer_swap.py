@@ -26,7 +26,7 @@ datasets = [(64, 8)]
 if os.path.exists(os.path.join(RODINIA_DATA, "temp_512x8")):
     datasets.append((512, 8))
 else:
-    print("aviso: dados 512x8 ausentes (third_party/verify_sources.sh --fetch-missing); usando só 64x8")
+    print("aviso: dados 512x8 ausentes (applications/third_party/verify_sources.sh --fetch-missing); usando só 64x8")
 
 for size, layers in datasets:
     pfile = os.path.join(RODINIA_DATA, f"power_{size}x{layers}")

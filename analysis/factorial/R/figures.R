@@ -1,11 +1,11 @@
-# Figuras F1–F7 do plano (plan.json "figures") e o diagnóstico de resíduos, no estilo de analysis/theme_article.R:
+# Figuras F1–F7 do plano (plan.json "figures") e o diagnóstico de resíduos, no estilo de analysis/theme.R:
 # sem título nem subtítulo (o texto vai na legenda do documento), nome de arquivo descritivo, PDF vetorial + PNG 300 dpi.
 # Cada função devolve a tabela de índice (código do plano, arquivo, descrição) das figuras que gravou.
 
 NODE_COLOURS <- c("#000000", "#E69F00", "#56B4E9", "#009E73", "#CC79A7", "#0072B2", "#D55E00")  # Okabe–Ito
-STORAGE_COLOURS_V2 <- setNames(c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#CC79A7"), STORAGE_CLASSES)
-APP_LABELS_V2 <- c(hotspot3d = "HotSpot3D", fletcher = "Fletcher")
-app_label_v2 <- function(x) ifelse(x %in% names(APP_LABELS_V2), APP_LABELS_V2[x], x)
+STORAGE_FORMAT_COLOURS <- setNames(c("#0072B2", "#D55E00", "#009E73", "#E69F00", "#CC79A7"), STORAGE_CLASSES)
+APP_LABELS <- c(hotspot3d = "HotSpot3D", fletcher = "Fletcher")
+app_label <- function(x) ifelse(x %in% names(APP_LABELS), APP_LABELS[x], x)
 DIMENSION_LABELS <- c(precision_storage = "armazenamento", precision_compute = "cálculo", precision_accumulation = "acumulação",
                       rounding = "arredondamento", update_form = "forma de atualização", storage_scaled = "escala",
                       precision_tile = "ladrilho")
@@ -18,9 +18,8 @@ metric_label <- function(x) ifelse(x %in% names(METRIC_LABELS), METRIC_LABELS[x]
 
 strategy_labels <- function(runs) {
   fields <- c("application", "precision", "strategy_id", "strategy_label", "implementation_id", "kernel_version")
-  if (!all(fields %in% names(runs))) return(NULL)
-  l <- runs %>% select(all_of(fields)) %>% filter(!is.na(strategy_id), !is.na(strategy_label)) %>% distinct()
-  if (anyDuplicated(l[c("application", "precision")])) stop("Rótulos incompatíveis da mesma implementação em runs_all.csv")
+  l <- runs %>% select(all_of(fields)) %>% distinct()
+  if (anyDuplicated(l[c("application", "precision")])) stop("Rótulos incompatíveis da mesma implementação")
   l %>% group_by(application, strategy_id) %>%
     mutate(label = case_when(
       n() > 1 ~ paste0(strategy_label, " (", implementation_id, ")"),
@@ -91,7 +90,7 @@ fig_ratios <- function(t1, sizes, plan, dir, labels = NULL) {
         labs(x = NULL, y = sprintf("Razão do tempo de kernels por simulação contra %s (IC de 95%%)", toupper(ref)))
       name <- sprintf("f1_razao_tempo_contra_%s_%s", ref, app)
       save_fig(p, name, FIG_W2, 0.8 + nrow_f * (0.35 + 0.1 * ns), dir)
-      out[[length(out) + 1]] <- figure_entry("F1", name, sprintf("%s: razão contra %s por estratégia, carga e nó (IC 95%% do modelo)", app_label_v2(app), ref))
+      out[[length(out) + 1]] <- figure_entry("F1", name, sprintf("%s: razão contra %s por estratégia, carga e nó (IC 95%% do modelo)", app_label(app), ref))
     }
   }
   bind_rows(out)
@@ -129,7 +128,7 @@ fig_distributions <- function(all_valid, cv, investigation, sizes, plan, dir, n_
       theme(axis.text.x = element_text(angle = 45, hjust = 1))
     name <- sprintf("f2_distribuicao_tempo_celulas_%s", app)
     save_fig(p, name, FIG_W2, 1.2 + 1.4 * n_distinct(d$node), dir)
-    out[[length(out) + 1]] <- figure_entry("F2", name, sprintf("%s: distribuição do tempo em células escolhidas (referências e maior CV)", app_label_v2(app)))
+    out[[length(out) + 1]] <- figure_entry("F2", name, sprintf("%s: distribuição do tempo em células escolhidas (referências e maior CV)", app_label(app)))
   }
   bind_rows(out)
 }
@@ -159,7 +158,7 @@ fig_pareto <- function(pareto, sizes, plan, dir) {
            y = sprintf("%s (critério tracejado)", str_to_sentence(metric_label(plan$acceptance[[app]]$metric))))
     name <- sprintf("f3_fronteira_pareto_custo_erro_%s", app)
     save_fig(p, name, FIG_W2, 1 + 1.5 * n_distinct(d$node), dir)
-    out[[length(out) + 1]] <- figure_entry("F3", name, sprintf("%s: fronteira de Pareto custo × erro por carga e nó", app_label_v2(app)))
+    out[[length(out) + 1]] <- figure_entry("F3", name, sprintf("%s: fronteira de Pareto custo × erro por carga e nó", app_label(app)))
   }
   bind_rows(out)
 }
@@ -184,14 +183,14 @@ fig_evolution <- function(evo, attrs, sizes, dir) {
     p <- ggplot(d, aes(x = step, y = mediana, group = precision, colour = classe)) +
       geom_ribbon(data = d %>% filter(n > 1), aes(ymin = minimo, ymax = maximo, fill = classe), colour = NA, alpha = 0.15) +
       geom_line(aes(linetype = arredondamento), linewidth = 0.3) +
-      scale_colour_manual(values = STORAGE_COLOURS_V2, drop = TRUE) +
-      scale_fill_manual(values = STORAGE_COLOURS_V2, drop = TRUE, guide = "none") +
+      scale_colour_manual(values = STORAGE_FORMAT_COLOURS, drop = TRUE) +
+      scale_fill_manual(values = STORAGE_FORMAT_COLOURS, drop = TRUE, guide = "none") +
       scale_x_log10(labels = num_br()) + scale_y_log10(labels = trans_format("log10", math_format(10^.x))) +
       facet_wrap(~ carga) +
       labs(x = "Passo", y = "Erro L2 relativo contra FP64")
     name <- sprintf("f4_evolucao_erro_l2_%s", app)
     save_fig(p, name, FIG_W2, 1 + 1.6 * ceiling(nlevels(droplevels(d$carga)) / 3), dir)
-    out[[length(out) + 1]] <- figure_entry("F4", name, sprintf("%s: evolução do erro E(t_k) por estratégia", app_label_v2(app)))
+    out[[length(out) + 1]] <- figure_entry("F4", name, sprintf("%s: evolução do erro E(t_k) por estratégia", app_label(app)))
   }
   bind_rows(out)
 }
@@ -202,12 +201,12 @@ fig_interaction <- function(t1, attrs, sizes, plan, dir) {
   d <- t1 %>% filter(referencia == ref, !is.na(razao)) %>%
     left_join(sizes %>% select(application, workload_id, cells), by = c("application", "workload_id")) %>%
     left_join(attrs %>% select(application, precision, precision_storage), by = c("application", "precision")) %>%
-    mutate(classe = storage_class(format_bits(precision_storage)), aplicacao = app_label_v2(application))
+    mutate(classe = storage_class(format_bits(precision_storage)), aplicacao = app_label(application))
   if (!nrow(d)) return(tibble())
   p <- ggplot(d, aes(x = cells, y = razao, group = precision, colour = classe)) +
     geom_hline(yintercept = 1, linewidth = 0.3) +
     geom_line(linewidth = 0.3, alpha = 0.8) + geom_point(size = 0.6) +
-    scale_colour_manual(values = STORAGE_COLOURS_V2, drop = TRUE) +
+    scale_colour_manual(values = STORAGE_FORMAT_COLOURS, drop = TRUE) +
     scale_x_log10(labels = trans_format("log10", math_format(10^.x))) + scale_y_log10(labels = num_br()) +
     facet_grid(node ~ aplicacao, scales = "free_x") +
     labs(x = "Células da malha", y = sprintf("Razão do tempo contra %s", toupper(ref)))
@@ -234,7 +233,7 @@ fig_rank_agreement <- function(ranks, kendall, sizes, plan, dir) {
       labs(x = sprintf("Posição na ordem de custo em %s", pr$no_a[1]), y = sprintf("Posição em %s", pr$no_b[1]))
     name <- sprintf("f6_concordancia_ordem_%s_%s_%s", pr$no_a[1], pr$no_b[1], pr$application[1])
     save_fig(p, name, FIG_W2, 1 + 2.1 * ceiling(n_distinct(d$workload_id) / 3), dir)
-    out[[length(out) + 1]] <- figure_entry("F6", name, sprintf("%s: ordem por custo em %s contra %s", app_label_v2(pr$application[1]), pr$no_a[1], pr$no_b[1]))
+    out[[length(out) + 1]] <- figure_entry("F6", name, sprintf("%s: ordem por custo em %s contra %s", app_label(pr$application[1]), pr$no_a[1], pr$no_b[1]))
   }
   bind_rows(out)
 }
@@ -264,7 +263,7 @@ fig_dimension_contrasts <- function(dimc, plan, dir, max_pairs = 60, labels = NU
     label <- strategy_axis(labels, app)
     a <- d %>% filter(application == app) %>% mutate(par = sprintf("%s → %s", label(a), label(b)),
                                                     rotulo = dimension_label(dimensao))
-    desc <- sprintf("%s: efeito de cada dimensão em pares que diferem só nela", app_label_v2(app))
+    desc <- sprintf("%s: efeito de cada dimensão em pares que diferem só nela", app_label(app))
     if (n_distinct(a$par) <= max_pairs) {
       out[[length(out) + 1]] <- draw(a, sprintf("f7_contrastes_uma_dimensao_%s", app), desc)
     } else {
@@ -288,7 +287,7 @@ fig_residuals <- function(res, dir) {
     d %>% transmute(node, application, painel = panels[2], x = run_order, residuo),
     d %>% transmute(node, application, painel = panels[3], x = start_temp_c, residuo)) %>%
     filter(is.finite(x)) %>%
-    mutate(painel = factor(painel, levels = panels), grupo = paste(node, app_label_v2(application), sep = " · "))
+    mutate(painel = factor(painel, levels = panels), grupo = paste(node, app_label(application), sep = " · "))
   p <- ggplot(long, aes(x = x, y = residuo)) +
     geom_hline(yintercept = 0, linewidth = 0.25, colour = "grey50") +
     geom_point(size = 0.35, alpha = 0.5) +

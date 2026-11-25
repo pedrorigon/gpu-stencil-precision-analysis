@@ -22,8 +22,13 @@ acceptance_rows <- function(acc, plan) {
     cols <- vapply(rule$fields, acc_column, "", metric = rule$metric, main_field = rule$fields[1])
     vals <- as.matrix(as.data.frame(lapply(cols, function(cl) acc[[cl]][i])))
     worst <- apply(vals, 1, function(v) if (any(is.na(v) & !is.nan(v))) NA_real_ else if (any(!is.finite(v))) Inf else max(v))
-    nonfinite <- !is.na(acc$acc_nonfinite_candidate[i]) & acc$acc_nonfinite_candidate[i] > 0
-    acc$valor_criterio[i] <- ifelse(nonfinite, Inf, worst)
+    field_prefix <- if (app == "fletcher") c("acc_", "acc_q_") else "acc_"
+    any_problem <- function(suffix, predicate) Reduce(`|`, lapply(paste0(field_prefix, suffix),
+                                                                      function(col) predicate(acc[[col]][i])))
+    missing <- any_problem("error", nz) | any_problem("nonfinite_reference", function(x) is.na(x) | x > 0)
+    nonfinite <- any_problem("nonfinite_candidate", function(x) !is.na(x) & x > 0)
+    missing <- missing | any_problem("nonfinite_candidate", is.na)
+    acc$valor_criterio[i] <- ifelse(missing, NA_real_, ifelse(nonfinite, Inf, worst))
     acc$aprovada[i] <- ifelse(is.na(acc$valor_criterio[i]), NA, is.finite(acc$valor_criterio[i]) & acc$valor_criterio[i] <= rule$limit)
     acc$metrica_criterio[i] <- rule$metric
     acc$limite[i] <- rule$limit
@@ -37,7 +42,8 @@ acceptance_rows <- function(acc, plan) {
 # T2: aprovação por estratégia e carga. Determinística: deve haver um único valor (entre nós e tentativas); o pior é o
 # usado. SR: uma decisão por semente (a semente reprova se reprovar em algum nó); aprovada só se todas as sementes passam.
 acceptance_table <- function(acc) {
-  if (!nrow(acc)) return(tibble())
+  if (!nrow(acc)) return(tibble(application = character(), precision = character(), workload_id = character(),
+                                aprovada = logical(), valor = double(), metrica = character()))
   per_seed <- acc %>%
     mutate(semente = ifelse(stochastic, rounding_seed, "determinística")) %>%
     group_by(application, precision, workload_id, stochastic, semente) %>%

@@ -2,7 +2,7 @@
 
 A disciplina permite o uso de IA e exige que ele seja declarado nas apresentações e no relatório final (`docs/01` §5.3). Este registro guarda, por sessão de trabalho, os seis itens mínimos: ferramenta, modo de uso e autonomia, dados fornecidos, fluxo e critérios de aceite, verificação humana, e o que foi produzido. O texto final do relatório resume este registro.
 
-**[PENDENTE] Sessões anteriores.** O trabalho desde 31/10 teve sessões assistidas por IA (por exemplo, `docs/06` §1.1, "sessão de implementação assistida por IA", e as auditorias de 24/11). Elas ainda não estão registradas aqui; o usuário completa as entradas a partir do histórico de commits e do `docs/06`.
+**[PENDENTE] Sessões anteriores.** O trabalho desde 31/10 teve sessões assistidas por IA. O registro completo pode ser reconstruído a partir do histórico e das decisões anteriores do projeto.
 
 ## 25/11/2026: auditoria metodológica e implementação do roteiro
 
@@ -24,3 +24,13 @@ A disciplina permite o uso de IA e exige que ele seja declarado nas apresentaç�
 | Fluxo e aceite | Confronto do histórico com Git e Slurm. Reprodução do erro de CI com uma máscara de dois CPUs, testes dirigidos, confirmação no GitHub Actions e testes locais dos desenhos e da custódia |
 | Verificação humana | A autorização e as escolhas constam na DEC-076. A revisão humana desta implementação e a coleta de campo ficam pendentes |
 | Produção | Correção de afinidade automática e testes no ReproHPC. No estudo, perfis, layouts e testes de validação, arquivador LFS, desenho do piloto R5, documentação e registro do desfecho das submissões antigas |
+
+## 25/11/2026 — Reorganização do estudo integrado
+
+| Item | Registro |
+|---|---|
+| Ferramenta e autonomia | Codex baseado em GPT-6. Proposta revisada no chat pelo usuário e implementação local autorizada |
+| Dados fornecidos | Código, documentação e configurações dos dois repositórios, diretrizes da disciplina e decisões de escopo do usuário |
+| Fluxo e aceite | Inventário do Git, conferência dos contratos, migração, reprodução dos desenhos, build CUDA, testes com recibos e dados sintéticos, checksums e renderização Quarto |
+| Verificação humana | O usuário aprovou a reorganização. A revisão de código, o aceite em campo e a interpretação de dados científicos permanecem pendentes |
+| Produção | Reorganização das aplicações, perfis e dados, consolidação e análise em R, diário em Quarto, testes e documentação |

@@ -1,17 +1,13 @@
-# Applications
+# Aplicações
 
-Each application declares in `application.json` (`reprohpc.application/1`) how ReproHPC prepares, runs and measures it, and which parameter levels it accepts. Experiments in [experiments/](../experiments/README.md) select levels from these domains; ReproHPC rejects any level outside them and records the hash of every catalog it consulted.
+| Caminho | Responsabilidade |
+|---|---|
+| `fletcher/` e `hotspot3d/` | Solvers, manifestos `application.json` e cargas por aplicação |
+| `common/` | Formatos numéricos, instrumentação nativa de GPU, metadados CUDA e comparador de estados |
+| `build.sh` e `cmake/` | Receita de build, metadados da revisão e configuração CUDA |
+| `third_party/` | Origens, licenças, manifesto de hashes e código original para regressão |
+| `integration/` | Tradução do plano ReproHPC, catálogo de estratégias, medição e diagnóstico por ensaio, adaptação das métricas |
 
-```text
-applications/
-  fletcher/application.json, workloads/*.csv    Fletcher TTI wave propagation (src/fletcher)
-  hotspot3d/application.json, workloads/*.csv   Rodinia HotSpot3D thermal diffusion (src/hotspot3d)
-  shared/stencil/                               execution template, dispatcher and native measurement runner
-  shared/stencil/tools/                         generators of the cubic and chip workload catalogs
-catalogs/strategies.json, strategy-catalog.json precision strategy catalogs shared by both applications
-metrics/catalog.json                            reusable metric definitions and units
-metrics/collectors/, metrics/extractors/        per-trial evidence check and metric extraction
-sites/io/                                       site publication rates for the adaptive reserve
-```
+Cada manifesto declara as cargas e estratégias aceitas. O ReproHPC grava os hashes dos catálogos consultados. `integration/dispatch.py` prepara os binários com CUDA 12.9, valida a preparação e despacha a linha do plano verificado. `measurement.py` registra cada tentativa com tempos e evidência numérica. `probes.py` coleta evidência de campos, refinamento FP64 ou perfis Nsight em linhas próprias. A validade, a aceitação de p e q e os desfechos tipados seguem o plano de análise.
 
-`shared/stencil/run.sh` is the ReproHPC template and `dispatch.py` translates each planned row into the native protocol: it builds the CUDA targets during preparation, runs the selected row through `run_experiment.py` and, for clock calibration, sustains the selected load. Parameters are `workload_id` (from each application's workload CSVs) and either `precision` (legacy identifiers in `catalogs/strategies.json`) or `strategy_id` (canonical identifiers in `catalogs/strategy-catalog.json`). The extractor emits every catalogued metric; each experiment keeps the ones it declares. [Experiment workflow](../docs/reprohpc-integration.md)
+O parâmetro do desenho `strategy_id` seleciona a identidade científica. O catálogo resolve essa identidade para `implementation_id`, que também é o argumento `precision` dos binários. Cada linha registra a versão do kernel. [Catálogo](../docs/10-catalogo-de-estrategias.md) · [Artefatos](../docs/stencil-artifact-schema.md) · [Build](../docs/cuda-build.md)

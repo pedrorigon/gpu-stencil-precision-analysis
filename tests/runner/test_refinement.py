@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "applications" / "shared" / "stencil"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "applications" / "integration"))
 import collect_refinement as R
 
 
@@ -36,7 +36,7 @@ def test_horizontal_refinement(tmp_path):
 
 @pytest.fixture
 def stub_executables(tmp_path, monkeypatch):
-    def run(cmd, directory, timeout, env):
+    def run(cmd, directory, timeout, env, cpus):
         path = Path(directory)
         path.mkdir(parents=True)
         name = path.name
@@ -88,26 +88,17 @@ def stub_executables(tmp_path, monkeypatch):
 
 
 def test_collection_pipeline(tmp_path, monkeypatch, stub_executables):
-    args = ["collect_refinement.py", "--build-dir", str(stub_executables), "--output-root", str(tmp_path),
-            "--workload-id", "fl-tti-c248-a16-t0.5", "--hotspot-pilot", "--campaign-id", "campaign"]
-    monkeypatch.setattr(sys, "argv", args)
-    assert R.main() == 0
-    campaign = tmp_path / "campaign"
-    data = R.C.load_json(campaign / "refinement.json")
-    assert data["schema"] == R.SCHEMA and not data["failures"]
-    fl, hs = data["workloads"]
+    fl = R.C.load_workloads(R.C.workload_catalogs())["fl-tti-c248-a16-t0.5"]
+    hs = R.hotspot_pilot(tmp_path / "hs/inputs", 1)
+    fl = R.collect_workload(stub_executables, fl, tmp_path / "fletcher", 0)
+    hs = R.collect_workload(stub_executables, hs, tmp_path / "hs", 0, True)
     assert set(fl["fields"]) == {"p", "q"} and fl["space"] == []
     assert set(hs["fields"]) == {"temperature"} and hs["space_ratio"] == 3
     assert len(hs["fields"]["temperature"]) == 8
     assert hs["time"][0]["input_sha256"]["power_file"]
-    assert "final_state_q.bin" in (campaign / "MANIFEST.sha256").read_text()
-    assert "refinement.json" in (campaign / "MANIFEST.sha256").read_text()
-
     monkeypatch.setattr(R.C, "compare_states", lambda *a, **kw: {"error": "comparison failed"})
-    monkeypatch.setattr(sys, "argv", args[:-1] + ["failed"])
-    assert R.main() == 1
-    failures = R.C.load_json(tmp_path / "failed" / "refinement.json")["failures"]
-    assert all("comparison failed" in r["error"] for r in failures)
+    with pytest.raises(ValueError, match="comparison failed"):
+        R.collect_workload(stub_executables, R.hotspot_pilot(tmp_path / "fail/inputs", 1), tmp_path / "fail", 0)
 
 
 @pytest.mark.parametrize("status, field, value, message", [
@@ -118,7 +109,7 @@ def test_collection_pipeline(tmp_path, monkeypatch, stub_executables):
     (0, "step", -1, "estado FP64"),
 ])
 def test_reject_bad_level(tmp_path, monkeypatch, status, field, value, message):
-    def run(cmd, directory, timeout, env):
+    def run(cmd, directory, timeout, env, cpus):
         directory.mkdir()
         config = {"steps": 8, "precision": "fp64", "numerical_contract": {"version": 2}}
         params = {"dt": 0.5, "cc": 0.5}
@@ -148,10 +139,7 @@ def test_incompatible_refinement_series(tmp_path, monkeypatch, space):
         R.collect_workload(tmp_path, w, tmp_path / "test", "0", space)
 
 
-@pytest.mark.parametrize("args, byteorder", [([], "little"), (["--hotspot-pilot"], "big"),
-                                           (["--workload-id", "missing"], "little")])
-def test_cli_rejects_bad_requests(tmp_path, monkeypatch, args, byteorder):
-    monkeypatch.setattr(sys, "argv", ["collect_refinement.py", "--build-dir", str(tmp_path), *args])
-    monkeypatch.setattr(sys, "byteorder", byteorder)
-    with pytest.raises(SystemExit):
-        R.main()
+def test_refinement_requires_little_endian(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "byteorder", "big")
+    with pytest.raises(ValueError, match="little-endian"):
+        R.collect_workload(tmp_path, {}, tmp_path / "sample", 0)

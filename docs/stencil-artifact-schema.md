@@ -6,7 +6,7 @@ Unidades: tempo em **segundos**, memória em **bytes**, temperatura em °C, cloc
 Valores ausentes ficam vazios no CSV (`NA` no R); nunca são preenchidos com estimativas.
 
 ## `result.json` (um por execução; esquema `hotspot3d_result/1`)
-Gerado pelo próprio programa (`src/hotspot3d/hotspot3d_main.cu`). Seções:
+Gerado pelo próprio programa (`applications/hotspot3d/hotspot3d_main.cu`). Seções:
 
 | Seção | Conteúdo |
 |---|---|
@@ -67,15 +67,6 @@ Mesmas seções e nomes do HotSpot3D quando o significado é o mesmo. Diferença
 - `output`: estatísticas de p (decodificado) e `receivers_file`.
 - `receivers.csv` (só `--mode validate` com `--receivers`): `step`, `t_s` e p em cada ponto pedido, a cada passo.
 
-## Sessão isolada local (`environment/isolated_session.sh`, DEC-021)
-`data/raw/session_<host>_<UTC>Z/`: `session.json` (controles aplicados, CPUs de medição e as demais, SMT,
-irqbalance, ambiente gráfico, trava de clock observada, código da campanha e diretórios criados), `session.log`,
-`controls_before.txt`/`controls_after.txt` (`hpc_controls.sh status`), arquivos de estado e afinidades de
-interrupção anteriores, `platform.json` da sessão (copiada para cada campanha) e as sondas `clock_probe/` e
-`clock_verify_<n>/` (`experiments/runner/clock_probe.py`: `probe.csv` por execução — clock SM mínimo e máximo nas
-amostras da região após o primeiro segundo, amostras usadas, motivos de limitação, temperatura, potência —,
-`supported_clocks.csv` e `result.json` com a trava sugerida ou a verificação).
-
 ## `nvml_samples.csv`
 Uma linha por amostra da thread NVML (padrão a cada 20 ms): `t_s` (desde o início do processo; a janela do resumo
 em `result.json` é `nvml.region_start_s`–`region_end_s`, na mesma escala), `cost_s`
@@ -98,141 +89,19 @@ deslocamento e saturação): `ulp_max`, `ulp_mean`, `ulp_p50/p95/p99` (exatos at
 do balde log2 e `ulp_percentiles_exact=false`), `ulp_zero_count`, histograma. Não finitos contados à parte e
 excluídos das normas.
 
-## `runs.csv` (uma linha por tentativa)
-- Colunas do desenho (`run_order`, `design_row`, `application`, `precision`, `workload_id`, `replicate`, `seed`).
-- Execução: `attempt`, `run_id`, `status`, `contaminated`, `exit_code`, `timed_out`, `start_utc`, `end_utc`,
-  `runner_wall_s`, `concurrent_apps_before/after`, `concurrent_app_names`, `concurrency_wait_s`,
-  `start_temp_c` e `temp_wait_s` (temperatura da GPU antes da execução e espera opcional, DEC-021),
-  `cpu_affinity` (CPUs em que o processo foi fixado).
-- Resultado achatado de `result.json`: colunas sem prefixo (config e timing), `mem_*`, `nvml_*`, `gpu_*`,
-  `build_*`, `output_*`; acurácia `acc_*` (`acc_error` quando não pôde ser calculada); hashes
-  `final_state_sha256`, `reference_sha256`; `sm_clock_as_expected` (clock SM da região igual a
-  `controls.expect_sm_clock_mhz`; vazio sem trava; DEC-021). Do dispositivo, para o pico teórico de banda:
-  `gpu_memory_bus_width_bits`, `gpu_l2_cache_bytes`, `gpu_multiprocessor_count` e, da NVML,
-  `gpu_nvml_max_mem_clock_mhz`/`gpu_nvml_max_sm_clock_mhz`.
+## Proveniência e tabelas de uma tentativa
 
-**`campaign.json`:** desenho, plataforma, `binary_sha256` (por aplicação:estratégia), `workloads_sha256` (por
-catálogo), `git` (commit, alterações não registradas) e `build_git` (commit e estado do build), `environment`
-(SHA-256 de `flake.nix`/`flake.lock`, revisão do nixpkgs, `IN_NIX_SHELL`, `STENCIL_ENV_TAG`, `STENCIL_IMAGE`,
-contêiner; DEC-026), dispositivo, afinidade, ambiente fixo e `sessions` (com controles e estado da árvore).
+O caminho do recibo ReproHPC identifica a alocação. Em cada publicação, o plano `plan.csv` e os metadados de preparação em `preparation/001/` ligam a definição e o catálogo à identidade nativa. O diretório `trials/<trial-id>/stencil/` agrega `campaign.json`, `runs.csv`, `MANIFEST.sha256` e os arquivos de cada tentativa em `runs/`. Retentativas do framework permanecem no caminho declarado em `attempt_path`. O manifesto da publicação cobre também os arquivos de preparação, controles, telemetria e logs.
 
-**Binários (DEC-015):** estados finais, referências e checkpoints (`*.bin`) não são versionados e, com a
-configuração padrão (`keep_state_max_bytes = 0`), nem são mantidos após a coleta: a acurácia é calculada antes
-da remoção e fica o SHA-256 (`final_state.bin.sha256`; coluna `final_state_kept = False`). Como os estados são
-reproduzíveis bit a bit no mesmo binário e GPU, o hash permite verificar uma reexecução.
-
-**Tentativa contaminada:** outro processo de computação apareceu na GPU antes, durante (`nvml_compute_procs_max_in_region > 1`)
-ou logo após a execução. É preservada e a linha do desenho é reexecutada até `max_attempts`. Processos
-**gráficos** não entram nessa verificação; o diagnóstico abaixo mede seu efeito.
-
-**Controles de hardware (DEC-021):** `environment/controls_{start,end}_<sessão>.json` guardam a saída de
-`environment/hpc_controls.sh status` (governor, boost, frequências, estados ociosos, persistence mode, modo de
-computação, clocks, processos na GPU); as diferenças em relação a `controls.expect` da plataforma ficam em
-`campaign.json` (`sessions[].controls_start/controls_end`). O inventário também traz `affinity.txt` (máscara de
-afinidade herdada), `hpc_controls.txt` e `xrandr.txt`.
-
-**Retomada (`--resume`):** exige desenho, workloads e plataforma idênticos aos de `inputs/` (SHA-256); cada
-sessão é registrada em `campaign.json` (`sessions`, com seleção e argumentos). Tentativas sem linha em `runs.csv`
-(interrompidas) são preservadas e a numeração continua (`_a2`, ...).
-
-**Sob o ReproHPC (DEC-060):** quando a plataforma traz `controls.reprohpc_record`, cada ensaio é uma campanha
-de uma linha, e o worker é dono da sessão. O ensaio não copia `inputs/`, `binaries/` nem `sources.tar.gz`:
-`campaign.json` guarda `inputs_sha256`, `binary_sha256` e `strategy_registry_sha256`, com
-`frozen_binaries` e `source_archive` nulos. Os binários publicados uma vez por sessão (artefatos preparados) e a
-revisão da fonte registrada pelo ReproHPC sustentam a proveniência.
-
-## Desenho v2 (DEC-041): layout, repetições, energia, checksum, validade e evolução do erro
-
-**Layout.** Cada execução grava em `results/raw/<commit7>-<experimento>-<nó>-<UTC>/` (`common.raw_id`; experimento =
-`experiment` do `.meta.json` do desenho, como `factorial-full`, ou o nome da ferramenta: `interference`,
-`error-limits`, `clock-probe`, `investigation`, `session`), imutável depois que a execução termina; a retomada continua
-a pasta mais recente do mesmo commit, experimento e nó (`common.find_raw`). O que a análise produz vai para
-`results/processed/<id>/`, com `inputs.json` (origens e SHA-256): uma análise de vários nós tem identificador sem nó
-(`<commit7>-consolidation-<UTC>`, `<commit7>-factorial-analysis-<UTC>`). As campanhas anteriores ficam em `data/raw`.
-
-**`result.json`, campos novos (as duas aplicações).**
-
-| Campo | Significado |
+| Entrada | Papel |
 |---|---|
-| `config.min_region_s`, `config.max_repetitions` | `--min-region-s`: a simulação inteira se repete, do mesmo estado inicial, até a soma dos tempos de kernel chegar a esse valor (teto `--max-repetitions`) |
-| `timing.repetitions`, `kernel_region_repetitions_s` | número de repetições e o tempo de kernel (eventos CUDA) de cada uma |
-| `timing.kernel_region_s` | a **primeira** repetição: a mesma medição de antes do DEC-041 |
-| `timing.kernel_time_per_sim_s`, `_min_s`, `_max_s` | mediana, mínimo e máximo das repetições: a métrica primária da análise (docs/09) |
-| `timing.kernel_region_total_s` | soma das repetições: a região conferida contra `min_region_s` (motivo `region_short` abaixo de 95%) |
-| `timing.region_wall_s` | a região inteira no relógio do host, com as repetições e as restaurações do estado inicial |
-| `timing.repetition_restore_s`, `repetitions_extra_host_s`, `repetitions_capped` | tempo das restaurações (fora dos eventos), duração das repetições extras e se o teto foi atingido antes da região mínima |
-| `timing.time_total_s` | continua sendo **uma** simulação: no HotSpot3D, a região do host menos as repetições extras e as leituras do contador de energia (`time_total_excluded_s`); no Fletcher, a soma das janelas da primeira repetição |
-| `nvml.energy_region_mj`, `energy_region_s` | contador de energia da NVML lido logo antes do primeiro lançamento e logo depois da sincronização do último, fora de todas as janelas de tempo; `null` sem suporte. Inclui as restaurações entre repetições. Energia por simulação ≈ `energy_region_mj / repetitions`; a duração mínima confiável vem do experimento M1 |
-| `nvml.power_instant_max_mw`, `power_instant_mean_mw` | potência instantânea (`NVML_FI_DEV_POWER_INSTANT`), ao lado da média de 1 s de `power_mw`; −1 sem suporte. Coluna `power_instant_mw` em `nvml_samples.csv` |
-| `output.final_checksum` | 16 dígitos hexadecimais: soma, módulo 2^64, de splitmix64 de cada palavra de 8 bytes com a sua posição, sobre os bits do estado final (no Fletcher, p e q e as escalas por bloco), no host, sobre a cópia que a medição já faz (`src/common/repetitions.hpp`) |
-| `output.post_sample_every`, `post_final_checksum`, `post_checksum_equal` | `--post-sample-every K`: depois da região medida e do NVML, uma simulação extra, sem medição, grava amostras do campo a cada K passos em `states/` (e `states_q/` com `--save-q`), as mesmas do modo validate com `--state-every K`; `post_checksum_equal` confere que ela termina no estado medido |
+| `runs.csv` | Uma linha por tentativa nativa. Inclui estratégia, implementação, semente, validade, tempos, recursos, campos, relógios e motivo de falha |
+| `result.json` | Tempos e métricas nativas detalhadas, com configuração numérica e de build |
+| `accuracy_p.json`, `accuracy_q.json` ou `accuracy_temperature.json` | Comparação contra FP64 dos campos selecionados pelo protocolo |
+| `states/` e `states_q/` | Manifestos de amostragem, passos, coordenadas e SHA-256. Arquivos binários são retidos quando o protocolo solicita |
+| `evolution.csv` | Comparação por passo sincronizado contra a referência FP64 |
+| `refinement.json` ou `profile.ncu-rep` | Evidência separada do tempo medido para refinamento ou perfil de kernels |
 
-**`runs.csv`, colunas novas do executor v2.** `valid` (`True`, `False` ou vazio = desconhecido; a regra única de
-`applications/shared/stencil/rowstate.py`), `invalid_reasons` (`status`, `contaminated`, `concurrency_unknown`, `no_samples`,
-`sm_clock`, `mem_clock`, `power_limit`, `region_short`, separados por `;`), `retry_reason`, `failure_detail` (o status
-original de uma falha ou, quando o executor nem lançou o programa, `launch_error: <erro do sistema>`; DEC-046);
-`status` na taxonomia do desenho v2 (`ok`, `failed`, `timeout`, `failed_final`, `censored`,
-`resource_unavailable`, `domain_unsupported`); `repetitions`, `kernel_time_per_sim_s` (`_min_s`, `_max_s`),
-`kernel_region_total_s`, `region_wall_s`, `repetitions_capped`, `final_checksum`, `energy_region_mj`,
-`energy_region_s`, `power_instant_max_mw`; acurácia dos campos p e q (`acc_*`, `acc_q_*`, com `acc_n_compared` e
-`acc_nonfinite_reference`), `acc_criterion_metric` e `acc_criterion_pass` (critério da aplicação); nas linhas de
-acurácia, `acc_checksum_match` (a simulação das amostras terminou no estado medido), `evolution_status` (`ok`,
-`reference_missing`, `manifest_mismatch`, `compare_error`) e `evolution_rows`; `session`, `slurm_job_id`, `run_until`.
+## Tabelas de análise
 
-**`runs/<…>/evolution.csv`** (linhas de acurácia): identificação da linha (`run_order`, `replicate`, `application`,
-`precision`, `workload_id`, `rounding_seed`), `field` (`temperature`; `p` ou `q`), `step`, `time_s` e as métricas do
-`stencil_compare` da amostra contra a amostra da referência FP64 no mesmo passo (planos completos e volume a cada
-`stride` pontos, em sequência: as métricas valem para esse conjunto). As amostras são removidas depois da comparação;
-ficam `states/manifest.json` e `states.sha256`. Amostras a cada 1/10 dos passos (`accuracy_evolution.fraction` do
-desenho), stride = ⌈maior dimensão / 32⌉; a referência FP64 (modo validate) usa os mesmos.
-
-**`sentinels.csv`**: a execução sentinela fixa do desenho (`sentinel`), no início (`tag = start`) e no fim (`end`) de
-cada sessão, fora do desenho: `session`, `tag`, `application`, `workload_id`, `precision`, `status`,
-`failure_detail` (como em `runs.csv`), `valid`, `invalid_reasons` (a mesma regra), `contaminated`, as colunas de tempo
-e NVML de `runs.csv` e `run_dir`. O binário da sentinela entra nos binários congelados da campanha (`binaries/`),
-mesmo quando nenhuma linha selecionada é da aplicação dela (DEC-046).
-
-**Consolidação** (`shards.py consolidate`): `runs_all.csv` (união das colunas, com `node`, `campaign` e
-`final_attempt`), `evolution_all.csv`, `sentinels_all.csv`, `validation_all.csv`, `consolidation.json` (manifestos
-conferidos, ausentes listados) e `inputs.json`. O contrato que a análise exige está em
-`analysis/factorial/contrato_colunas.csv`.
-
-**Investigação** (`run_investigation.py`, DEC-041): `investigation.csv` (uma linha por linha do desenho: modo,
-papel, gatilhos, status, pasta, critério, erro, evolução, lançamentos perfilados) e, por linha, os recibos em
-`investigation/`, `profiles/` e `validation/temporal_limits/`; nada é medição de desempenho.
-
-## `warmup.csv`
-Aquecimento no início de **cada sessão** (fora do desenho), com a configuração da primeira linha pendente:
-`session`, `warmup`, `workload_id`, `precision`, `exit_code`, `start_utc`, `end_utc`, `runner_wall_s`; diretórios
-`warmup/s<sessão>_<k>/`.
-
-## Evolução do erro (`applications/shared/stencil/accuracy_evolution.py`)
-`data/raw/accuracy_<workload>_<host>_<UTC>Z/`: `campaign.json`, inventário, `fp64/` e `<precisão>/` (stdout,
-`result.json`, `accuracy_<passo>.json`), `accuracy_evolution.csv` (uma linha por precisão × passo sincronizado,
-com as métricas de `stencil_compare`) e `checkpoints.sha256` (os checkpoints binários são apagados após a
-comparação). Execução única por precisão: os estados são determinísticos.
-
-## Limites de erro (`applications/shared/stencil/error_limits.py`, DEC-024)
-`data/raw/error_limits_<host>_<UTC>Z/`: `campaign.json` (workloads, esquemas: ordem temporal teórica, escala de
-amplitude por divisão de dt, tolerância da aplicação e a métrica a que se aplica), inventário, `<workload>/dt_div{1,2,4}/`
-(execuções FP64 em modo validate) e `comparison_<k>_<k+1>.json`, `states.sha256` e `error_limits.csv`: uma linha por
-par de níveis consecutivos (`level_coarse`, `dt_coarse`, `steps_coarse`, `dt_fine`, `steps_fine`,
-`reference_scale`) com as métricas de `stencil_compare` (candidato: nível mais grosso; referência: o mais fino,
-dividido pela escala). Ordem observada e extrapolação de Richardson: Fase 2 (`analysis/precision_tradeoff.Rmd`).
-
-## Tráfego dos kernels (`applications/shared/stencil/kernel_profile.py`, DEC-027)
-`data/raw/kernel_profile_<host>_<UTC>Z/`: `campaign.json` (métricas, kernels, lançamentos ignorados e medidos,
-versão do ncu, binários, identidade do ambiente), inventário, `<workload>/<estratégia>/` (saída do ncu, `app/`
-com o `result.json` da execução perfilada, `ncu_raw.csv`, SHA-256 do relatório binário `.ncu-rep`, que não é
-versionado) e `kernel_profile.csv`: uma linha por lançamento medido (`status = ok`) ou por tentativa sem medição
-(`counter_permission_denied`, `timeout`, `ncu_error_<código>`), com `updated_points_per_launch`,
-`min_bytes_per_update` e as métricas do ncu em unidades base (`kernel_profile_units.json`).
-
-## Diagnóstico de interferência (`experiments/runner/interference_check.py`)
-`data/raw/interference_<host>_<UTC>Z/`: `campaign.json`, inventário e `controls_{start,end}.json` (inclui
-`xrandr.txt` e os processos gráficos, tipo G, em `nvidia-smi-q.txt`), `runs.csv` (`order`, `repetition`,
-`precision`, `warmup_ms`, `nvml_interval_ms`, `steps`, `run_id`, `run_dir`, `exit_code`, `timed_out`, `start_utc`,
-`end_utc`, `runner_wall_s`, `start_temp_c`, `cpu_affinity`, `concurrent_apps_before/after`, `contaminated`) e
-`runs/<ordem>_<precisão>_w<aquecimento>_nvml<ms>_r<rep>/` (diagnósticos anteriores à DEC-020 não têm `w`) com
-`result.json`, cuja `timing.per_step_s` traz a duração de cada passo (um evento CUDA por passo). Picos e regime
-de clock são calculados na Fase 2 (`analysis/hotspot3d_pilot.Rmd`, parâmetro `interference`).
+`reprohpc experiment analyze --analysis diagnostics` produz tentativas, observações, sessões e reconciliação no formato do framework. `factorial-input` acrescenta a identidade nativa e consolida `planned.csv`, `runs_all.csv`, `evolution_all.csv` e `consolidation.json` a partir das mesmas publicações verificadas. As linhas aceitas são selecionadas conforme os critérios do estudo. As demais permanecem disponíveis para auditoria. [Contrato de colunas](../analysis/factorial/columns.csv) · [Plano de análise](09-plano-de-analise.md)

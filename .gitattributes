@@ -1,5 +1,1 @@
-# Archived scientific evidence keeps its original bytes and formatting for checksums.
-/report/investigacao-precisao-2026-11-09/** -text -whitespace linguist-generated=true
-/results/precision-v2-20261109/** -text -whitespace linguist-generated=true
-
-/raw-archive/**/*.tar.zst filter=lfs diff=lfs merge=lfs -text
+/experiments-raw-output/*/*/*.tar.zst filter=lfs diff=lfs merge=lfs -text

@@ -1,4 +1,4 @@
-// Teste exaustivo de stencil::moment_quotient (src/common/moment_division.hpp; DEC-048): os 2^32 valores de float contra
+// Teste exaustivo de stencil::moment_quotient (applications/common/moment_division.hpp; DEC-048): os 2^32 valores de float contra
 // a divisão IEEE pelo momento, e as constantes contra a definição (m = 1 - 2^-12, zh = RN(1/m), zl = RN(1/m - zh)).
 // Compilado sem contração de multiplicação e soma (-ffp-contract=off), como os kernels de Tensor Core (-fmad=false).
 #include "moment_division.hpp"

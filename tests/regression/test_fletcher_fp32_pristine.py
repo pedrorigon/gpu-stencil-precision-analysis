@@ -1,8 +1,8 @@
-"""Regressão do Fletcher: com a política Fp32, src/fletcher/ (cópia editável) produz o mesmo campo de onda,
-byte a byte, que a cópia intocada de third_party/ (fletcher-default no commit fixado), em malhas múltiplas e
+"""Regressão do Fletcher: com a política Fp32, applications/fletcher/ (cópia editável) produz o mesmo campo de onda,
+byte a byte, que a cópia intocada de applications/third_party/ (fletcher-default no commit fixado), em malhas múltiplas e
 não múltiplas do bloco. Confere também determinismo, número de passos, coerência do .rsf@ com o cabeçalho
 .rsf e que o último instantâneo é finito e não nulo.
-Se a política ativa de src/fletcher/include/precision.hpp deixar de ser Fp32, a igualdade não se aplica.
+Se a política ativa de applications/fletcher/include/precision.hpp deixar de ser Fp32, a igualdade não se aplica.
 """
 import math
 import os
@@ -19,7 +19,7 @@ PRISTINE = os.path.join(t.build, "fletcher_pristine", "fletcher_CUDA")
 BORD = 4                  # halo do estêncil de 8ª ordem (BORD em src/main.cpp)
 H, DT, TMAX = 12.5, 0.001, 0.1   # 100 passos: a ondícula de 40 Hz tem pico em ~0,089 s
 # (nx, ny, nz, absorção, bloco x, bloco y)
-CASES = [(48, 48, 48, 8, 32, 8), (48, 48, 48, 8, 16, 16), (48, 48, 48, 8, 64, 8),
+CASES = [(48, 48, 48, 8, 32, 8), (48, 48, 48, 8, 32, 16), (48, 48, 48, 8, 16, 16), (48, 48, 48, 8, 64, 8),
          (37, 29, 23, 4, 32, 8), (37, 29, 23, 4, 24, 4)]
 
 

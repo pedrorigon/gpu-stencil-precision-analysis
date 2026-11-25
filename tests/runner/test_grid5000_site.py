@@ -12,7 +12,7 @@ import pytest
 from conftest import needs_bundle_history
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "sites/grid5000/provision-debian13.sh"
+SCRIPT = ROOT / "validations/grid5000-smoke/provision-debian13.sh"
 JOB_ID = "8"
 HOST = "chuc-3"
 
@@ -27,7 +27,7 @@ def test_the_provisioning_script_grants_no_general_privilege_and_names_no_node(f
 
 
 def test_the_smoke_plans_its_deployment_inside_a_deploy_job(tmp_path):
-    needs_bundle_history("sites/deployment/grid5000.json")
+    needs_bundle_history("validations/_config/grid5000.json")
     binary = tmp_path / "bin"
     binary.mkdir()
     job = {JOB_ID: {"job_id": int(JOB_ID), "job_user": getpass.getuser(), "state": "Running", "types": ["deploy"],
@@ -40,7 +40,7 @@ def test_the_smoke_plans_its_deployment_inside_a_deploy_job(tmp_path):
                    "OAR_FILE_NODES": str(nodes)}
     result = subprocess.run([sys.executable, "-m", "reprohpc", "experiment", "deploy", "validations/grid5000-smoke",
                              "--target", "chuc", "--image", "debian13-big", "--image-revision", "2026111800",
-                             "--provision", str(SCRIPT.relative_to(ROOT)), "--deployment", "sites/deployment/grid5000.json",
+                             "--provision", str(SCRIPT.relative_to(ROOT)), "--deployment", "validations/_config/grid5000.json",
                              "--allow-unrevisioned-stage"],
                             cwd=ROOT, env=environment, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

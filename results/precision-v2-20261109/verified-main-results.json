@@ -1,8 +1,0 @@
-{
-  "scope": "Fletcher 248^3, 500 steps, absorber16, computational FP64 reference",
-  "BF16_legacy_L2_p": 165403.27491349127,
-  "BF16_corrected_L2_p": 0.08867615558478409,
-  "BF16_corrected_satisfies_max_error_criterion": false,
-  "FP16_nondimensional_p_max_relative_error": 0.03691482668808918,
-  "Tensor_FP16_p_max_relative_error": 0.03241621589571175
-}

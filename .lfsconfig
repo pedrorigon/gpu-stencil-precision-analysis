@@ -1,0 +1,2 @@
+[lfs]
+    fetchexclude = experiments-raw-output/**

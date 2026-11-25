@@ -25,7 +25,7 @@ def module(path: Path, name: str):
 
 
 overhead = module(DRIVER, "controller_overhead")
-analysis = module(ROOT / "analysis/overhead/analyze.py", "controller_overhead_analysis")
+analysis = module(ROOT / "validations/controller-overhead/analyze.py", "controller_overhead_analysis")
 
 
 def test_blocks_rotate_arms_counterbalance_positions_and_share_their_row_order():
@@ -88,7 +88,7 @@ def test_one_local_block_runs_both_arms_with_the_same_rows_and_cpus(tmp_path):
     subprocess.run([sys.executable, str(DRIVER), "design", "--seed", "3", "--blocks", "1", "--classes", "cpu", "files",
                     "--durations", "0.05", "--output", str(design)], check=True)
     cpu = str(min(os.sched_getaffinity(0)))
-    environment = {**os.environ, "PYTHONPATH": str(ROOT / "external/reprohpc")}
+    environment = {**os.environ, "PYTHONPATH": str(ROOT / "reprohpc")}
     subprocess.run([sys.executable, str(DRIVER), "allocation", "--design", str(design), "--output", str(tmp_path / "out"),
                     "--cpus", cpu, "--site", "local", "--mode", "local"], check=True, env=environment, cwd=tmp_path)
     with (tmp_path / "out/results.csv").open() as stream:

@@ -1,12 +1,12 @@
 {
-  "$schema": "../../external/reprohpc/reprohpc/schemas/application-1.schema.json",
+  "$schema": "../../reprohpc/reprohpc/schemas/application-1.schema.json",
   "schema": "reprohpc.application/1",
   "id": "fletcher",
-  "description": "Fletcher TTI acoustic wave propagation (src/fletcher) under the catalogued precision strategies",
+  "description": "Fletcher TTI acoustic wave propagation (applications/fletcher) under the catalogued precision strategies",
   "entrypoint": {
-    "template": "applications/shared/stencil/run.sh",
+    "template": "applications/integration/run.sh",
     "stage": [
-      "applications/shared/stencil/dispatch.py"
+      "applications/integration/dispatch.py"
     ]
   },
   "prepare": {
@@ -35,16 +35,8 @@
         "application": "fletcher"
       }
     },
-    "precision": {
-      "json": "catalogs/strategies.json",
-      "pointer": "/applications/fletcher",
-      "key": "id",
-      "where": {
-        "active": true
-      }
-    },
     "strategy_id": {
-      "json": "catalogs/strategy-catalog.json",
+      "json": "applications/integration/strategy-catalog.json",
       "pointer": "/applications/fletcher",
       "key": "id",
       "where": {
@@ -53,8 +45,8 @@
     }
   },
   "metrics": {
-    "collector": "metrics/collectors/stencil-native.sh",
-    "extractor": "metrics/extractors/stencil_runs.py",
+    "collector": "applications/integration/metrics/collectors/stencil-native.sh",
+    "extractor": "applications/integration/metrics/extractors/stencil_runs.py",
     "produces": [
       "kernel_time_per_sim_s",
       "time_total_s",

@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analysis"))
-import numerical_adequacy as A
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analysis" / "numerical"))
+import adequacy as A
 
 
 def comparisons(spatial_sign=1):

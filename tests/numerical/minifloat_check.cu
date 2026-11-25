@@ -1,4 +1,4 @@
-// Teste da biblioteca de formatos reduzidos (src/common/minifloat.hpp), base do armazenamento em 8/16 bits,
+// Teste da biblioteca de formatos reduzidos (applications/common/minifloat.hpp), base do armazenamento em 8/16 bits,
 // da referência CPU e da métrica ULP (DEC-004, DEC-010):
 //   1. limites conhecidos de cada formato e casos de empate (RN com empate para par) e estouro;
 //   2. todos os padrões de bits: decodificar e recodificar devolve o mesmo padrão; ordem monotônica;

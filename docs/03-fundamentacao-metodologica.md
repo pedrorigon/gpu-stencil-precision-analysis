@@ -1,7 +1,7 @@
 # 03 — Fundamentação metodológica das 13 aulas
 
-> **Origem:** materiais compartilhados durante o projeto da disciplina, professor Lucas Mello Schnorr (UFRGS); PDFs locais em [`../references/aulas/`](../references/aulas/). Os links externos são parte dos materiais enviados pelo usuário.  
-> **Natureza:** síntese fiel de aulas e **aplicações inferidas para este trabalho** explicitamente separadas; **não** se presume que todo exemplo ou ferramenta seja uma obrigação formal da disciplina.  
+> **Origem:** materiais compartilhados durante o projeto da disciplina, professor Lucas Mello Schnorr (UFRGS); PDFs locais em [`references/aulas/`](references/aulas/). Os links externos são parte dos materiais enviados pelo usuário. Os nomes dos PDFs locais indicam onde guardar as cópias das aulas.
+> **Natureza:** síntese fiel de aulas e **aplicações inferidas para este trabalho** explicitamente separadas; **não** se presume que todo exemplo ou ferramenta seja uma obrigação formal da disciplina.
 > **Leitura prioritária:** [`01-requisitos-e-avaliacao.md`](01-requisitos-e-avaliacao.md) para exigências e [`02-proposta-cientifica.md`](02-proposta-cientifica.md) para o escopo real.
 
 ## Mapa geral das aulas
@@ -24,7 +24,7 @@
 ---
 
 ## Aula 1 — Inaugural e Visão Geral
-**Fontes:** [`aula01-apresentacao.pdf`](../references/aulas/aula-01/aula01-apresentacao.pdf) e [`aula01-visao-geral.pdf`](../references/aulas/aula-01/aula01-visao-geral.pdf); Raj Jain, *The Art of Computer Systems Performance Analysis*, capítulo 1.
+**Fontes:** `references/aulas/aula-01/aula01-apresentacao.pdf` e `references/aulas/aula-01/aula01-visao-geral.pdf`; Raj Jain, *The Art of Computer Systems Performance Analysis*, capítulo 1.
 
 **Conteúdo das aulas:** analisar desempenho para obter maior desempenho com menor custo, escolhendo métricas adequadas ao serviço e à carga. Três abordagens centrais: **medição, simulação, modelagem analítica**. Entender a variabilidade, planejar experimentos e comparar alternativas sem apresentar seletivamente cargas ou resultados.
 
@@ -33,7 +33,7 @@
 **[APLICAÇÃO AO TRABALHO]:** speedup contra FP64 deve comparar **mesma GPU/aplicação/workload**, indicar agregador e evitar média aritmética ingênua de razões entre workloads. Se resultados entre arquiteturas forem combinados, apresentar estratos e justificar a agregação. A curva de throughput teórico na Etapa 1 é motivação, não medição dos stencils.
 
 ## Aula 2 — Erros comuns e abordagem sistemática
-**Fonte:** [`aula02-erros-comuns.pdf`](../references/aulas/aula-02/aula02-erros-comuns.pdf); Raj Jain, capítulo 2.
+**Fonte:** `references/aulas/aula-02/aula02-erros-comuns.pdf`; Raj Jain, capítulo 2.
 
 **Sete erros apresentados:** (1) falta de objetivos; (2) objetivos tendenciosos; (3) abordagem não sistemática; (4) analisar sem compreender o problema; (5) métricas erradas; (6) workload não representativo; (7) técnica escolhida por familiaridade.
 
@@ -49,7 +49,7 @@ O professor usa desenho fracionário de triagem (*screening*) com Plackett–Bur
 **[APLICAÇÃO]:** registrar fronteira do escopo (kernel versus aplicação completa), definir eventos de falha numérica, tratar precisão/arquitetura/grid como fatores, escolher métricas de tempo e acurácia representativas e não escolher só benchmarks com ganho favorável.
 
 ## Aula 3 — Selecionando técnica de avaliação
-**Fonte:** [`aula03-selecao.pdf`](../references/aulas/aula-03/aula03-selecao.pdf); Raj Jain, capítulo 3.
+**Fonte:** `references/aulas/aula-03/aula03-selecao.pdf`; Raj Jain, capítulo 3.
 
 Sete critérios comparativos de modelagem analítica / simulação / medição: **fase do ciclo de vida, tempo, ferramentas, precisão, avaliação de trade-offs, custo, poder de convencimento**. Tendências didáticas: modelagem rápida/barata; simulação flexível; medição depende de sistema/protótipo, pode ser mais cara, tem credibilidade percebida elevada. **A exatidão da medição não é garantida**, nem garante a conclusão.
 
@@ -58,7 +58,7 @@ Sete critérios comparativos de modelagem analítica / simulação / medição: 
 **[APLICAÇÃO]:** medição é justificável com GPUs reais; usar estimativa analítica de footprint/tráfego e resultados de referência independentes para **sanidade**, sem substituir medições. Registrar diferenças entre precisão do cronômetro e correção da interpretação científica.
 
 ## Aula 4 — Selecionando métricas de performance
-**Fonte:** [`aula04-selecao-metricas.pdf`](../references/aulas/aula-04/aula04-selecao-metricas.pdf); Raj Jain, capítulo 3, §§3.2–3.4; complemento <https://iperf.fr/>.
+**Fonte:** `references/aulas/aula-04/aula04-selecao-metricas.pdf`; Raj Jain, capítulo 3, §§3.2–3.4; complemento <https://iperf.fr/>.
 
 **Três resultados de um serviço:** executado corretamente (responsividade, produtividade, utilização), incorretamente (confiabilidade) ou não executado (disponibilidade). Seleção exige **baixa variabilidade quando pertinente, não redundância e completude**. Comparar média com dispersão; diferenciar métricas individuais de globais.
 
@@ -67,7 +67,7 @@ Tempo de resposta pode ir da submissão à primeira resposta ou ao término, exi
 **[APLICAÇÃO]:** definir janelas de **tempo total, kernels, cópias**, amostras/s, memória e erro. Não usar `GPU utilization` NVML como SM occupancy; erro numérico é componente de **corretude/qualidade da saída** que deve acompanhar métricas de performance.
 
 ## Aula 5 — SMPE Track Overview e epistemologia
-**Fontes:** [`lecture_SMPE_overview.pdf`](../references/aulas/aula-05/lecture_SMPE_overview.pdf) e [`lecture_epistemology.pdf`](../references/aulas/aula-05/lecture_epistemology.pdf).
+**Fontes:** `references/aulas/aula-05/lecture_SMPE_overview.pdf` e `references/aulas/aula-05/lecture_epistemology.pdf`.
 
 Integra reprodutibilidade computacional, desenho experimental, inferência estatística (IC, p-valor, regressão), dados/versionamento, visualização, ética/metaciência. Casos de falha: parâmetros perdidos, scripts inexistentes, dependências incompatíveis, código indisponível, gráficos irrecuperáveis. **Manifesto de práticas** é recomendação, não requisito adicional formal da Etapa 2.
 
@@ -76,7 +76,7 @@ Na epistemologia: **Claude Bernard** (observação–hipótese–verificação e
 **[APLICAÇÃO]:** hipóteses devem ser refutáveis: “FP16 é sempre mais rápido” não pode ser assumida; selecionar workloads que possam contrariá-la. Não suprimir falhas ou resultados negativos. Preservar cadeia pergunta → dados → análise → figuras → publicação e declarar assistência por IA.
 
 ## Aula 6 — SMPE: Reproducible Research
-**Fonte:** [`lecture_reproducible_research.pdf`](../references/aulas/aula-06/lecture_reproducible_research.pdf); material externo enviado: <https://nvd.nist.gov/vuln/detail/CVE-2022-38392>.
+**Fonte:** `references/aulas/aula-06/lecture_reproducible_research.pdf`; material externo enviado: <https://nvd.nist.gov/vuln/detail/CVE-2022-38392>.
 
 Crise de reprodutibilidade: vieses e incentivos, seleção de resultados, erros de planilha, falta de dados/scripts, ambientes transitórios, bugs e comportamento inesperado. Caso de ressonância acústica em determinados HDs de 5400 rpm pela música *Rhythm Nation*: fatores físicos externos podem afetar sistemas; não generalizar a todos os discos.
 
@@ -87,7 +87,7 @@ Ferramentas e práticas: notebooks Jupyter, Org-mode, VisTrails (proveniência),
 **[APLICAÇÃO]:** manter hashes, dados de saída e checkpoints por variante; não exigir igualdade bit a bit entre precisões distintas. Documentar dependências e alterações de ambiente, causas de divergência e evidências de validação. Conservar logs de experimentos falhos.
 
 ## Aula 7 — Design Experimental (DoE)
-**Fontes:** [`aula09-exp-design.pdf`](../references/aulas/aula-07/aula09-exp-design.pdf) e [`5_design_of_experiments.pdf`](../references/aulas/aula-07/5_design_of_experiments.pdf); Raj Jain capítulo 16 (material introdutório).
+**Fontes:** `references/aulas/aula-07/aula09-exp-design.pdf` e `references/aulas/aula-07/5_design_of_experiments.pdf`; Raj Jain capítulo 16 (material introdutório).
 
 Objetivo do DoE: **máxima informação com menos execuções**. Termos: variável resposta, fator, nível, fator primário/secundário, replicação, interação (efeito de A depende do nível B). Seis erros: ignorar erro experimental, não controlar parâmetros, não isolar efeitos, abusar de OFAT, ignorar interações, executar combinações demais.
 
@@ -98,7 +98,7 @@ Modelos introdutórios: `Y = a + bX + ε`; com dois fatores `Y = a + b₁X₁ + 
 **[APLICAÇÃO]:** gerar desenho **por código** com fatores, níveis, semente, replicação e ordem; controlar grid e clock, investigar interações `precision×workload` e `precision×GPU`. Fazer piloto de viabilidade e escolher ampliação antes de bateria grande. **Não é permitido afirmar que três execuções já representam IC confiável.**
 
 ## Aula 8 — Workload
-**Fonte:** [`aula10-workload-pt-br.pdf`](../references/aulas/aula-08/aula10-workload-pt-br.pdf); Raj Jain capítulos 4–6 (trechos da aula).
+**Fonte:** `references/aulas/aula-08/aula10-workload-pt-br.pdf`; Raj Jain capítulos 4–6 (trechos da aula).
 
 Carga real pode ser representativa mas pouco controlável; carga sintética pode ser repetível, desde que reproduza características relevantes. Cinco famílias apresentadas: instruções individuais; misturas de instruções (Gibson Mix); kernels; programas sintéticos (stress-ng); benchmarks de aplicações (LINPACK/HPL, SPEC CPU2017). Nenhum benchmark é universal.
 
@@ -111,7 +111,7 @@ Sete técnicas: tendência central; variância/dispersão/CV; histogramas univar
 **[APLICAÇÃO]:** definir grids e timesteps parametrizados, entradas reproduzíveis com hash e justificativa de representatividade; estabelecer `points_updated` corretos por aplicação; não confundir trabalho realizado em um ponto do Fletcher com um ponto do HotSpot3D.
 
 ## Aula 9 — Measurement
-**Fontes:** [`aula11-medicao.pdf`](../references/aulas/aula-09/aula11-medicao.pdf), [`aula11-medicao-pt-br.pdf`](../references/aulas/aula-09/aula11-medicao-pt-br.pdf), [`aula12-instrumenta.pdf`](../references/aulas/aula-09/aula12-instrumenta.pdf); Raj Jain capítulos 7–8.
+**Fontes:** `references/aulas/aula-09/aula11-medicao.pdf`, `references/aulas/aula-09/aula11-medicao-pt-br.pdf`, `references/aulas/aula-09/aula12-instrumenta.pdf`; Raj Jain capítulos 7–8.
 
 Vocabulário: evento, trace, overhead/efeito de sonda, domínio, taxa de eventos sustentada/rajada, resolução e largura de entrada. Tipos de monitor: software/hardware/firmware/híbrido; orientado a eventos (contagem, temporização, trace) versus temporizador (sampling); online versus batch.
 
@@ -122,7 +122,7 @@ Sistemas distribuídos: observação/coleta/análise/apresentação/interpretaç
 **[APLICAÇÃO]:** sincronizar CUDA apropriadamente, usar eventos/perfilamento para durações de GPU, medir H2D/D2H, registrar resolução da NVML, efeito de sonda de perfis e os limites de inferência de `GPU utilization` versus ocupação dos SMs.
 
 ## Aula 10 — Good Practices for HPC Experiments: Two-Phase Methodology
-**Fontes:** [`2020_ERAD_RS_Controle.pdf`](../references/aulas/aula-10/2020_ERAD_RS_Controle.pdf), [`2020_ERAD_RS_Controle_slides.pdf`](../references/aulas/aula-10/2020_ERAD_RS_Controle_slides.pdf) e <https://exp-hpc.gitlab.io/> (minicurso ERAD/RS 2020, V. Garcia Pinto, L. L. Nesi, L. M. Schnorr).
+**Fontes:** `references/aulas/aula-10/2020_ERAD_RS_Controle.pdf`, `references/aulas/aula-10/2020_ERAD_RS_Controle_slides.pdf` e <https://exp-hpc.gitlab.io/> (minicurso ERAD/RS 2020, V. Garcia Pinto, L. L. Nesi, L. M. Schnorr).
 
 **Fase 1 — Controle e Coleta:** definir projeto experimental, replicações e aleatorização; executar por scripts/matriz CSV; controlar e registrar parâmetros HW/SW e dados brutos. Variações relevantes: afinidade, NUMA, governor, frequência, Turbo Boost, Hyper-Threading, rede; **controles não são universais**, avaliar implicações e permissão no cluster. Registro por execução: `lstopo/hwloc`, `cpufreq-info`, `lspci`, `ip`, `ompi-info`, `ldd`, `env`, hashes etc. Gerência de dependências com Spack e ambiente via Kadeploy3/Singularity/CharlieCloud (no material); Nix é escolha da Etapa 1.
 
@@ -133,7 +133,7 @@ Exemplo didático Chameleon/StarPU: Cholesky, matriz 4800/9600, schedulers rando
 **[APLICAÇÃO]:** manter **scripts de execução** independentes dos **scripts de análise**, capturar configuração GPU/CPU por campanha e por execução, preservar origem de todas as figuras, e não alterar clocks em máquina compartilhada sem autorização.
 
 ## Aula 11 — Programação literária
-**Fonte:** [`lecture_literate_programming.pdf`](../references/aulas/aula-11/lecture_literate_programming.pdf).
+**Fonte:** `references/aulas/aula-11/lecture_literate_programming.pdf`.
 
 Relato científico **IMRAD**: Introduction (por que/hipótese), Methods (como/ambiente), Results (o que se observou), Discussion (significado/limitações). Recomenda *abstract* para relatórios longos, mas formato da Etapa 3 vem do enunciado oficial.
 
@@ -153,7 +153,7 @@ Fundamentos: R, RStudio, tidyverse, R Markdown e Git/GitHub; documento reproduz�
 **[APLICAÇÃO]:** cada execução experimental ocupa linha(s) identificáveis com fatores, metadados e métricas; transformação por `dplyr` em código, sem edição manual; gráficos `ggplot2` com dimensões/precisões explícitas e figuras reconstruíveis.
 
 ## Aula 13 — A arte de apresentação dos dados
-**Fontes:** [`aula19-viz.pdf`](../references/aulas/aula-13/aula19-viz.pdf), [`Check-list-good-graphics-tableau-en.pdf`](../references/aulas/aula-13/Check-list-good-graphics-tableau-en.pdf), complemento <https://datasciencebox.org/02-exploring-data> (especialmente *Effective Data Visualization*).
+**Fontes:** `references/aulas/aula-13/aula19-viz.pdf`, `references/aulas/aula-13/Check-list-good-graphics-tableau-en.pdf`, complemento <https://datasciencebox.org/02-exploring-data> (especialmente *Effective Data Visualization*).
 
 Objetivo é comunicar resultados corretamente, sem distorção. Escolha do gráfico conforme variável contínua/discreta/categórica; **mínimo esforço do leitor**, **máximo conteúdo informativo**, **mínimo ornamento**, convenções claras e ambiguidade reduzida. Direto nos eixos: título significativo, unidades, escalas, legendas/rótulos legíveis, texto interpretando a figura. Preferência pessoal do professor por evitar gráficos de pizza; números como “até seis curvas” são heurísticas, não leis.
 

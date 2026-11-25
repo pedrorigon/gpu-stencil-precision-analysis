@@ -1,0 +1,261 @@
+"""Finalize explicit local ReproHPC executions and render the corresponding Quarto notebook."""
+
+import argparse
+from hashlib import sha256 as hash_bytes
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+
+from reprohpc.analyses import result_directory, run_analysis
+from reprohpc.api import ReproError, read_json, require, sha256, write_json
+from reprohpc.campaign import events, record
+from reprohpc.io import digest, locked
+from reprohpc.specs import load_specification
+
+from factorial.consolidate import consolidate, verify_execution
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PILOT = "precision-replication-pilot"
+REVISION = re.compile(r"[0-9a-f]{40}")
+CLOSED = {"published", "closed", "evidence_published"}
+
+
+def command(*args, capture=False):
+    return subprocess.run(args, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None).stdout
+
+
+def committed(revision, path):
+    require(REVISION.fullmatch(revision), "Execution has no complete project revision")
+    result = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=ROOT, capture_output=True)
+    require(result.returncode == 0, f"Cannot read {path} from frozen revision {revision}")
+    return hash_bytes(result.stdout).hexdigest()
+
+
+def verify_definition(spec, execution, plan_path):
+    entry = execution.experiment
+    prereg = entry["preregistration"]
+    current = spec.document["protocol"]
+    require(entry["id"] == spec.id and entry["protocol"] == current and
+            prereg["path"] == current.get("preregistration") and entry["target"] in spec.document["targets"],
+            "The local protocol differs from the verified execution")
+    require(current["measurement_use"] == ("exploratory" if spec.id == PILOT else "scientific"),
+            "Technical validation is outside the scientific notebook")
+    if spec.id != PILOT:
+        require(current["status"] == "registered", "The confirmatory experiment requires a registered protocol")
+    revision = entry["project_revision"]
+    require(execution.provenance.get("revision") == revision and all(
+        item["path"] in execution.provenance.get("definitions", []) for item in (entry["specification"], prereg, entry["design"])),
+        "The worker did not verify the protocol inputs against the execution revision")
+    for item in (entry["specification"], prereg, entry["design"]):
+        path = ROOT / item["path"]
+        require(path.resolve().is_relative_to(ROOT) and sha256(path) == item["sha256"] ==
+                committed(revision, item["path"]), f"Frozen input differs: {item['path']}")
+    require(sha256(plan_path) == committed(revision, plan_path.relative_to(ROOT).as_posix()),
+            "The analysis plan differs from the one committed with the execution")
+    return prereg
+
+
+def files_sha(directory, omit=()):
+    return {p.relative_to(directory).as_posix(): sha256(p) for p in sorted(directory.rglob("*"))
+            if p.is_file() and p.relative_to(directory).as_posix() not in omit}
+
+
+def is_closed(execution):
+    reports = [receipt["report"] for _, receipt in execution.receipts]
+    completed = {row for report in reports for row in report["completed_rows"]}
+    return any(report["state"] == "completed" for report in reports) and (
+        completed == {row["run_order"] for row in execution.plan}
+        and all(session["publication_state"] in CLOSED for session in execution.inventory))
+
+
+def per_run_products(spec, execution):
+    if not is_closed(execution):
+        return []
+    expected = [{"path": p.relative_to(execution.path).as_posix(), "sha256": r["sha256"]} for p, r in execution.receipts]
+    basename = "diagnostics"
+    folder = result_directory(spec, execution.path, basename)
+    if not folder.exists():
+        run_analysis(spec, execution.path, basename)
+    manifest = read_json(folder / "manifest.json")
+    require(manifest == files_sha(folder, ("manifest.json",)) and read_json(folder / "inputs.json")["sources"] == expected,
+            f"The declared diagnostics differ from the selected execution: {folder}")
+    return [{"analysis": basename, "path": folder.relative_to(ROOT).as_posix(), "sha256": sha256(folder / "manifest.json")}]
+
+
+def add_campaign_entries(selected, ledgers):
+    entries = []
+    for target, directory in sorted(ledgers.items()):
+        require(target in selected and is_closed(selected[target]), f"Campaign recording requires a closed execution for {target}")
+        execution = selected[target]
+        chain = events(directory)
+        comparison = digest(execution.inventory)
+        matches = [event for event in chain if event["type"] == "execution" and
+                   event["payload"]["inventory_sha256"] == comparison and event["payload"]["execution"] == execution.path.name]
+        event = matches[0] if matches else record(directory, execution.path)
+        entries.append({"target": target, "definition": event["payload"]["definition"], "execution": event["sha256"]})
+    return entries
+
+
+def fetch(spec, target, execution, deployment, host):
+    args = ["--deployment", str(deployment)] if deployment else []
+    args += ["--from", host] if host else []
+    fetched = json.loads(command("reprohpc", "experiment", "fetch", str(spec.directory), "--target", target,
+                                 "--execution", execution, *args, capture=True))["executions"]
+    require(len(fetched) == 1, "Select an execution ID unique to one node")
+    return ROOT / spec.layout["raw"] / spec.id / fetched[0]["node"] / fetched[0]["execution"]
+
+
+def code_sha():
+    paths = [*(ROOT / "analysis").rglob("*"), *(ROOT / "lab-notebook").rglob("*")]
+    paths += [ROOT / name for name in ("docs/09-plano-de-analise.md", "applications/integration/dispatch.py",
+                                       "applications/integration/strategy_registry.py")]
+    return {p.relative_to(ROOT).as_posix(): sha256(p) for p in sorted(paths)
+            if p.is_file() and p.suffix in (".py", ".R", ".csv", ".qmd", ".yml", ".md")
+            and not any(part in ("_site", ".quarto", "_freeze", "__pycache__") for part in p.relative_to(ROOT).parts)}
+
+
+def analysis_tools():
+    r = command("Rscript", "-e",
+                'cat(R.version.string, "\\n"); for (p in c("nlme","dplyr","tidyr","readr","purrr","stringr","ggplot2","scales","jsonlite","digest","knitr","rmarkdown","base64enc","htmltools")) '
+                'cat(p, as.character(utils::packageVersion(p)), "\\n")', capture=True).splitlines()
+    pandoc = command("quarto", "pandoc", "--version", capture=True).splitlines()[0]
+    return {"R": r, "Python": platform.python_version(), "Pandoc": pandoc,
+            "Quarto": command("quarto", "--version", capture=True).strip()}
+
+
+def make_snapshot(spec, runs, plan_path, ledgers):
+    executions = [verify_execution(path) for path in sorted(runs)]
+    selected = {}
+    for execution in executions:
+        if execution.receipts:
+            verify_definition(spec, execution, plan_path)
+            target = execution.experiment["target"]
+            require(target not in selected, f"Select one execution per target: {target}")
+            selected[target] = execution
+    require(spec.id != PILOT or len(executions) == 1, "D4 sizes the pilot on one pinned node")
+    expected = list(selected) if spec.id == PILOT and selected else sorted(spec.document["targets"])
+    source = [{"execution": spec.relative(e.path), "target": e.experiment.get("target"),
+               "revision": e.experiment.get("project_revision"), "plan_sha256": e.report.get("plan_sha256"),
+               "completed": is_closed(e), "inventory": e.inventory, "derived": per_run_products(spec, e)}
+              for e in executions]
+    prereg = ROOT / spec.document["protocol"]["preregistration"]
+    complete = all(item["completed"] for item in source) and set(selected) == set(expected)
+    dirty = command("git", "status", "--porcelain", "--untracked-files=all", "--", "analysis", "applications",
+                    "lab-notebook", "experiments", "flake.nix", "flake.lock", capture=True)
+    framework = command("git", "-C", str(ROOT / "reprohpc"), "rev-parse", "HEAD", capture=True).strip()
+    current = {"schema": "stencil-analysis-snapshot/1", "experiment": spec.id, "expected_targets": expected,
+               "scope_complete": complete, "analytical_use": "pilot_sizing" if spec.id == PILOT else "confirmatory",
+               "preregistration": {"path": spec.relative(prereg), "sha256": sha256(prereg)},
+               "analysis_plan": {"path": spec.relative(plan_path), "sha256": sha256(plan_path)},
+               "sources": source, "results_root": spec.layout["results"], "campaign_events": add_campaign_entries(selected, ledgers),
+               "analysis_code": code_sha(), "analysis_revision": command("git", "rev-parse", "HEAD", capture=True).strip(),
+               "analysis_dirty": bool(dirty), "reprohpc_revision": framework, "environment": analysis_tools(),
+               "environment_lock_sha256": sha256(ROOT / "flake.lock")}
+    return executions, current
+
+
+def derive(spec, executions, snapshot, plan_path):
+    derived = ROOT / spec.layout["results"] / spec.id / "analyses"
+    derived.mkdir(parents=True, exist_ok=True)
+    key = digest(snapshot)
+    output = derived / key
+    with locked(derived / f".{key}.lock"):
+        if output.exists():
+            existing = read_json(output / "snapshot.json")
+            require({key: value for key, value in existing.items() if key != "outputs"} == snapshot and
+                    existing["outputs"] == files_sha(output, ("snapshot.json",)), "Existing analysis snapshot differs")
+        else:
+            with TemporaryDirectory(prefix=".analysis-", dir=derived) as tmp:
+                stage = Path(tmp) / key
+                stage.mkdir()
+                if any(e.receipts for e in executions):
+                    native = stage / "native"
+                    consolidate([], native, executions=executions)
+                    options = ["--replicate-rule-only"] if spec.id == PILOT else []
+                    if snapshot["scope_complete"]:
+                        options.append("--scope-complete")
+                    command("Rscript", "analysis/factorial/run.R", "--input", str(native), "--output", str(stage),
+                            "--id", "factorial", "--plan", str(plan_path), *options)
+                write_json(stage / "snapshot.json", {**snapshot, "outputs": files_sha(stage)})
+                stage.rename(output)
+    return output
+
+
+def render(spec, output):
+    notebook = ROOT / "lab-notebook"
+    target = notebook / "_site" / spec.id / output.name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with locked(target.parent / f".{output.name}.lock"):
+        manifest = output / "snapshot.json"
+        proof = "render-manifest.json"
+        if (target / spec.id / "index.html").is_file():
+            existing = read_json(target / proof)
+            require(existing["analysis_sha256"] == sha256(manifest) and
+                    existing["files"] == files_sha(target, (proof,)), "Existing Quarto render differs")
+            return target
+        require(not target.exists(), f"Incomplete render destination: {target}")
+        with TemporaryDirectory(prefix="quarto-", dir=target.parent) as tmp:
+            stage = Path(tmp)
+            params = stage / "params.json"
+            write_json(params, {"experiment": spec.id, "snapshot": str(manifest), "snapshot_sha256": sha256(manifest)})
+            command("quarto", "render", str(notebook), "--execute-params", str(params),
+                    "--output-dir", str(stage / "rendered"))
+            result = stage / "rendered"
+            require((result / spec.id / "index.html").is_file(), "Quarto did not render the selected notebook")
+            write_json(result / proof, {"analysis_sha256": sha256(manifest), "files": files_sha(result)})
+            result.rename(target)
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("experiment", type=Path)
+    parser.add_argument("--run", action="append", type=Path, default=[], help="Verified local execution (repeatable)")
+    parser.add_argument("--target", help="Optionally fetch one known execution using ReproHPC")
+    parser.add_argument("--execution", help="Exact execution ID for --target")
+    parser.add_argument("--deployment", type=Path)
+    parser.add_argument("--from", dest="host")
+    parser.add_argument("--campaign", action="append", default=[], metavar="TARGET=DIRECTORY",
+                        help="Record the closed execution in an existing ReproHPC ledger")
+    args = parser.parse_args()
+    try:
+        spec = load_specification(args.experiment)
+        require(spec.root == ROOT and spec.directory.parent == ROOT / "experiments" and
+                "preregistration" in spec.document["protocol"], "Choose a scientific experiment in experiments/")
+        require(args.target is not None if args.execution or args.deployment or args.host else True,
+                "Fetching options require --target")
+        runs = list(args.run)
+        if args.target:
+            require(args.execution and (args.deployment or args.host), "Fetching requires --execution and --from or --deployment")
+            runs.append(fetch(spec, args.target, args.execution, args.deployment, args.host))
+        require(runs, "Select at least one exact run directory or use --target with --execution")
+        raw = ROOT / spec.layout["raw"] / spec.id
+        runs = sorted({Path(os.path.abspath(path)) for path in runs})
+        for run in runs:
+            require(run.is_relative_to(raw) and run.resolve() == run and len(run.relative_to(raw).parts) == 2,
+                    f"Expected {raw}/NODE/EXECUTION without symlinks: {run}")
+        ledgers = {}
+        for value in args.campaign:
+            target, sep, path = value.partition("=")
+            require(sep and path and target not in ledgers, "Supply one --campaign TARGET=DIRECTORY per target")
+            ledgers[target] = Path(path).resolve()
+        plan_path = ROOT / "experiments/precision-tradeoff/analysis-plan.json" if spec.id == PILOT else spec.directory / "analysis-plan.json"
+        lock_dir = ROOT / ".reprohpc/analysis"
+        lock_dir.mkdir(parents=True, exist_ok=True)
+        with locked(lock_dir / f"{spec.id}.lock"):
+            executions, snapshot = make_snapshot(spec, runs, plan_path, ledgers)
+            output = derive(spec, executions, snapshot, plan_path)
+            site = render(spec, output)
+        print(json.dumps({"analysis": spec.relative(output), "notebook": spec.relative(site / spec.id / "index.html"),
+                          "scope_complete": snapshot["scope_complete"]}, ensure_ascii=False))
+    except (ReproError, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        parser.exit(2, f"stencil finalization: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

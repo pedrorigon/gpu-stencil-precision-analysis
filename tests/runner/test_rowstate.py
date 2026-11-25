@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regra única de validade e estado das linhas do desenho (applications/shared/stencil/rowstate.py; DEC-041).
+"""Regra única de validade e estado das linhas do desenho (applications/integration/rowstate.py; DEC-041).
 
   python3 -m pytest tests/runner -q
 
@@ -11,7 +11,7 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "applications", "shared", "stencil"))
+sys.path.insert(0, os.path.join(ROOT, "applications", "integration"))
 import rowstate as S  # noqa: E402
 
 NV = {"n_samples_in_region": 40, "sm_clock_min_mhz": 2535, "sm_clock_max_mhz": 2535,
@@ -57,7 +57,7 @@ class Validity(unittest.TestCase):
         # R2: memória insuficiente devolve result.json sem seção NVML; não é "clock fora da trava".
         valid, reasons = S.validity("resource_unavailable", nvml={}, expect_sm_clock=2535)
         self.assertEqual((valid, reasons), (False, ["status"]))
-        self.assertFalse(S.new_failure("resource_unavailable", valid))
+        self.assertTrue(S.row_done([{"status": "resource_unavailable", "valid": valid}]))
 
 
 class Status(unittest.TestCase):
@@ -72,41 +72,22 @@ class Status(unittest.TestCase):
                          ("failed", "launch_error: [Errno 2] No such file or directory: 'x'"))
 
     def test_second_treatment_failure_is_final(self):
-        self.assertEqual(S.finalize_status("timeout", []), "timeout")
-        self.assertEqual(S.finalize_status("timeout", [{"status": "timeout"}]), "censored")
-        self.assertEqual(S.finalize_status("failed", [{"status": "timeout"}]), "failed_final")
-        self.assertEqual(S.finalize_status("ok", [{"status": "timeout"}]), "ok")
+        prior = [{"status": "timeout", "session": "first"}]
+        self.assertEqual(S.finalize_status("timeout", prior), "censored")
+        self.assertEqual(S.finalize_status("failed", prior), "failed_final")
+        self.assertEqual(S.finalize_status("timeout", [{"status": "ok", "session": "first"}]), "timeout")
 
 
 class RowDone(unittest.TestCase):
-    def test_failures_are_capped(self):
-        # R1: antes, tempo-limite e falha voltavam à fila em toda sessão, sem teto.
-        self.assertFalse(S.row_done([{"status": "timeout"}]))
-        self.assertTrue(S.row_done([{"status": "timeout"}, {"status": "censored"}]))
-        self.assertTrue(S.row_done([{"status": "failed"}, {"status": "timeout"}]))
-
     def test_valid_ok_and_outcomes_close_the_row(self):
-        self.assertTrue(S.row_done([{"status": "ok", "valid": "True"}]))
-        self.assertTrue(S.row_done([{"status": "domain_unsupported", "valid": "False"}]))
+        self.assertTrue(S.row_done([{"status": "ok", "valid": True}]))
+        self.assertTrue(S.row_done([{"status": "resource_unavailable"}]))
+        self.assertFalse(S.attempt_valid({"status": "ok"}))
 
     def test_instrument_failures_retry_in_two_sessions_at_most(self):
-        a = {"status": "ok", "valid": "False", "session": "1"}
-        self.assertFalse(S.row_done([a, a, a]))
-        self.assertTrue(S.row_done([a, a, a, dict(a, session="2")]))
-        self.assertFalse(S.row_done([dict(a, valid="")]))  # desconhecido: repete
-
-    def test_legacy_rows_without_valid_column(self):
-        self.assertTrue(S.row_done([{"status": "ok", "contaminated": "False", "sm_clock_as_expected": "True"}]))
-        self.assertFalse(S.row_done([{"status": "ok", "contaminated": "True", "sm_clock_as_expected": "True"}]))
-
-    def test_without_retry_any_attempt_closes_the_row(self):
-        self.assertTrue(S.row_done([{"status": "timeout"}], retry_failed=False))
-
-    def test_new_failure_counting(self):
-        self.assertTrue(S.new_failure("timeout", None))
-        self.assertFalse(S.new_failure("censored", None))
-        self.assertTrue(S.new_failure("ok", False))
-        self.assertFalse(S.new_failure("ok", True))
+        invalid = {"status": "ok", "valid": False, "session": "first"}
+        self.assertFalse(S.row_done([invalid] * 6))
+        self.assertTrue(S.row_done([invalid, dict(invalid, session="second")]))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,49 @@
+---
+title: "1. Dimensionamento das réplicas"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+O objetivo é estimar quanto da variabilidade de desempenho vem da alocação e quantos blocos são necessários por sessão. [Protocolo prospectivo](preregistration.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-replication-pilot")
+show_evidence(snapshot)
+show_coverage(snapshot)
+```
+
+### Ajuste e dimensionamento
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "modelo_ajustes")
+show_table(snapshot, "modelo_componentes_variancia")
+show_table(snapshot, "regra_sessoes", 36)
+```
+
+```{r}
+#| echo: false
+sizing <- report_table(snapshot, "regra_sessoes")
+if (!is.null(sizing) && nrow(sizing)) {
+  source("../analysis/theme.R", local = TRUE)
+  ggplot(sizing, aes(sessoes, meia_largura, colour = factor(blocos_por_sessao))) +
+    geom_hline(yintercept = 0.005, linetype = 2) +
+    geom_line() + facet_wrap(~application) +
+    scale_y_continuous(labels = scales::label_percent(decimal.mark = ",")) +
+    labs(x = "Alocações", y = "Meia-largura relativa", colour = "Blocos por alocação") +
+    theme_article()
+}
+```
+
+## Revisão e próximo experimento
+
+**Escolha de J e K pendente.** A revisão humana deve registrar os ajustes elegíveis, o orçamento, as limitações e a decisão de dimensionamento que seguirá para o [estudo confirmatório](../precision-tradeoff/index.qmd).

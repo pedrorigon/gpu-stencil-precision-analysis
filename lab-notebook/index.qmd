@@ -1,0 +1,12 @@
+---
+title: "Diário científico"
+---
+
+Estudamos como a representação numérica altera custo e fidelidade em duas aplicações de stencil 3D em GPUs NVIDIA. Cada entrada liga a motivação, o plano anterior à coleta, os dados com proveniência e a interpretação que fundamenta a investigação seguinte.
+
+| Ordem | Investigação | Papel no programa de pesquisa |
+|---|---|---|
+| 1 | [Dimensionamento das réplicas](precision-replication-pilot/index.qmd) | Dimensionar sessões e blocos para estimar razões de tempo com a precisão desejada. |
+| 2 | [Desempenho e fidelidade](precision-tradeoff/index.qmd) | Estimar o compromisso entre custo e erro e avaliar os critérios confirmatórios registrados. |
+
+Cada página de acompanhamento remete ao seu pré-registro. As saídas calculadas mostram cobertura, incerteza e critérios quantitativos. A seção de interpretação registra a revisão humana e a ligação com o próximo experimento. [Guia do diário](README.md)

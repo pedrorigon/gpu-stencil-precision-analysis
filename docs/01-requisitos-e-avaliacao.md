@@ -1,7 +1,7 @@
 # 01 — Requisitos oficiais e avaliação do Trabalho Final
 
-> **Classificação:** [OFICIAL] salvo quando marcado como [INTERPRETAÇÃO/PROPOSTA].  
-> **Fonte primária:** [`../references/oficiais/descricao-trabalho.pdf`](../references/oficiais/descricao-trabalho.pdf), seções 1–7.  
+> **Classificação:** [OFICIAL] salvo quando marcado como [INTERPRETAÇÃO/PROPOSTA].
+> **Fonte primária:** [`references/oficiais/descricao-trabalho.pdf`](references/oficiais/descricao-trabalho.pdf), seções 1–7.
 > **Regra:** havendo divergência entre este resumo e o PDF, prevalece o PDF. Não converter recomendação do grupo em requisito do professor.
 
 ## 1. Natureza do Trabalho Final (seção 1)
@@ -16,7 +16,7 @@ O Trabalho Final (TF) exige **análise de desempenho de um objeto computacional*
 A avaliação das etapas é **subjetiva** de acordo com os critérios da seção 7, material entregue e efetiva demonstração de conhecimento na apresentação. Não há garantia matemática de nota máxima por checklist.
 
 ## 2. Etapa 1 — Proposta (seção 2)
-Requisitos mínimos: caracterizar precisamente objeto computacional e adequação de complexidade; escolher e justificar simulação ou medição, com ambiente/ferramentas/métricas; definir métricas e como registrá-las/calculá-las. A apresentação **atualizada** que já foi feita está em [`../references/oficiais/etapa-1-atualizada.pdf`](../references/oficiais/etapa-1-atualizada.pdf).
+Requisitos mínimos: caracterizar precisamente objeto computacional e adequação de complexidade; escolher e justificar simulação ou medição, com ambiente/ferramentas/métricas; definir métricas e como registrá-las/calculá-las. A apresentação **atualizada** que já foi feita está em [`references/oficiais/etapa-1-atualizada.pdf`](references/oficiais/etapa-1-atualizada.pdf).
 
 | Setor | Código | Descrição oficial resumida | Peso |
 |---|---|---|---:|

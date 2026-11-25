@@ -12,7 +12,7 @@ import pytest
 from reprohpc.api import ReproError, publish_session, sha256, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("archive_raw", ROOT / "tools/archive_raw.py")
+SPEC = importlib.util.spec_from_file_location("archive_raw", ROOT / "experiments/_tools/archive_raw.py")
 ARCHIVE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ARCHIVE)
 
@@ -23,8 +23,6 @@ def execution(tmp_path, monkeypatch):
     repo.mkdir()
     monkeypatch.chdir(repo)
     ARCHIVE.git("init", "-q")
-    ARCHIVE.git("config", "user.name", "Study tests")
-    ARCHIVE.git("config", "user.email", "tests@example.invalid")
     definition = repo / "experiments/example/experiment.json"
     definition.parent.mkdir(parents=True)
     prereg = repo / "prereg.md"
@@ -33,9 +31,11 @@ def execution(tmp_path, monkeypatch):
     write_json(definition, {"id": "example", "protocol": protocol})
     shutil.copyfile(ROOT / ".gitattributes", repo / ".gitattributes")
     ARCHIVE.git("add", ".")
-    ARCHIVE.git("commit", "-qm", "test: set up registered study")
+    tree = ARCHIVE.git("write-tree").decode().strip()
+    monkeypatch.setattr(ARCHIVE, "committed_file",
+                        lambda revision, item: ARCHIVE.git("show", f"{tree}:{item['path']}"))
     rel = definition.relative_to(repo).as_posix()
-    record = {"id": "example", "project_revision": ARCHIVE.git("rev-parse", "HEAD").decode().strip(),
+    record = {"id": "example", "project_revision": "a" * 40,
               "specification": {"path": rel, "sha256": sha256(definition)}, "protocol": protocol,
               "preregistration": {"path": "prereg.md", "sha256": sha256(prereg)}}
     metadata = {"experiment": record, "staged_provenance": {"definitions": [rel]}}
@@ -59,10 +59,10 @@ def execution(tmp_path, monkeypatch):
 def test_only_closed_registered_scientific_executions_are_eligible(execution):
     repo, campaign = execution
     name, sources = ARCHIVE.verified_run(repo, campaign)
-    assert name.as_posix() == "raw-archive/example/tupi1/execution.tar.zst"
+    assert name.as_posix() == "experiments-raw-output/example/tupi1/execution.tar.zst"
     assert any(path.name == "artifacts" for path in sources)
 
-    validation = repo / "validations-raw-output/example/tupi1/execution"
+    validation = repo / ".reprohpc/validations/raw/example/tupi1/execution"
     validation.parent.mkdir(parents=True)
     campaign.rename(validation)
     with pytest.raises(ReproError, match="inside experiments-raw-output"):
@@ -122,7 +122,7 @@ def test_unverifiable_quota_stops_before_any_git_write(monkeypatch, tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("git-lfs") or not shutil.which("zstd"), reason="requires Git LFS and Zstandard")
-def test_archive_commit_contains_a_pointer_and_sidecar_only(execution, tmp_path):
+def test_archive_tree_contains_a_pointer_and_sidecar_only(execution, tmp_path, monkeypatch):
     repo, campaign = execution
     (campaign / "unsealed.log").write_text("This log is outside the verified receipts")
     path, sources = ARCHIVE.verified_run(repo, campaign)
@@ -133,10 +133,17 @@ def test_archive_commit_contains_a_pointer_and_sidecar_only(execution, tmp_path)
     assert "/receipt.json" in contents and "/metrics.csv" in contents
     assert "unsealed.log" not in contents
     oid, size = sha256(archive), archive.stat().st_size
-    base = ARCHIVE.git("rev-parse", "HEAD").decode().strip()
-    archive_commit = ARCHIVE.stage_archive(base, path, archive, oid, size, tmp_path / "index")
-    assert ARCHIVE.git("show", f"{archive_commit}:{path}").decode().splitlines()[-2:] == [
+    base = ARCHIVE.git("write-tree").decode().strip()
+    git = ARCHIVE.git
+    def git_with_commit_stub(*args, **kwargs):
+        if args[0] == "commit-tree":
+            assert args[2:4] == ("-p", base)
+            return args[1].encode()
+        return git(*args, **kwargs)
+    monkeypatch.setattr(ARCHIVE, "git", git_with_commit_stub)
+    archive_tree = ARCHIVE.stage_archive(base, path, archive, oid, size, tmp_path / "index")
+    assert ARCHIVE.git("show", f"{archive_tree}:{path}").decode().splitlines()[-2:] == [
         f"oid sha256:{oid}", f"size {size}"]
-    assert ARCHIVE.git("show", f"{archive_commit}:{path}.sha256").decode().strip() == f"{oid}  {path.name}"
-    assert ARCHIVE.git("rev-parse", "HEAD").decode().strip() == base
-    assert not ARCHIVE.git("status", "--porcelain", "-uno")
+    assert ARCHIVE.git("show", f"{archive_tree}:{path}.sha256").decode().strip() == f"{oid}  {path.name}"
+    assert ARCHIVE.git("write-tree").decode().strip() == base
+    assert subprocess.run(["git", "rev-parse", "--verify", "HEAD"], capture_output=True).returncode != 0

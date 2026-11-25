@@ -1,4 +1,4 @@
-# Utilidades da análise do fatorial v2 (docs/09-plano-de-analise.md): plano, avisos, sementes, gravação
+# Utilidades da análise do fatorial (docs/09-plano-de-analise.md): plano, avisos, sementes, gravação
 # determinística e hashes. Fase 2 da metodologia (docs/03): nenhuma etapa manual, nenhum valor removido sem registro.
 suppressPackageStartupMessages({
   library(dplyr)
@@ -36,9 +36,9 @@ warnings_table <- function() .avisos$lista %||% tibble(etapa = character(), avis
 reset_warnings()
 
 # ---- Plano --------------------------------------------------------------------------------------------------------------
-# Lê analysis/factorial/plan.json e confere que ele ainda descreve o que este código implementa: uma mudança no plano
+# Lê experiments/precision-tradeoff/analysis-analysis-plan.json e confere que ele ainda descreve o que este código implementa: uma mudança no plano
 # (docs/06) exige mudar a análise junto, nunca o contrário em silêncio.
-PLAN_FORMULA <- "log(kernel_time_per_sim_s) ~ precision * workload_id + (1 | replicate) + (1 | replicate:session)"
+PLAN_FORMULA <- "log(kernel_time_per_sim_s) ~ cell + (1 | session) + (1 | session:cell) + (1 | session:block)"
 load_plan <- function(path) {
   plan <- jsonlite::fromJSON(path, simplifyVector = TRUE)
   expect <- list(
@@ -50,10 +50,10 @@ load_plan <- function(path) {
     time_primary = plan$metrics$time_primary, validity = plan$validity$column)
   bad <- names(expect)[!map2_lgl(expect, got[names(expect)], identical)]
   if (length(bad)) {
-    stop("plan.json difere do que esta análise implementa (", paste(bad, collapse = ", "),
+    stop("analysis-plan.json difere do que esta análise implementa (", paste(bad, collapse = ", "),
          "): atualize analysis/factorial/R junto com a decisão registrada no docs/06")
   }
-  if (!all(c("node", "application") %in% plan$model$by)) stop("plan.json: o modelo deve ser ajustado por nó e aplicação")
+  if (!all(c("node", "application") %in% plan$model$by)) stop("analysis-plan.json: o modelo deve ser ajustado por nó e aplicação")
   plan
 }
 
@@ -100,15 +100,11 @@ git_identity <- function(root) {
                                 error = function(e) character())
   head <- run("rev-parse", "HEAD")
   if (!length(head) || !grepl("^[0-9a-f]{40}$", head[1])) return(list(commit = NA_character_, dirty = NA))
-  changed <- run("status", "--porcelain", "--", "analysis", "docs/09-plano-de-analise.md")
+  changed <- run("status", "--porcelain", "--untracked-files=all", "--", "analysis", "experiments", "lab-notebook")
   list(commit = head[1], dirty = length(changed) > 0)
 }
 
 # ---- Estratégias -------------------------------------------------------------------------------------------------------
-# SR: arredondamento estocástico registrado pelo programa; sem a coluna, o sufixo "sr" do id (convenção do docs/07).
-is_stochastic <- function(rounding, precision) {
-  ifelse(!is.na(rounding) & nzchar(rounding), rounding == "stochastic", grepl("sr$", precision))
-}
 # Bits por valor de um formato ("fp8-e4m3" -> 8, "q12" -> 12, "e5m2" -> 8, "dw32" -> 64 = dois FP32); NA se desconhecido.
 format_bits <- function(x) {
   x <- tolower(as.character(x))

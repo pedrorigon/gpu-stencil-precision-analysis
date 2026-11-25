@@ -1,7 +1,6 @@
 """Contracts between ReproHPC flag-driven plans and the native stencil workload."""
 
 import csv
-import importlib.util
 import json
 import re
 from pathlib import Path
@@ -14,17 +13,15 @@ import pytest
 from reprohpc.api import ReproError, sha256, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE = ROOT / "applications/shared/stencil/run.sh"
-DISPATCH = ROOT / "applications/shared/stencil/dispatch.py"
+TEMPLATE = ROOT / "applications/integration/run.sh"
+DISPATCH = ROOT / "applications/integration/dispatch.py"
 SAMPLE_CASES = ["--case", '{"application":"fletcher","workload_id":"fl-tti-unified-smoke"}',
                 "--case", '{"application":"hotspot3d","workload_id":"hs3d-unified-smoke"}']
 
 
 def adapter():
-    spec = importlib.util.spec_from_file_location("stencil_dispatch", DISPATCH)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    import dispatch
+    return dispatch
 
 
 def make_plan(path, *options):
@@ -42,7 +39,7 @@ def settings(**values):
 @pytest.mark.parametrize(("protocol", "measurement_use"), [("smoke", None), ("full", "automation_validation_only")])
 def test_materialization_preserves_cli_order_and_seeds(tmp_path, protocol, measurement_use):
     plan = tmp_path / "plan.csv"
-    assert make_plan(plan, "--factor", 'precision=["fp32","fp64"]', *SAMPLE_CASES,
+    assert make_plan(plan, "--factor", 'strategy_id=["fp32","fp64"]', *SAMPLE_CASES,
                      "--replicates", "2", "--seed", "20261117", "--seeds", "paired") == 0
     module = adapter()
     rows = module.materialize_design(ROOT, tmp_path / "native", plan, settings(
@@ -51,12 +48,12 @@ def test_materialization_preserves_cli_order_and_seeds(tmp_path, protocol, measu
         original = list(csv.DictReader(stream))
     assert len(rows) == 8
     assert [(str(row["run_order"]), row["precision"], row["rounding_seed"]) for row in rows] == [
-        (item["run_order"], item["precision"], item["seed"]) for item in original]
+        (item["run_order"], item["strategy_id"], item["seed"]) for item in original]
     assert [row["accuracy"] for row in rows] == [1] * 4 + [0] * 4
     metadata = json.loads((tmp_path / "native/design.meta.json").read_text())
     assert metadata["reprohpc_plan_sha256"] == sha256(plan)
-    assert metadata["measurement_use"] == "automation_validation_only"
-    assert (metadata["min_region_s"], metadata["max_repetitions"]) == (2, 100000)
+    assert metadata["measurement_use"] == measurement_use
+    assert metadata["schema"] == "stencil-native-design/1"
 
 
 def test_native_plan_supports_canonical_strategies_and_rejects_wrong_workload(tmp_path):
@@ -67,7 +64,7 @@ def test_native_plan_supports_canonical_strategies_and_rejects_wrong_workload(tm
     row, = module.materialize_design(ROOT, tmp_path / "canonical", plan, settings())
     assert row["strategy_id"] == row["implementation_id"] == row["precision"] == "fp64"
     assert row["kernel_version"] == 1
-    assert make_plan(plan, "--factor", "application=fletcher", "--factor", "precision=fp64",
+    assert make_plan(plan, "--factor", "application=fletcher", "--factor", "strategy_id=fp64",
                      "--factor", "workload_id=hs3d-unified-smoke") == 0
     with pytest.raises(ReproError, match="does not belong"):
         module.materialize_design(ROOT, tmp_path / "incompatible", plan, settings())
@@ -75,13 +72,13 @@ def test_native_plan_supports_canonical_strategies_and_rejects_wrong_workload(tm
 
 def test_native_plan_rejects_unused_factors(tmp_path):
     plan = tmp_path / "plan.csv"
-    assert make_plan(plan, "--factor", "precision=fp32", "--factor", "unused=1", *SAMPLE_CASES) == 0
-    with pytest.raises(ReproError, match="Unsupported stencil factors: unused"):
+    assert make_plan(plan, "--factor", "strategy_id=fp32", "--factor", "unused=1", *SAMPLE_CASES) == 0
+    with pytest.raises(ReproError, match="Unsupported stencil factors"):
         adapter().materialize_design(ROOT, tmp_path / "unsupported", plan, settings())
 
 
 def extract(trial):
-    module = ROOT / "metrics/extractors/stencil_runs.py"
+    module = ROOT / "applications/integration/metrics/extractors/stencil_runs.py"
     return {record["metric"]: record for record in json.loads(
         subprocess.check_output([sys.executable, str(module), str(trial)], text=True))}
 
@@ -89,7 +86,7 @@ def extract(trial):
 def test_extractor_emits_exactly_the_catalogued_metrics(tmp_path):
     (tmp_path / "stencil").mkdir()
     (tmp_path / "stencil/runs.csv").write_text("valid,kernel_time_per_sim_s\ntrue,0.1\n")
-    catalog = json.loads((ROOT / "metrics/catalog.json").read_text())["metrics"]
+    catalog = json.loads((ROOT / "applications/integration/metrics/catalog.json").read_text())["metrics"]
     assert set(extract(tmp_path)) == set(catalog)
     for name in ("fletcher", "hotspot3d"):
         manifest = json.loads((ROOT / f"applications/{name}/application.json").read_text())
@@ -145,7 +142,7 @@ def test_extractor_states_why_a_metric_has_no_valid_value(tmp_path, row, metric,
 def test_extractor_requires_the_attempts_of_one_native_row(tmp_path):
     (tmp_path / "stencil").mkdir()
     (tmp_path / "stencil/runs.csv").write_text("run_order,valid\n1,true\n2,true\n")
-    module = ROOT / "metrics/extractors/stencil_runs.py"
+    module = ROOT / "applications/integration/metrics/extractors/stencil_runs.py"
     result = subprocess.run([sys.executable, str(module), str(tmp_path)], capture_output=True, text=True)
     assert result.returncode != 0 and "attempts of one native row" in result.stderr
 
@@ -165,31 +162,38 @@ def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, mo
     layout.mkdir()
     output = tmp_path / "out"
     output.mkdir()
-    write_json(tmp_path / module.BUILD_RECORD, {"build": "build", "tested_binaries": None})
+    (layout / "design.csv").write_text("run_order,trial_id,workload_id\n1,test,fl-tti-unified-smoke\n")
+    write_json(tmp_path / module.BUILD_RECORD, {"build": "build", "design_sha256": sha256(layout / "design.csv")})
     controls = tmp_path / "control.json"
-    write_json(controls, {"controls": {"affinity": {"status": "ready", "target": [2, 3]}}})
-    for key, value in {"WORKSPACE": tmp_path, "OUTPUT_DIR": output, "CONTROL_RECORD": controls, "SOURCE_DIR": tmp_path,
-                       "ROWS_CSV": tmp_path / "row.csv", "FIRST_ROW": "3", "LAST_ROW": "3",
+    write_json(controls, {})
+    for key, value in {"WORKSPACE": tmp_path, "OUTPUT_DIR": output, "CONTROL_RECORD": controls, "SOURCE_DIR": ROOT,
+                       "ROWS_CSV": tmp_path / "row.csv", "FIRST_ROW": "1", "LAST_ROW": "1",
                        "CALIBRATION_SECONDS": "5", "CALIBRATION_SOAK_S": "30"}.items():
         monkeypatch.setenv("REPROHPC_" + key, str(value))
-    (tmp_path / "row.csv").write_text("run_order\n3\n")
-    (output / "stencil").mkdir()
-    (output / "stencil/runs.csv").write_text("run_order,status,valid\n3,ok,true\n")
+    (tmp_path / "row.csv").write_text("run_order,trial_id\n1,test\n")
     commands = []
     monkeypatch.setattr(module.subprocess, "run", lambda argv, **_: commands.append(argv))
-    args = settings(host_memory="pinned", nvml_interval_ms=20, terminal_status=[], max_attempts=1, typed_outcomes=False)
-    module.execute(args, "clock-verify")
-    assert Path(commands[0][1]).relative_to(tmp_path).as_posix() == "applications/shared/stencil/probe_load.py"
+    args = settings(host_memory="pinned", operation="measurement")
+    assert module.execute(args, "clock-verify") == 0
+    assert Path(commands[0][1]).relative_to(ROOT).as_posix() == "applications/integration/probe_load.py"
     assert commands[0][commands[0].index("--soak") + 1] == "30"
-    module.execute(args, "run")
-    assert commands[1][-2:] == ["--select", "run_order=3..3"]
-    assert json.loads((output / "platform.json").read_text())["cpu_affinity"] == [2, 3]
+    monkeypatch.setattr(module, "read_control_record", lambda path: {})
+    native = []
+    def measurement(build, record, row, workload, output, args, controls, observed, prior):
+        native.append((row["trial_id"], workload["application"]))
+        return SimpleNamespace(run=lambda: [{"status": "ok", "valid": True, "session": "test"}])
+    monkeypatch.setattr(module, "Measurement", measurement)
+    assert module.execute(args, "run") == 0
+    assert len(commands) == 1 and native == [("test", "fletcher")]
+    (tmp_path / "row.csv").write_text("run_order,trial_id\n1,other\n")
+    with pytest.raises(ReproError, match="differs from the prepared design"):
+        module.execute(args, "run")
 
 
 @pytest.mark.parametrize("value", ["0", "-1", str(2**31)])
 def test_dispatch_rejects_nonrepresentable_repetition_caps(value, monkeypatch, capsys):
     module = adapter()
-    monkeypatch.setattr(module.sys, "argv", [str(DISPATCH), "--max-repetitions", value])
+    monkeypatch.setattr(module.sys, "argv", [str(DISPATCH), "--protocol=smoke", f"--max-repetitions={value}"])
     assert module.main() == 1
     assert "positive native integer" in capsys.readouterr().err
 
@@ -209,7 +213,7 @@ def history(tmp_path, attempts):
     for session, status, rows in attempts:
         directory = tmp_path / "history" / f"{session}-001" / "stencil"
         directory.mkdir(parents=True)
-        (directory / "runs.csv").write_text("run_order,status,valid,session\n" + "".join(f"7,{row},1\n" for row in rows))
+        (directory / "runs.csv").write_text("run_order,trial_id,status,valid,session\n" + "".join(f"7,t7,{row},1\n" for row in rows))
         entries.append({"session": session, "attempt": 1, "status": status, "directory": f"history/{session}-001"})
     index = tmp_path / "history.json"
     write_json(index, {"schema": "reprohpc.trial-history/1", "trial_id": "t7", "attempts": entries})
@@ -220,11 +224,11 @@ def test_prior_attempts_come_from_the_framework_history_and_skip_settled_evidenc
     module = adapter()
     index = history(tmp_path, [("0001", "invalid", ["timeout,false"]), ("0002", "ok", ["ok,true"])])
     monkeypatch.setenv("REPROHPC_TRIAL_HISTORY", str(index))
-    prior = module.prior_attempts(tmp_path, 7, 7)
-    rows = module.read_csv(prior)
-    assert [(row["session"], row["status"]) for row in rows] == [("reprohpc-0001", "timeout")]
+    row = {"trial_id": "t7"}
+    rows = module.prior_attempts(row)
+    assert [(r["session"], r["status"]) for r in rows] == [("0001", "timeout")]
     monkeypatch.delenv("REPROHPC_TRIAL_HISTORY")
-    assert module.prior_attempts(tmp_path, 7, 7) is None
+    assert module.prior_attempts(row) == []
 
 
 @pytest.mark.parametrize(("current", "earlier", "expected"), [
@@ -236,33 +240,15 @@ def test_prior_attempts_come_from_the_framework_history_and_skip_settled_evidenc
     (["timeout,false"], [], "stop"),
     (["ok,false", "ok,false", "ok,false"], [], "stop"),
 ])
-def test_typed_outcomes_apply_dec041_across_sessions(tmp_path, current, earlier, expected):
+def test_typed_outcomes_apply_dec041_across_sessions(current, earlier, expected):
     from reprohpc.api import CENSORED_EXIT, INVALID_TERMINAL_EXIT
-
     module = adapter()
-    rows = [dict(zip(("run_order", "status", "valid", "session"), f"7,{row},1".split(","))) for row in current]
-    prior = None
-    if earlier:
-        prior = tmp_path / "prior.csv"
-        prior.write_text("run_order,status,valid,session\n" + "".join(f"7,{row},reprohpc-0001\n" for row in earlier))
-    args = SimpleNamespace(terminal_status=["domain_unsupported", "resource_unavailable"], max_attempts=3)
+    def attempts(values, session):
+        return [dict(zip(("run_order", "status", "valid", "session"), f"7,{row},{session}".split(","))) for row in values]
+    rows, prior = attempts(current, "0002"), attempts(earlier, "0001")
     codes = {"censored": CENSORED_EXIT, "invalid_terminal": INVALID_TERMINAL_EXIT}
     if expected == "stop":
-        with pytest.raises(ReproError, match="the next session repeats it"):
-            module.typed_outcome(args, rows, prior, 7, ROOT)
+        with pytest.raises(ReproError, match="retry in a later session"):
+            module.typed_outcome(rows, prior)
     else:
-        assert module.typed_outcome(args, rows, prior, 7, ROOT) == codes.get(expected, expected)
-
-
-def test_the_native_runner_counts_prior_attempts_without_copying_them(tmp_path):
-    sys.path.insert(0, str(ROOT / "applications/shared/stencil"))
-    import run_campaign as R
-
-    prior = tmp_path / "prior.csv"
-    prior.write_text("run_order,status,valid,session\n7,timeout,false,reprohpc-0001\n")
-    campaign = SimpleNamespace(args=SimpleNamespace(prior_attempts=str(prior)), runs_csv=str(tmp_path / "runs.csv"))
-    log = R.Campaign.load_attempts(campaign)
-    assert [item["session"] for item in log["7"]] == ["reprohpc-0001"] and not (tmp_path / "runs.csv").exists()
-    import rowstate as S
-
-    assert S.finalize_status("timeout", log["7"]) == "censored"
+        assert module.typed_outcome(rows, prior) == codes.get(expected, expected)

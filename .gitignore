@@ -1,4 +1,4 @@
-# Artefatos de build e execução (quando criados)
+# Build and local caches
 build/
 cmake-build-*/
 *.o
@@ -13,56 +13,26 @@ __pycache__/
 .Rhistory
 .RData
 .Rproj.user/
-.ipynb_checkpoints/
 
-# Dados brutos nunca entram no Git comum (decisão do usuário, DEC-075, que substitui a DEC-015): os do ReproHPC ficam
-# em experiments-raw-output/, abaixo (DEC-058 D4); custódia e arquivamento em docs/campanhas.md. Binários nunca entram.
-data/raw/**/*.bin
-# Layout novo (DEC-041): results/raw/<id>/ com a mesma regra (estados binários fora) e sem os tar de cópia.
-results/raw/**/*.bin
-results/raw/**/*.tar
-# Fase 2 (DEC-015): tabelas e figuras de results/ são versionadas; o HTML renderizado (regenerável a partir do
-# Rmd, com as figuras embutidas de novo e data de geração) não.
-results/**/*.html
-# Vídeos de propagação (DEC-029): regeneráveis por analysis/render_propagation.py.
-results/**/*.mp4
-# Dados derivados e temporários; não apagar ou perder originais.
-data/processed/
-data/tmp/
-results/tmp/
-logs/tmp/
-*.nsys-rep
-*.ncu-rep
-
-# Credenciais/ambientes locais
+# Operational state, validation output and local credentials
+/.reprohpc/
 .env
 .env.*
 !.env.example
 *.key
 *.pem
 
-# Os PDFs de references/ são fontes locais: se for publicar o GitHub,
-# confirmar permissões de redistribuição antes de git add/push.
+# In the raw hierarchy, expose only a closed execution package and its checksum.
+# Directories containing live runs, logs, calibration registries and checkpoints stay local.
+/experiments-raw-output/**
+!/experiments-raw-output/README.md
+!/experiments-raw-output/*/
+!/experiments-raw-output/*/*/
+!/experiments-raw-output/*/*/*.tar.zst
+!/experiments-raw-output/*/*/*.tar.zst.sha256
 
-# Por padrão, não publicar PDFs das aulas de terceiros sem checar licença.
-/references/aulas/**/*.pdf
+/experiments-results/**/analyses/.*.lock
 
-# Dados grandes do Rodinia (~93 MB): não versionados; obtidos e verificados por
-# third_party/verify_sources.sh --fetch-missing (SHA-256 em third_party/manifests/).
-third_party/rodinia_3.1/data/hotspot3D/*_512x*
-
-# Etapa 2: o PDF e o pacote trazem resultados ainda não validados; regeneráveis por report/etapa2/build.sh.
-/dist/
-report/etapa2/*.pdf
-report/etapa2/*.build.log
-
-# Configuração local da sincronização com o nó (usuário, chave e caminhos)
-report/etapa2/sync.local.env
-
-# Operational state and immutable raw data (DEC-058 D4). Processed results are versioned from the new
-# experiments on (D5); the earlier publication pilot stays local.
-/.reprohpc/
-/experiments-raw-output/
-# Technical validations never publish raw data or logs (DEC-076): their raw tree stays local and outside Git LFS.
-/validations-raw-output/
-/validations-results/pcad-publication-smoke/
+# Third-party class PDFs and large Rodinia inputs stay local.
+/docs/references/aulas/**/*.pdf
+/applications/third_party/rodinia_3.1/data/hotspot3D/*_512x*

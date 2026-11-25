@@ -1,7 +1,7 @@
 # 05 — Protocolo proposto de métricas, instrumentação e validação
 
-> **Fontes:** slides 9–11 da [`Etapa 1 atualizada`](../references/oficiais/etapa-1-atualizada.pdf) e Aulas 4, 6, 7, 9 e 10.  
-> **[ETAPA 1]**: nome/definição apresentados; **[PROPOSTA]**: procedimento de implementação ainda não validado.  
+> **Fontes:** slides 9–11 da [`Etapa 1 atualizada`](references/oficiais/etapa-1-atualizada.pdf) e Aulas 4, 6, 7, 9 e 10.
+> **[ETAPA 1]**: nome/definição apresentados; **[PROPOSTA]**: procedimento de implementação ainda não validado.
 > **Status:** protocolo **a especificar/validar em código**, não afirmar que a instrumentação já foi implementada.
 
 ## 1. Princípios gerais
@@ -31,7 +31,7 @@ Estabelecer a unidade experimental: `(application, gpu, strategy, workload, repl
 
 **Validar:** número de invocações, streams, sincronização, possíveis erros CUDA, repetição de eventos e overhead; verificar se a soma não foi presumida erroneamente igual a `T_total`.
 
-### 2.2.1 Tempo de kernels por simulação no desenho v2 — `kernel_time_per_sim_s` [LB] (DEC-041)
+### 2.2.1 Tempo de kernels por simulação no desenho integrado — `kernel_time_per_sim_s` [LB] (DEC-041)
 **[IMPLEMENTADO, validação na tupi1 pendente de registro]:** com `--min-region-s S` (2 s no desenho completo), o binário
 repete a simulação inteira do mesmo estado inicial (restaurado fora dos eventos CUDA) até a soma dos tempos de kernel
 chegar a `S`; cada repetição tem o próprio par de eventos. `kernel_time_per_sim_s` é a **mediana** das repetições
@@ -48,7 +48,7 @@ restaurações curtas entre repetições. **[PENDENTE]:** a duração mínima em
 carga constante de 60 s ou mais); até lá, a análise trata a energia como descritiva.
 
 ### 2.2.3 Validade de uma medição (DEC-041)
-Uma regra única (`applications/shared/stencil/rowstate.py`), gravada em `runs.csv` (`valid`, `invalid_reasons`) e usada pelo
+Uma regra única (`applications/integration/rowstate.py`), gravada em `runs.csv` (`valid`, `invalid_reasons`) e usada pelo
 executor, pela cadeia de jobs e pela análise: inválida com status diferente de `ok`, contaminação (outro processo de
 computação na GPU), clock SM fora da trava (mínimo ≠ máximo ≠ trava), clock de memória variável, limite de potência
 diferente do esperado ou região abaixo de 95% de `min_region_s`; **desconhecida** (conta como inválida) sem amostras
@@ -143,7 +143,7 @@ E(t_k)=\frac{\|x_p(t_k)-x_{ref}(t_k)\|_2}{\|x_{ref}(t_k)\|_2}
 
 **[PROPOSTA]:** comparar checkpoints sincronizados em timesteps idênticos; não medir apenas o último estado e chamá-lo de evolução. Registrar custo/overhead das cópias de checkpoints: perfis para **acurácia** podem ser executados separadamente dos perfis para **desempenho** quando a extração perturbar tempos.
 
-**[DEC-041, desenho v2]:** nas linhas de acurácia, depois da região medida e do NVML, o mesmo processo roda uma
+**[DEC-041, desenho integrado]:** nas linhas de acurácia, depois da região medida e do NVML, o mesmo processo roda uma
 simulação extra, sem medição, que grava amostras do campo (três planos completos e o volume a cada ⌈maior dimensão/32⌉
 pontos) a cada 1/10 dos passos; a referência FP64 grava as mesmas amostras no modo validate. O executor compara cada
 amostra com a da referência no mesmo passo (`evolution.csv`, por campo: `temperature`; `p` e `q` no Fletcher) e confere
@@ -158,13 +158,13 @@ usa o interior definido pelo descritor de cada campo, sem o halo e a camada abso
 usa o campo térmico completo e mantém o erro máximo em K entre os diagnósticos. As colunas do critério
 anterior continuam identificando as avaliações feitas segundo a DEC-046.
 
-A coleta `applications/shared/stencil/collect_refinement.py` compara três níveis FP64 com o mesmo tempo final.
+A coleta `applications/integration/collect_refinement.py` compara três níveis FP64 com o mesmo tempo final.
 No Fletcher, divide o campo de cada nível temporal pela amplitude que resulta da convenção de injeção
 da fonte (DEC-024). No piloto do HotSpot3D, refina x e y por fatores 3 e 9, com quatro camadas fixas
 e a mesma condição inicial suave amostrada em centros coincidentes. As comparações espaciais usam o
 passo da referência temporal mais fina.
 
-`analysis/numerical_adequacy.py` estima a ordem com diferenças em RMSE sobre os mesmos pontos.
+`analysis/numerical/adequacy.py` estima a ordem com diferenças em RMSE sobre os mesmos pontos.
 A extrapolação exige diferenças decrescentes acima de 32 ε de FP64 vezes a maior amplitude RMS
 de referência e cosseno de pelo menos 0,95 entre diferenças consecutivas. Esses parâmetros ficam na
 proveniência. A estimativa do erro de discretização combina as correções de Richardson como vetores,
@@ -245,7 +245,7 @@ Estado em 31/10/2026 (implementado, aprovação humana pendente; detalhes em `do
 - Alocação/memória de aplicação versus memória NVML — DEC-008, DEC-027 (`app_device_bytes`, `cudaMemGetInfo` e
   pico NVML separados; redução em relação ao FP64 nas duas contagens; memória do host; banda das cópias; tráfego
   mínimo e banda efetiva dos kernels; tráfego medido com o Nsight Compute **pendente** de acesso aos contadores);
-- Estratégia de IC/estimativa de speedup e quais dados são pareados/blocados — `analysis/precision_tradeoff.Rmd`
+- Estratégia de IC/estimativa de speedup e quais dados são pareados/blocados — `analysis/factorial/run.R`
   (execuções independentes; IC da razão de médias pelo método delta na escala log, Welch); desenho principal
   **pendente** (DEC-009);
 - Quais dispositivos e precisões serão de fato suportados — DEC-004, DEC-005 (FP4 inviável; FP8 com conversão de

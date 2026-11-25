@@ -6,9 +6,9 @@ Trabalho Final da disciplina **Análise de Desempenho (INF01146), PPGC/UFRGS**, 
 Este repositório foi inicialmente preparado como **pacote documental**; não pressupor que existam aplicações compiladas, variantes FP64, dados experimentais ou testes executados.
 
 ## Ordem de autoridade e leitura
-1. `references/oficiais/descricao-trabalho.pdf`: regras e rubricas oficiais da disciplina.
-2. `references/oficiais/etapa-1-atualizada.pdf`: **versão vigente** da proposta apresentada; não usar a versão antiga.
-3. `references/aulas/` e URLs listados em `docs/03-fundamentacao-metodologica.md`: conteúdo efetivamente ensinado.
+1. `docs/references/oficiais/descricao-trabalho.pdf`: regras e rubricas oficiais da disciplina.
+2. `docs/references/oficiais/etapa-1-atualizada.pdf`: **versão vigente** da proposta apresentada; não usar a versão antiga.
+3. `docs/references/aulas/` e URLs listados em `docs/03-fundamentacao-metodologica.md`: conteúdo efetivamente ensinado.
 4. `docs/01-requisitos-e-avaliacao.md` a `docs/05-metricas-e-validacao.md`: síntese operacional rastreável.
 5. `docs/06-decisoes-e-pendencias.md`: decisões tomadas, dúvidas e estado verificado.
 

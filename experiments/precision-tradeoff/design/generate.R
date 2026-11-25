@@ -10,9 +10,9 @@ RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rej
 set.seed(design$seed)
 
 application_cells <- function(name, application) {
-  grid <- expand.grid(precision = unlist(application$levels$precision),
+  grid <- expand.grid(strategy_id = unlist(application$levels$strategy_id),
                       workload_id = unlist(application$levels$workload_id), stringsAsFactors = FALSE)
-  data.frame(application = name, precision = grid$precision, workload_id = grid$workload_id,
+  data.frame(application = name, strategy_id = grid$strategy_id, workload_id = grid$workload_id,
              stringsAsFactors = FALSE)
 }
 

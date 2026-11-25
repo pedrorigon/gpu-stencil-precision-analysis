@@ -1,4 +1,4 @@
-"""compute-sanitizer no Fletcher de src/fletcher/: acessos inválidos (memcheck), leituras não inicializadas
+"""compute-sanitizer no Fletcher de applications/fletcher/: acessos inválidos (memcheck), leituras não inicializadas
 (initcheck), conflitos na memória compartilhada (racecheck) e barreiras (synccheck), em malhas múltiplas e não
 múltiplas do bloco, incluindo a extração de um instantâneo (WRITE_DATA=1).
 1. Política Fp32 (controle), modo do original: as quatro ferramentas nas duas malhas.

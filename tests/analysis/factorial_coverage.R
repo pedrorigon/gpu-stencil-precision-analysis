@@ -8,10 +8,10 @@ n_sim <- if (length(args) >= 2) as.integer(args[2]) else 40L
 blocks <- if (length(args) >= 3) as.integer(args[3]) else 10L
 source(file.path(root, "analysis", "factorial", "modules.R"))
 load_factorial_modules(root)
-source(file.path(root, "analysis", "factorial", "simulate_runs.R"))
+source(file.path(root, "tests", "analysis", "fixtures", "simulate_runs.R"))
 fix_locale()
-plan <- load_plan(file.path(root, "analysis", "factorial", "plan.json"))
-contract_path <- file.path(root, "analysis", "factorial", "contrato_colunas.csv")
+plan <- load_plan(file.path(root, "experiments", "precision-tradeoff", "analysis-plan.json"))
+contract_path <- file.path(root, "analysis", "factorial", "columns.csv")
 contract <- read_contract(contract_path)
 strategies <- SIM_STRATEGIES %>% filter(application == "hotspot3d", precision %in% c("fp64", "fp32", "fp16s"))
 workloads <- SIM_WORKLOADS %>% filter(application == "hotspot3d") %>% arrange(cells) %>% slice(1:2)
@@ -19,7 +19,7 @@ target <- workloads$workload_id[1]
 tmp <- tempfile("cobertura_")
 rows <- list()
 for (s in seq_len(n_sim)) {
-  sim <- simulate_factorial(seed = 1000 + s, blocks = blocks, nodes = "n1", rows_per_session = 15, clean = TRUE,
+  sim <- simulate_factorial(seed = 1000 + s, blocks = blocks, nodes = "n1", blocks_per_session = 1, clean = TRUE,
                             strategies = strategies, workloads = workloads)
   dir <- file.path(tmp, s)
   write_simulation(sim, dir, contract_path)
