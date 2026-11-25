@@ -8,6 +8,7 @@ Each directory is one versioned experiment (`reprohpc.experiment/2`, DEC-058). I
 | [grid5000-smoke](grid5000-smoke/README.md) | draft | automation validation | planner, 4 rows | The publication-smoke treatments on a Kadeploy-deployed Grid'5000 `chuc` node, with provisioning and helper-based controls (D12, not run) |
 | [telemetry-overhead](telemetry-overhead/README.md) | draft | exploratory | planner, 40 rows per arm | A/B effect of framework telemetry on kernel time before choosing its cadence (D11) |
 | [precision-tradeoff](precision-tradeoff/README.md) | draft | scientific | R generator, 270 rows, atomic blocks | Performance and fidelity of reduced-precision strategies; awaits preregistration |
+| [controller-overhead](controller-overhead/README.md) | proposal | exploratory | blocks D × R0, R1, R2 in ABBA/BAAB | Direct execution against ReproHPC for six workload classes and three durations (DEC-069, DEC-072); pilot pending |
 | [_archive](_archive/README.md) | historical | | | Exact generators of the archived DEC-028 to DEC-047 designs |
 
 ## Workflow

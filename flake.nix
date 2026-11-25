@@ -45,6 +45,9 @@
         in {
           REPROHPC_WORKER = worker;
           REPROHPC_PROFILES = "${framework.profiles}/share/reprohpc/profiles";
+          # Pinned worker interpreters to stage beside the image archives (sites/deployment).
+          REPROHPC_WORKER_PYTHON_X86_64 = "${framework.worker-python-x86_64}";
+          REPROHPC_WORKER_PYTHON_AARCH64 = "${framework.worker-python-aarch64}";
         };
       # A path input has no Git revision, so the shell reads it from the submodule. A dirty or moved checkout
       # leaves REPROHPC_REVISION unset and ReproHPC names new executions as untracked.
@@ -64,14 +67,14 @@
         fi
       '';
       controllerPackages = pkgs: {
-        inherit (reproPackages pkgs) reprohpc;
+        inherit (reproPackages pkgs) reprohpc worker-python-x86_64 worker-python-aarch64;
         reprohpc-worker = (reproPackages pkgs).worker;
       };
       mkControllerShell = pkgs: pkgs.mkShell ({
         packages = [
           (reproPython pkgs true)
           (reproPackages pkgs).environment-tools
-          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.git pkgs.openssh pkgs.curl pkgs.cacert
+          (mkREnv pkgs) pkgs.pandoc pkgs.fontconfig pkgs.git pkgs.openssh pkgs.rsync pkgs.curl pkgs.cacert
           pkgs.bashInteractive pkgs.coreutils pkgs.findutils pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.gnutar pkgs.gzip
         ] ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.util-linux pkgs.numactl ];
         FONTCONFIG_FILE = mkFonts pkgs;

@@ -2512,6 +2512,30 @@ A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-sit
 
 **[VALIDADO] Cancelamento a pedido do usuário.** Os jobs `840484` (Tupi) e `840485` (Grace) foram submetidos em 25/11 às 02h03 UTC e cancelados às 02h26 UTC, ainda pendentes e sem nó atribuído. A validação de campo deve usar a revisão final, depois de concluída a implementação da proposta. **[PENDENTE]** A nova submissão, com um job por família. A validação de campo de cadeias de dependência, Apptainer com custo medido, ranks multi-nó, leases entre hosts e `perf` em nó com permissão ainda exige recursos ou autorizações próprios. Também seguem pendentes o Grid’5000 (P1.9), o piloto de overhead (DEC-069) e o pré-registro de `precision-tradeoff`. Da proposta da auditoria ainda faltam `reprohpc init` e `reprohpc fetch`, o contêiner persistente no Podman e o tratamento da variação da trava calibrada entre execuções (F21). Faltam também os escalonadores opcionais PBS e Flux. O runner nativo já delega os controles ao ReproHPC (política `record`) e usa `reprohpc.contrib.nvidia`. A validade dentro da região continua no estudo; a verificação dessa evidência pelo núcleo, prevista na arquitetura-alvo, não foi implementada. No estudo, os experimentos ainda trazem os caminhos de implantação e os manifestos copiados de Fletcher e HotSpot3D. Nenhum alvo fixa o interpretador do worker nem ativa desfechos tipados. Seguem sem resposta três perguntas da auditoria: se a D8 vale com desfechos tipados, se o PCAD admite dependências entre jobs e se o Nix continua obrigatório para consumidores externos. [Roadmap](reprohpc-scientific-audit.md#implementation-and-validation-roadmap)
 
+### DEC-072 — Decisões finais da implementação e escopo da validação
+
+**Decisões do usuário, 24 e 25/11/2026.** As respostas às pendências da proposta da auditoria fixam o protocolo do estudo e o escopo desta fase:
+- **Desfechos (1 e 2).** A DEC-041 passa a valer pelo ReproHPC, conforme o guia de integração. Linhas censuradas e falhas finais são coletadas e extraídas com o status final.
+- **Trava calibrada (3).** A trava não muda entre execuções de um mesmo experimento, por comparabilidade. O experimento reaproveita a primeira trava verificada para cada modelo de GPU, e uma trava nova exige outro grupo de calibração. A trava entra nas tabelas como covariável.
+- **Trava residual (4).** Uma trava de GPU deixada por outro usuário, sem controle de GPU no experimento, fica como limitação documentada: o `nvidia-smi` não a expõe.
+- **Implantação (5).** Os caminhos operacionais vão para perfis versionados por site. O `telemetry-overhead`, registrado, fica intocado.
+- **Despacho (6).** Fletcher e HotSpot3D seguem com despacho compartilhado. Elas compartilham o build, os testes e os artefatos preparados no checkout. O despacho por aplicação continua disponível e testado no ReproHPC.
+- **Python do worker (7).** O worker passa a usar o CPython 3.12.16 da python-build-standalone 20261124, fixado pelo SHA-256 do arquivo e do binário.
+- **Escopo (8 a 10).** O experimento de overhead direto × ReproHPC é implementado agora, e o piloto roda depois da validação. PBS e Flux ficam fora do escopo, e o núcleo não verifica a evidência intrarregião do estudo.
+- **Distribuição (11 e 12).** A tag `v0.3.0` vai na revisão final validada, e o repositório segue privado. O Nix é obrigatório no estudo; o ReproHPC continua instalável por wheel, com o Nix como referência.
+- **Validação (13 a 15).** O `publication-smoke` vai a campo: na Tupi como cadeia de duas sessões no mesmo nó, na Grace como um job. Os itens que exigem dois nós, dois hosts ou outra alocação ficam validados localmente. O Grid’5000 vem depois da validação completa no PCAD.
+
+**[VALIDADO] Implementação local.** O ReproHPC no ramo `feat/protocol-completion` acrescenta ao `8a35de0`:
+- linhas tipadas com evidência completa e histórico de tentativas por linha (`REPROHPC_TRIAL_HISTORY`);
+- o registro da trava por experimento e o intérprete fixado por arquivo;
+- `fetch`, `init`, `experiment status` e `--node`;
+- contêiner persistente no Podman, evidência de limite de potência e identidade de rank pelo adaptador;
+- o flake com os dois arquivos do Python fixados e o `rsync`.
+
+No estudo entraram a regra da DEC-041 no dispatcher e no runner nativo, a consolidação dos desfechos tipados, os perfis de implantação e as identidades fixadas. A suíte do framework passou em Python 3.12 e sob o CPython 3.12.16 fixado. O build pelo Nix rodou a suíte inteira na sandbox. A carga de GPU do experimento de overhead compila com o CUDA 12.9 do flake para `sm_89`, e um bloco D × R0 com as classes de CPU rodou nesta estação. [Experimento de overhead](../experiments/controller-overhead/README.md)
+
+**[PENDENTE]** Os dois jobs finais da DEC-070 e o piloto de overhead. Também seguem pendentes o pré-registro de `precision-tradeoff` e o Grid’5000. Validação de campo do multi-nó, dos leases entre hosts, do `restore`, do `perf`, do AMD em cluster e do custo do Apptainer, que ficaram validados localmente nesta fase.
+
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.
 - R/tidyverse para gerador de DoE e R Markdown para análise; ferramentas exemplificativas coerentes com aulas, não impostas pelo professor.

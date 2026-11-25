@@ -14,14 +14,23 @@ experiments-results/<id>/<node>/<execution-id>/<analysis-id>/      analyses, ver
 
 ## Run an experiment
 
+**Nix is required for this study** (DEC-072). The controller, the worker, the worker's Python and the images come from the pinned flake; the PCAD nodes, which have no Nix, receive those artifacts. `nix develop .#controller` exports `REPROHPC_WORKER`, `REPROHPC_WORKER_PYTHON_X86_64` and `REPROHPC_WORKER_PYTHON_AARCH64`, and sets `REPROHPC_REVISION` only for a clean submodule at the committed gitlink.
+
+Operational paths live in [sites/deployment/pcad.json](../sites/deployment/pcad.json) and [sites/deployment/grid5000.json](../sites/deployment/grid5000.json), outside the scientific fingerprint: the remote checkout and bundle base, the image and interpreter archives, and the result and log directories. Without its profile a target fails to compile. Each target pins the SHA-256 of its image archive and of its worker interpreter, archive and binary. Stage the interpreters once beside the images, and check their SHA-256 on PCAD against the experiments:
+
+```bash
+rsync -av "$REPROHPC_WORKER_PYTHON_X86_64" "$REPROHPC_WORKER_PYTHON_AARCH64" "$PCAD_SSH_ALIAS:gpu-stencil-images/"
+```
+
 Open the pinned shell with `nix develop .#controller` and set `PCAD_SSH_ALIAS` to your login alias. Every staged script must be committed: ReproHPC reads the template, dispatcher, collector and extractor from the project revision and rejects working-tree changes. Each PCAD target stages a Git bundle from `runtime.bundle_base` (the commit already present in the cluster checkout) to `HEAD`.
 
 ```bash
 nix develop .#controller
-reprohpc experiment validate experiments/publication-smoke
-reprohpc experiment command experiments/publication-smoke --target tupi     # the equivalent reprohpc run flags
-reprohpc experiment run experiments/publication-smoke --target tupi --scheduler-host "$PCAD_SSH_ALIAS" \
-  --embed-worker --state results/tmp/publication-smoke-tupi --plan-csv results/tmp/publication-smoke-tupi.csv --dry-run
+reprohpc experiment validate experiments/publication-smoke --deployment sites/deployment/pcad.json
+reprohpc experiment command experiments/publication-smoke --target tupi --deployment sites/deployment/pcad.json
+reprohpc experiment run experiments/publication-smoke --target tupi --deployment sites/deployment/pcad.json \
+  --scheduler-host "$PCAD_SSH_ALIAS" --worker "$REPROHPC_WORKER" --embed-worker \
+  --state results/tmp/publication-smoke-tupi --plan-csv results/tmp/publication-smoke-tupi.csv --dry-run
 ```
 
 Omit `--dry-run` after review. The `grace` target uses the aarch64 image archive. `publication-smoke` reproduces the treatments, seed and order of the EXP-20261118-02 pilot byte for byte (plan CSV `64e56289`). For PCAD `short`, the controller queries `sacctmgr` and requests the reported `MaxWall` as both Slurm `--time` and `--time-min`; the dry run performs the same read-only query. Before each session it reads the per-user execution and submission limits of the QoS, shared across partitions; `--chain` waits for capacity. `reprohpc status --state STATE` shows a deferral. [Slurm time limit and backfill floor](https://slurm.schedmd.com/sbatch.html#OPT_time-min) · [Slurm per-user QoS limits](https://slurm.schedmd.com/sacctmgr.html)
@@ -39,6 +48,16 @@ The executor's `plan.csv` is the authoritative order, seed and replicate map. Th
 `execution.arguments` passes `--protocol=smoke`, `validation`, `acceptance`, `full` or `custom` to the dispatcher. These select native measurement and eligibility rules; the number of replicates belongs to the experiment design. Choose suitable treatment levels, a sentinel if the protocol requires one, and scientifically justified calibration workloads. A reordered and newly seeded design is a new collection protocol: keep it separate from the historical DEC-041/047 campaigns until paired equivalence has been measured.
 
 For a short simulation with a longer measurement window, add `--region-seconds=2` and `--max-repetitions=100000` to the arguments. The native design records the cap. Each repetition restarts from the same state and contributes to the kernel region using the existing CUDA events. Validity still requires the planned region, and the simulation repeat count remains distinct from the scientific replicate and the Slurm session.
+
+Since DEC-072, `publication-smoke`, `precision-tradeoff` and `grid5000-smoke` apply DEC-041 through the framework:
+- `domain_unsupported` and `resource_unavailable` close a row as results;
+- a second treatment failure returns `censored` or `failed_final`, and an invalid measurement in the two sessions DEC-041 allows returns `invalid_terminal`; these typed rows are collected, tabulated and exported with their status;
+- a new failure still stops the session, and the next one repeats the row with its earlier attempts;
+- an infrastructure failure gets one retry in the same session;
+- the native runner repeats an invalid measurement up to three times;
+- the calibrated experiments keep the first verified GPU lock for every execution, and `gpu_lock_mhz` enters the tables as a covariate.
+
+`reprohpc experiment fetch DIR --target T --deployment PROFILE --from "$PCAD_SSH_ALIAS"` copies executions with verification, and `reprohpc experiment status DIR` summarizes them.
 
 `reprohpc run --resume --state STATE` verifies previous receipts and continues from the first uncommitted row; `--chain MAX_SESSIONS` follows sequential scheduler sessions. Each `short` session requests the QoS `MaxWall` read at submission. Under the default pinned placement, every later session of an execution requests the node where its first session started, and the worker refuses any other node before writing. With `--chain` the controller submits each successor after the previous job ends, so it must stay connected or be resumed. `--node HOST --chain N --dependency-chain` instead queues the N sessions at once on the selected node, and a successor measures only after verifying that its predecessor published resumable progress. A failed row stops the collection (DEC-058 D8). On resume with automatic calibration, ReproHPC checks the same GPU, driver, power limit and prepared workload identity, then verifies the previous clock under load before accepting new rows. The application manifests declare the prepared artifacts (build products, native design and build identity), so later allocations restore them from a verified receipt instead of rebuilding. Under a forced termination, recover unpublished evidence from the original compute node in a new authorized allocation.
 

@@ -13,8 +13,10 @@ ROOT = Path(__file__).resolve().parents[2]
 EXPERIMENTS = sorted(path.parent.name for path in (ROOT / "experiments").glob("*/experiment.json"))
 PILOT_PLAN_SHA256 = "64e56289d0e02bf002605a5fdce82d6da088bd5b5d93d8480dec294ac22d0285"
 # Operational paths live in versioned deployment profiles; the registered telemetry study keeps its original definition.
-DEPLOYMENT = {"publication-smoke": "sites/deployment/pcad.json", "precision-tradeoff": "sites/deployment/pcad.json",
-              "grid5000-smoke": "sites/deployment/grid5000.json"}
+MIGRATED = {"publication-smoke": "sites/deployment/pcad.json", "precision-tradeoff": "sites/deployment/pcad.json",
+            "grid5000-smoke": "sites/deployment/grid5000.json"}
+# The registered experiment keeps its definition; the profile only advances the bundle base of its targets.
+DEPLOYMENT = {**MIGRATED, "telemetry-overhead": "sites/deployment/pcad.json"}
 OPERATIONAL = ("source", "bundle_base", "image_archive", "worker_python_archive", "results_dir", "log_dir", "account")
 
 
@@ -33,7 +35,7 @@ def test_every_experiment_validates_for_every_target(name):
     assert all(target["trials"] > 0 for target in json.loads(result.stdout)["targets"].values())
 
 
-@pytest.mark.parametrize("name", sorted(DEPLOYMENT))
+@pytest.mark.parametrize("name", sorted(MIGRATED))
 def test_experiments_keep_no_deployment_paths_and_need_their_profile(name):
     document = json.loads((ROOT / "experiments" / name / "experiment.json").read_text())
     sections = [document.get(key, {}) for key in ("runtime", "publication", "resources")]

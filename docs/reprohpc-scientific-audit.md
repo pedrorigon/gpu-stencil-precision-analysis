@@ -52,32 +52,32 @@ Use the application timer as the primary outcome and keep outer wall time and al
 |---|---|---|---|
 | P0.1 | Aceitação monotônica entre checkpoint, `recover` e `resume` | Concluído | Testado localmente e integrado |
 | P0.2 | Posicionamento e integridade de blocos | Concluído | Testes de nó fixo e blocos atômicos integrados |
-| P0.3 | Isolamento do controlador e protocolo de overhead | Em andamento | Código testado localmente. Piloto e avaliação das margens pendentes |
+| P0.3 | Isolamento do controlador e protocolo de overhead | Em andamento | Isolamento integrado. Protocolo direto × ReproHPC implementado em `experiments/controller-overhead`; piloto após a validação (DEC-072) |
 | P0.4 | Extensões de provedores e privilégios | Concluído | Integrado com testes de contrato e equivalência dos alvos |
 | P1.1 | Compilação direta para o modelo canônico | Concluído | `00a69e7` e `8652f3f` em `main`. Nove alvos equivalentes |
 | P1.2 | Perfis de implantação e `doctor` | Concluído | `8a35de0`. Dois perfis de usuário mantêm o plano e a impressão científica. `doctor` só lê |
 | P1.3 | Desfechos, retentativas e inventário de tentativas | Concluído | Cada tentativa falha fica em `trial-retries` e no relatório. `results --inventory` lista sessões não publicadas |
-| P1.4 | Auditoria de baseline e `restore` | Em andamento | Clock de aplicação residual detectado e baseline reaplicado com releitura. Uma trava de clock residual da GPU não é observável pelo `nvidia-smi` e fica registrada como `unobservable` |
+| P1.4 | Auditoria de baseline e `restore` | Concluído | Clock de aplicação residual detectado e baseline reaplicado com releitura. Trava residual não observável aceita como limitação (DEC-072) |
 | P1.5 | CPU efetiva, eventos por ensaio e afinidade de contêiner | Concluído | Violação transitória de boost detectada. Eventos de clock por ensaio e afinidade pelo processo do contêiner |
-| P1.6 | Despacho por aplicação e registro de controles | Em andamento | `read_control_record` e `reprohpc.contrib.nvidia` em uso pelo estudo. O runner nativo só registra controles e mantém a validade dentro da região, que é do estudo. Nenhum experimento usa o despacho por aplicação |
-| P1.7 | Cadeia resiliente a desconexões | Em andamento | Testada com Slurm simulado: o sucessor só mede após recibo retomável. Validação no PCAD pendente |
+| P1.6 | Despacho por aplicação e registro de controles | Concluído | Despacho por aplicação no ReproHPC; o estudo mantém o despacho compartilhado (DEC-072). `read_control_record` e `reprohpc.contrib.nvidia` em uso |
+| P1.7 | Cadeia resiliente a desconexões | Em andamento | Testada com Slurm simulado; `--node` permite a cadeia em experimentos versionados. Validação na cadeia de duas sessões da Tupi |
 | P1.8 | Proveniência relativa e testes de contrato | Concluído | Integração e verificação local registradas na DEC-065 |
 | P1.9 | Validação de campo no Grid’5000 | Pendente | Checklist do site e autorização de acesso e uso |
-| P2.1 | Apptainer e contêiner persistente | Em andamento | Equivalência funcional com Apptainer simulado. Custo em nó real pendente |
-| P2.2 | Execução multi-nó com agente por nó e lançador | Em andamento | Protocolo de agentes e ranks testado com `srun` simulado. Alocação de dois nós pendente |
+| P2.1 | Apptainer e contêiner persistente | Em andamento | Apptainer e Podman persistentes testados localmente. Custo medido no piloto de overhead |
+| P2.2 | Execução multi-nó com agente por nó e lançador | Concluído | Validado localmente com `srun` simulado; validação de campo fora desta fase (DEC-072) |
 | P2.3 | NVML direto, AMD SMI, RAPL e `perf` | Em andamento | Testes de contrato. AMD validado em duas RX 6700 XT. NVML nos jobs PCAD. RAPL e `perf` sem permissão na estação |
-| P2.4 | Leases e verificação em filesystem compartilhado | Em andamento | Exclusão mútua e recuperação testadas em um host. Teste entre hosts pendente |
-| P2.5 | Distribuição, wheel com revisão, R opcional e perfil local | Em andamento | Wheel de `8a35de0` validado em ambiente limpo, sem procedimento de instalação no README. Sem tags. Publicação do repositório é uma decisão separada |
+| P2.4 | Leases e verificação em filesystem compartilhado | Concluído | Validado localmente em um host; teste entre hosts fora desta fase (DEC-072) |
+| P2.5 | Distribuição, wheel com revisão, R opcional e perfil local | Em andamento | Wheel validado em ambiente limpo e instalação documentada. Tag `v0.3.0` na revisão final validada |
 | P2.6 | Descoberta e dados de site com fonte e data | Concluído | Inventário PCAD conferido em 25/11 01h51 UTC, Poti corrigida. Política do Grid’5000 datada |
 | P3 | Campanhas, emendas, RO-Crate/PROV, HTML e interoperabilidade | Concluído | Cadeia de eventos verificável, importação ReFrame e Ramble e exportação RO-Crate 1.1 com SHA-256 |
 | PCAD | Retirar jobs da revisão anterior | Concluído | `840398` e `840399` cancelados antes de obter nó |
-| Local | Validar implementação consolidada | Concluído | 399 testes do framework em Python 3.12 e 3.10, testes do estudo e nove alvos (DEC-071) |
+| Local | Validar implementação consolidada | Concluído | Suítes do framework e do estudo, build pelo Nix e equivalência dos alvos (DEC-071, DEC-072) |
 | PCAD | Um job na Tupi com liberação prevista mais próxima | Pendente | `840484` cancelado antes de obter nó. Nova submissão com a revisão final |
 | PCAD | Um job na Grace com liberação prevista mais próxima | Pendente | `840485` cancelado antes de obter nó. Mesma revisão e critérios da Tupi |
 | Ciência | Piloto e estudo direto × ReproHPC | Pendente | Piloto na validação consolidada. Equivalência avaliada com replicação própria |
 | Ciência | Fechar pré-registro de `precision-tradeoff` | Pendente | Controles, unidade experimental, contrastes e critérios fixados |
 
-[Decisões e critérios](06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Implementação consolidada](06-decisoes-e-pendencias.md#dec-071--implementação-consolidada-de-p12-a-p3-no-reprohpc)
+[Decisões e critérios](06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Implementação consolidada](06-decisoes-e-pendencias.md#dec-071--implementação-consolidada-de-p12-a-p3-no-reprohpc) · [Decisões finais](06-decisoes-e-pendencias.md#dec-072--decisões-finais-da-implementação-e-escopo-da-validação)
 
 ## References
 

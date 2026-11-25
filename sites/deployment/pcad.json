@@ -4,7 +4,7 @@
     "tupi": {
       "runtime": {
         "source": "~/gpu-stencil-precision-analysis",
-        "bundle_base": "d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29",
+        "bundle_base": "5bf5bb589e667fa485e06ee03ae26a0ee534635c",
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
         "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
       },
@@ -16,13 +16,33 @@
     "grace": {
       "runtime": {
         "source": "~/gpu-stencil-precision-analysis",
-        "bundle_base": "d285fc3fe33d41ea4aca11e0ce6b91dc5f048e29",
+        "bundle_base": "5bf5bb589e667fa485e06ee03ae26a0ee534635c",
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz",
         "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-aarch64-unknown-linux-gnu-install_only.tar.gz"
       },
       "publication": {
         "results_dir": "~/gpu-stencil-precision-analysis/experiments-raw-output",
         "log_dir": "~/gpu-stencil-precision-analysis/.reprohpc/logs/slurm"
+      }
+    },
+    "tupi4-sampled": {
+      "runtime": {
+        "bundle_base": "5bf5bb589e667fa485e06ee03ae26a0ee534635c"
+      }
+    },
+    "tupi4-unsampled": {
+      "runtime": {
+        "bundle_base": "5bf5bb589e667fa485e06ee03ae26a0ee534635c"
+      }
+    },
+    "tupi5-sampled": {
+      "runtime": {
+        "bundle_base": "5bf5bb589e667fa485e06ee03ae26a0ee534635c"
+      }
+    },
+    "tupi5-unsampled": {
+      "runtime": {
+        "bundle_base": "5bf5bb589e667fa485e06ee03ae26a0ee534635c"
       }
     }
   }
