@@ -19,7 +19,11 @@ experiments-results/<id>/<node>/<execution-id>/<analysis-id>/      analyses, ver
 Operational paths live in [sites/deployment/pcad.json](../sites/deployment/pcad.json) and [sites/deployment/grid5000.json](../sites/deployment/grid5000.json), outside the scientific fingerprint: the remote checkout and bundle base, the image and interpreter archives, and the result and log directories. Without its profile a target fails to compile. Each target pins the SHA-256 of its image archive and of its worker interpreter, archive and binary. Stage the interpreters once beside the images, and check their SHA-256 on PCAD against the experiments:
 
 ```bash
-rsync -av "$REPROHPC_WORKER_PYTHON_X86_64" "$REPROHPC_WORKER_PYTHON_AARCH64" "$PCAD_SSH_ALIAS:gpu-stencil-images/"
+# A Nix store path starts with its hash, so name each copy as the profile expects.
+for python in "$REPROHPC_WORKER_PYTHON_X86_64" "$REPROHPC_WORKER_PYTHON_AARCH64"; do
+  rsync -a "$python" "$PCAD_SSH_ALIAS:gpu-stencil-images/${python#/nix/store/*-}"
+done
+ssh "$PCAD_SSH_ALIAS" 'sha256sum gpu-stencil-images/cpython-*'
 ```
 
 Open the pinned shell with `nix develop .#controller` and set `PCAD_SSH_ALIAS` to your login alias. Every staged script must be committed: ReproHPC reads the template, dispatcher, collector and extractor from the project revision and rejects working-tree changes. Each PCAD target stages a Git bundle from `runtime.bundle_base` (the commit already present in the cluster checkout) to `HEAD`.
