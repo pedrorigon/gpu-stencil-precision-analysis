@@ -102,3 +102,19 @@ def test_one_local_block_runs_both_arms_with_the_same_rows_and_cpus(tmp_path):
     assert all(order == orders[0] for order in orders)
     assert all(float(row["elapsed_s"]) > 0 and float(row["outer_s"]) >= float(row["elapsed_s"]) for row in rows)
     assert json.loads((tmp_path / "out/units.json").read_text()).keys() == {"cpu", "files"}
+
+
+def test_intervals_keep_the_variation_between_allocations():
+    # The ReproHPC arm shifts by +2%, 0% and -2% in the three allocations: the mean is near zero, but three allocations
+    # cannot show that the post-checkpoint effect stays within 1%. Resampling rows alone would claim it does.
+    rows = synthetic(0.0, noise=0.0005, after=True)
+    shift = {"a0": 1.02, "a1": 1.0, "a2": 0.98}
+    for row in rows:
+        if row["arm"] != "D":
+            for column in ("elapsed_s", "device_s", "outer_s"):
+                if row[column]:
+                    row[column] = str(float(row[column]) * shift[row["allocation"]])
+    result = analysis.analyze(rows, resamples=2000)
+    checkpoint = {(item["arm"], item["outcome"]): item for item in result["post_checkpoint"]}
+    assert 0.995 < checkpoint[("R1", "cpu")]["ratio"] < 1.005 and not checkpoint[("R1", "cpu")]["within_margin"]
+    assert all(not item["equivalent"] for item in result["pairs"] if item["outcome"] == "kernel")

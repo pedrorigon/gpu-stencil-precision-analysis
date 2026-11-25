@@ -3,7 +3,8 @@
 
 Each block holds two sessions of the direct arm D and two of one ReproHPC arm, in ABBA or BAAB order. The block's log
 ratio is the mean log outcome of the ReproHPC arm minus that of D for the same class and duration, which cancels a
-linear drift. Intervals resample allocations, then blocks within them. Margins follow the proposal: 1% for GPU kernel
+linear drift. Every interval, including dispersion, dose-response and post-checkpoint, resamples allocations and
+then the blocks or rows within them, since rows of one allocation share its state. Margins follow the proposal: 1% for GPU kernel
 time, 2% for CPU and total time; the robust CV ratio's upper bound must stay at or below 1.10 and the p99 ratio at or
 below 1.03; the dose-response slope must be compatible with zero; rows right after a checkpoint stay within 1%.
 """
@@ -59,19 +60,26 @@ def paired_blocks(rows: list[dict]) -> dict[tuple, list[dict]]:
     return pairs
 
 
-def hierarchical_means(entries: list[dict], generator: random.Random, resamples: int) -> list[float]:
-    groups: dict[str, list[float]] = {}
-    for entry in entries:
-        groups.setdefault(entry["allocation"], []).append(entry["log_ratio"])
+def by_allocation(items: list, allocation=lambda item: item["allocation"]) -> dict[str, list]:
+    groups: dict[str, list] = {}
+    for item in items:
+        groups.setdefault(allocation(item), []).append(item)
+    return groups
+
+
+def resample(groups: dict[str, list], generator: random.Random) -> list:
+    """Allocations with replacement, then the items of each drawn allocation with replacement."""
     names = sorted(groups)
-    means = []
-    for _ in range(resamples):
-        sample = []
-        for allocation in (generator.choice(names) for _ in names):
-            values = groups[allocation]
-            sample.extend(generator.choice(values) for _ in values)
-        means.append(statistics.fmean(sample))
-    return means
+    sample = []
+    for allocation in (generator.choice(names) for _ in names):
+        items = groups[allocation]
+        sample.extend(generator.choice(items) for _ in items)
+    return sample
+
+
+def hierarchical_means(entries: list[dict], generator: random.Random, resamples: int) -> list[float]:
+    groups = {name: [entry["log_ratio"] for entry in items] for name, items in by_allocation(entries).items()}
+    return [statistics.fmean(resample(groups, generator)) for _ in range(resamples)]
 
 
 def interval(values: list[float], confidence: float = CONFIDENCE) -> tuple[float, float]:
@@ -96,15 +104,23 @@ def percentile(values: list[float], fraction: float) -> float:
 
 def dispersion(rows: list[dict], arm: str, name: str, duration: str, outcome: str, generator: random.Random,
                resamples: int) -> dict:
-    observed = {group: [value for row in rows if row["status"] == "ok" and row["class"] == name
-                        and row["duration_s"] == duration and row["arm"] == group
-                        for key, value in outcomes(row).items() if key == outcome] for group in ("D", arm)}
+    measured = [(row["allocation"], row["arm"], value) for row in rows
+                if row["status"] == "ok" and row["class"] == name and row["duration_s"] == duration
+                and row["arm"] in ("D", arm) for key, value in outcomes(row).items() if key == outcome]
+    observed = {group: [value for _, member, value in measured if member == group] for group in ("D", arm)}
     if min(len(values) for values in observed.values()) < 3:
         return {"cv_ratio": None, "cv_upper": None, "p99_ratio": None}
+    # Both arms of a drawn allocation enter together: D and the ReproHPC arm share that allocation's state.
+    groups = {allocation: [(member, value) for _, member, value in items]
+              for allocation, items in by_allocation(measured, lambda item: item[0]).items()}
     ratios = []
-    for _ in range(resamples // 10):
-        sample = {group: [generator.choice(values) for _ in values] for group, values in observed.items()}
-        if robust_cv(sample["D"]) > 0:
+    for _ in range(resamples):
+        sample = {group: [] for group in observed}
+        for allocation in (generator.choice(sorted(groups)) for _ in groups):
+            for group in observed:
+                values = [value for member, value in groups[allocation] if member == group]
+                sample[group].extend(generator.choice(values) for _ in values)
+        if min(len(values) for values in sample.values()) >= 3 and robust_cv(sample["D"]) > 0:
             ratios.append(robust_cv(sample[arm]) / robust_cv(sample["D"]))
     cv_direct = robust_cv(observed["D"])
     return {"cv_ratio": robust_cv(observed[arm]) / cv_direct if cv_direct > 0 else None,
@@ -139,18 +155,19 @@ def dose_response(pairs: dict, generator: random.Random, resamples: int) -> list
     results = []
     cells = sorted({key[1:] for key in pairs})
     for name, duration, outcome in cells:
-        points = [(SAMPLING_HZ[arm], entry["log_ratio"]) for arm in SAMPLING_HZ
+        points = [(SAMPLING_HZ[arm], entry["log_ratio"], entry["allocation"]) for arm in SAMPLING_HZ
                   for entry in pairs.get((arm, name, duration, outcome), [])]
-        if len({rate for rate, _ in points}) < 2:
+        if len({rate for rate, _, _ in points}) < 2:
             continue
 
         def slope(sample):
-            mean_x = statistics.fmean(rate for rate, _ in sample)
-            mean_y = statistics.fmean(value for _, value in sample)
-            spread = sum((rate - mean_x) ** 2 for rate, _ in sample)
-            return sum((rate - mean_x) * (value - mean_y) for rate, value in sample) / spread if spread else 0.0
+            mean_x = statistics.fmean(rate for rate, _, _ in sample)
+            mean_y = statistics.fmean(value for _, value, _ in sample)
+            spread = sum((rate - mean_x) ** 2 for rate, _, _ in sample)
+            return sum((rate - mean_x) * (value - mean_y) for rate, value, _ in sample) / spread if spread else 0.0
 
-        slopes = [slope([generator.choice(points) for _ in points]) for _ in range(resamples // 10)]
+        groups = by_allocation(points, lambda point: point[2])
+        slopes = [slope(resample(groups, generator)) for _ in range(resamples)]
         low, high = interval(slopes)
         results.append({"class": name, "duration_s": duration, "outcome": outcome, "slope_per_hz": slope(points),
                         "ci_low": low, "ci_high": high, "compatible_with_zero": low <= 0 <= high})
@@ -172,10 +189,14 @@ def post_checkpoint(rows: list[dict], generator: random.Random, resamples: int) 
         for name, value in outcomes(row).items():
             baseline = direct.get((row["allocation"], row["block"], row["class"], row["duration_s"], name))
             if baseline:
-                ratios.setdefault((row["arm"], name), []).append(math.log(value) - statistics.fmean(baseline))
+                ratios.setdefault((row["arm"], name), []).append(
+                    (row["allocation"], math.log(value) - statistics.fmean(baseline)))
     results = []
-    for (arm, outcome), values in sorted(ratios.items()):
-        means = [statistics.fmean(generator.choice(values) for _ in values) for _ in range(resamples // 10)]
+    for (arm, outcome), entries in sorted(ratios.items()):
+        values = [value for _, value in entries]
+        groups = {allocation: [value for _, value in items]
+                  for allocation, items in by_allocation(entries, lambda entry: entry[0]).items()}
+        means = [statistics.fmean(resample(groups, generator)) for _ in range(resamples)]
         low, high = interval(means)
         results.append({"arm": arm, "outcome": outcome, "rows": len(values), "ratio": math.exp(statistics.fmean(values)),
                         "ci_low": math.exp(low), "ci_high": math.exp(high),

@@ -23,11 +23,12 @@ Question: does running a workload through ReproHPC change its measured time or v
   - It builds the workloads in the image and calibrates the units.
   - It then runs each session: D through `podman run` per row, the ReproHPC arms through `reprohpc run --mode allocation` with the binaries staged, so both arms run the same bytes. ReproHPC records each launch in its receipts.
   - The comparison is unlocked: every arm only observes hardware state. A locked comparison needs a common lock verification for D and R0 and stays pending.
-- **Outcomes.** The primary outcome is the application timer (CUDA events for the GPU classes, the monotonic region for the CPU classes). The outer wall time is secondary. `results.csv` also keeps the session position and whether a row followed a checkpoint commit.
+- **Outcomes.** The primary outcome is the application timer (CUDA events for the GPU classes, the monotonic region for the CPU classes). The outer wall time is secondary. Each ReproHPC session report also gives the worker's own CPU time (`worker_cpu_s`), which bounds the controller's CPU use beside the workload. `results.csv` also keeps the session position and whether a row followed a checkpoint commit.
 - **Analysis.** [analyze.py](../../analysis/overhead/analyze.py) computes the block log ratio of each ReproHPC arm against D and resamples allocations, then blocks.
   - Equivalence holds when the 90% interval of the ratio stays within ±1% for GPU kernel time and within ±2% for CPU and total time.
   - The upper bound of the robust CV ratio must stay at or below 1.10, and the p99 ratio at or below 1.03.
   - The dose-response slope over 0, 2 and 10 Hz must be compatible with zero.
+  - Every interval, including dispersion, dose-response and post-checkpoint, resamples allocations and then blocks or rows within them.
   - Rows right after a checkpoint must stay within ±1%.
 
 **[PENDENTE]** Before collection, the pilot measures the cost of preparation, of each row and of publication against the four-hour `short` allocation. Then freeze the number of blocks per allocation, the units per class and family, and the seed in the research logbook. Failed and ineligible rows stay in `results.csv` with their status.
