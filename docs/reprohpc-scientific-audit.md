@@ -57,9 +57,9 @@ Use the application timer as the primary outcome and keep outer wall time and al
 | P1.1 | Compilação direta para o modelo canônico | Concluído | `00a69e7` e `8652f3f` em `main`. Nove alvos equivalentes |
 | P1.2 | Perfis de implantação e `doctor` | Concluído | `8a35de0`. Dois perfis de usuário mantêm o plano e a impressão científica. `doctor` só lê |
 | P1.3 | Desfechos, retentativas e inventário de tentativas | Concluído | Cada tentativa falha fica em `trial-retries` e no relatório. `results --inventory` lista sessões não publicadas |
-| P1.4 | Auditoria de baseline e `restore` | Concluído | Clock de aplicação residual detectado e baseline reaplicado com releitura. Auditoria de campo nos jobs PCAD |
+| P1.4 | Auditoria de baseline e `restore` | Em andamento | Clock de aplicação residual detectado e baseline reaplicado com releitura. Uma trava de clock residual da GPU não é observável pelo `nvidia-smi` e fica registrada como `unobservable` |
 | P1.5 | CPU efetiva, eventos por ensaio e afinidade de contêiner | Concluído | Violação transitória de boost detectada. Eventos de clock por ensaio e afinidade pelo processo do contêiner |
-| P1.6 | Despacho por aplicação e registro de controles | Concluído | Contrato `reprohpc.results/2`, `read_control_record` e `reprohpc.contrib.nvidia` em uso pelo estudo |
+| P1.6 | Despacho por aplicação e registro de controles | Em andamento | `reprohpc.results/2`, `read_control_record` e `reprohpc.contrib.nvidia` em uso pelo estudo. O runner nativo mantém a própria camada de validade, e nenhum experimento usa o despacho por aplicação |
 | P1.7 | Cadeia resiliente a desconexões | Em andamento | Testada com Slurm simulado: o sucessor só mede após recibo retomável. Validação no PCAD pendente |
 | P1.8 | Proveniência relativa e testes de contrato | Concluído | Integração e verificação local registradas na DEC-065 |
 | P1.9 | Validação de campo no Grid’5000 | Pendente | Checklist do site e autorização de acesso e uso |
@@ -67,7 +67,7 @@ Use the application timer as the primary outcome and keep outer wall time and al
 | P2.2 | Execução multi-nó com agente por nó e lançador | Em andamento | Protocolo de agentes e ranks testado com `srun` simulado. Alocação de dois nós pendente |
 | P2.3 | NVML direto, AMD SMI, RAPL e `perf` | Em andamento | Testes de contrato. AMD validado em duas RX 6700 XT. NVML nos jobs PCAD. RAPL e `perf` sem permissão na estação |
 | P2.4 | Leases e verificação em filesystem compartilhado | Em andamento | Exclusão mútua e recuperação testadas em um host. Teste entre hosts pendente |
-| P2.5 | Distribuição, wheel com revisão, R opcional e perfil local | Concluído | Wheel de `8a35de0` instalado em ambiente limpo reporta a revisão. Publicação do repositório é uma decisão separada |
+| P2.5 | Distribuição, wheel com revisão, R opcional e perfil local | Em andamento | Wheel de `8a35de0` validado em ambiente limpo, sem procedimento de instalação no README. Sem tags. Publicação do repositório é uma decisão separada |
 | P2.6 | Descoberta e dados de site com fonte e data | Concluído | Inventário PCAD conferido em 25/11 01h51 UTC, Poti corrigida. Política do Grid’5000 datada |
 | P3 | Campanhas, emendas, RO-Crate/PROV, HTML e interoperabilidade | Concluído | Cadeia de eventos verificável, importação ReFrame e Ramble e exportação RO-Crate 1.1 com SHA-256 |
 | PCAD | Retirar jobs da revisão anterior | Concluído | `840398` e `840399` cancelados antes de obter nó |
