@@ -8,7 +8,8 @@ import shutil
 import subprocess
 import sys
 
-from reprohpc.api import ReproError, read_json, require, sha256, write_json
+from reprohpc.api import (CENSORED_EXIT, INVALID_TERMINAL_EXIT, ReproError, read_control_record, read_json, require,
+                          sha256, write_json)
 
 BUILD_RECORD = "stencil-build.json"
 NATIVE_INT_MAX = 2**31 - 1
@@ -125,15 +126,14 @@ def prepare(args) -> None:
         shutil.copyfile(layout / name, output / name)
 
 
-def execute(args, phase: str) -> None:
+def execute(args, phase: str) -> int:
     workspace = Path(os.environ["REPROHPC_WORKSPACE"])
     output = Path(os.environ["REPROHPC_OUTPUT_DIR"])
     source, layout = Path(os.environ["REPROHPC_SOURCE_DIR"]), workspace / "stencil-layout"
     build = read_json(workspace / BUILD_RECORD)
     controls = Path(os.environ["REPROHPC_CONTROL_RECORD"])
-    observed = read_json(controls)["controls"]
-    affinity = observed.get("affinity", {})
-    clock = observed.get("gpu_clock_mhz", {}).get("requested", {})
+    observed = read_control_record(controls)
+    clock = observed.requested("gpu_clock_mhz")
     first = int(os.environ["REPROHPC_FIRST_ROW"])
     last = int(os.environ["REPROHPC_LAST_ROW"])
     entries = read_csv(Path(os.environ["REPROHPC_ROWS_CSV"]))
@@ -146,14 +146,14 @@ def execute(args, phase: str) -> None:
         subprocess.run(["python3", str(source / "applications/shared/stencil/probe_load.py"), "--design", str(layout / "design.csv"),
                         "--row", str(first), "--build-dir", build_dir, "--host-memory", args.host_memory,
                         "--seconds", seconds, "--soak", soak, "--output", str(output / "probe")], check=True)
-        return
+        return 0
     require(phase == "run", f"Unsupported executor phase: {phase}")
     platform = {"device": 0, "nvml_interval_ms": args.nvml_interval_ms, "warmup_runs": 0, "warmup_ms": args.warmup_ms,
-                "host_memory": args.host_memory, "cpu_affinity": affinity.get("target") if affinity.get("status") == "ready" else None,
+                "host_memory": args.host_memory, "cpu_affinity": observed.affinity,
                 "require_clean_git": True, "concurrency_policy": "record", "max_attempts": 1,
                 "controls": {"policy": "record", "reprohpc_record": str(controls)}}
-    if clock.get("required") and clock.get("tolerance") == 0:
-        platform["controls"]["expect_sm_clock_mhz"] = clock["value"]
+    if clock and clock.required and clock.tolerance == 0:
+        platform["controls"]["expect_sm_clock_mhz"] = clock.value
     write_json(output / "platform.json", platform)
     command = ["python3", str(source / "applications/shared/stencil/run_experiment.py"), "--design", str(layout / "design.csv"),
                "--build-dir", build_dir, "--platform", str(output / "platform.json"), "--output-root", str(output),
@@ -166,6 +166,11 @@ def execute(args, phase: str) -> None:
     terminal = {int(row["run_order"]) for row in rows if row["valid"].lower() == "true" or row["status"] in args.terminal_status}
     require(terminal == set(range(first, last + 1)) and all(first <= int(row["run_order"]) <= last for row in rows),
             "Stencil results do not cover every dispatched row with a declared terminal outcome")
+    if getattr(args, "typed_outcomes", False):
+        require(first == last and len(rows) == 1, "Typed stencil outcomes require a single dispatched row")
+        if rows[0]["valid"].lower() != "true":
+            return CENSORED_EXIT if rows[0]["status"] == "censored" else INVALID_TERMINAL_EXIT
+    return 0
 
 
 def main() -> int:
@@ -177,6 +182,7 @@ def main() -> int:
     parser.add_argument("--nvml-interval-ms", type=int, default=20)
     parser.add_argument("--host-memory", choices=("pinned", "pageable"), default="pinned")
     parser.add_argument("--terminal-status", action="append", default=[], choices=("domain_unsupported", "resource_unavailable", "censored"))
+    parser.add_argument("--typed-outcomes", action="store_true", help="Return the framework's typed status for a terminal row")
     parser.add_argument("--sentinel-workload")
     parser.add_argument("--sentinel-precision", default="fp32")
     args = parser.parse_args()
@@ -188,9 +194,8 @@ def main() -> int:
         phase = os.environ["REPROHPC_PHASE"]
         if phase == "prepare":
             prepare(args)
-        else:
-            execute(args, phase)
-        return 0
+            return 0
+        return execute(args, phase)
     except (ReproError, OSError, KeyError, IndexError, ValueError, subprocess.CalledProcessError) as error:
         print(f"stencil workload: {error}", file=sys.stderr)
         return 1

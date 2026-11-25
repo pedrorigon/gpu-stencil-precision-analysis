@@ -1,6 +1,8 @@
 # Smoke da fase 2 do ReproHPC no PCAD
 
-**[PENDENTE]** Em 24/11/2026, o Slurm aceitou o job `840398` na Grace às 15h23 BRT e o job `840399` na `tupi3` às 15h30 BRT. Na consulta após a segunda submissão, ambas as execuções aguardavam alocação com previsão de início `N/A`.
+Em 24/11/2026, o Slurm aceitou o job `840398` na Grace às 15h23 BRT e o job `840399` na `tupi3` às 15h30 BRT. Na consulta após a segunda submissão, ambas as execuções aguardavam alocação com previsão de início `N/A`.
+
+**[VALIDADO] Cancelamento.** A pedido do usuário, ambos os jobs foram cancelados em 24/11/2026 enquanto estavam pendentes. O `sacct` registrou `CANCELLED` e `None assigned` para os dois. **[PENDENTE]** A validação operacional da revisão atual segue a DEC-070. [Decisão e critérios](../../docs/06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3)
 
 ## Objetivo e método
 

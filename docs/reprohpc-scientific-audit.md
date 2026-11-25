@@ -27,6 +27,58 @@ P0 prevents accepting observations with compromised internal validity or provena
 
 Live PCAD discovery returned Slurm 23.02.6, exclusive Tupi/Grace partitions, 24-hour partition maxima and a four-hour limit for short QoS. The older two-hour observation in the environment guide describes its earlier snapshot. Running and queued jobs are observed state, with no implied authorization to modify them. Local testing must precede new compute jobs. New submission uses only Slurm on the controller side; staging, builds, workloads and node controls run inside the new allocation.
 
+## [PROPOSTA] Direct execution and ReproHPC overhead
+
+The question is whether the controller changes the measured workload time or its variability by a practically relevant amount. DEC-063 established telemetry overhead on one node under its declared conditions. This comparison covers the controller, publication and checkpoint paths as additional sources of cost. [Measurement and analysis definitions](05-metricas-e-validacao.md) · [Prior telemetry comparison](../experiments/telemetry-overhead/README.md)
+
+| Arm | Execution and framework sampling |
+|---|---|
+| D | Direct launch with the same prepared image, executable, arguments, affinity and authorized hardware settings |
+| R0 | ReproHPC with framework telemetry and periodic checkpoints disabled |
+| R1 | ReproHPC with telemetry every 0.5 s and checkpoints every 900 s |
+| R2 | ReproHPC with telemetry every 0.1 s and checkpoints every 30 s |
+
+Use an exclusive Slurm allocation for each comparison. Keep the node, GPU UUID, driver, image ID, executable and input hashes, thread placement, warm-up and native timing instrumentation identical within pairs. Record loaded clock and temperature evidence with the same independent instrumentation in all arms. A locked comparison requires the same site-authorized setup and loaded readback in D and R0 as in the other arms. Measure a separate unlocked comparison if common lock verification is unavailable. Archive allocation and controller placement evidence, including the workload cores and their SMT siblings.
+
+Cross execution arm, workload class and measured duration. The proposed classes are long GPU kernels, launch-bound GPU kernels, single-thread CPU, STREAM, host-to-device transfers using pageable memory, and small-file writes. The proposed durations are 0.5, 5 and 60 seconds. Pair D with each R arm inside the same allocation, randomize blocks, and counterbalance arm position with ABBA or BAAB. The starting design calls for 20 blocks per arm and class across at least three allocations and two nodes per PCAD family. A pilot must measure preparation, per-trial and publication costs against the available allocation before fixing the final plan.
+
+Use the application timer as the primary outcome and keep outer wall time and allocation utilization separate. Keep chronological records of CPU consumption, observed clock and temperature, migrations, checkpoint boundaries, missing pairs and failed attempts. Verify outputs and exposure to the declared controls before pairing. Analyze paired log ratios with resampling at the allocation and block levels. The proposed equivalence margins are ±1% for kernel time and ±2% for CPU and total time, using 90% intervals. Report robust CV and p99 ratios, with proposed bounds of 1.10 for the upper CV interval and 1.03 for the p99 ratio. Assess dose response and compare post-checkpoint trials against the ±1% kernel-time margin.
+
+**[PENDENTE]** Freeze the exact workloads, seed, launch commands and outcome definitions before collection. Field evidence requires a Tupi or Grace allocation with the published worker and verified controls. Preserve failed and ineligible pairs in the raw record.
+
+## Implementation and validation roadmap
+
+| Etapa | Trabalho | Estado | Evidência ou critério de aceite |
+|---|---|---|---|
+| P0.1 | Aceitação monotônica entre checkpoint, `recover` e `resume` | Concluído | Testado localmente e integrado |
+| P0.2 | Posicionamento e integridade de blocos | Concluído | Testes de nó fixo e blocos atômicos integrados |
+| P0.3 | Isolamento do controlador e protocolo de overhead | Em andamento | Código testado localmente. Piloto e avaliação das margens pendentes |
+| P0.4 | Extensões de provedores e privilégios | Concluído | Integrado com testes de contrato e equivalência dos alvos |
+| P1.1 | Compilação direta para o modelo canônico | Concluído | `00a69e7` e `8652f3f` em `main`. Nove alvos equivalentes |
+| P1.2 | Perfis de implantação e `doctor` | Concluído | `8a35de0`. Dois perfis de usuário mantêm o plano e a impressão científica. `doctor` só lê |
+| P1.3 | Desfechos, retentativas e inventário de tentativas | Concluído | Cada tentativa falha fica em `trial-retries` e no relatório. `results --inventory` lista sessões não publicadas |
+| P1.4 | Auditoria de baseline e `restore` | Concluído | Clock de aplicação residual detectado e baseline reaplicado com releitura. Auditoria de campo nos jobs PCAD |
+| P1.5 | CPU efetiva, eventos por ensaio e afinidade de contêiner | Concluído | Violação transitória de boost detectada. Eventos de clock por ensaio e afinidade pelo processo do contêiner |
+| P1.6 | Despacho por aplicação e registro de controles | Concluído | Contrato `reprohpc.results/2`, `read_control_record` e `reprohpc.contrib.nvidia` em uso pelo estudo |
+| P1.7 | Cadeia resiliente a desconexões | Em andamento | Testada com Slurm simulado: o sucessor só mede após recibo retomável. Validação no PCAD pendente |
+| P1.8 | Proveniência relativa e testes de contrato | Concluído | Integração e verificação local registradas na DEC-065 |
+| P1.9 | Validação de campo no Grid’5000 | Pendente | Checklist do site e autorização de acesso e uso |
+| P2.1 | Apptainer e contêiner persistente | Em andamento | Equivalência funcional com Apptainer simulado. Custo em nó real pendente |
+| P2.2 | Execução multi-nó com agente por nó e lançador | Em andamento | Protocolo de agentes e ranks testado com `srun` simulado. Alocação de dois nós pendente |
+| P2.3 | NVML direto, AMD SMI, RAPL e `perf` | Em andamento | Testes de contrato. AMD validado em duas RX 6700 XT. NVML nos jobs PCAD. RAPL e `perf` sem permissão na estação |
+| P2.4 | Leases e verificação em filesystem compartilhado | Em andamento | Exclusão mútua e recuperação testadas em um host. Teste entre hosts pendente |
+| P2.5 | Distribuição, wheel com revisão, R opcional e perfil local | Concluído | Wheel de `8a35de0` instalado em ambiente limpo reporta a revisão. Publicação do repositório é uma decisão separada |
+| P2.6 | Descoberta e dados de site com fonte e data | Concluído | Inventário PCAD conferido em 25/11 01h51 UTC, Poti corrigida. Política do Grid’5000 datada |
+| P3 | Campanhas, emendas, RO-Crate/PROV, HTML e interoperabilidade | Concluído | Cadeia de eventos verificável, importação ReFrame e Ramble e exportação RO-Crate 1.1 com SHA-256 |
+| PCAD | Retirar jobs da revisão anterior | Concluído | `840398` e `840399` cancelados antes de obter nó |
+| Local | Validar implementação consolidada | Concluído | 399 testes do framework em Python 3.12 e 3.10, testes do estudo e nove alvos (DEC-071) |
+| PCAD | Um job na Tupi com liberação prevista mais próxima | Pendente | Elegibilidade e previsão conferidas na submissão |
+| PCAD | Um job na Grace com liberação prevista mais próxima | Pendente | Mesma revisão e critérios da Tupi |
+| Ciência | Piloto e estudo direto × ReproHPC | Pendente | Piloto na validação consolidada. Equivalência avaliada com replicação própria |
+| Ciência | Fechar pré-registro de `precision-tradeoff` | Pendente | Controles, unidade experimental, contrastes e critérios fixados |
+
+[Decisões e critérios](06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Implementação consolidada](06-decisoes-e-pendencias.md#dec-071--implementação-consolidada-de-p12-a-p3-no-reprohpc)
+
 ## References
 
 1. Jain, R. (1991). *The Art of Computer Systems Performance Analysis*. Wiley. [Author and bibliographic record](https://www.cse.wustl.edu/~jain/books/perfbook.htm)

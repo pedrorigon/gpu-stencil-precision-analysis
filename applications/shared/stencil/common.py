@@ -17,9 +17,11 @@ import struct
 import subprocess
 
 from reprohpc.api import (
-    Placement, available_affinity, gpu_compute_apps as compute_apps, gpu_cpu_affinity as gpu_local_cpus,
-    gpu_device_uuid as device_uuid, performance_cpus, run_process as execute_process, select_cpus, sha256,
-    wait_for_gpu_idle as wait_for_exclusive_gpu, wait_for_gpu_temperature as wait_for_temperature, write_json,
+    Placement, available_affinity, performance_cpus, run_process as execute_process, select_cpus, sha256, write_json,
+)
+from reprohpc.contrib.nvidia import (
+    gpu_compute_apps as compute_apps, gpu_cpu_affinity as gpu_local_cpus, gpu_device_uuid as device_uuid,
+    wait_for_gpu_idle as wait_for_exclusive_gpu, wait_for_gpu_temperature as wait_for_temperature,
 )
 
 MEASUREMENT_THREADS = 2

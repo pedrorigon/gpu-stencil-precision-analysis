@@ -6,7 +6,7 @@
   "protocol": {
     "status": "operational",
     "measurement_use": "automation_validation_only",
-    "notes": "Same treatments, seed and order as the 4-row pilot of EXP-20261118-02 (plan CSV 64e56289); operational evidence only"
+    "notes": "Same treatments, seed and order as the 4-row pilot of EXP-20261118-02 (plan CSV 64e56289); operational evidence only. Since DEC-071 the targets sample NVIDIA telemetry through NVML and record observational RAPL host energy"
   },
   "applications": {
     "fletcher": {
@@ -64,7 +64,10 @@
       "--max-repetitions=100000"
     ],
     "timeout_s": 180,
-    "prepare_timeout_s": 600
+    "prepare_timeout_s": 600,
+    "host_telemetry": [
+      "rapl"
+    ]
   },
   "controls": {
     "policy": "pcad",
@@ -96,12 +99,14 @@
   "targets": {
     "tupi": {
       "site": "pcad/tupi",
+      "device_provider": "nvidia-nvml",
       "runtime": {
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz"
       }
     },
     "grace": {
       "site": "pcad/grace",
+      "device_provider": "nvidia-nvml",
       "runtime": {
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz"
       }
