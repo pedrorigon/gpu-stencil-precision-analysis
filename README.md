@@ -12,8 +12,14 @@ Investigar experimentalmente o efeito de estratégias de precisão numérica sob
 A proposta apresentada considera GPUs NVIDIA L40S, RTX 4090 e H200 (esta conforme disponibilidade), com estratégias FP64, FP32, BF16, FP16, FP8 e FP4 condicional. As combinações **não são presumidas viáveis**; precisam de verificação de hardware, implementação e validez numérica.
 
 ## Situação atual
-Estado verificado e decisões: [`docs/06-decisoes-e-pendencias.md`](docs/06-decisoes-e-pendencias.md) §1.1.
-Em resumo (31/10/2026): HotSpot3D original incorporado e testado; problema de buffers do original confirmado e
+Estado verificado e decisões: [`docs/06-decisoes-e-pendencias.md`](docs/06-decisoes-e-pendencias.md) §1.1; trajetória
+experimental no [diário de bordo](research-logbook/README.md); custódia dos dados em [`docs/campanhas.md`](docs/campanhas.md).
+
+Em 25/11/2026: a execução passa pelo ReproHPC (DEC-058, DEC-065, DEC-072). A coorte histórica `d285fc3` (DEC-047) não
+é consultada desde 17/11. O experimento científico `precision-tradeoff` está em rascunho e aguarda o pré-registro. A
+validação de campo da revisão integrada está pendente (EXP-20261125-01).
+
+Histórico (31/10/2026): HotSpot3D original incorporado e testado; problema de buffers do original confirmado e
 corrigido na versão adaptada. Estratégias de precisão implementadas e verificadas (DEC-004): no HotSpot3D, FP64,
 FP32, FP16 e BF16 com armazenamento, cálculo e acumulação separados e FP8 E4M3/E5M2 como armazenamento com escala
 (todas idênticas bit a bit a uma emulação em CPU); no Fletcher, FP64, FP32, FP16/BF16 nos campos de onda e BF16 em
@@ -37,9 +43,11 @@ ReproHPC lives in the `external/reprohpc` Git submodule (DEC-058), so its source
 study. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in an existing clone. The
 flake builds the controller from that submodule and needs Nix 2.27 or newer.
 
-Use the pinned ReproHPC controller with `nix develop .#controller`. Select a site, node, execution mode,
-control policy, workload template and factors as flags. ReproHPC writes the treatment CSV and manages
-scheduler submission, hardware verification, clock calibration and row-by-row recovery.
+Use the pinned ReproHPC controller with `nix develop .#controller`. Each experiment is a versioned directory under
+[`experiments/`](experiments/README.md) (`reprohpc.experiment/2`): applications and levels, design, metrics, targets
+and analyses. ReproHPC freezes the plan from the committed revision and manages scheduler submission, hardware
+verification, clock calibration, row-by-row recovery and verified publication. `nix flake check` runs the GPU-free
+test suites and checks that every generated design is reproduced by its generator.
 [Executable PCAD example and analysis](docs/reprohpc-integration.md)
 
 ## Estrutura do código e da coleta
@@ -53,14 +61,14 @@ scheduler submission, hardware verification, clock calibration and row-by-row re
 | [`flake.nix`](flake.nix), `flake.lock` | Ambiente de software fixado (Nix): CUDA, compiladores, Python, R, pandoc, fontes; shell `node` e imagem OCI para os nós de cálculo |
 | [`toolchain/`](toolchain/) | Reproducible CUDA build and OCI image |
 | [`applications/`](applications/README.md) | Application manifests and workload catalogs; `shared/stencil/` holds the execution template, dispatcher and native instrumentation |
-| [`catalogs/`](catalogs/), [`metrics/`](metrics/catalog.json), [`sites/`](sites/) | Strategy catalogs, metric catalog with collector and extractor, PCAD publication rates |
+| [`catalogs/`](catalogs/), [`metrics/`](metrics/catalog.json), [`sites/`](sites/) | Strategy catalogs, metric catalog with collector and extractor; PCAD publication rates, shared target bases (`sites/targets/`) and deployment profiles |
 | [`experiments/`](experiments/README.md) | Versioned experiments (`reprohpc.experiment/2`), their designs and the archived historical generators |
 | [`external/reprohpc/`](external/reprohpc/README.md) | ReproHPC framework as a Git submodule (GPL-2.0-only) |
 | `experiments-raw-output/`, `experiments-results/` | Raw evidence (outside Git) and per-execution analyses (versioned for new experiments), DEC-058 |
 | [`analysis/`](analysis/) | Factorial analysis, validation and visualization |
 | `results/raw/<id>/` | Dados brutos de cada execução, imutáveis depois que ela termina; `<id>` = `<commit7>-<experimento>-<nó>-<UTC>` (DEC-041) |
 | `results/processed/<id>/` | O que a análise produz a partir deles, com `inputs.json` (origens e SHA-256); uma análise de vários nós tem identificador próprio |
-| `data/raw/`, `results/` (antigos) | Campanhas e saídas anteriores ao DEC-041, onde estavam (texto versionado após validação; binários fora do Git, só SHA-256; DEC-015, DEC-022) |
+| `data/raw/`, `results/` (antigos) | Campanhas e saídas anteriores ao DEC-041. Brutos nunca entram no Git comum (DEC-075, que substitui a DEC-015); local, cópias e arquivamento em [`docs/campanhas.md`](docs/campanhas.md) |
 
 [CUDA toolchain](toolchain/README.md) · [Current execution and archived protocol](docs/reprohpc-integration.md)
 

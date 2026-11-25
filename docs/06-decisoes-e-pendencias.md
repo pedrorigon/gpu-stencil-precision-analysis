@@ -335,7 +335,9 @@ sol. M2 ≈ M3; sol. M3 ≈ M4; sol. M4 ≈ M5. **Proposta:** adotar a numeraç�
 após aprovação, atualizar `docs/04` com a tabela de correspondência (texto atual preservado).
 
 ### DEC-015 — Versionamento dos dados brutos pequenos
-**Status:** RESOLVIDO (decisão do usuário, 31/10/2026): **versionar no Git a parte em texto das campanhas** e
+**Status:** SUBSTITUÍDO pela DEC-075 (decisão do usuário, 25/11/2026): brutos nunca entram no Git comum, por falta de
+espaço; o texto abaixo nunca foi aplicado (nenhum arquivo de `data/raw/` está no histórico). Situação original:
+RESOLVIDO (decisão do usuário, 31/10/2026): **versionar no Git a parte em texto das campanhas** e
 demais informações relevantes pequenas (`runs.csv`, `result.json`, logs, amostras NVML, `accuracy.json`,
 inventário do ambiente, cópias do desenho/configuração, `MANIFEST.sha256`); **não versionar binários**.
 Implementação: `.gitignore` ignora `data/raw/**/*.bin` (estados finais, referências e checkpoints) em vez de
@@ -2535,6 +2537,75 @@ A situação da fase 2 está registrada na [DEC-064](#dec-064--políticas-de-sit
 No estudo entraram a regra da DEC-041 no dispatcher e no runner nativo, a consolidação dos desfechos tipados, os perfis de implantação e as identidades fixadas. A suíte do framework passou em Python 3.12 e sob o CPython 3.12.16 fixado. O build pelo Nix rodou a suíte inteira na sandbox. A carga de GPU do experimento de overhead compila com o CUDA 12.9 do flake para `sm_89`, e um bloco D × R0 com as classes de CPU rodou nesta estação. [Experimento de overhead](../experiments/controller-overhead/README.md)
 
 **[PENDENTE]** Os dois jobs finais da DEC-070 e o piloto de overhead. Também seguem pendentes o pré-registro de `precision-tradeoff` e o Grid’5000. Validação de campo do multi-nó, dos leases entre hosts, do `restore`, do `perf`, do AMD em cluster e do custo do Apptainer, que ficaram validados localmente nesta fase.
+
+### DEC-073 — Modelo e bootstrap para blocos atômicos aninhados em sessões
+
+**[APROVADO pelo usuário em 25/11/2026.]** Com blocos atômicos (`precision-tradeoff`, DEC-065), o bloco fica dentro da sessão, e a fórmula do plano fixado degenera em `(1 | bloco)`. Uma interação estratégia × sessão, comum aos blocos da sessão, estreita os intervalos se for ignorada. A correção da auditoria, `(1 | sessão/bloco)`, não resolve, porque interceptos se cancelam nos contrastes dentro do bloco. Proposta: modelo com sessão, interação sessão × célula e bloco aninhado, contrastes com os gl da interação, bootstrap por sessão e regra de réplicas em sessões × blocos por sessão. [Emenda proposta, com especificação e evidência](09-emenda-blocos-atomicos.md)
+
+**[VALIDADO] Implementação e simulação.** `analysis/factorial/R/model.R` e `bootstrap.R` aplicam a emenda só quando os dados têm blocos aninhados em sessões; as estruturas da campanha v2 seguem com o modelo anterior, e as 80 verificações da análise continuaram passando. Cobertura do IC de 95% do contraste: 94,5% a 95,5% (400 conjuntos por arranjo) contra 73% a 90% do modelo anterior; o teste `factorial_session_coverage.R` entrou na suíte. O plano fixado (`docs/09`, `plan.json`) não mudou.
+
+**[VALIDADO] Aprovação aplicada.** O `docs/09` remete à emenda no §1, no §5 e no §7. O §1 passou a ler o ponto de operação na trava registrada de cada nó, em vez de tupi5 e grace1 da DEC-041, e o pré-registro adota o modelo (D3).
+
+### DEC-074 — Implementação do roteiro da auditoria metodológica de 25/11
+
+**Contexto.** Em 25/11/2026 o usuário pediu uma auditoria somente leitura dos dois repositórios contra o padrão metodológico das aulas (apresentada no chat) e, em seguida, autorizou implementar o roteiro P0 a P3, consultando-o antes de decisões científicas. A implementação ficou sem commit até a autorização da DEC-075; os commits estão no ramo `feat/methodology-audit` dos dois repositórios.
+
+**[VALIDADO] ReproHPC** (suíte de 429 para 474 testes, em Python 3.13 e 3.10.21; a mesma suíte passou no build do pacote no sandbox do Nix):
+- **Proveniência do desenho (P0.7).** Todo arquivo de definição é conferido contra a revisão registrada: experimento, manifestos, catálogos, CSV, gerador, perfil de E/S, pré-registro e bases de alvo. Antes, eram lidos da árvore de trabalho com o rótulo do `HEAD`. Também: `replicates` conferido em desenhos CSV, `order` e `measurements` recusados neles, blocos numerados sem lacunas, `experiment design` com status 1 quando o gerador não reproduz, protocolo registrado exigindo pré-registro com SHA-256 gravado, e `experiment command` sem flags enganosas para desenhos CSV.
+- **Tabelas (P1.1 a P1.3, P1.9).** Colunas `attempt_id`, `treatment_id` e `gpu_uuid`; `reconciliation.csv` com o estado de cada linha planejada; `reason` para valores inválidos ou ausentes (as categorias da §13.4 mais `non_finite`); índice com sessões e jobs; `trials_sha256`; dicionário `schemas/tables-1.json`, com teste que falha quando aparece coluna não documentada.
+- **Análises (P1.6).** `analysis.json` schema 3 com o SHA-256 das saídas e a plataforma; `environment` declarado; `--require-clean`.
+- **Desenho e uso (P2.1, P2.2, P2.4, P2.5, P2.7, P3.3).** Exclusões documentadas; `plan --estimate` com `--from-run`; bases de alvo `extends`; regras de blocos atômicos (perfil exigido, vivacidade no limite real da QoS, `deferred_blocks`); ambiente herdado no modo nativo; template Nix no esquema 2 com teste de ponta a ponta; guia de experimentos CPU, CUDA e MPI; reuso de SSH documentado; `worker_cpu_s` nos relatórios.
+
+**[VALIDADO] Estudo** (runner de 174 para 182 testes; análise de 80 para 84; `nix build .#checks.x86_64-linux.study` passou com 259 testes e 7 pulados por motivo declarado, seis por falta do histórico Git no sandbox e um por falta de compilador C, além da reprodução do gerador de desenho):
+- Modelo para blocos atômicos (DEC-073, proposta) e regra de sessões.
+- Bootstrap hierárquico em todas as análises de overhead: a versão anterior declarava "dentro de ±1%" um efeito com ±2% entre alocações.
+- O extrator dá o motivo de cada valor ausente e separa acurácia não finita (resultado) de não medida.
+- `environment` declarado na análise `factorial-input`.
+- Bases de alvo compartilhadas, com os 5 alvos resolvidos idênticos aos de antes.
+- Dicionário de dados ao lado do contrato fixado.
+- `checks` no flake.
+- Asserções explícitas das tentativas nativas e da sensibilidade `todas_validas`, que já existiam (correção da auditoria).
+
+**[VALIDADO] Documentação.** EXP-20261125-01 (submissões de 25/11), rascunho EXP-20261125-02 (pré-registro), índice do caderno completado, Quarto com os registros `.md` (renderização não testada: sem Quarto na estação), `docs/campanhas.md`, `docs/checklist-figuras.md`, `docs/uso-de-ia.md`, `docs/08` alinhado ao critério que a análise usa, READMEs atualizados e `references/aulas/README.md`.
+
+**Correções da própria auditoria.** A correção proposta para o C3 não bastaria (só interceptos). O "sem cópia final" é da campanha `5e4cb1e` na grace1, não da `d285fc3`. As tentativas nativas e a sensibilidade já estavam nas tabelas da análise fatorial. O fator chamado `node` já era recusado na configuração.
+
+**[PENDENTE] Decisões do usuário.**
+1. DEC-073.
+2. D1 a D8 do pré-registro: hipóteses confirmatórias, critério de adequação, aprovação do modelo, réplicas pelo piloto, cargas, regra de atípicos, frequência da CPU e referência FP64. **Correção (DEC-075):** a D8 partiu de uma afirmação errada. A acurácia, e com ela a referência, só ocorre no bloco 1 e nas estratégias SR, porque o despacho gera a coluna `accuracy`.
+3. Política de custódia: conflito DEC-015 × DEC-058.
+4. P2.3 (colunas estruturais) adiado por falta de uso; P3.4 (controles AMD) condicionado a haver demanda.
+5. Divisão em commits, versão do ReproHPC e tag.
+
+**[PENDENTE] Bloqueado por acesso.**
+- P0.1, resolução das submissões; P0.2, validação de campo da revisão final, que precisa de nova submissão depois do commit; P0.3, cópias verificadas; P0.6, piloto R5; P1.4, piloto de overhead e qualificação de E/S; P2.10.
+- P2.9 exige validação da camada nativa em GPU NVIDIA.
+- P3.1 exige Grid'5000, MPI e leases em campo; P3.2 exige campanha registrada e DOI.
+
+### DEC-075 — Respostas do usuário ao roteiro implementado (25/11/2026)
+
+**Decisões do usuário:**
+
+1. **DEC-073 aprovada.**
+2. **D1 a D8 do pré-registro do `precision-tradeoff` aprovadas,** com a opção recomendada onde havia opções:
+   - **D1:** P9-Q1 como estimativa; P9-H2b e P9-H3 confirmatórias, a P9-H3 só no HotSpot3D; P9-H4 e E1-H5 descritivas.
+   - **D2:** a DEC-046 é o critério confirmatório, e o κ é descritivo.
+   - **D3:** a emenda.
+   - **D4:** as réplicas pelo piloto R5.
+   - **D5:** cargas confirmadas, com o volume de dados calculado (no Fletcher, as duas cargas ficam na DRAM em todas as precisões).
+   - **D6:** 3,5 MAD para marcar atípicos, Tukey descritivo.
+   - **D7:** frequência da CPU observada e declarada.
+   - **D8:** acurácia no bloco 1 e nas SR, que já é o comportamento do despacho, e sensibilidade sem o bloco 1.
+
+   [Pré-registro](../research-logbook/experiments/EXP-20261125-02-precision-tradeoff-prereg.md)
+3. **Custódia:** brutos nunca entram no Git comum, por falta de espaço, o que substitui a DEC-015; os resultados derivados continuam no Git comum. O usuário perguntou pelo Git LFS. O GitHub Pro inclui 10 GiB de armazenamento e 10 GiB de banda por mês, com excedente cobrado, e objetos removidos continuam contando na cota. A recomendação e a pendência estão em [`docs/campanhas.md`](campanhas.md). **[PENDENTE]** O usuário escolhe se configura o arquivo de execuções encerradas em LFS.
+4. **P2.3 (colunas estruturais) e P3.4 (controles AMD) adiados.** A validação de campo é feita uma vez, ao fim da implementação, numa única alocação da família (Tupi ou Grace) com liberação prevista mais próxima, em vez de uma alocação por funcionalidade. [Plano](../research-logbook/experiments/EXP-20261125-01-reprohpc-field-validation.md)
+5. **Commits, versão e tag.**
+   - **[VALIDADO]** O ReproHPC passa a 0.4.0, com versão nova pelas mudanças de esquema e pelas validações mais estritas.
+   - **[VALIDADO]** Commits em inglês no formato Conventional Commits, sem coautor, num ramo `feat/methodology-audit` em cada repositório, que é a prática do ReproHPC.
+   - **[PENDENTE]** A tag `v0.4.0` vai na revisão aceita pela validação de campo. Nenhuma tag `v0.3.0` foi criada, e a 0.3.0 nunca foi validada em campo.
+
+**Correção.** Na DEC-074 e no rascunho do pré-registro afirmei que todas as 270 linhas recalculavam a referência FP64. Está errado. `dispatch.materialize_design` define `accuracy = (bloco 1) ou SR`, e o teste `test_materialization_preserves_cli_order_and_seeds` cobre isso. Só as linhas do bloco 1 medem acurácia, cada uma com a referência da sua carga. A opção D8(b) já era o comportamento.
 
 ## 4. Propostas operacionais ainda não aprovadas
 - Começar HotSpot3D FP32/FP64 em uma GPU disponível, usar dois workloads válidos, três replicações somente para piloto (12 execuções). **Não substitui 20 da proposta**.

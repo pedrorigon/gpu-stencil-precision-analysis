@@ -8,7 +8,7 @@ Esta implementação foi autorizada pelo usuário em 09/11/2026, depois da inves
 
 **[IMPLEMENTADO]** Cada resultado descreve armazenamento, operandos, produto, acumulação, modelo, preparação do modelo, arredondamento, backend, kernel e arquitetura mínima no objeto `config.numerical_contract`. Uma representação de poucos bits calculada em FP32 continua identificada como redução apenas de armazenamento. Emulação lógica sobre FP32 e produtos em Tensor Cores são identificados separadamente. Reconstrução nativa em FP64 não é chamada de emulação integral de FP64.
 
-Os critérios de acurácia usados na análise são: erro máximo ≤ 0,001 K no HotSpot3D; erro máximo dividido pelo máximo absoluto da referência ≤ 0,1 no Fletcher, com `p` e `q` avaliados separadamente. L2, RMSE, cosseno, valores não finitos e evolução temporal são evidências adicionais. Executar sem falha não implica atender ao critério.
+Os critérios de acurácia que a análise da coorte DEC-047 aplica (`analysis/factorial/plan.json`, DEC-046) são: erro absoluto máximo ≤ 0,001 K no HotSpot3D; no Fletcher, erro absoluto máximo relativo ao máximo corrente do plano, só no domínio físico (sem halo e camada absorvente), ≤ 0,1, com `p` e `q` avaliados separadamente. **[PENDENTE]** O critério confirmatório do `precision-tradeoff` ainda não foi escolhido: o `docs/11` e a DEC-050 propõem o critério de convergência κ ≤ 0,1, que não é calculável nas cargas atuais; a escolha entra no pré-registro (P0.4). L2, RMSE, cosseno, valores não finitos e evolução temporal são evidências adicionais. Executar sem falha não implica atender ao critério.
 
 ## Correções das estratégias existentes
 

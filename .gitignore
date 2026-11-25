@@ -15,8 +15,8 @@ __pycache__/
 .Rproj.user/
 .ipynb_checkpoints/
 
-# Dados brutos (DEC-015): a parte em texto das campanhas em data/raw/ é versionada; binários não
-# (estados finais, referências, checkpoints: reproduzíveis e identificados por SHA-256 no próprio registro).
+# Dados brutos nunca entram no Git comum (decisão do usuário, DEC-075, que substitui a DEC-015): os do ReproHPC ficam
+# em experiments-raw-output/, abaixo (DEC-058 D4); custódia e arquivamento em docs/campanhas.md. Binários nunca entram.
 data/raw/**/*.bin
 # Layout novo (DEC-041): results/raw/<id>/ com a mesma regra (estados binários fora) e sem os tar de cópia.
 results/raw/**/*.bin
