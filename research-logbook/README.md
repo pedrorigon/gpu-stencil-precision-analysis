@@ -25,7 +25,7 @@ marcos documentados, com os pré-registros identificados quando disponíveis.
 | EXP-20261118-01 | [Flag-driven execution and runtime validation](experiments/EXP-20261118-01-reprohpc-runtime.md) | Both PCAD jobs ended with zero accepted rows | DEC-052 |
 | EXP-20261118-02 | [ReproHPC PCAD follow-up](experiments/EXP-20261118-02-reprohpc-field-followup.md) | Tupi continued with four verified rows. Grace queued | DEC-053 to DEC-055 |
 | EXP-20261124-01 | [Smoke da fase 2 no PCAD](experiments/EXP-20261124-01-reprohpc-phase2-smoke.md) | Jobs 840398 e 840399 cancelados antes de obter nó | DEC-064 → DEC-070 |
-| EXP-20261124-02 | [Validação consolidada do ReproHPC](experiments/EXP-20261124-02-reprohpc-consolidated-validation.md) | [PENDENTE] Verificação local concluída. Jobs 840484 na Tupi e 840485 na Grace aguardando recursos | DEC-070 e DEC-071 |
+| EXP-20261124-02 | [Validação consolidada do ReproHPC](experiments/EXP-20261124-02-reprohpc-consolidated-validation.md) | [PENDENTE] Verificação local concluída. Jobs 840484 e 840485 cancelados antes de obter nó; nova submissão após a implementação | DEC-070 e DEC-071 |
 
 ## Como registrar um experimento
 

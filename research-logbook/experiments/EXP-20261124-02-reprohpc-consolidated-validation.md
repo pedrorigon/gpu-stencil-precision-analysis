@@ -1,6 +1,6 @@
 # Validação consolidada do ReproHPC até P3
 
-**[PENDENTE]** A verificação local da revisão consolidada terminou em 24/11/2026. Às 23h03 BRT, o Slurm aceitou o job `840484` na partição Tupi e o `840485` na Grace, com a mesma revisão. Ambos aguardavam recursos com prioridade 31933 na consulta seguinte. [Decisão da validação](../../docs/06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Implementação](../../docs/06-decisoes-e-pendencias.md#dec-071--implementação-consolidada-de-p12-a-p3-no-reprohpc)
+**[PENDENTE]** A verificação local da revisão consolidada terminou em 24/11/2026. Às 23h03 BRT, o Slurm aceitou o job `840484` na partição Tupi e o `840485` na Grace, com a mesma revisão. **[VALIDADO] Cancelamento.** A pedido do usuário, os dois jobs foram cancelados às 23h26 BRT, ainda pendentes. A implementação da proposta não estava completa, e a validação de campo deve usar a revisão final. O `sacct` registrou `CANCELLED` e `None assigned` para ambos. A validação será submetida de novo, com um job por família, quando a implementação terminar. [Decisão da validação](../../docs/06-decisoes-e-pendencias.md#dec-070--validação-consolidada-no-pcad-após-p2-e-p3) · [Implementação](../../docs/06-decisoes-e-pendencias.md#dec-071--implementação-consolidada-de-p12-a-p3-no-reprohpc)
 
 ## Objetivo e método
 
