@@ -4,6 +4,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import re
 import sys
 
 RUNS_CSV = "stencil/runs.csv"
@@ -23,27 +24,53 @@ def native_row(trial: Path) -> dict:
     return next((row for row in rows if row.get("valid", "").lower() == "true"), rows[-1])
 
 
-def finite(text: str | None) -> float | None:
+# Native outcomes that are results, not failures (docs/09 §4), and the reason the metric then has no value.
+OUTCOME_REASONS = {"resource_unavailable": "unsupported", "domain_unsupported": "not_applicable"}
+# Validity reasons of the measurement protocol (docs/09 §3); a failed run ("status") has no measurement to violate it.
+PROTOCOL_REASONS = {"contaminated", "concurrency_unknown", "no_samples", "sm_clock", "mem_clock", "power_limit",
+                    "region_short"}
+
+
+def number(text: str | None) -> float | None:
     try:
-        value = float(text) if text else None
+        return float(text) if text else None
     except ValueError:
         return None
+
+
+def finite(text: str | None) -> float | None:
+    value = number(text)
     return value if value is not None and math.isfinite(value) else None
 
 
-def record(metric: str, value: float | None, status: str) -> dict:
-    return {"metric": metric, "value": value, "status": status, "source": RUNS_CSV}
+def truthy(text: str | None) -> bool:
+    return (text or "").strip().lower() in ("true", "1")
+
+
+def record(metric: str, value: float | None, status: str, reason: str | None = None) -> dict:
+    return {"metric": metric, "value": value, "status": status, "source": RUNS_CSV, **({"reason": reason} if reason else {})}
 
 
 def performance(row: dict, metric: str, column: str) -> dict:
-    value = finite(row.get(column))
-    valid = row.get("valid", "").lower() == "true" and value is not None and value > 0
-    return record(metric, value, "valid" if valid else "invalid")
+    if reason := OUTCOME_REASONS.get(row.get("status", "")):
+        return record(metric, None, "missing", reason)
+    raw, value = row.get(column), finite(row.get(column))
+    if not truthy(row.get("valid")):
+        reasons = set(re.split(r"[;,| ]+", row.get("invalid_reasons") or "")) & PROTOCOL_REASONS
+        return record(metric, value, "invalid", "protocol_violation" if reasons else None)
+    if value is None:
+        return record(metric, None, "invalid", "non_finite") if number(raw) is not None else record(metric, None, "missing")
+    return record(metric, value, "valid" if value > 0 else "invalid")
 
 
 def accuracy(row: dict, metric: str, column: str) -> dict:
-    value = finite(row.get(column))
-    return record(metric, value, "missing" if value is None else "valid")
+    raw, value = row.get(column), finite(row.get(column))
+    if value is not None:
+        return record(metric, value, "valid")
+    if number(raw) is not None:
+        return record(metric, None, "invalid", "non_finite")
+    designed = row.get("accuracy")
+    return record(metric, None, "missing", "not_measured" if designed is not None and not truthy(designed) else None)
 
 
 def measurements(trial: Path) -> list[dict]:

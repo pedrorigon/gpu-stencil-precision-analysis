@@ -93,27 +93,50 @@ def test_extractor_emits_exactly_the_catalogued_metrics(tmp_path):
         assert set(manifest["metrics"]["produces"]) == set(catalog)
 
 
-@pytest.mark.parametrize(("native_valid", "raw", "status", "value"), [
-    ("true", "0.00021", "valid", 0.00021),
-    ("false", "0.00021", "invalid", 0.00021),
-    ("true", "NaN", "invalid", None),
+@pytest.mark.parametrize(("native_valid", "raw", "status", "value", "reason"), [
+    ("true", "0.00021", "valid", 0.00021, None),
+    ("false", "0.00021", "invalid", 0.00021, None),
+    ("true", "NaN", "invalid", None, "non_finite"),
+    ("true", "", "missing", None, None),
 ])
-def test_station_extractor_preserves_stencil_eligibility(tmp_path, native_valid, raw, status, value):
+def test_station_extractor_preserves_stencil_eligibility(tmp_path, native_valid, raw, status, value, reason):
     path = tmp_path / "stencil"
     path.mkdir()
     source = "stencil/runs.csv"
     (tmp_path / source).write_text(f"valid,kernel_time_per_sim_s\n{native_valid},{raw}\n")
     assert extract(tmp_path)["kernel_time_per_sim_s"] == {"metric": "kernel_time_per_sim_s", "value": value,
-                                                          "status": status, "source": source}
+                                                          "status": status, "source": source,
+                                                          **({"reason": reason} if reason else {})}
 
 
-@pytest.mark.parametrize(("raw", "status", "value"), [("0.25", "valid", 0.25), ("", "missing", None),
-                                                     ("inf", "missing", None), ("text", "missing", None)])
-def test_accuracy_metrics_are_missing_outside_accuracy_rows(tmp_path, raw, status, value):
+@pytest.mark.parametrize(("raw", "status", "value", "reason"), [
+    ("0.25", "valid", 0.25, None), ("", "missing", None, None), ("inf", "invalid", None, "non_finite"),
+    ("text", "missing", None, None)])
+def test_accuracy_metrics_are_missing_outside_accuracy_rows(tmp_path, raw, status, value, reason):
     (tmp_path / "stencil").mkdir()
     (tmp_path / "stencil/runs.csv").write_text(f"valid,acc_relative_l2_error\nfalse,{raw}\n")
     assert extract(tmp_path)["relative_l2_error"] | {"source": None} == {
-        "metric": "relative_l2_error", "value": value, "status": status, "source": None}
+        "metric": "relative_l2_error", "value": value, "status": status, "source": None,
+        **({"reason": reason} if reason else {})}
+
+
+@pytest.mark.parametrize(("row", "metric", "status", "reason"), [
+    ("status=resource_unavailable,valid=false", "kernel_time_per_sim_s", "missing", "unsupported"),
+    ("status=domain_unsupported,valid=false", "energy_region_mj", "missing", "not_applicable"),
+    ("status=ok,valid=false,invalid_reasons=sm_clock;power_limit", "kernel_time_per_sim_s", "invalid", "protocol_violation"),
+    ("status=failed,valid=false,invalid_reasons=status", "kernel_time_per_sim_s", "invalid", None),
+    ("status=ok,valid=true,accuracy=false", "relative_l2_error", "missing", "not_measured"),
+    ("status=ok,valid=true,accuracy=true", "relative_l2_error", "missing", None),
+])
+def test_extractor_states_why_a_metric_has_no_valid_value(tmp_path, row, metric, status, reason):
+    fields = dict(item.split("=") for item in row.split(","))
+    (tmp_path / "stencil").mkdir()
+    with (tmp_path / "stencil/runs.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(fields))
+        writer.writeheader()
+        writer.writerow(fields)
+    result = extract(tmp_path)[metric]
+    assert (result["status"], result.get("reason")) == (status, reason)
 
 
 def test_extractor_requires_the_attempts_of_one_native_row(tmp_path):
