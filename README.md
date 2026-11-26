@@ -17,6 +17,6 @@ A série científica começa na arquitetura integrada ao ReproHPC. O primeiro pa
 | [tests/](tests/) | Corretude numérica, regressões, integração e análise com dados sintéticos |
 | [docs/](docs/) | Fontes da disciplina, metodologia, critérios e operação do projeto |
 
-Inicialize o submódulo com `git submodule update --init`. Use `nix develop .#controller` com Nix 2.27 ou superior para conferir o desenho e analisar dados. O shell `.#node` e a imagem OCI fornecem o build CUDA em Linux. [Fluxo ReproHPC](docs/reprohpc-integration.md) · [Build CUDA](docs/cuda-build.md) · [Custódia](docs/campanhas.md)
+Inicialize os submódulos com `git submodule update --init --recursive --checkout`. Use `nix develop .#controller` com Nix 2.27 ou superior para conferir o desenho e analisar dados. O shell `.#node` e a imagem OCI fornecem o build CUDA em Linux. [Fluxo ReproHPC](docs/reprohpc-integration.md) · [Build CUDA](docs/cuda-build.md) · [Custódia](docs/campanhas.md)
 
 [Requisitos oficiais](docs/references/oficiais/descricao-trabalho.pdf) · [Etapa 1 vigente](docs/references/oficiais/etapa-1-atualizada.pdf) · [Plano de análise](docs/09-plano-de-analise.md)

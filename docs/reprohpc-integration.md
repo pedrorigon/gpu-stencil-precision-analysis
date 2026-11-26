@@ -1,11 +1,27 @@
 # Integração com o ReproHPC
 
-O submódulo `reprohpc/` fixa o framework em `v0.4.0`. Ele gerencia a alocação Slurm/OAR, instancia o ambiente, produz o plano congelado, calibra e verifica controles, supervisiona os ensaios, restaura a preparação e publica recibos. Os alvos do estudo expressam escolhas de projeto, como imagem, intérprete, política de I/O e armazenamento. [Contrato ReproHPC](../reprohpc/docs/contract.md) · [Manifestos do estudo](../experiments/README.md)
+O gitlink de `reprohpc/` fixa a revisão do framework usada pelo estudo. O ReproHPC gerencia a alocação Slurm/OAR, instancia o ambiente, produz o plano congelado, calibra e verifica controles, supervisiona os ensaios, restaura a preparação e publica recibos. Os alvos do estudo expressam escolhas de projeto, como imagem, intérprete, política de I/O e armazenamento. [Contrato ReproHPC](../reprohpc/docs/contract.md) · [Manifestos do estudo](../experiments/README.md)
+
+## Planejamento de alocações
+
+O HPCAtlas é um cliente opcional para descoberta, planejamento e monitoramento.
+O ReproHPC gera a prévia, recebe o encaminhamento autorizado e controla a
+submissão e a execução científica. O encaminhamento usa um alvo registrado do
+experimento. [Contrato de alocação](../reprohpc/docs/allocation-interface.md)
+
+A inicialização do cliente usa a revisão fixada pelo ReproHPC.
+
+```bash
+git -C reprohpc submodule update --init --checkout -- hpcatlas
+```
 
 ## Validação local e preparação de campo
 
+O flake resolve o ReproHPC pelo checkout dos submódulos. A inicialização
+recursiva materializa toda a árvore fixada no Git.
+
 ```bash
-git submodule update --init
+git submodule update --init --recursive --checkout
 nix develop .#controller
 reprohpc experiment design experiments/precision-tradeoff
 reprohpc experiment validate experiments/precision-tradeoff --deployment experiments/_config/pcad.json

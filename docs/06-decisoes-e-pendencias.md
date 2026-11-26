@@ -19,7 +19,8 @@ Referências [Métricas e adequação](05-metricas-e-validacao.md) · [Emenda](0
 
 ## Estado e pendências
 
-- **[VALIDADO]** O gitlink do ReproHPC mantém a revisão `42c09aaddbb15b3b7809ca150cfd2860c21edac7`, tag `v0.4.0`. Os três geradores CSV reproduzem byte a byte os desenhos correspondentes. Os resultados de teste local servem à validação de software.
+- **[VALIDADO]** O gitlink do ReproHPC fixa a revisão `32422697cf47420570285a862942c9f1b0e48a11`, que integra o HPCAtlas pelo contrato de alocação v1. Passaram 47 testes do HPCAtlas e 482 do ReproHPC. A validação da alocação usou escalonadores simulados e consultas de leitura. [Interface de alocação](reprohpc-integration.md)
+- **[VALIDADO]** Os três geradores CSV reproduzem byte a byte os desenhos correspondentes. Os resultados de teste local servem à validação de software.
 - **[VALIDADO]** O build completo de CUDA 12.9 para SM 86 concluiu. Passaram 148 testes Python/R de integração e análise e 10 casos CTest executáveis sem GPU, incluindo inspeção de PTX e hashes dos originais. O Quarto renderizou o índice, os dois cadernos e os dois pré-registros com Pandoc 3.8.3. A renderização parametrizada foi conferida com uma edição parcial sintética, figura incorporada e pré-registro intacto.
 - **[PENDENTE]** Os casos CTest que executam kernels ficaram sem validação neste host por falta de driver NVIDIA utilizável. O aceite científico continua vinculado a medições em hardware real.
 - **[PENDENTE]** Aceite sob os controles reais de Tupi ou Grace. Conferir a trava gráfica e de memória caso a política do nó as exija antes de aceitar qualquer linha. [Protocolo de campo](../validations/field-acceptance.md)
