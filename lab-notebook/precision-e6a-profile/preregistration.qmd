@@ -30,8 +30,11 @@ Hit rate isolado é insuficiente para inferir gargalo. [FitFloat](https://sc26.s
   parametrizado e a mesma indexação de 64 bits das variantes compactas. Verificar
   igualdade de bits sem contração de FMA e reportar o erro entre os dois caminhos com
   FMA habilitado. A verificação técnica usa a tolerância de 0,001 K da DEC-046. Guardar
-  flags, cálculo, acumulação, dados de potência, escalas e layout. A escala do E4M3
-  integra seu custo.
+  flags, cálculo, acumulação, dados de potência, escalas e layout. O tipo de
+  armazenamento das variantes compactas vale para os dois buffers de temperatura e
+  para o campo estático de potência. O contraste mede essa política de armazenamento
+  conjunta com cálculo e acumulação FP32. A escala térmica e a escala de potência do
+  E4M3 integram seu custo. Um teste que compacte apenas a temperatura exige outro controle.
 - Um nó Tupi aceito no PCAD, com três lançamentos selecionados no meio da trajetória.
   Registrar `--cache-control none`, replay de aplicação e `--clock-control none`. Verificar
   comparabilidade das janelas, versão, disponibilidade e o priming. Um replay frio pode
