@@ -16,12 +16,16 @@ Hit rate isolado é insuficiente para inferir gargalo. [FitFloat](https://sc26.s
 ## Desenho e controles
 
 - HotSpot3D `512x512x8` e `1024x1024x8`, mesmo passo e semente de entrada registrados.
-  Usar `fp32`, `fp16s`, `bf16s` e `fp8e4m3s`. Conferir cálculo, acumulação, dados de
-  potência, escalas, layout, configuração e contêineres. A escala do E4M3 integra seu custo.
-- Um alvo aceito no PCAD, com três lançamentos selecionados no meio da trajetória.
+  Usar `fp32`, `fp32mixed`, `fp16s`, `bf16s` e `fp8e4m3s`. O primeiro par mantém a
+  representação para medir o efeito da organização. `fp32mixed` usa o mesmo kernel
+  parametrizado e a mesma indexação de 64 bits das variantes compactas. Verificar
+  equivalência dos estados FP32, cálculo, acumulação, dados de potência, escalas,
+  layout e configuração. A escala do E4M3 integra seu custo.
+- Um nó Tupi aceito no PCAD, com três lançamentos selecionados no meio da trajetória.
   Registrar `--cache-control none`, replay de aplicação e `--clock-control none`. Verificar
   comparabilidade das janelas, versão, disponibilidade e o priming. Um replay frio pode
-  servir como controle separado para diagnosticar a residência.
+  servir como controle separado para diagnosticar a residência. O manifesto fixa a imagem
+  AMD64 de perfil. A coleta depende da leitura de contadores na GPU. [Implantação](../../experiments/_config/pcad-profiling.json) · [Manifesto](../../experiments/precision-e6a-profile/experiment.json)
 - Verificar nomes e contagem dos kernels, bytes por nível, unidades e ponto-passos úteis.
   Registrar permissões ausentes como desfecho específico. Comparar recursos de compilação
   e, no próximo contraste, tetos e contadores suportados para conversão e ocupação. Coletar
@@ -29,8 +33,11 @@ Hit rate isolado é insuficiente para inferir gargalo. [FitFloat](https://sc26.s
 
 ## Análise e decisão
 
-Reconciliar as oito células e preservar contadores faltantes. Gerar tabela por lançamento
-e figura de bytes de leitura + escrita na DRAM e bytes em L2 por ponto-passo. Lançamentos
-do replay descrevem diagnóstico, sem replicação de sessão. Uma fronteira observada motiva
-um controle de localidade ou conversão em nova condição. Distinguir efeito de largura,
-escala e instruções. [Edição de análise](index.qmd)
+Reconciliar as dez células e preservar contadores faltantes. Gerar tabela por lançamento
+e figura de bytes de leitura + escrita na DRAM e bytes em L2 por ponto-passo. Registrar a
+razão entre os três buffers do stencil e a capacidade L2 como indicador de espaço.
+Conferir a residência pelo tráfego e pelos acertos medidos. A tabela de recursos traz
+registradores, warps ativos e utilização de SM e DRAM. Lançamentos do replay descrevem
+diagnóstico, sem replicação de sessão. Uma fronteira observada motiva um controle de
+localidade ou conversão em nova condição. Distinguir efeito de largura, escala e
+instruções. [Edição de análise](index.qmd)

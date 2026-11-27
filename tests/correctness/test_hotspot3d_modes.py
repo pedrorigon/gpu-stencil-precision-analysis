@@ -48,6 +48,11 @@ for precision, esize in (("fp32", 4), ("fp64", 8)):
     t.check(a["config"]["cell_updates"] == n * 25 and a["config"]["precision_storage"] == precision,
             f"metadados de trabalho e precisão ({precision})")
     t.check(a["build"]["git_commit"] != "" and a["device"]["uuid"].startswith("GPU-"), f"proveniência registrada ({precision})")
+    if precision == "fp32":
+        mixed = t.hotspot("validate-fp32mixed", *base[2:], "--precision", "fp32mixed", "--mode", "validate")
+        t.check(same_bytes(fa, os.path.join(mixed["_dir"], "final_state.bin")), "FP32 em ambos os kernels, bit a bit")
+        t.check(a["config"]["kernel"] == "hotspot_opt1_kernel" and mixed["config"]["kernel"] == "hotspot_mixed_kernel",
+                "organizações FP32 original adaptada e mista registradas")
 
 # Estratégias reduzidas (DEC-004) e memória do host (DEC-023)
 for precision, esize in (("fp16s", 2), ("fp8e4m3s", 1)):

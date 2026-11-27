@@ -22,6 +22,7 @@ EXPERIMENTS = sorted(LOCATIONS)
 PCAD = "experiments/_config/pcad.json"
 PCAD_VALIDATION = "validations/_config/pcad.json"
 DEPLOYMENT = {**{name: PCAD for name, location in LOCATIONS.items() if location.startswith("experiments/")},
+            "precision-e6a-profile": "experiments/_config/pcad-profiling.json",
             "publication-smoke": PCAD_VALIDATION, "native-stencil-smoke": PCAD_VALIDATION,
             "grid5000-smoke": "validations/_config/grid5000.json"}
 OPERATIONAL = ("source", "bundle_base", "image_archive", "worker_python_archive", "results_dir", "log_dir", "account")
@@ -73,6 +74,21 @@ def test_publication_smoke_reproduces_the_registered_pilot_plan(tmp_path):
     native_original = plan.read_bytes().replace(b"strategy_id", b"precision", 1)
     assert hashlib.sha256(native_original).hexdigest() == "64e56289d0e02bf002605a5fdce82d6da088bd5b5d93d8480dec294ac22d0285"
 
+
+def test_profile_plan_controls_kernel_organization_and_storage(tmp_path):
+    name = "precision-e6a-profile"
+    needs_bundle_history(DEPLOYMENT[name])
+    plan = tmp_path / "plan.csv"
+    result = reprohpc("experiment", "plan", LOCATIONS[name], "--target", "tupi", *deployment(name),
+                      "--allow-unrevisioned-stage", "--plan-csv", str(plan))
+    assert result.returncode == 0, result.stderr
+    with plan.open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 10
+    pairs = {("fp32", "fp32"), ("fp32", "fp32mixed"), ("fp16-state", "fp16s"),
+             ("bf16-state", "bf16s"), ("e4m3-state", "fp8e4m3s")}
+    for workload in ("hs3d-512x512x8-s5000", "hs3d-1024x1024x8-s5000"):
+        assert {(row["strategy_id"], row["implementation_id"]) for row in rows if row["workload_id"] == workload} == pairs
 
 
 @pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript generates the design")

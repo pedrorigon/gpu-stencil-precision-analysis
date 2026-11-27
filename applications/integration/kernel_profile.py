@@ -105,9 +105,11 @@ def collect(build, workload, row, directory, *, count, cache, host_memory, cpus)
         return {**settings, "status": "profile_failed", "reason": f"Expected {count} launches, found {len(launches)}"}
     native = C.load_json(directory / "app/result.json")
     config = native.get("config", {})
+    memory = native.get("memory", {})
     cell_updates = config.get("cell_updates")
     steps = config.get("steps")
     points = cell_updates // steps if cell_updates and steps and cell_updates % steps == 0 else None
     return {**settings, "status": "ok", "launches": len(launches), "units": units, "report_sha256": C.sha256(report),
-            "min_bytes_per_update": native.get("memory", {}).get("min_bytes_per_update"),
+            "min_bytes_per_update": memory.get("min_bytes_per_update"),
+            "app_device_bytes": memory.get("app_device_bytes"), "l2_cache_bytes": native.get("device", {}).get("l2_cache_bytes"),
             "cell_updates": cell_updates, "point_steps_per_launch": points * fused if points is not None else None}

@@ -152,7 +152,7 @@ def execute(args, phase):
     workload = C.load_workloads(C.workload_catalogs(source))[row["workload_id"]]
     if args.operation == "measurement":
         if args.require_memory_clock:
-            require(controls.requested("gpu_memory_mhz") is not None,
+            require(controls.requested("gpu_clock_mhz") is not None and controls.requested("gpu_memory_mhz") is not None,
                     "The experiment requires a paired GPU memory clock; see the calibration receipt")
         prior = prior_attempts(row)
         rows = Measurement(build, execution, row, workload, output, args, control_path, controls, prior).run()

@@ -6,6 +6,11 @@
 
 Reproduzir o desenho de 18 linhas, conferir os planos dos dois smokes, registrar a revisão limpa do estudo, o gitlink, SHA-256 do worker, artefato de imagem e intérprete da arquitetura. Verificar esses hashes no nó. Usar os comandos de alocação do ReproHPC com [perfil PCAD de validação](_config/pcad.json). [Contrato operacional](../docs/reprohpc-integration.md)
 
+O registro de calibração de um smoke vincula a trava às condições da GPU, incluindo
+driver e limite de potência. Se a preparação revelar outro limite, manter os recibos
+anteriores e usar uma nova área de publicação técnica para calibrar o nó selecionado.
+Registrar o perfil de implantação utilizado e verificar os dois clocks no novo recibo.
+
 | Passo | Ação | Aceite |
 |---|---|---|
 | 1 | `publication-smoke` | Preparo e testes leves, políticas PCAD, calibração, NVML e RAPL conforme o alvo, checkpoint, recibo, isolamento do controlador |

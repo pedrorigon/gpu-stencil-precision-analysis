@@ -1,14 +1,54 @@
 """Synthetic evidence exercises the untimed scope and its R products before collection."""
 
 import csv
+from collections import defaultdict
+from io import BytesIO
+import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import tarfile
 
 import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT / "applications/integration"))
+from numerical.probe_tables import append_probe_tables  # noqa: E402
+
+
+def write_profile_fixture(directory):
+    tables = defaultdict(list)
+    header = ("ID,dram__bytes_read.sum,dram__bytes_write.sum,lts__t_bytes.sum,launch__registers_per_thread\n"
+              ",byte,byte,byte,register/thread\n")
+    units = dict(zip(header.splitlines()[0].split(",")[1:], header.splitlines()[1].split(",")[1:]))
+    for trial, implementation, counts, buffers in (
+        ("t1", "fp32", "0,600,400,1400,32\n", 800),
+        ("t2", "fp16s", "0,n/a,n/a,n/a,n/a\n", 400),
+    ):
+        row = {"node": "fixture", "workload_id": "w", "application": "hotspot3d", "strategy_id": implementation,
+               "implementation_id": implementation, "trial_id": trial, "attempt": 1, "session": "0001",
+               "reprohpc_accepted": True, "phase": "profile", "status": "ok"}
+        receipt = {"phase": "profile", "status": "ok", "timing_comparable": False, "units": units,
+                   "cache": "warm", "launches": 1, "point_steps_per_launch": 100,
+                   "app_device_bytes": buffers, "l2_cache_bytes": 400}
+        with BytesIO() as data:
+            with tarfile.open(fileobj=data, mode="w") as archive:
+                for name, contents in (("run/receipt.json", json.dumps(receipt)), ("run/ncu_raw.csv", header + counts)):
+                    source = BytesIO(contents.encode())
+                    info = tarfile.TarInfo(name)
+                    info.size = len(source.getbuffer())
+                    archive.addfile(info, source)
+            data.seek(0)
+            with tarfile.open(fileobj=data, mode="r") as archive:
+                append_probe_tables(archive, "run", row, set(archive.getnames()), tables)
+    for name, rows in tables.items():
+        with (directory / name).open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
 
 
 @pytest.mark.skipif(shutil.which("Rscript") is None, reason="requires the analysis environment")
@@ -30,12 +70,7 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
             "application,workload_id,field,time_order,status\nfletcher,w,p,2,incomplete_refinement\n"
             "fletcher,w,q,,incomplete_refinement\n")
     else:
-        (tmp_path / "profile_counters.csv").write_text(
-            "node,workload_id,trial_id,implementation_id,launch,cache,point_steps,metric,value,unit,reason\n"
-            "fixture,w,t1,fp32,1,warm,100,dram__bytes_read.sum,600,byte,\n"
-            "fixture,w,t1,fp32,1,warm,100,dram__bytes_write.sum,400,byte,\n"
-            "fixture,w,t1,fp32,1,warm,100,lts__t_bytes.sum,1400,byte,\n"
-            "fixture,w,t2,fp16s,1,warm,100,dram__bytes_read.sum,,byte,counter_missing\n")
+        write_profile_fixture(tmp_path)
     out = tmp_path / "products"
     result = subprocess.run(["Rscript", "analysis/numerical/evidence.R", str(tmp_path), str(out), operation],
                             cwd=ROOT, capture_output=True, text=True)
@@ -46,3 +81,7 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
             rows = list(csv.DictReader(stream))
         assert [(r["trial_id"], r["hierarquia"], r["bytes_por_ponto_passo"]) for r in rows] == [
             ("t1", "DRAM", "10"), ("t1", "L2", "14"), ("t2", "DRAM", "NA"), ("t2", "L2", "NA")]
+        assert [r["buffers_sobre_l2"] for r in rows] == ["2", "2", "1", "1"]
+        with (out / "tables/recursos.csv").open(newline="") as stream:
+            registers = [r for r in csv.DictReader(stream) if r["metric"] == "launch__registers_per_thread"]
+        assert [(r["value"], r["reason"]) for r in registers] == [("32", "NA"), ("NA", "counter_missing")]

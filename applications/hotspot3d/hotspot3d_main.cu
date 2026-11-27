@@ -123,6 +123,7 @@ struct Strategy {
 constexpr Strategy STRATEGIES[] = {
     {"fp64", Fmt::F64, Fmt::F64, Fmt::F64, "FP64 nativo em armazenamento, cálculo e acumulação (referência)"},
     {"fp32", Fmt::F32, Fmt::F32, Fmt::F32, "FP32 em armazenamento, cálculo e acumulação (como o original)"},
+    {"fp32mixed", Fmt::F32, Fmt::F32, Fmt::F32, "FP32 no kernel de armazenamento misto com índices de 64 bits"},
     {"fp32t2",Fmt::F32,Fmt::F32,Fmt::F32,"FP32 nativo com dois passos por tile compartilhado"},
     {"fp32t4",Fmt::F32,Fmt::F32,Fmt::F32,"FP32 nativo com quatro passos por tile compartilhado"},
     {"fp16s", Fmt::F16, Fmt::F32, Fmt::F32, "armazenamento FP16; cálculo e acumulação FP32"},
@@ -173,7 +174,8 @@ const Strategy* find_strategy(const std::string& id) {
 void usage() {
     std::fprintf(stderr,
         "uso: hotspot3d --precision ESTRATÉGIA --nx N --ny N --nz N --steps S --output-dir DIR [opções]\n"
-        "  ESTRATÉGIA: fp64 fp32 fp16s bf16s fp16 fp16a32 bf16 bf16a32 fp8e4m3s fp8e5m2s; estendidas (DEC-028): fp32d[sr]\n"
+        "  ESTRATÉGIA: fp64 fp32 fp32mixed fp16s bf16s fp16 fp16a32 bf16 bf16a32 fp8e4m3s fp8e5m2s\n"
+        "  Estendidas (DEC-028): fp32d[sr]\n"
         "              fp16d[sr] bf16d[sr] fp8e4m3d[sr] fp8e5m2d[sr] fp7e3m3d[sr] fp6e2m3d[sr] fp6e3m2d[sr] fp5e2m2d[sr]\n"
         "              fp5e3m1d[sr] fp4e2m1d[sr] q32d q16d[sr] q12dsr q8d[sr] q6dsr q5dsr q4dsr oz64\n"
         "  --input synthetic|rodinia|uniform   (padrão synthetic)\n"
@@ -488,14 +490,15 @@ private:
 template <class Cod> struct CodecUnit { using U = typename Cod::U; static constexpr bool kOzaki = Cod::kOzaki; };
 template <> struct CodecUnit<void> { using U = unsigned char; static constexpr bool kOzaki = false; };
 
-template <Fmt S, Fmt C, Fmt A, class Cod = void,int Temporal=1>
+template <Fmt S, Fmt C, Fmt A, class Cod = void, int Temporal = 1, bool ForceMixed = false>
 int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_proc0) {
     using namespace hotspot3d;
     constexpr bool CODEC = !std::is_void<Cod>::value;  // estratégias estendidas (DEC-028)
     constexpr bool OZAKI = CodecUnit<Cod>::kOzaki;
     constexpr bool TENSOR=TensorInfo<Cod>::active;
-    // Estratégias uniformes nativas usam o kernel e a referência CPU validados (idênticos ao original em FP32).
-    constexpr bool UNIFORM = !CODEC && (S == C && C == A && is_native(S));
+    // O controle de organização conserva a referência CPU uniforme.
+    constexpr bool NATIVE_UNIFORM = !CODEC && S == C && C == A && is_native(S);
+    constexpr bool UNIFORM = NATIVE_UNIFORM && !ForceMixed;
     constexpr bool SCALED = !CODEC && is_scaled(S);
     using DS = std::conditional_t<CODEC, typename CodecUnit<Cod>::U, DevT<S>>;
     using HB = std::conditional_t<CODEC, typename CodecUnit<Cod>::U, HostBits<S>>;
@@ -1050,7 +1053,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         std::vector<HB> cpu_state(temp.data(), temp.data() + n), scratch(n);
         if constexpr (OZAKI) cpu_reference_ozaki(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, oz);
         else if constexpr (CODEC) cpu_reference_delta<Cod>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, typed_dc,o.rounding_seed);
-        else if constexpr (UNIFORM) cpu_reference<DS>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, P);
+        else if constexpr (NATIVE_UNIFORM) cpu_reference<DS>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, P);
         else cpu_reference_mixed<S, C, A>(power.data(), cpu_state.data(), scratch.data(), nx, ny, nz, steps, K, tcod, pcod);
         cpu_s = HostClock::seconds(tcpu0, HostClock::now());
         cpu_mismatch = 0;
@@ -1340,6 +1343,7 @@ int main(int argc, char** argv) {
     if (o.precision == ID) return run<Fmt::S, Fmt::C, Fmt::A>(o, st, t_proc0);
     HOTSPOT3D_RUN("fp64", F64, F64, F64)
     HOTSPOT3D_RUN("fp32", F32, F32, F32)
+    if (o.precision == "fp32mixed") return run<Fmt::F32, Fmt::F32, Fmt::F32, void, 1, true>(o, st, t_proc0);
     if(o.precision=="fp32t2")return run<Fmt::F32,Fmt::F32,Fmt::F32,void,2>(o,st,t_proc0);
     if(o.precision=="fp32t4")return run<Fmt::F32,Fmt::F32,Fmt::F32,void,4>(o,st,t_proc0);
     HOTSPOT3D_RUN("fp16s", F16, F32, F32)

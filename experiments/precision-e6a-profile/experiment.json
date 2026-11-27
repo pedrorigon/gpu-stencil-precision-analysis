@@ -25,12 +25,33 @@
       }
     }
   },
+  "factors": {
+    "implementation_id": ["fp32", "fp32mixed", "fp16s", "bf16s", "fp8e4m3s"]
+  },
   "design": {
     "source": "planner",
     "replicates": 1,
     "seed": 20261206,
     "seeds": "paired",
-    "order": "shuffle"
+    "order": "shuffle",
+    "exclusions": [
+      {
+        "where": {"strategy_id": "fp32", "implementation_id": ["fp16s", "bf16s", "fp8e4m3s"]},
+        "reason": "FP32 includes the default and the organization-matched control"
+      },
+      {
+        "where": {"strategy_id": "fp16-state", "implementation_id": ["fp32", "fp32mixed", "bf16s", "fp8e4m3s"]},
+        "reason": "Only fp16s belongs to the FP16 storage strategy"
+      },
+      {
+        "where": {"strategy_id": "bf16-state", "implementation_id": ["fp32", "fp32mixed", "fp16s", "fp8e4m3s"]},
+        "reason": "Only bf16s belongs to the BF16 storage strategy"
+      },
+      {
+        "where": {"strategy_id": "e4m3-state", "implementation_id": ["fp32", "fp32mixed", "fp16s", "bf16s"]},
+        "reason": "Only fp8e4m3s belongs to the scaled E4M3 storage strategy"
+      }
+    ]
   },
   "metrics": {
     "catalog": "applications/integration/metrics/catalog.json",
@@ -69,11 +90,11 @@
   "targets": {
     "tupi": {
       "site": "pcad/tupi",
-      "extends": "experiments/_config/targets/stencil-x86_64.json"
-    },
-    "grace": {
-      "site": "pcad/grace",
-      "extends": "experiments/_config/targets/stencil-aarch64.json"
+      "extends": "experiments/_config/targets/stencil-x86_64.json",
+      "runtime": {
+        "image": "gpu-stencil-env:nixpkgs-6f06d20-profiling",
+        "image_archive_sha256": "2270bf38b5e8cebdbf01a1a9221a8df824f95e7c5f7d79b87a2a12a731f63a64"
+      }
     }
   },
   "outcomes": {

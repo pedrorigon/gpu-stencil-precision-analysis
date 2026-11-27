@@ -24,7 +24,8 @@ contraste separado com FP64.
 - Observar a primeira e a última atualização em índices lineares múltiplos de 127.
   Registrar estado, incremento pré-soma, resultado FP32, estado escrito, RN e SR no mesmo
   argumento da escrita, distância direcional e escala. Observar no `validate` sem Graphs.
-  A trajetória guarda os campos de início e fim. A referência FP64 e os controles FP32
+  A trajetória guarda os campos de início e fim. O diagnóstico de incrementos usa a
+  amostra fixa e evita operações atômicas globais a cada escrita. A referência FP64 e os controles FP32
   absoluto/delta de [E1a](../precision-e1a-fields/preregistration.qmd) dão contexto.
 - Pré-validar vizinhos nas fronteiras binárias, sinais e zeros. Em GPU, verificar que o estado
   gravado com diagnóstico reproduz os bits do mesmo modo e seed sem instrumentação. Exigir

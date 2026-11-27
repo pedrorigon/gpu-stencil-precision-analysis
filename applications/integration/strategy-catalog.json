@@ -60,6 +60,16 @@
             "minimum_compute_capability": 0,
             "calculation": "fp32",
             "accumulation": "fp32"
+          },
+          {
+            "id": "fp32mixed",
+            "kernel_version": 2,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_mixed_kernel",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
           }
         ]
       },

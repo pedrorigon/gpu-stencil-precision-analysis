@@ -126,17 +126,25 @@ if (operation == "profile") {
   counters <- read_input("profile_counters.csv")
   if (nrow(counters)) {
     write_csv(counters, file.path(tables, "contadores.csv"))
+    resources <- counters |>
+      filter(metric %in% c("launch__registers_per_thread", "sm__warps_active.avg.pct_of_peak_sustained_active",
+                           "sm__throughput.avg.pct_of_peak_sustained_elapsed",
+                           "dram__throughput.avg.pct_of_peak_sustained_elapsed", "lts__t_sector_hit_rate.pct")) |>
+      select(node, workload_id, implementation_id, trial_id, launch, cache, metric, value, unit, reason)
+    if (nrow(resources)) write_csv(resources, file.path(tables, "recursos.csv"))
     traffic_metrics <- c(dram_read = "dram__bytes_read.sum", dram_write = "dram__bytes_write.sum",
                          l2 = "lts__t_bytes.sum")
     traffic <- counters |>
       filter(metric %in% traffic_metrics, unit %in% c("byte", "bytes", "B"), is.finite(point_steps), point_steps > 0) |>
-      select(node, workload_id, trial_id, implementation_id, launch, cache, point_steps, metric, value) |>
+      select(node, workload_id, trial_id, implementation_id, launch, cache, point_steps,
+             app_device_bytes, l2_cache_bytes, metric, value) |>
       mutate(metric = names(traffic_metrics)[match(metric, traffic_metrics)]) |>
       pivot_wider(names_from = metric, values_from = value)
     if (nrow(traffic)) {
       for (metric in setdiff(names(traffic_metrics), names(traffic))) traffic[[metric]] <- NA_real_
       traffic <- traffic |>
         transmute(node, workload_id, trial_id, implementation_id, launch, cache,
+                  buffers_sobre_l2 = if_else(l2_cache_bytes > 0, app_device_bytes / l2_cache_bytes, NA_real_),
                   DRAM = (dram_read + dram_write) / point_steps, L2 = l2 / point_steps) |>
         pivot_longer(c(DRAM, L2), names_to = "hierarquia", values_to = "bytes_por_ponto_passo")
       write_csv(traffic, file.path(tables, "trafego.csv"))
@@ -146,7 +154,8 @@ if (operation == "profile") {
           geom_point(position = position_dodge(width = 0.4), alpha = 0.65) +
           facet_wrap(vars(node, workload_id, cache)) +
           labs(x = "Implementação", y = "Bytes por ponto-passo útil", colour = "Nível de memória",
-               caption = "Cada ponto representa um lançamento com replay.") + theme_article())
+               caption = "Cada ponto representa um lançamento com replay. A tabela traz a razão entre buffers e L2.") +
+          theme_article())
       }
     }
   }

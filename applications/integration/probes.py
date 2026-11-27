@@ -22,9 +22,12 @@ def field_evidence(args, build, row, workload, directory, cpus):
         require(row["application"] == "hotspot3d", "An explicit step count applies to HotSpot3D")
         workload = dict(workload, steps=args.fixed_steps)
     every, stride = E.sample_spec(workload)
+    extra = []
     if args.increment_diagnostics:
         every = C.workload_steps(workload)
-    extra = ["--diagnostics", "--state-every", every, "--state-stride", stride]
+    else:
+        extra.append("--diagnostics")
+    extra += ["--state-every", every, "--state-stride", stride]
     if row["application"] == "fletcher":
         extra += ["--save-q"]
 
@@ -110,6 +113,7 @@ def collect(args, build, execution, row, workload, output, controls):
     manifest(root)
     if receipt["status"] == "timeout":
         return CENSORED_EXIT
-    if receipt["status"] in ("failed", "compare_missing", "profile_failed", "no_launches_profiled"):
+    if receipt["status"] in ("failed", "compare_missing", "profile_failed", "no_launches_profiled",
+                             "ncu_unavailable", "counter_permission_denied"):
         return INVALID_TERMINAL_EXIT
     return 0

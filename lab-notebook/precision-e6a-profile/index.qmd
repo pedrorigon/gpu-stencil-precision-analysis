@@ -20,6 +20,7 @@ show_evidence(snapshot)
 show_table(snapshot, "cobertura", product = "evidence")
 show_table(snapshot, "recibos", product = "evidence")
 show_table(snapshot, "trafego", n = 48, product = "evidence")
+show_table(snapshot, "recursos", n = 48, product = "evidence")
 show_evidence_figure(snapshot, "trafego.png", "Bytes por ponto-passo por cache, carga e implementação")
 ```
 

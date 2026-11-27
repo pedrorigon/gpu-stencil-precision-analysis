@@ -55,4 +55,5 @@ def append_probe_tables(archive, run_dir, row, members, tables):
                     **identity, "cache": receipt.get("cache"), "replay_mode": receipt.get("replay_mode"),
                     "launch": index, "kernel": launch.get("Kernel Name"), "metric": metric,
                     "value": value if present else None, "unit": units.get(metric, ""),
-                    "reason": "" if present else "counter_missing", "point_steps": receipt.get("point_steps_per_launch")})
+                    "reason": "" if present else "counter_missing", "point_steps": receipt.get("point_steps_per_launch"),
+                    "app_device_bytes": receipt.get("app_device_bytes"), "l2_cache_bytes": receipt.get("l2_cache_bytes")})

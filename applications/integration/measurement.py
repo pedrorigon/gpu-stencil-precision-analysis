@@ -123,7 +123,7 @@ class Measurement:
         self.control_path = control_path
         self.cpus = observed.affinity
         clock = observed.requested("gpu_clock_mhz")
-        self.clock = clock.value if clock and clock.required and clock.tolerance == 0 else None
+        self.clock = clock if clock and (args.require_memory_clock or (clock.required and clock.tolerance == 0)) else None
         self.memory_clock = observed.requested("gpu_memory_mhz") if args.require_memory_clock else None
         self.env = C.run_env()
         self.image = os.environ.get("REPROHPC_IMAGE_ID")
@@ -213,10 +213,13 @@ class Measurement:
         nprocs = nv.get("compute_procs_max_in_region")
         contaminated = bool(before) or bool(after) or (isinstance(nprocs, int) and nprocs > 1)
         timing = res.get("timing") or {}
-        valid, reasons = S.validity(status, contaminated, before is None or after is None, nv, self.clock,
+        valid, reasons = S.validity(status, contaminated, before is None or after is None, nv,
+                                    self.clock.value if self.clock else None,
                                     timing.get("kernel_region_total_s"), self.region,
-                                    expect_mem_clock=self.memory_clock.value if self.memory_clock else None)
-        clock_ok = "" if self.clock is None else nv.get("sm_clock_min_mhz") == self.clock == nv.get("sm_clock_max_mhz")
+                                    expect_mem_clock=self.memory_clock.value if self.memory_clock else None,
+                                    sm_clock_tolerance=self.clock.tolerance if self.clock else 0,
+                                    mem_clock_tolerance=self.memory_clock.tolerance if self.memory_clock else 0)
+        clock_ok = "" if self.clock is None else S.clock_matches(nv, "sm", self.clock.value, self.clock.tolerance)
         fields = E.fields_for(row["application"])
         comparisons = self.compare(directory) if status == "ok" else {}
         digest, kept = keep_or_drop_state(directory, 0)
