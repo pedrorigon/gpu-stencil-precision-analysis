@@ -2,8 +2,12 @@
 title: "E4a. Perda de incrementos na evolução térmica"
 ---
 
-**[PROPOSTA]** Contraste exploratório de Q1/H1, motivado pelos resultados históricos de
+**[PRÉ-REGISTRADO · 27/11/2026]** Contraste exploratório de Q1/H1, motivado pelos resultados históricos de
 estagnação. [Plano do Paper 1](../../docs/11-plano-execucao-pesquisa.md) · [Croci e Giles](https://doi.org/10.1093/imanum/drac012)
+
+O teste CUDA de preservação da trajetória passou na validação técnica de `tupi2`.
+O preparo do manifesto de E4a inclui novamente esse teste, referência de CPU,
+propriedades analíticas e comparador. O adaptador guarda a lista selecionada no recibo.
 
 ## Pergunta e hipótese
 

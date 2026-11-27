@@ -68,12 +68,15 @@ def prepare(args) -> None:
     source, layout = Path(os.environ["REPROHPC_SOURCE_DIR"]), workspace / "stencil-layout"
     design_rows = materialize_design(source, layout, Path(os.environ["REPROHPC_PLAN_CSV"]), args)
     light = args.protocol == "smoke" and {row["precision"] for row in design_rows} <= {"fp32", "fp64"}
-    profile_hotspot = args.operation == "profile" and {row["application"] for row in design_rows} == {"hotspot3d"}
+    hotspot_only = {row["application"] for row in design_rows} == {"hotspot3d"}
+    hotspot_probe = hotspot_only and (args.operation == "profile" or
+                                     (args.operation == "fields" and args.increment_diagnostics))
     ctest_filter = None
     build_args = [str(source / "applications/build.sh")]
-    if profile_hotspot:
+    if hotspot_probe:
         build_args += ["stencil_compare", "hotspot3d", "hotspot3d_nofma"]
-        ctest_filter = "^(test_hotspot3d_(analytic|cpu_bitwise|modes)|test_stencil_compare|test_kernel_profile_parse)$"
+        stage_test = "test_kernel_profile_parse" if args.operation == "profile" else "test_hotspot3d_increment"
+        ctest_filter = f"^(test_hotspot3d_(analytic|cpu_bitwise|modes)|test_stencil_compare|{stage_test})$"
     elif light:
         build_args += ["stencil_compare", "fletcher", "fletcher_fp64", "hotspot3d"]
     build_output = subprocess.check_output(build_args, text=True)
@@ -81,7 +84,7 @@ def prepare(args) -> None:
     build = build_output.splitlines()[-1]
     build_dir = Path(build).resolve()
     require(build_dir.is_relative_to(source), "Build path is outside the staged stencil source")
-    if light and not profile_hotspot:
+    if light and not hotspot_probe:
         subprocess.run(["python3", str(source / "tests/numerical/test_stencil_compare.py"), "--build-dir", build], check=True)
     else:
         test_args = ["ctest", "--test-dir", build, "--output-on-failure"]
@@ -96,7 +99,7 @@ def prepare(args) -> None:
     require("release 12.9," in nvcc, "This stencil protocol requires CUDA 12.9")
     state = {"build": str(build_dir.relative_to(source)), "nvcc": nvcc,
              "design_sha256": sha256(layout / "design.csv"), "binaries_sha256": checksums,
-             "tested_binaries": str((build_dir / digest_file).relative_to(source)), "cuda_tests": not light or profile_hotspot}
+             "tested_binaries": str((build_dir / digest_file).relative_to(source)), "cuda_tests": not light or hotspot_probe}
     if ctest_filter:
         state["ctest_filter"] = ctest_filter
     write_json(workspace / BUILD_RECORD, state)

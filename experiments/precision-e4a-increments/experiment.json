@@ -4,7 +4,7 @@
   "id": "precision-e4a-increments",
   "title": "E4a: thermal update loss before addition and at storage",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "exploratory",
     "preregistration": "lab-notebook/precision-e4a-increments/preregistration.qmd"
   },

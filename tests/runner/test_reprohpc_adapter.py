@@ -156,7 +156,9 @@ def test_extractor_reports_the_first_valid_attempt_of_the_row(tmp_path):
         "metric": "kernel_time_per_sim_s", "value": 0.8, "status": "invalid", "source": None}
 
 
-def test_hotspot_only_profile_prepares_and_records_its_own_validation_scope(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("operation", "stage_test"), [("profile", "test_kernel_profile_parse"),
+                                                      ("fields", "test_hotspot3d_increment")])
+def test_hotspot_only_probe_prepares_and_records_its_own_validation_scope(tmp_path, monkeypatch, operation, stage_test):
     module = adapter()
     build, output = (tmp_path / name for name in ("build", "out"))
     for directory in (build, output):
@@ -182,11 +184,11 @@ def test_hotspot_only_profile_prepares_and_records_its_own_validation_scope(tmp_
     monkeypatch.setattr(module, "materialize_design", materialize)
     monkeypatch.setattr(module.subprocess, "check_output", command)
     monkeypatch.setattr(module.subprocess, "run", command)
-    module.prepare(settings(operation="profile", protocol="full"))
+    module.prepare(settings(operation=operation, protocol="full", increment_diagnostics=(operation == "fields")))
     assert commands[0][1:] == ["stencil_compare", "hotspot3d", "hotspot3d_nofma"]
     proof = json.loads((output / module.BUILD_RECORD).read_text())
     selected = re.compile(proof["ctest_filter"])
-    assert selected.fullmatch("test_hotspot3d_modes") and selected.fullmatch("test_kernel_profile_parse")
+    assert selected.fullmatch("test_hotspot3d_modes") and selected.fullmatch(stage_test)
     assert not selected.fullmatch("test_fletcher_physics")
     assert "--no-tests=error" in commands[1] and commands[1][-1] == selected.pattern
 
