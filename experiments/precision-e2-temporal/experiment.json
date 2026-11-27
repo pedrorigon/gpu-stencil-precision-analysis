@@ -4,7 +4,7 @@
   "id": "precision-e2-temporal",
   "title": "E2a: FP64 temporal refinement on the anchor workloads",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "exploratory",
     "preregistration": "lab-notebook/precision-e2-temporal/preregistration.qmd"
   },

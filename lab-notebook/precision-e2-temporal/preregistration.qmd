@@ -2,7 +2,7 @@
 title: "E2a. Refinamento temporal FP64"
 ---
 
-**[PROPOSTA]** Este braço estima a componente temporal da DEC-050 nas cargas âncora.
+**[PRÉ-REGISTRADO · 27/11/2026]** Este braço estima a componente temporal da DEC-050 nas cargas âncora.
 O piloto horizontal de HotSpot3D e o pareamento físico espacial completo são passos
 separados, com o suporte declarado. [Protocolo de adequação](../../docs/11-plano-execucao-pesquisa.md#adequação-da-dec-050)
 
@@ -25,6 +25,7 @@ resolvíveis, a escala de discretização permanece indeterminada nesse campo. [
 ## Análise e decisão
 
 Aplicar `analysis/numerical/adequacy.py` sobre a coleta verificada. Gerar tabela de ordem,
-RMSE, alinhamento e motivos por campo, e figura de ordem quando houver estimativa. O braço
-temporal fornece evidência para dimensionar E2b. Manter κ indeterminado sem componente
-espacial pareada. [Edição de análise](index.qmd)
+RMSE, alinhamento e motivos por campo, e figura de ordem quando houver estimativa. Usar
+E2a para orientar o refinamento espacial posterior das cargas âncora. O piloto E2b tem
+sua própria série temporal na malha manufaturada. Manter κ indeterminado sem componente
+espacial pareada. [Edição de análise](index.qmd) · [Piloto horizontal](../precision-e2-horizontal/preregistration.qmd)
