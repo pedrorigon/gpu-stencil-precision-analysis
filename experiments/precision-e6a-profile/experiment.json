@@ -4,7 +4,7 @@
   "id": "precision-e6a-profile",
   "title": "E6a: DRAM and L2 counters at steady state",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "exploratory",
     "preregistration": "lab-notebook/precision-e6a-profile/preregistration.qmd"
   },

@@ -4,7 +4,7 @@
   "id": "precision-e2-horizontal",
   "title": "E2b: horizontal FP64 refinement on an analytic HotSpot3D workload",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "exploratory",
     "preregistration": "lab-notebook/precision-e2-horizontal/preregistration.qmd"
   },

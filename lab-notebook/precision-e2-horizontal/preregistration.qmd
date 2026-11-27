@@ -2,9 +2,13 @@
 title: "E2b. Piloto de refinamento horizontal FP64"
 ---
 
-**[PROPOSTA]** A série térmica avalia se a componente horizontal da DEC-050 pode ser
+**[PRÉ-REGISTRADO · 27/11/2026]** A série térmica avalia se a componente horizontal da DEC-050 pode ser
 estimada em malhas com centros coincidentes e condição inicial suave. As quatro camadas
 verticais permanecem fixas. [Plano de adequação](../../docs/11-plano-execucao-pesquisa.md#adequação-da-dec-050)
+
+Abrir a coleta exploratória após verificar o caminho FP64 no alvo, o comparador de
+estados e a publicação do recibo. O escopo é a adequação numérica. A execução e sua
+análise registram o alvo e a revisão efetivos.
 
 ## Pergunta e hipótese
 

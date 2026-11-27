@@ -2,8 +2,13 @@
 title: "E6a. Tráfego em L2 e DRAM no HotSpot3D"
 ---
 
-**[PROPOSTA]** Diagnóstico exploratório Q3/H5. O tempo de cada lançamento perfilado
+**[PRÉ-REGISTRADO · 27/11/2026]** Diagnóstico exploratório Q3/H5. O tempo de cada lançamento perfilado
 tem finalidade diagnóstica. [Plano de mecanismos e controles](../../docs/11-plano-execucao-pesquisa.md)
+
+Os passos técnicos `841694.4` e `841694.16` verificaram contadores, replay e leitura de
+recursos no `tupi2`. A edição de análise foi exercitada com fixtures antes da coleta.
+As dez células desta execução continuam reservadas para investigar a representação e
+o tráfego. A ablação do halo por faces pertence aos controles de organização de E8.
 
 ## Pergunta e hipótese
 
