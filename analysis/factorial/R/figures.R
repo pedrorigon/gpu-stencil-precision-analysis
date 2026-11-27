@@ -276,6 +276,25 @@ fig_dimension_contrasts <- function(dimc, plan, dir, max_pairs = 60, labels = NU
   bind_rows(out)
 }
 
+fig_pilot_width <- function(sizing, dir) {
+  targets <- distinct(sizing, node, application, meta)
+  p <- ggplot(sizing, aes(sessoes, meia_largura, colour = factor(blocos_por_sessao),
+                          shape = factor(blocos_por_sessao), group = factor(blocos_por_sessao))) +
+    geom_hline(data = targets, aes(yintercept = meta), linetype = 2, linewidth = 0.35, colour = "grey35") +
+    geom_line(linewidth = 0.35) +
+    geom_point(size = 1.25) +
+    facet_grid(vars(node), vars(application), labeller = labeller(application = app_label)) +
+    scale_x_continuous(breaks = scales::breaks_width(2)) +
+    scale_y_continuous(labels = scales::label_percent(decimal.mark = ","), limits = c(0, NA)) +
+    scale_colour_manual(values = c("#000000", "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#8B6914")) +
+    labs(x = "Alocações", y = "Meia-largura relativa projetada", colour = "Blocos por alocação",
+         shape = "Blocos por alocação") +
+    theme_article() + theme(panel.grid.major.x = element_blank(), legend.title = element_text())
+  name <- "piloto-meia-largura"
+  save_figure(p, name, FIG_W2, 1 + 1.8 * n_distinct(sizing$node), dir = dir)
+  figure_entry("dimensionamento", name, "meia-largura projetada em função das alocações e dos blocos")
+}
+
 # Diagnóstico de resíduos do modelo misto: quantis normais, resíduo × ordem de execução, resíduo × temperatura inicial.
 fig_residuals <- function(res, dir) {
   if (!nrow(res)) return(tibble())

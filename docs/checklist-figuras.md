@@ -16,3 +16,15 @@ Aplicação da checklist gráfica do padrão metodológico (§16.5) às figuras 
 | Reproduzível dos dados pelo código | sim: `run_analysis.R`, com o SHA-256 das entradas em `inputs.json` e das saídas em `outputs.sha256` | sim | sim | sim | sim | sim | sim | sim |
 
 **Pontos a decidir antes do relatório:** F3 e F5 não mostram incerteza. Acrescentar os IC de 95% de `t1_razoes_tempo` às duas, ou declarar no texto que a incerteza está em F1. Em F5, trocar as linhas entre cargas por pontos ou justificar a ligação, já que há só duas cargas por aplicação no `precision-tradeoff`.
+
+## Produtos preparados para o Paper 1
+
+| Caderno | O que a figura permite verificar | Produto vetorial e PNG de 300 dpi |
+|---|---|---|
+| R5 | Meia-largura projetada por número de alocações e blocos, com meta de 0,5%, mesma escala por aplicação e marcadores nos tamanhos inteiros | `piloto-meia-largura` |
+| E1a | RMSE das amostras no tempo físico, com painéis de política e campo. A figura conserva lacunas de amostras inválidas e a tabela conserva os dados | `trajetorias-fletcher`, `trajetorias-hotspot3d` |
+| E2a/E2b | Ordem observada por campo e tipo de refinamento. A tabela conserva ordens indeterminadas e respectivos motivos | `ordem` |
+| E4a | Frações observadas para RN e SR abaixo, no e acima do limiar. As trajetórias são as unidades observadas | `incrementos` |
+| E6a | Bytes por ponto-passo em DRAM e L2 por lançamento e condição de replay. Ausências permanecem na tabela | `trafego` |
+
+As figuras usam posição em escalas compartilhadas, rótulos com unidade, paleta de alto contraste e formas distintas. As linhas nas trajetórias indicam a sequência de amostras. A figura do piloto liga tamanhos de desenho avaliados pelo mesmo modelo. A revisão visual com fixtures verificou continuidade das linhas, contraste, acentos, unidades e disposição dos painéis. [Cleveland e McGill](https://doi.org/10.1080/01621459.1984.10478080) · [Tufte](https://www.edwardtufte.com/book/the-visual-display-of-quantitative-information/) · [Wilke](https://clauswilke.com/dataviz/) · [Rougier](https://github.com/rougier/scientific-visualization-book) · [Ten Simple Rules](https://doi.org/10.1371/journal.pcbi.1003833) · [ggplot2](https://ggplot2-book.org/)

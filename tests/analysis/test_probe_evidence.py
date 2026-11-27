@@ -60,15 +60,23 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
             "reprohpc_accepted,status,acc_criterion_pass,implementation_id\nTrue,ok,True,fp16d\nFalse,compare_missing,,bf16d\n")
         (tmp_path / "evolution_all.csv").write_text(
             "node,trial_id,application,field,implementation_id,step,time_s,rmse,nonfinite_candidate,nonfinite_reference\n"
-            "fixture,t,hotspot3d,temperature,fp16d,1,0.1,0.003,0,0\nfixture,t,hotspot3d,temperature,fp16d,2,0.2,0.004,0,0\n")
+            "fixture,t,hotspot3d,temperature,fp16d,1,0.1,0.003,0,0\n"
+            "fixture,t,hotspot3d,temperature,fp16d,2,0.2,0.004,0,0\n"
+            "fixture,f,fletcher,p,fp16d,1,0.1,0.001,0,0\n"
+            "fixture,f,fletcher,p,fp16d,2,0.2,0.002,1,0\n"
+            "fixture,f,fletcher,p,fp16d,3,0.3,0.003,0,0\n"
+            "fixture,f,fletcher,q,fp16d,1,0.1,0.015,0,0\n"
+            "fixture,f,fletcher,q,fp16d,2,0.2,0.018,0,0\n")
         (tmp_path / "increment_samples.csv").write_text(
             "node,workload_id,implementation_id,trial_id,seed,step,state,increment,sum,stored,rn,sr,gap,in_domain,scale_k_per_unit\n"
             "fixture,w,fp16d,t,101,1,1,0.125,1.125,1,1,1.5,0.5,1,1\n"
             "fixture,w,fp16d,t,101,1,1,0.25,1.25,1,1,1.5,0.5,1,1\n")
     elif operation == "refinement":
         (tmp_path / "refinement_estimates.csv").write_text(
-            "application,workload_id,field,time_order,status\nfletcher,w,p,2,incomplete_refinement\n"
-            "fletcher,w,q,,incomplete_refinement\n")
+            "application,workload_id,field,time_order,space_order,status\n"
+            "fletcher,temporal,p,1.98,,incomplete_refinement\n"
+            "fletcher,temporal,q,2.02,,incomplete_refinement\n"
+            "hotspot3d,horizontal,temperature,1.02,1.91,estimated\n")
     else:
         write_profile_fixture(tmp_path)
     out = tmp_path / "products"
@@ -76,6 +84,10 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
                             cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (out / "figures" / figure).stat().st_size > 100
+    assert (out / "figures" / figure).with_suffix(".pdf").read_bytes().startswith(b"%PDF-")
+    if operation == "fields":
+        for app in ("hotspot3d", "fletcher"):
+            assert (out / f"figures/trajetorias-{app}.png").stat().st_size > 100
     if operation == "profile":
         with (out / "tables/trafego.csv").open(newline="") as stream:
             rows = list(csv.DictReader(stream))

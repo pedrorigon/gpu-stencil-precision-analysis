@@ -43,8 +43,8 @@ show_table <- function(snapshot, name, n = Inf, columns = NULL, product = "facto
   invisible(NULL)
 }
 
-show_evidence_figure <- function(snapshot, filename, alt) {
-  path <- artifact(snapshot, file.path("evidence", "figures", filename))
+show_evidence_figure <- function(snapshot, filename, alt, product = "evidence") {
+  path <- artifact(snapshot, file.path(product, "figures", filename))
   if (is.null(path)) return(invisible(NULL))
   uri <- base64enc::dataURI(file = path, mime = "image/png")
   cat(sprintf('<figure><img src="%s" alt="%s"></figure>\n\n', uri, htmltools::htmlEscape(alt, attribute = TRUE)))

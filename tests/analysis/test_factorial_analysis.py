@@ -237,15 +237,24 @@ class FactorialAnalysis(unittest.TestCase):
         generated = rscript(SIMULATE, "--output", data, "--blocks", "6", "--blocks-per-session", "2",
                             "--nodes", "tupi5", "--clean")
         self.assertEqual(generated.returncode, 0, generated.stderr)
-        complete = self.analyse(data, "pilot-complete", "--no-figures", "--replicate-rule-only")
+        complete = self.analyse(data, "pilot-complete", "--replicate-rule-only")
         self.assertEqual(complete.returncode, 0, complete.stderr)
         self.assertTrue(self.table("regra_sessoes", "pilot-complete"))
         stability = self.table("sensibilidade_sessoes_piloto", "pilot-complete")
         self.assertEqual(len(stability), 6)
         self.assertEqual({(r["sessoes_retidas"], r["blocos_retidos"]) for r in stability}, {("2", "4")})
         self.assertTrue(all(math.isfinite(float(r["meia_largura_projetada"])) for r in stability))
+        figure = self.out / "pilot-complete" / "figures" / "piloto-meia-largura"
+        self.assertTrue(figure.with_suffix(".pdf").read_bytes().startswith(b"%PDF-"))
+        self.assertGreater(figure.with_suffix(".png").stat().st_size, 100)
 
         runs = read_csv(data / "runs_all.csv")
+        reused = [dict(row, job=runs[0]["job"]) for row in runs]
+        write_csv(data / "runs_all.csv", reused, list(reused[0]))
+        same_job = self.analyse(data, "pilot-reused-job", "--no-figures", "--replicate-rule-only")
+        self.assertEqual(same_job.returncode, 0, same_job.stderr)
+        self.assertFalse((self.out / "pilot-reused-job" / "tables" / "regra_sessoes.csv").exists())
+
         for row in runs:
             if row["session"] == "1":
                 row["gpu_memory_lock_mhz"] = ""

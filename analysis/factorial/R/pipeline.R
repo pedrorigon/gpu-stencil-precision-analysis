@@ -159,6 +159,9 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
   if (figures) {
     ggplot2::theme_set(theme_article())
     fig_index$res <- fig_residuals(residuals_all, figdir)
+    if (replicate_rule_only && length(session_rules)) {
+      fig_index$pilot <- fig_pilot_width(bind_rows(session_rules), figdir)
+    }
   }
   if (replicate_rule_only) {
     note("execucao", "--replicate-rule-only: só controle de qualidade, ajuste e regra de réplicas (nenhuma estimativa de efeito gravada)")

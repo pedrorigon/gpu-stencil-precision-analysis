@@ -34,6 +34,10 @@ pilot_sizing_ready <- function(expected, observed, plan) {
   if (!all(clocks %in% names(observed)) ||
       !all(vapply(observed[clocks], function(x) all(is.finite(x) & x > 0) && n_distinct(x) == 1L,
                   logical(1)))) return(FALSE)
+  if (!"job" %in% names(observed)) return(FALSE)
+  allocations <- observed %>% distinct(session_label, job)
+  if (anyNA(allocations$job) || any(!nzchar(allocations$job)) ||
+      anyDuplicated(allocations$session_label) || anyDuplicated(allocations$job)) return(FALSE)
   counts <- expected %>% count(replicate, name = "esperado")
   per_session <- observed %>% count(session_label, replicate, name = "observado") %>%
     left_join(counts, by = "replicate") %>% filter(observado == esperado) %>% count(session_label)

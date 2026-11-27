@@ -33,16 +33,9 @@ show_table(snapshot, "sensibilidade_sessoes_piloto")
 
 ```{r}
 #| echo: false
-sizing <- report_table(snapshot, "regra_sessoes")
-if (!is.null(sizing) && nrow(sizing)) {
-  source("../analysis/theme.R", local = TRUE)
-  ggplot(sizing, aes(sessoes, meia_largura, colour = factor(blocos_por_sessao))) +
-    geom_hline(yintercept = 0.005, linetype = 2) +
-    geom_line() + facet_wrap(~application) +
-    scale_y_continuous(labels = scales::label_percent(decimal.mark = ",")) +
-    labs(x = "Alocações", y = "Meia-largura relativa", colour = "Blocos por alocação") +
-    theme_article()
-}
+#| results: asis
+show_evidence_figure(snapshot, "piloto-meia-largura.png",
+                     "Meia-largura projetada por combinação discreta de alocações e blocos", product = "factorial")
 ```
 
 ## Revisão e próximo experimento

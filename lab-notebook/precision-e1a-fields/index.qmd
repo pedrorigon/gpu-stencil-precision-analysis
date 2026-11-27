@@ -20,7 +20,8 @@ show_evidence(snapshot)
 show_table(snapshot, "cobertura", product = "evidence")
 show_table(snapshot, "recibos", product = "evidence")
 show_table(snapshot, "adequacao", product = "evidence")
-show_evidence_figure(snapshot, "trajetorias.png", "Erro das amostras ao longo do tempo por campo e implementação")
+show_evidence_figure(snapshot, "trajetorias-fletcher.png", "RMSE de amplitude por campo e implementação no Fletcher")
+show_evidence_figure(snapshot, "trajetorias-hotspot3d.png", "RMSE em kelvin por implementação no HotSpot3D")
 ```
 
 ## Interpretação e próxima investigação

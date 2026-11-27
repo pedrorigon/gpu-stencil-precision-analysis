@@ -99,7 +99,8 @@
         "hs3d-1024x1024x8-s5000"
       ]
     },
-    "calibration_scope": "experiment"
+    "calibration_scope": "experiment",
+    "calibration_require_memory": true
   },
   "resources": {
     "qos": "short",

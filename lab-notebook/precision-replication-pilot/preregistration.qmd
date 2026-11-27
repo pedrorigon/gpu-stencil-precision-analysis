@@ -10,7 +10,7 @@ A duração de kernel pode variar entre alocações mesmo com os controles nomin
 
 ## Desenho prospectivo
 
-- Fixar o alvo e um único nó antes da coleta. Usar pelo menos três alocações com dois blocos atômicos por alocação, totalizando seis blocos e 108 ensaios previstos.
+- Fixar o alvo e um único nó antes da coleta. Usar pelo menos três alocações com IDs de job distintos e dois blocos atômicos por alocação, totalizando seis blocos e 108 ensaios previstos.
 - Usar as 18 células do estudo confirmatório, com região nominal de dois segundos, uma GPU exclusiva e a mesma trava verificada nas alocações. Usar a semente de ordem `20261202`.
 - Preservar todas as tentativas e desfechos. Conferir o desenho congelado e os recibos. Exigir dois blocos elegíveis por alocação e por aplicação para o dimensionamento.
 

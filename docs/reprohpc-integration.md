@@ -32,6 +32,26 @@ A compilação do plano para uso científico requer a revisão que contém todos
 
 Quando houver autorização de campo, siga [o protocolo integrado](../validations/field-acceptance.md). Os smokes estão em `validations/` e escrevem em `.reprohpc/validations/`. O piloto e o confirmatório ficam em `experiments/`. Cada ensaio compara o binário usado com a preparação verificada. O framework mantém o plano, controles, telemetria, checkpoints e registros de falha enquanto a aplicação grava tempos, medidas de acurácia e artefatos.
 
+### Controles nas alocações PCAD
+
+O backend planeja `cpufreq-set` por domínio completo de `related_cpus` dentro da afinidade concedida ao passo. A leitura e a restauração registram governor, faixa e, quando aplicável, frequência em userspace. Em `tupi2`, o Slurm concedeu CPUs 0–15, memória NUMA 0 e uma RTX 4090. O driver `acpi-cpufreq` expôs 16 domínios de uma CPU. O modo `performance`, o boost habilitado e o NUMA balancing em 0 foram observados no início do passo 16. A política de NUMA do alvo Grace demanda um nó exclusivo e usa o `sudo -n /sbin/sysctl` documentado, com leitura do valor inicial e restauração explícita. A verificação em campo de Grace depende da respectiva alocação. [CPU PCAD](https://gppd-hpc.inf.ufrgs.br/#orge0a2d96) · [NUMA PCAD](https://gppd-hpc.inf.ufrgs.br/#org793e09a)
+
+O `gpu_control` atua no nó, sem índice NVIDIA. O backend exige uma única GPU física identificada pelo mesmo UUID da alocação. O wrapper seleciona a interface conforme o driver, e a trava gráfica isolada requer driver ≥ 530. O `gpu_powerlimit` recebe um índice NVIDIA conferido por UUID. Em `tupi2`, `SLURM_STEP_GPUS=0`, `CUDA_VISIBLE_DEVICES=0`, índice NVIDIA 0 e minor Linux 0 coincidiam no dispositivo observado, no barramento `0000:01:00.0`. O NVIDIA 590.44.01 reportou 150–510 W e 450 W como padrão e limite em vigor. O `gpu_powerlimit` desse nó pertence a `root:tupi` e retornou `Permission denied` ao consultar a ajuda com a conta do estudo. O limite de potência permaneceu em 450 W durante o diagnóstico. [Wrappers PCAD](https://gppd-hpc.inf.ufrgs.br/#orgda34438) · [NVIDIA SMI](https://docs.nvidia.com/deploy/nvidia-smi/index.html)
+
+| Memória anunciada em `tupi2` (MHz) | Extremos gráficos nos pares do driver (MHz) |
+|---:|---:|
+| 10.501 | 225–3.120 |
+| 10.251 | 225–3.120 |
+| 5.001 | 225–3.120 |
+| 810 | 210–3.105 |
+| 405 | 210–645 |
+
+A ajuda de `gpu_control` anunciou os mesmos extremos. A tabela completa contém pontos discretos. No passo `841694.7`, o par `10501 2400`, presente na consulta da GPU, retornou código 2 e a mensagem `mem_clock fora do sanity range 100..4000 MHz`. A divergência ocorre na interface executável do wrapper. Uma segunda validação interna ou uma diferença de versão instalada explicaria o sintoma. A causa administrativa segue pendente. O teste não alterou a configuração. Um par válido é pré-condição e a verificação sob carga determina se a trava se mantém. [Pares do PCAD](https://gppd-hpc.inf.ufrgs.br/#orgb21dab3) · [NVIDIA SMI](https://docs.nvidia.com/deploy/nvidia-smi/index.html)
+
+O passo `841694.16` solicitou 2.400 MHz gráficos. A leitura NVML registrou 46 e 109 amostras com utilização ≥80% nas cargas térmicas residentes e de streaming, respectivamente. Todas observaram 2.400 MHz de SM, 10.251 MHz de memória e máscara de eventos zero. A primeira carga atingiu 3,42 s de janela efetiva de kernel antes do teto de repetições. A segunda chegou a 8,01 s. O diagnóstico comparou duas cargas escalares. O `auto` foi reconhecido para os dois resets e a leitura imediata posterior mostrou 2.805 MHz gráficos e memória em 10.501 MHz, com o dispositivo ainda em P0. No passo 7, após repouso, a leitura voltou ao estado inicial de 210/405 MHz. Persistence estava habilitado antes e depois do passo 16. Uma configuração inicial numérica implica reaplicar seu par e a leitura instantânea descreve o estado observado naquele momento. [Controle e epilog do PCAD](https://gppd-hpc.inf.ufrgs.br/#orgdadcfda)
+
+O ReproHPC guarda a tabela consultada, a fase da falha, as configurações solicitadas e as verificações da carga. A opção `calibration_require_memory` impede o R5 de registrar uma trava somente gráfica. A etapa de fechamento executa o reset também em sessões interativas, registrando o reconhecimento do comando quando um intervalo de clocks fica sem leitura. Em batch, o registro mantém o epilog pendente até o fim do job. A recuperação por diário exige nova alocação exclusiva e o estado inicial declarado. [Contrato do framework](../reprohpc/docs/contract.md) · [R5](../lab-notebook/precision-replication-pilot/preregistration.qmd)
+
 ## Verificar e analisar
 
 ```bash

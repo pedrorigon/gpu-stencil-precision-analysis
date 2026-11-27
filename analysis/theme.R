@@ -20,6 +20,8 @@ theme_article <- function(base_size = FIG_BASE_PT, base_family = FIG_FONT) {
     theme(
       text = element_text(colour = "black"),
       axis.text = element_text(colour = "black", size = rel(0.9)),
+      axis.title.x = element_text(margin = margin(t = 4)),
+      axis.title.y = element_text(margin = margin(r = 4)),
       axis.ticks = element_line(colour = "black", linewidth = 0.3),
       axis.ticks.length = unit(2, "pt"),
       panel.border = element_rect(colour = "black", fill = NA, linewidth = 0.4),

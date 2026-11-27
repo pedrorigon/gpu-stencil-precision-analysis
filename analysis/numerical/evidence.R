@@ -1,4 +1,5 @@
 # Derive exploratory products from the tables of verified, untimed trials.
+invisible(suppressWarnings(Sys.setlocale("LC_CTYPE", "C.UTF-8")))
 suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
@@ -26,9 +27,9 @@ read_input <- function(name) {
   read_csv(path, col_types = do.call(cols, seed_types), show_col_types = FALSE, guess_max = Inf)
 }
 
-save_figure <- function(name, plot) {
-  ggsave(file.path(figures, name), plot, width = 8, height = 5, dpi = 180)
-}
+contrast_colours <- c("#0072B2", "#D55E00")
+shape_pair <- c(16, 17)
+evidence_theme <- theme_article() + theme(panel.grid.major.x = element_blank(), legend.title = element_text())
 
 planned <- read_input("planned.csv")
 if (nrow(planned)) {
@@ -60,14 +61,24 @@ if (operation == "fields") {
   evolution <- read_input("evolution_all.csv")
   if (nrow(evolution)) {
     write_csv(evolution, file.path(tables, "trajetorias.csv"))
-    shown <- filter(evolution, is.finite(rmse), rmse > 0, nonfinite_candidate == 0, nonfinite_reference == 0)
-    if (nrow(shown)) {
-      save_figure("trajetorias.png", ggplot(shown, aes(time_s, rmse, colour = implementation_id,
-                                                        group = interaction(node, trial_id))) +
-        geom_line() + geom_point(size = 0.8) + scale_y_log10() +
-        facet_wrap(vars(application, field), scales = "free") +
-        labs(x = "Tempo físico (s)", y = "RMSE das amostras", colour = "Implementação",
-             caption = "Zero e amostras não finitas constam na tabela de trajetórias.") + theme_article())
+    shown <- evolution |>
+      mutate(plotted_rmse = if_else(is.finite(rmse) & rmse > 0 &
+                                    nonfinite_candidate == 0 & nonfinite_reference == 0, rmse, NA_real_))
+    if (any(is.finite(shown$plotted_rmse))) {
+      for (app in unique(shown$application)) {
+        data <- filter(shown, application == app)
+        if (!any(is.finite(data$plotted_rmse))) next
+        rows <- ceiling(n_distinct(data$implementation_id, data$field) / 4)
+        plot <- ggplot(data, aes(time_s, plotted_rmse, group = interaction(node, trial_id))) +
+          geom_line(linewidth = 0.3, colour = contrast_colours[1], alpha = 0.7, na.rm = TRUE) +
+          geom_point(size = 1, colour = contrast_colours[1], na.rm = TRUE) +
+          scale_x_continuous(labels = num_br()) + scale_y_log10(labels = label_log()) +
+          facet_wrap(vars(field, implementation_id), ncol = 4,
+                     labeller = labeller(field = function(value) ifelse(value == "temperature", "Temperatura", value))) +
+          labs(x = "Tempo físico (s)", y = if (app == "hotspot3d") "RMSE (K)" else "RMSE de amplitude") +
+          evidence_theme
+        save_figure(plot, paste0("trajetorias-", app), FIG_W2, max(2.1, rows * 1.15 + 0.65), dir = figures)
+      }
     }
   }
   increments <- read_input("increment_samples.csv")
@@ -94,13 +105,20 @@ if (operation == "fields") {
                 armazenamentos_divergentes = sum(!correct_store | is.na(correct_store)), .groups = "drop")
     write_csv(classified, file.path(tables, "incrementos.csv"))
     shown <- filter(classified, interval != "fora do contraste", armazenamentos_divergentes == 0) |>
-      pivot_longer(c(rn_fracao, sr_fracao), names_to = "arredondamento", values_to = "fracao")
+      pivot_longer(c(rn_fracao, sr_fracao), names_to = "arredondamento", values_to = "fracao") |>
+      mutate(interval = factor(interval, levels = c("abaixo de meia distância", "empate", "acima de meia distância"),
+                               labels = c("< 0,5", "= 0,5", "> 0,5")),
+             arredondamento = recode(arredondamento, rn_fracao = "RN", sr_fracao = "SR"))
     if (nrow(shown)) {
-      save_figure("incrementos.png", ggplot(shown, aes(interval, fracao, colour = arredondamento)) +
-        geom_point(position = position_dodge(width = 0.35), alpha = 0.65) + facet_wrap(vars(implementation_id, step)) +
-        scale_y_continuous(labels = scales::label_percent()) +
-        labs(x = "Distância direcional", y = "Fração de atualizações perdidas", colour = "Observação pareada") +
-        theme_article() + theme(axis.text.x = element_text(angle = 25, hjust = 1)))
+      plot <- ggplot(shown, aes(interval, fracao, colour = arredondamento, shape = arredondamento)) +
+        geom_point(position = position_dodge(width = 0.35), size = 1.4, alpha = 0.75) +
+        facet_wrap(vars(implementation_id, step), ncol = 4,
+                   labeller = labeller(step = function(value) paste("Passo", value))) +
+        scale_x_discrete(drop = FALSE) + scale_y_continuous(limits = c(0, 1), labels = label_percent(decimal.mark = ",")) +
+        scale_colour_manual(values = contrast_colours) + scale_shape_manual(values = shape_pair) +
+        labs(x = "Incremento / distância até o vizinho em unidades do estado", y = "Atualizações perdidas",
+             colour = "Arredondamento", shape = "Arredondamento") + evidence_theme
+      save_figure(plot, "incrementos", FIG_W2, 3.3, dir = figures)
     }
   }
 }
@@ -114,9 +132,14 @@ if (operation == "refinement") {
       orders <- pivot_longer(estimates, all_of(order_columns), names_to = "axis", values_to = "order") |>
         filter(is.finite(order))
       if (nrow(orders)) {
-        save_figure("ordem.png", ggplot(orders, aes(field, order, colour = axis)) +
-          geom_point() + facet_wrap(vars(application, workload_id), scales = "free_x") +
-          labs(x = "Campo", y = "Ordem observada", colour = "Refinamento") + theme_article())
+        orders <- mutate(orders, axis = recode(axis, time_order = "Tempo", space_order = "Espaço"))
+        plot <- ggplot(orders, aes(field, order, colour = axis, shape = axis)) +
+          geom_point(position = position_dodge(width = 0.38)) +
+          facet_wrap(vars(application, workload_id), scales = "free_x") +
+          scale_colour_manual(values = contrast_colours) + scale_shape_manual(values = shape_pair) +
+          scale_y_continuous(labels = num_br()) + expand_limits(y = 0) +
+          labs(x = "Campo", y = "Ordem observada", colour = "Refinamento", shape = "Refinamento") + evidence_theme
+        save_figure(plot, "ordem", FIG_W2, 2.5, dir = figures)
       }
     }
   }
@@ -150,12 +173,14 @@ if (operation == "profile") {
       write_csv(traffic, file.path(tables, "trafego.csv"))
       shown <- filter(traffic, is.finite(bytes_por_ponto_passo))
       if (nrow(shown)) {
-        save_figure("trafego.png", ggplot(shown, aes(implementation_id, bytes_por_ponto_passo, colour = hierarquia)) +
-          geom_point(position = position_dodge(width = 0.4), alpha = 0.65) +
-          facet_wrap(vars(node, workload_id, cache)) +
-          labs(x = "Implementação", y = "Bytes por ponto-passo útil", colour = "Nível de memória",
-               caption = "Cada ponto representa um lançamento com replay. A tabela traz a razão entre buffers e L2.") +
-          theme_article())
+        plot <- ggplot(shown, aes(implementation_id, bytes_por_ponto_passo, colour = hierarquia, shape = hierarquia)) +
+          geom_point(position = position_dodge(width = 0.42), alpha = 0.7) +
+          facet_wrap(vars(node, workload_id, cache), ncol = 2) +
+          scale_colour_manual(values = contrast_colours) + scale_shape_manual(values = shape_pair) +
+          scale_y_continuous(labels = num_br(), limits = c(0, NA)) +
+          labs(x = "Implementação", y = "Bytes por ponto-passo", colour = "Nível", shape = "Nível") +
+          evidence_theme
+        save_figure(plot, "trafego", FIG_W2, 3.3, dir = figures)
       }
     }
   }
