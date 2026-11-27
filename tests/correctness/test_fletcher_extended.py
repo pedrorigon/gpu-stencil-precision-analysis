@@ -40,7 +40,7 @@ t.run([os.path.join(t.build, "fletcher_fp64", "fletcher_CUDA"), "TTI", 48, 48, 4
        "--output-dir", out, "--nvml-interval-ms", 0, "--mode", "validate", "--receivers", f"{s // 2},{s // 2},{s // 2}"])
 with open(os.path.join(out, "receivers.csv")) as f:
     peak = max(abs(float(row[2])) for row in list(csv.reader(f))[1:])
-with open(os.path.join(t.build, "..", "..", "src", "fletcher", "include", "lowbit_field.hpp")) as f:
+with open(os.path.join(ROOT, "applications", "fletcher", "include", "lowbit_field.hpp")) as f:
     amp = float(re.search(r"kFieldAmplitude = ([0-9.]+)", f.read()).group(1))
 t.check(peak <= amp, f"amplitude medida na fonte: {peak:.3f} <= kFieldAmplitude ({amp})")
 
@@ -65,10 +65,10 @@ for p in POLICIES:
 e_dw = errors["dw32"]["relative_l2_error"]
 t.check(e_dw < 1e-3 * err_fp32, f"dw32 no nível do FP64: L2 relativo {e_dw:.3g} (FP32: {err_fp32:.3g})")
 ops, found = ptx_fp64_instructions(
-    t.device_ptx(os.path.join("src", "fletcher", "backends", "cuda", "cuda_driver.cpp"), "-fmad=false", "-DUSE_CUDA",
-                 "-DFLETCHER_PRECISION=Dw32", "-I" + os.path.join(ROOT, "src", "fletcher", "backends", "cuda"),
-                 "-I" + os.path.join(ROOT, "src", "fletcher", "include"), "-I" + os.path.join(ROOT, "src", "fletcher"),
-                 "-I" + os.path.join(ROOT, "src", "common")), "kernel_propagate")
+    t.device_ptx(os.path.join("applications", "fletcher", "backends", "cuda", "cuda_driver.cpp"), "-fmad=false", "-DUSE_CUDA",
+                 "-DFLETCHER_PRECISION=Dw32", "-I" + os.path.join(ROOT, "applications", "fletcher", "backends", "cuda"),
+                 "-I" + os.path.join(ROOT, "applications", "fletcher", "include"), "-I" + os.path.join(ROOT, "applications", "fletcher"),
+                 "-I" + os.path.join(ROOT, "applications", "common")), "kernel_propagate")
 t.check(found >= 1 and not ops, f"kernel do dw32 sem instrução FP64 no PTX ({len(ops)} em {found} entrada(s))")
 built = run("fletcher_dw32", "dw32-build")
 t.check(built["build"]["fmad"] is False, "dw32 compilado e registrado sem contração de FMA")

@@ -56,3 +56,33 @@ def test_derived_snapshot_is_idempotent_and_detects_edits(tmp_path, monkeypatch)
     (initial / "unexpected.csv").write_text("changed\n")
     with pytest.raises(ReproError, match="analysis snapshot differs"):
         finalize.derive(spec, [], snapshot, None)
+
+
+def test_finalization_verifies_the_registered_planner_definition(tmp_path, monkeypatch):
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    experiment_path = tmp_path / "experiment.json"
+    preregistration_path = tmp_path / "preregistration.qmd"
+    experiment_path.write_text('{"design":{"source":"planner"}}\n')
+    preregistration_path.write_text("# Frozen exploratory plan\n")
+    hashes = {path.name: sha256(path) for path in (experiment_path, preregistration_path)}
+    monkeypatch.setattr(finalize, "committed", lambda revision, path: hashes[path])
+    protocol = {"status": "registered", "measurement_use": "exploratory", "preregistration": preregistration_path.name}
+    spec = SimpleNamespace(id="precision-e2-horizontal", document={
+        "protocol": protocol,
+        "targets": {"tupi": {}},
+        "design": {"source": "planner"},
+        "execution": {"arguments": ["--operation=refinement"]},
+    })
+    revision = "a" * 40
+    execution = SimpleNamespace(experiment={
+        "id": spec.id,
+        "target": "tupi",
+        "project_revision": revision,
+        "protocol": protocol,
+        "specification": {"path": experiment_path.name, "sha256": hashes[experiment_path.name]},
+        "preregistration": {"path": preregistration_path.name, "sha256": hashes[preregistration_path.name]},
+    }, provenance={"revision": revision, "definitions": list(hashes)})
+    assert finalize.verify_definition(spec, execution, preregistration_path) == execution.experiment["preregistration"]
+    execution.provenance["definitions"].remove(experiment_path.name)
+    with pytest.raises(ReproError, match="worker did not verify"):
+        finalize.verify_definition(spec, execution, preregistration_path)

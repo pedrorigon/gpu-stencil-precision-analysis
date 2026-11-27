@@ -151,6 +151,9 @@ def execute(args, phase):
     controls = read_control_record(control_path)
     workload = C.load_workloads(C.workload_catalogs(source))[row["workload_id"]]
     if args.operation == "measurement":
+        if args.require_memory_clock:
+            require(controls.requested("gpu_memory_mhz") is not None,
+                    "The experiment requires a paired GPU memory clock; see the calibration receipt")
         prior = prior_attempts(row)
         rows = Measurement(build, execution, row, workload, output, args, control_path, controls, prior).run()
         return typed_outcome(rows, prior)
@@ -173,7 +176,10 @@ def main():
     parser.add_argument("--retain-fields", action="store_true")
     parser.add_argument("--fixed-steps", type=int)
     parser.add_argument("--horizontal-refinement", action="store_true")
+    parser.add_argument("--increment-diagnostics", action="store_true")
     parser.add_argument("--profile-launch-count", type=int, default=3)
+    parser.add_argument("--profile-cache", choices=("cold", "warm"), default="cold")
+    parser.add_argument("--require-memory-clock", action="store_true")
     args = parser.parse_args()
     args.measurement_use = args.measurement_use or (
         "automation_validation_only" if args.protocol == "smoke" else "scientific_measurement")
@@ -187,6 +193,10 @@ def main():
                 "Fixed steps belong to an untimed fields experiment")
         require(not args.horizontal_refinement or args.operation == "refinement",
                 "Horizontal refinement requires an FP64 refinement experiment")
+        require(not args.increment_diagnostics or args.operation == "fields",
+                "Increment diagnostics require an untimed fields experiment")
+        require(not args.require_memory_clock or args.operation == "measurement",
+                "The paired memory clock rule applies to timed measurements")
         phase = os.environ["REPROHPC_PHASE"]
         if phase == "prepare":
             prepare(args)

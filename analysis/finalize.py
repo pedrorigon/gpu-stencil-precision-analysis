@@ -25,6 +25,14 @@ REVISION = re.compile(r"[0-9a-f]{40}")
 CLOSED = {"published", "closed", "evidence_published"}
 
 
+def evidence_operation(spec):
+    arguments = spec.document.get("execution", {}).get("arguments", [])
+    for operation in ("fields", "refinement", "profile"):
+        if f"--operation={operation}" in arguments:
+            return operation
+    return None
+
+
 def command(*args, capture=False):
     return subprocess.run(args, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None).stdout
 
@@ -43,15 +51,19 @@ def verify_definition(spec, execution, plan_path):
     require(entry["id"] == spec.id and entry["protocol"] == current and
             prereg["path"] == current.get("preregistration") and entry["target"] in spec.document["targets"],
             "The local protocol differs from the verified execution")
-    require(current["measurement_use"] == ("exploratory" if spec.id == PILOT else "scientific"),
+    exploratory = spec.id == PILOT or evidence_operation(spec) is not None
+    require(current["measurement_use"] == ("exploratory" if exploratory else "scientific"),
             "Technical validation is outside the scientific notebook")
     if spec.id != PILOT:
-        require(current["status"] == "registered", "The confirmatory experiment requires a registered protocol")
+        require(current["status"] == "registered", "Scientific collection requires a registered protocol")
     revision = entry["project_revision"]
+    inputs = [entry["specification"], prereg]
+    if spec.document["design"]["source"] == "csv":
+        inputs.append(entry["design"])
     require(execution.provenance.get("revision") == revision and all(
-        item["path"] in execution.provenance.get("definitions", []) for item in (entry["specification"], prereg, entry["design"])),
+        item["path"] in execution.provenance.get("definitions", []) for item in inputs),
         "The worker did not verify the protocol inputs against the execution revision")
-    for item in (entry["specification"], prereg, entry["design"]):
+    for item in inputs:
         path = ROOT / item["path"]
         require(path.resolve().is_relative_to(ROOT) and sha256(path) == item["sha256"] ==
                 committed(revision, item["path"]), f"Frozen input differs: {item['path']}")
@@ -138,7 +150,8 @@ def make_snapshot(spec, runs, plan_path, ledgers):
             require(target not in selected, f"Select one execution per target: {target}")
             selected[target] = execution
     require(spec.id != PILOT or len(executions) == 1, "D4 sizes the pilot on one pinned node")
-    expected = list(selected) if spec.id == PILOT and selected else sorted(spec.document["targets"])
+    operation = evidence_operation(spec)
+    expected = list(selected) if (spec.id == PILOT or operation) and selected else sorted(spec.document["targets"])
     source = [{"execution": spec.relative(e.path), "target": e.experiment.get("target"),
                "revision": e.experiment.get("project_revision"), "plan_sha256": e.report.get("plan_sha256"),
                "completed": is_closed(e), "inventory": e.inventory, "derived": per_run_products(spec, e)}
@@ -149,13 +162,16 @@ def make_snapshot(spec, runs, plan_path, ledgers):
                     "lab-notebook", "experiments", "flake.nix", "flake.lock", capture=True)
     framework = command("git", "-C", str(ROOT / "reprohpc"), "rev-parse", "HEAD", capture=True).strip()
     current = {"schema": "stencil-analysis-snapshot/1", "experiment": spec.id, "expected_targets": expected,
-               "scope_complete": complete, "analytical_use": "pilot_sizing" if spec.id == PILOT else "confirmatory",
+               "scope_complete": complete,
+               "analytical_use": "pilot_sizing" if spec.id == PILOT else "exploratory" if operation else "confirmatory",
                "preregistration": {"path": spec.relative(prereg), "sha256": sha256(prereg)},
                "analysis_plan": {"path": spec.relative(plan_path), "sha256": sha256(plan_path)},
                "sources": source, "results_root": spec.layout["results"], "campaign_events": add_campaign_entries(selected, ledgers),
                "analysis_code": code_sha(), "analysis_revision": command("git", "rev-parse", "HEAD", capture=True).strip(),
                "analysis_dirty": bool(dirty), "reprohpc_revision": framework, "environment": analysis_tools(),
                "environment_lock_sha256": sha256(ROOT / "flake.lock")}
+    if operation:
+        current["evidence_operation"] = operation
     return executions, current
 
 
@@ -176,11 +192,14 @@ def derive(spec, executions, snapshot, plan_path):
                 if any(e.receipts for e in executions):
                     native = stage / "native"
                     consolidate([], native, executions=executions)
-                    options = ["--replicate-rule-only"] if spec.id == PILOT else []
-                    if snapshot["scope_complete"]:
-                        options.append("--scope-complete")
-                    command("Rscript", "analysis/factorial/run.R", "--input", str(native), "--output", str(stage),
-                            "--id", "factorial", "--plan", str(plan_path), *options)
+                    if operation := snapshot.get("evidence_operation"):
+                        command("Rscript", "analysis/numerical/evidence.R", str(native), str(stage / "evidence"), operation)
+                    else:
+                        options = ["--replicate-rule-only"] if spec.id == PILOT else []
+                        if snapshot["scope_complete"]:
+                            options.append("--scope-complete")
+                        command("Rscript", "analysis/factorial/run.R", "--input", str(native), "--output", str(stage),
+                                "--id", "factorial", "--plan", str(plan_path), *options)
                 write_json(stage / "snapshot.json", {**snapshot, "outputs": files_sha(stage)})
                 stage.rename(output)
     return output
@@ -244,7 +263,12 @@ def main():
             target, sep, path = value.partition("=")
             require(sep and path and target not in ledgers, "Supply one --campaign TARGET=DIRECTORY per target")
             ledgers[target] = Path(path).resolve()
-        plan_path = ROOT / "experiments/precision-tradeoff/analysis-plan.json" if spec.id == PILOT else spec.directory / "analysis-plan.json"
+        if spec.id == PILOT:
+            plan_path = ROOT / "experiments/precision-tradeoff/analysis-plan.json"
+        elif evidence_operation(spec):
+            plan_path = ROOT / spec.document["protocol"]["preregistration"]
+        else:
+            plan_path = spec.directory / "analysis-plan.json"
         lock_dir = ROOT / ".reprohpc/analysis"
         lock_dir.mkdir(parents=True, exist_ok=True)
         with locked(lock_dir / f"{spec.id}.lock"):

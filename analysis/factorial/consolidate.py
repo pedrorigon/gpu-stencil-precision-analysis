@@ -18,8 +18,10 @@ from reprohpc.results import session_lock
 from reprohpc.storage import publication_inventory
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT / "applications/integration"))
 from dispatch import plan_treatments  # noqa: E402
+from numerical.probe_tables import append_probe_tables  # noqa: E402
 
 
 @dataclass
@@ -127,6 +129,8 @@ def native_rows(archive, location, design, trial, result, members, tables):
         if result["reprohpc_accepted"] and sample_file in members:
             tables["evolution_all.csv"].extend({**sample, **result, "run_dir": run_dir, "attempt": index}
                                                for sample in csv_rows(archive, sample_file))
+        if row.get("phase") in ("fields", "refinement", "profile"):
+            append_probe_tables(archive, run_dir, row, members, tables)
     return attempts[-1]["status"], len(attempts)
 
 

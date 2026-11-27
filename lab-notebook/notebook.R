@@ -23,16 +23,16 @@ artifact <- function(snapshot, filename) {
   path
 }
 
-report_table <- function(snapshot, name, n = Inf) {
-  path <- artifact(snapshot, file.path("factorial", "tables", paste0(name, ".csv")))
+report_table <- function(snapshot, name, n = Inf, product = "factorial") {
+  path <- artifact(snapshot, file.path(product, "tables", paste0(name, ".csv")))
   if (is.null(path) || file.size(path) <= 1) return(NULL)
   data <- readr::read_csv(path, show_col_types = FALSE)
   if (nrow(data) > n) data <- head(data, n)
   data
 }
 
-show_table <- function(snapshot, name, n = Inf, columns = NULL) {
-  data <- report_table(snapshot, name, n)
+show_table <- function(snapshot, name, n = Inf, columns = NULL, product = "factorial") {
+  data <- report_table(snapshot, name, n, product)
   if (is.null(data) || !nrow(data)) {
     cat("Sem linhas disponíveis para esta tabela.\n")
   } else {
@@ -40,6 +40,14 @@ show_table <- function(snapshot, name, n = Inf, columns = NULL) {
     print(knitr::kable(data, format = "pipe", digits = 5))
     cat("\n")
   }
+  invisible(NULL)
+}
+
+show_evidence_figure <- function(snapshot, filename, alt) {
+  path <- artifact(snapshot, file.path("evidence", "figures", filename))
+  if (is.null(path)) return(invisible(NULL))
+  uri <- base64enc::dataURI(file = path, mime = "image/png")
+  cat(sprintf('<figure><img src="%s" alt="%s"></figure>\n\n', uri, htmltools::htmlEscape(alt, attribute = TRUE)))
   invisible(NULL)
 }
 

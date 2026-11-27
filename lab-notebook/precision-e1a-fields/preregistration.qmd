@@ -1,0 +1,35 @@
+---
+title: "E1a. Triagem numérica nas cargas âncora"
+---
+
+**[PROPOSTA]** Desenho exploratório da DEC-079. [Plano e cobertura](../../docs/11-plano-execucao-pesquisa.md)
+
+## Pergunta e hipóteses
+
+Que políticas perdem precisão útil nos primeiros passos ou ao longo da evolução? Q1/Q2
+e H1–H4 motivam a triagem. Uma falha de faixa deverá coincidir com saturação, subnormais
+ou valores não finitos. Erro crescente com a faixa comportada motiva contrastes de pesos,
+colocação e propagação. Um exemplar em cada família estima onde investigar. Contrastes de
+mecanismo e confirmação exigem novas coletas. [Croci e Giles](https://doi.org/10.1093/imanum/drac012) ·
+[Gao e Harms](https://arxiv.org/html/2310.00236) · [CPFloat](https://doi.org/10.1145/3585515)
+
+## Desenho e controles
+
+- Cargas `fl-tti-c184-a16-t0.5` e `hs3d-512x512x8-s5000`. Usar `precision-e1a-fields`
+  com 11 e 12 políticas, respectivamente. Fixar o alvo aceito, revisão e o `implementation_id`
+  resolvido no plano. E8 compara explicitamente versões de um mesmo caminho matricial.
+- Uma trajetória exploratória por política com semente pareada da ordem congelada. FP32 e
+  FP64 dão controles. O braço SR sinaliza uma região a investigar em E4a/E5.
+- Seguir a operação `fields`, com `p` e `q`, amostras espaciais pareadas, nível final e SHA-256
+  das referências. Verificar descritores, passo, horizonte, condições de contorno e comparador.
+  Guardar desfechos por domínio, amostra faltante e tentativa. A coleta é diagnóstica.
+  Usar condições observadas e artefatos para explicar diferenças, com interpretação de custo
+  nos braços sem coleta de campos.
+
+## Análise e decisão
+
+Da tabela de tentativas, derivar cobertura e classificação descritiva pela DEC-046, com
+indeterminação explícita. Plotar RMSE das amostras versus tempo, por campo e implementação.
+Conservar zero e não finitos na tabela. Consultar diagnósticos gravados por campo para faixa
+e zeramento. Uma diferença na referência ou no descritor exige corrigir o pareamento. A decisão
+de E3/E4/E5 identifica qual trajetória motivou a intervenção. [Edição de análise](index.qmd)

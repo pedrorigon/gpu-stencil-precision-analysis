@@ -1,0 +1,2 @@
+workload_id,application,nx,ny,nz,steps,input,seed,temp_file,power_file,description
+hs3d-horizontal-24x24x4-s5000,hotspot3d,24,24,4,5000,analytic-horizontal,,,,"DEC-050: condição inicial cosenoidal e potência nula geradas pelo coletor de refinamento horizontal"

@@ -146,9 +146,10 @@ __global__ void hotspot_mixed_kernel(const DevT<S>* p, const DevT<S>* tIn, DevT<
 }
 
 // Estratégias estendidas (DEC-028): mesmo percurso, com a atualização de delta_update (hotspot3d_codec.cuh).
-template <class K>
+template <class K, bool ObserveIncrement = false>
 __global__ void hotspot_delta_kernel(const typename K::U* p, const typename K::U* tIn, typename K::U* tOut, int nx, int ny,
-                                     int nz, DeltaParams<K> d, std::uint32_t step_key,stencil::NumericDiagnostics* diagnostics=nullptr) {
+                                     int nz, DeltaParams<K> d, std::uint32_t step_key,stencil::NumericDiagnostics* diagnostics=nullptr,
+                                     IncrementSample* increments=nullptr) {
     using U = typename K::U;
     const int i = blockDim.x * blockIdx.x + threadIdx.x;
     const int j = blockDim.y * blockIdx.y + threadIdx.y;
@@ -162,8 +163,13 @@ __global__ void hotspot_delta_kernel(const typename K::U* p, const typename K::U
     long long So = (j == ny - 1) ? c : c + nx;
 
     auto update = [&](U below, U center, U above) {
-        const std::uint32_t r = K::kStochastic ? stencil::rounding_bits(c, step_key) : 0u;
-        tOut[c] = delta_update<K>(center, tIn[W], tIn[E], tIn[So], tIn[N], below, above, p[c], d, r,diagnostics);
+        IncrementSample* sample = nullptr;
+        if constexpr (ObserveIncrement) {
+            if (c % increment_stride == 0) sample = increments + c / increment_stride;
+        }
+        const std::uint32_t r = K::kStochastic || sample ? stencil::rounding_bits(c, step_key) : 0u;
+        tOut[c] = delta_update<K, ObserveIncrement>(center, tIn[W], tIn[E], tIn[So], tIn[N], below, above, p[c], d, r,
+                                                   diagnostics, sample);
     };
     U temp1, temp2, temp3;
     temp1 = temp2 = tIn[c];

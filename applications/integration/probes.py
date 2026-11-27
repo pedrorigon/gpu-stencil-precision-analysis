@@ -14,24 +14,33 @@ from subprocess import SubprocessError
 from measurement import ACCURACY_COLUMNS, manifest, verify_build
 
 
+INCREMENT_VARIANTS = {"fp16d", "fp16dsr", "bf16d", "bf16dsr"}
+
+
 def field_evidence(args, build, row, workload, directory, cpus):
     if args.fixed_steps is not None:
         require(row["application"] == "hotspot3d", "An explicit step count applies to HotSpot3D")
         workload = dict(workload, steps=args.fixed_steps)
     every, stride = E.sample_spec(workload)
+    if args.increment_diagnostics:
+        every = C.workload_steps(workload)
     extra = ["--diagnostics", "--state-every", every, "--state-stride", stride]
     if row["application"] == "fletcher":
         extra += ["--save-q"]
 
     for name, binary, seed in (("reference", C.REFERENCE, "0"), ("candidate", row["precision"], row["rounding_seed"])):
         base = directory / name
+        collect_increment = args.increment_diagnostics and name == "candidate" and binary in INCREMENT_VARIANTS
+        sample_flags = ["--increment-diagnostics"] if collect_increment else []
         command = C.command(build, workload, binary, str(base), "stencil-" + name, 0, "validate", 0,
-                            host_memory=args.host_memory, extra=[*extra, "--rounding-seed", seed])
+                            host_memory=args.host_memory, extra=[*extra, *sample_flags, "--rounding-seed", seed])
         execution = C.run_process(command, base, 1800, C.run_env(), cpus)
         C.write_json(base / "execution.json", execution)
         if execution["exit_code"] != 0:
             status, reason = S.normalize_status(None, execution["exit_code"], execution["timed_out"], execution.get("launch_error", ""))
             return {"status": status, "reason": f"{name}: {reason}"}, {}
+        if collect_increment and not (base / "increment_samples.csv").is_file():
+            return {"status": "compare_missing", "reason": "increment_samples_missing"}, {}
 
     fields = E.fields_for(row["application"])
     metrics = {field: C.compare_states(build, directory / "reference" / E.state_name(field),
@@ -42,6 +51,11 @@ def field_evidence(args, build, row, workload, directory, cpus):
         C.append_csv_row(directory / "evolution.csv", {**row, **sample})
     values = {prefix + key: metrics.get(field, {}).get(key, "") for prefix, field in
               (("acc_", fields[0]), ("acc_q_", "q")) for key in ACCURACY_COLUMNS}
+    for field in fields:
+        key = "reference_q_sha256" if field == "q" else "reference_sha256"
+        path = directory / "reference" / E.state_name(field)
+        if path.is_file():
+            values[key] = C.sha256(path)
     values["acc_criterion_pass"] = all(S.acceptance(row["application"], metrics[field]) for field in fields)
     if any(m.get("error") for m in metrics.values()) or status != "ok":
         return {"status": "compare_missing", "reason": status}, values
@@ -63,9 +77,14 @@ def collect(args, build, execution, row, workload, output, controls):
     elif args.operation == "refinement":
         require(row["strategy_id"] == C.REFERENCE and row["precision"] == C.REFERENCE,
                 "Refinement requires an FP64 treatment")
-        require(not args.horizontal_refinement or app == "hotspot3d", "Horizontal refinement applies to HotSpot3D")
+        horizontal_pilot = row["workload_id"] == refinement.HOTSPOT_PILOT
+        require(args.horizontal_refinement == horizontal_pilot,
+                "The horizontal refinement flag and workload must select the same HotSpot3D pilot")
         if args.horizontal_refinement:
-            workload = refinement.hotspot_pilot(directory / "inputs", 1)
+            generated = refinement.hotspot_pilot(directory / "inputs", 1)
+            require(all(int(workload[key]) == generated[key] for key in ("nx", "ny", "nz", "steps")),
+                    "The generated horizontal pilot differs from the catalogue")
+            workload = generated
         try:
             result = refinement.collect_workload(build, workload, directory, 0, args.horizontal_refinement,
                                                  cpus=controls.affinity, host_memory=args.host_memory)
@@ -75,7 +94,7 @@ def collect(args, build, execution, row, workload, output, controls):
             receipt = {"status": "failed", "reason": str(error)}
     else:
         try:
-            receipt = profiler.collect(build, workload, row, directory, count=args.profile_launch_count,
+            receipt = profiler.collect(build, workload, row, directory, count=args.profile_launch_count, cache=args.profile_cache,
                                        host_memory=args.host_memory, cpus=controls.affinity)
         except (OSError, ValueError, SubprocessError) as error:
             receipt = {"status": "profile_failed", "reason": str(error)}

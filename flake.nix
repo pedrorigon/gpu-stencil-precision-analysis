@@ -16,8 +16,8 @@
       systems = [ "x86_64-linux" "aarch64-linux" ];  # tupi/poti (x86_64) e grace (aarch64) no PCAD
       # Mac de desenvolvimento (DEC-043): análise e testes de scripts, sem CUDA e sem medições.
       darwinSystems = [ "aarch64-darwin" ];
-      # Software não livre permitido apenas para o toolkit CUDA (EULA da NVIDIA).
-      isCuda = pkg: lib.any (p: lib.hasPrefix p (lib.getName pkg)) [ "cuda" "libnv" ];
+      # Pacotes NVIDIA do toolkit e o profiler da imagem de diagnóstico.
+      isCuda = pkg: lib.any (p: lib.hasPrefix p (lib.getName pkg)) [ "cuda" "libnv" "nsight_compute" ];
       pkgsFor = system: import nixpkgs {
         inherit system;
         config.allowUnfreePredicate = isCuda;
@@ -108,7 +108,7 @@
 
       # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
       # default: node + análise (R, Quarto e fontes das figuras).
-      mkStencilShell = pkgs: { analysis, withReproHpc ? false }:
+      mkStencilShell = pkgs: { analysis, withReproHpc ? false, profiling ? false }:
         let
           cuda = pkgs.cudaPackages;
           rEnv = mkREnv pkgs;
@@ -123,7 +123,8 @@
             pkgs.git pkgs.util-linux pkgs.pciutils pkgs.procps pkgs.coreutils pkgs.findutils pkgs.hostname
             pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.curl pkgs.cacert
           ] ++ lib.optionals analysis [ pkgs.fontconfig ]
-            ++ lib.optionals withReproHpc [ (reproPackages pkgs).environment-tools ];
+            ++ lib.optionals withReproHpc [ (reproPackages pkgs).environment-tools ]
+            ++ lib.optionals profiling [ cuda.nsight_compute ];
           buildInputs = [ cuda.cuda_cudart cuda.cuda_cccl cuda.cuda_nvml_dev ];
 
           STENCIL_ENV_TAG = "nix";  # applications/build.sh usa build/<arch>-sm<cc>-nix
@@ -169,10 +170,10 @@
       # do stdenv processa as dependências declaradas (PATH, CMake, flags do compilador) e o shellHook localiza o
       # driver do hospedeiro; então executa o comando dado (sem comando: bash interativo). O carregador dinâmico
       # no caminho padrão permite executar o nvidia-smi do hospedeiro, montado pelo CDI/--nv, com a glibc da imagem.
-      mkImage = pkgs: shell:
+      mkImage = pkgs: shell: tagSuffix:
         let
           system = pkgs.stdenv.hostPlatform.system;
-          tag = "nixpkgs-${nixpkgs.shortRev or "unknown"}";
+          tag = "nixpkgs-${nixpkgs.shortRev or "unknown"}${tagSuffix}";
           fhsLoader = { x86_64-linux = "lib64/ld-linux-x86-64.so.2"; aarch64-linux = "lib/ld-linux-aarch64.so.1"; }.${system};
           drvEnv = pkgs.devShellTools.unstructuredDerivationInputEnv { inherit (shell) drvAttrs; }
             // pkgs.devShellTools.derivationOutputEnv { outputList = shell.outputs; outputMap = shell; }
@@ -243,7 +244,8 @@
       });
       # Locked CUDA image recipe consumed by reprohpc image build.
       packages = forAllSystems (pkgs: (controllerPackages pkgs) // {
-        container = mkImage pkgs (mkStencilShell pkgs { analysis = false; });
+        container = mkImage pkgs (mkStencilShell pkgs { analysis = false; }) "";
+        profiling-container = mkImage pkgs (mkStencilShell pkgs { analysis = false; profiling = true; }) "-profiling";
       }) // forDarwinSystems controllerPackages;
       # `nix flake check`: the GPU-free suites (runner and analysis) and the reproduction of the generated designs.
       checks = forAllSystems (pkgs: {

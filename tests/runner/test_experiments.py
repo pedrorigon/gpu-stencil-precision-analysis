@@ -21,8 +21,8 @@ EXPERIMENTS = sorted(LOCATIONS)
 # Publication and runtime paths for the new definitions come from the deployment profile.
 PCAD = "experiments/_config/pcad.json"
 PCAD_VALIDATION = "validations/_config/pcad.json"
-DEPLOYMENT = {"publication-smoke": PCAD_VALIDATION, "native-stencil-smoke": PCAD_VALIDATION,
-            "precision-tradeoff": PCAD, "precision-replication-pilot": PCAD,
+DEPLOYMENT = {**{name: PCAD for name, location in LOCATIONS.items() if location.startswith("experiments/")},
+            "publication-smoke": PCAD_VALIDATION, "native-stencil-smoke": PCAD_VALIDATION,
             "grid5000-smoke": "validations/_config/grid5000.json"}
 OPERATIONAL = ("source", "bundle_base", "image_archive", "worker_python_archive", "results_dir", "log_dir", "account")
 

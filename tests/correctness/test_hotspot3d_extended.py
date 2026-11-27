@@ -71,8 +71,9 @@ oz = t.hotspot("oz-prod", "--precision", "oz64", *grid)
 t.check(errors["oz64"]["relative_l2_error"] < 1e-13, f"oz64 no nível do FP64: L2 relativo {errors['oz64']['relative_l2_error']:.3g}")
 t.check(oz["config"]["fp64_kind"] == "emulated", "oz64 marcado como FP64 emulado")
 ops, found = ptx_fp64_instructions(
-    t.device_ptx(os.path.join("src", "hotspot3d", "hotspot3d_main.cu"), "-DSTENCIL_FMAD=1", "-I" + os.path.join(ROOT, "src", "hotspot3d"),
-                 "-I" + os.path.join(ROOT, "src", "common"), "-I" + os.path.join(t.build, "generated")), "hotspot_ozaki_kernel")
+    t.device_ptx(os.path.join("applications", "hotspot3d", "hotspot3d_main.cu"), "-DSTENCIL_FMAD=1",
+                 "-I" + os.path.join(ROOT, "applications", "hotspot3d"), "-I" + os.path.join(ROOT, "applications", "common"),
+                 "-I" + os.path.join(t.build, "generated")), "hotspot_ozaki_kernel")
 t.check(found >= 1 and not ops, f"kernel de Ozaki sem instrução FP64 no PTX ({len(ops)} em {found} entrada(s))")
 
 # 5. Região invariante: a solução fica dentro do intervalo do ponto fixo, definido antes da execução

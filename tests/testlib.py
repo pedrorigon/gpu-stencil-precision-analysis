@@ -12,7 +12,7 @@ import sys
 from array import array
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RODINIA_DATA = os.path.join(ROOT, "third_party", "rodinia_3.1", "data", "hotspot3D")
+RODINIA_DATA = os.path.join(ROOT, "applications", "third_party", "rodinia_3.1", "data", "hotspot3D")
 U = {"f32": 2.0 ** -24, "f64": 2.0 ** -53}  # unidade de arredondamento (round-to-nearest)
 DTYPE = {"fp32": "f32", "fp64": "f64"}
 

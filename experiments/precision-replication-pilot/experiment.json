@@ -75,6 +75,7 @@
       "--protocol=full",
       "--region-seconds=2",
       "--max-attempts=3",
+      "--require-memory-clock",
       "--measurement-use=exploratory"
     ],
     "timeout_s": 1800,

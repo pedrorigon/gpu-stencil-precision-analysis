@@ -1,0 +1,42 @@
+---
+title: "E4a. Perda de incrementos na evolução térmica"
+---
+
+**[PROPOSTA]** Contraste exploratório de Q1/H1, motivado pelos resultados históricos de
+estagnação. [Plano do Paper 1](../../docs/11-plano-execucao-pesquisa.md) · [Croci e Giles](https://doi.org/10.1093/imanum/drac012)
+
+## Pergunta e hipótese
+
+Os incrementos não nulos se perdem na soma FP32 ou na escrita FP16/BF16? Em um estado
+representável, dentro do domínio e sem empate, prever estagnação RN se o incremento
+estiver estritamente abaixo de metade da distância direcional ao próximo representável.
+Naqueles incrementos que chegam à escrita, SR deve reduzir o viés esperado. Escrever e
+perder sistematicamente acima do meio passo após excluir dupla aproximação, não finitude
+e domínio incompatível contraria a explicação. A adequação no fim da evolução é um
+contraste separado com FP64.
+
+## Desenho e controles
+
+- `hs3d-512x512x8-s5000` com `fp16d`, `fp16dsr`, `bf16d`, `bf16dsr`. Dez blocos
+  aleatorizados com dez sementes independentes pareadas. As repetições RN mantêm a
+  trajetória determinística e geram contrafactuais SR com sementes distintas. As réplicas
+  de trajetória SR são as sementes. As células são amostras correlacionadas.
+- Observar a primeira e a última atualização em índices lineares múltiplos de 127.
+  Registrar estado, incremento pré-soma, resultado FP32, estado escrito, RN e SR no mesmo
+  argumento da escrita, distância direcional e escala. Observar no `validate` sem Graphs.
+  A trajetória guarda os campos de início e fim. A referência FP64 e os controles FP32
+  absoluto/delta de [E1a](../precision-e1a-fields/preregistration.qmd) dão contexto.
+- Pré-validar vizinhos nas fronteiras binárias, sinais e zeros. Em GPU, verificar que o estado
+  gravado com diagnóstico reproduz os bits do mesmo modo e seed sem instrumentação. Exigir
+  que a observação correspondente à política coincida com a escrita. Conservar casos
+  fora do domínio, empates, falha de comparador e dados ausentes.
+
+## Análise e decisão
+
+Resumir frações por trajetória, passo e intervalo abaixo, acima ou no limiar. Reportar
+empates e incrementos sem vizinho admissível separadamente. Comparar viés de conversão
+em kelvin e fração perdida para os contrafactuais RN/SR na mesma amostra. Quantificar
+perda já na soma FP32 em coluna própria. Não interpretar células, passos ou repetições RN
+como réplicas de trajetória. Validar as comparações com o campo FP64 pelo hash registrado.
+Se a perda ocorrer na soma, seguir E4b com precisão de acumulação ou resíduo. Se ocorrer
+na escrita, testar outra entrada e colocação em E5. [Edição de análise](index.qmd)

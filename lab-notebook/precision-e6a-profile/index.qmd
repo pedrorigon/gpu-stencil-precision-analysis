@@ -1,0 +1,29 @@
+---
+title: "E6a. Tráfego em L2 e DRAM no HotSpot3D"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+[Pré-registro](preregistration.qmd) · [Mapa científico](../index.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-e6a-profile")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+show_table(snapshot, "recibos", product = "evidence")
+show_table(snapshot, "trafego", n = 48, product = "evidence")
+show_evidence_figure(snapshot, "trafego.png", "Bytes por ponto-passo por cache, carga e implementação")
+```
+
+## Interpretação e próxima investigação
+
+**[PENDENTE]** Conferir contadores, unidade, fase e priming. Selecionar o controle de
+conversão ou hierarquia que possa explicar a próxima comparação de tempo.

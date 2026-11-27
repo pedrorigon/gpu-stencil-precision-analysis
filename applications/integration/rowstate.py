@@ -56,7 +56,7 @@ def finalize_status(status, previous):
 
 
 def validity(status, contaminated=False, concurrency_unknown=False, nvml=None, expect_sm_clock=None,
-             region_s=None, min_region_s=None, expect_power_limit_mw=None, nvml_expected=True):
+             region_s=None, min_region_s=None, expect_power_limit_mw=None, nvml_expected=True, *, expect_mem_clock=None):
     """(valid, reasons): valid é True, False ou None (desconhecido, conta como inválido na análise)."""
     nvml = nvml or {}
     reasons = []
@@ -75,7 +75,12 @@ def validity(status, contaminated=False, concurrency_unknown=False, nvml=None, e
             if expect_sm_clock is not None and not (sm_min == sm_max == number(expect_sm_clock)):
                 reasons.append("sm_clock")
             mem_min, mem_max = number(nvml.get("mem_clock_min_mhz")), number(nvml.get("mem_clock_max_mhz"))
-            if mem_min is not None and mem_max is not None and mem_max - mem_min > MEM_CLOCK_TOLERANCE * mem_max:
+            if expect_mem_clock is not None and any(
+                    value is None or not math.isfinite(value)
+                    or abs(value - expect_mem_clock) > MEM_CLOCK_TOLERANCE * expect_mem_clock
+                    for value in (mem_min, mem_max)):
+                reasons.append("mem_clock")
+            elif mem_min is not None and mem_max is not None and mem_max - mem_min > MEM_CLOCK_TOLERANCE * mem_max:
                 reasons.append("mem_clock")
             limit = number(nvml.get("enforced_power_limit_mw"))
             if expect_power_limit_mw is not None and limit is not None and limit != number(expect_power_limit_mw):

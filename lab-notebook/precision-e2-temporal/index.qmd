@@ -1,0 +1,29 @@
+---
+title: "E2a. Refinamento temporal FP64"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+[Pré-registro](preregistration.qmd) · [Mapa científico](../index.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-e2-temporal")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+show_table(snapshot, "recibos", product = "evidence")
+show_table(snapshot, "estimativas", product = "evidence")
+show_evidence_figure(snapshot, "ordem.png", "Ordem observada para os campos com refinamento utilizável")
+```
+
+## Interpretação e próxima investigação
+
+**[PENDENTE]** Revisar suporte, ordem, fonte e horizonte. Registrar a condição física
+que o refinamento espacial posterior precisa preservar.

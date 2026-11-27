@@ -89,6 +89,7 @@ struct Options {
     bool save_final = true;
     bool save_inputs = false;
     bool diagnostics = false;
+    bool increment_diagnostics = false;
     bool cuda_graph = false;
     int device = 0;
     int block_x = 64, block_y = 4;  // opt1.cu:81
@@ -178,6 +179,7 @@ void usage() {
         "  --input synthetic|rodinia|uniform   (padrão synthetic)\n"
         "  --seed S                            semente do gerador sintético (padrão 1)\n"
         "  --temp-file F --power-file F        arquivos texto do Rodinia (--input rodinia)\n"
+        "  --increment-diagnostics            amostrar primeiro/último passo em validate (fp16d[sr], bf16d[sr])\n"
         "  --t0 V --power-value V              campos uniformes (--input uniform)\n"
         "  --mode benchmark|validate           (padrão benchmark)\n"
         "  --checkpoint-every K                validate: salva o estado a cada K passos\n"
@@ -253,6 +255,7 @@ bool parse_options(int argc, char** argv, Options& o) {
         else if (k == "--no-save-final") o.save_final = false;
         else if (k == "--save-inputs") o.save_inputs = true;
         else if (k == "--diagnostics") o.diagnostics=true;
+        else if (k == "--increment-diagnostics") o.increment_diagnostics = true;
         else if (k == "--cuda-graph")o.cuda_graph=true;
         else if (k == "--device") ok = as_int(o.device);
         else if (k == "--block-x") ok = as_int(o.block_x);
@@ -290,6 +293,8 @@ bool parse_options(int argc, char** argv, Options& o) {
     else if (o.input == "rodinia" && (o.temp_file.empty() || o.power_file.empty())) err = "--input rodinia exige --temp-file e --power-file";
     else if (o.input == "uniform" && (std::isnan(o.t0_value) || std::isnan(o.power_value))) err = "--input uniform exige --t0 e --power-value";
     else if (o.diagnostics&&o.mode!="validate")err="--diagnostics exige --mode validate";
+    else if (o.increment_diagnostics && (o.mode != "validate" || o.cuda_graph || o.steps < 2))
+        err = "--increment-diagnostics exige validate, sem CUDA Graphs e ao menos dois passos";
     else if(o.state_every<0||o.state_stride<1||(o.state_every>0&&o.mode!="validate"))err="--state-every exige validate; stride >= 1";
     else if(o.post_sample_every<0||(o.post_sample_every>0&&o.mode!="benchmark"))err="--post-sample-every exige --mode benchmark (no validate, --state-every)";
     else if(o.cuda_graph&&(o.checkpoint_every>0||o.state_every>0||o.per_step_events))err="--cuda-graph é incompatível com checkpoints ou eventos por passo";
@@ -507,6 +512,10 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     const bool pinned = o.host_memory == "pinned";
 
     if (!make_dir(o.output_dir)) fail(o, "io_error", "não foi possível criar " + o.output_dir, EXIT_IO);
+    constexpr bool increment_supported = CODEC && !TENSOR && Temporal == 1 &&
+        !std::is_void_v<typename IncrementLayout<Cod>::type>;
+    if (!increment_supported && o.increment_diagnostics)
+        fail(o, "precondition_failed", "diagnóstico de incremento requer fp16d/fp16dsr ou bf16d/bf16dsr", EXIT_PRECONDITION);
 
     // Parâmetros do modelo (mesmas fórmulas do original) e estabilidade do esquema explícito:
     // com cc >= 0 todos os pesos são não negativos e somam 1 - ct < 1 (atualização monótona). Em cálculo FP16/BF16
@@ -552,6 +561,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     const auto tc1 = HostClock::now();
     stencil::NumericDiagnostics* diagnostics_d=nullptr;
     stencil::NumericDiagnostics diagnostic_stats{};
+    IncrementSample* increment_d = nullptr;
+    const std::size_t samples_per_step = (n + increment_stride - 1) / increment_stride;
     const cudaStream_t execution_stream=o.cuda_graph?cudaStreamPerThread:nullptr;
 
     stencil::NvmlSampler nvml(t_proc0);
@@ -569,9 +580,19 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         }
         else if constexpr (OZAKI)
             hotspot_ozaki_kernel<<<g,b,0,execution_stream>>>(pp, in, out, lnx, lny, lnz, oz);
-        else if constexpr (CODEC)
+        else if constexpr (CODEC) {
+            if constexpr (increment_supported) {
+                if (increment_d && (step == 0 || step == steps - 1)) {
+                    const auto slot = step == 0 ? 0 : samples_per_step;
+                    hotspot_delta_kernel<Cod, true><<<g,b,0,execution_stream>>>(
+                        pp, in, out, lnx, lny, lnz, typed_dc, stencil::rounding_step_key(step, o.rounding_seed),
+                        diagnostics_d, increment_d + slot);
+                    return;
+                }
+            }
             hotspot_delta_kernel<Cod><<<g,b,0,execution_stream>>>(pp, in, out, lnx, lny, lnz, typed_dc,
                                                 Cod::kStochastic ? stencil::rounding_step_key(step,o.rounding_seed) : 0u,diagnostics_d);
+        }
         else if constexpr (UNIFORM) {
             if(o.diagnostics)hotspot_opt1_kernel<DS,true><<<g,b,0,execution_stream>>>(pp,in,out,P.stepDivCap,lnx,lny,lnz,P.ce,P.cw,P.cn,P.cs,P.ct,P.cb,P.cc,diagnostics_d);
             else hotspot_opt1_kernel<DS,false><<<g,b,0,execution_stream>>>(pp,in,out,P.stepDivCap,lnx,lny,lnz,P.ce,P.cw,P.cn,P.cs,P.ct,P.cb,P.cc,nullptr);
@@ -776,6 +797,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         CUDA_CHECK(cudaMalloc(&diagnostics_d,sizeof diagnostic_stats));
         CUDA_CHECK(cudaMemcpy(diagnostics_d,&diagnostic_stats,sizeof diagnostic_stats,cudaMemcpyHostToDevice));
     }
+    if (o.increment_diagnostics)
+        CUDA_CHECK(cudaMalloc(&increment_d, 2 * samples_per_step * sizeof(IncrementSample)));
     if (nvml.available()) nvml.start(o.nvml_interval_ms * 1e-3);
 
     // ---------------- região medida (time_total_s) ----------------
@@ -922,6 +945,24 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     }
     // ---------------- fim da região medida ----------------
     nvml.stop();
+    if (increment_d) {
+        std::vector<IncrementSample> samples(2 * samples_per_step);
+        CUDA_CHECK(cudaMemcpy(samples.data(), increment_d, samples.size() * sizeof(IncrementSample), cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaFree(increment_d));
+        increment_d = nullptr;
+        const std::string path = o.output_dir + "/increment_samples.csv";
+        FILE* stream = std::fopen(path.c_str(), "w");
+        if (!stream) fail(o, "io_error", "não foi possível escrever " + path, EXIT_IO);
+        std::fprintf(stream, "step,cell,state,increment,sum,stored,rn,sr,gap,in_domain,scale_k_per_unit\n");
+        for (std::size_t index = 0; index < samples.size(); ++index) {
+            const auto& v = samples[index];
+            std::fprintf(stream, "%d,%zu,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%d,%.17g\n",
+                         index < samples_per_step ? 1 : steps, (index % samples_per_step) * increment_stride,
+                         v.state, v.increment, v.sum, v.stored, v.rn, v.sr, v.gap, v.in_domain, trange.lsb);
+        }
+        const bool write_error = std::ferror(stream);
+        if (std::fclose(stream) != 0 || write_error) fail(o, "io_error", "falha ao escrever " + path, EXIT_IO);
+    }
 
     const double h2d_s = ev_h2d.seconds();
     double kernel_sum_s = NAN;

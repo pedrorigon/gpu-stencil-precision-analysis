@@ -25,7 +25,7 @@ def test_only_prepared_binaries_can_be_measured(tmp_path, monkeypatch):
 
 def test_measurement_retains_invalid_attempts_and_uses_the_worker_session(tmp_path, monkeypatch):
     monkeypatch.setenv("REPROHPC_SESSION_ID", "allocation-2")
-    args = SimpleNamespace(protocol="full", region_seconds=None, max_attempts=3)
+    args = SimpleNamespace(protocol="full", region_seconds=None, max_attempts=3, require_memory_clock=False)
     controls = SimpleNamespace(affinity=(2, 3), requested=lambda name: None)
     treatment = {"application": "fletcher", "precision": "fp64", "accuracy": 0}
     measure = measurement.Measurement(tmp_path, {}, treatment, {}, tmp_path, args, tmp_path / "controls", controls, [])

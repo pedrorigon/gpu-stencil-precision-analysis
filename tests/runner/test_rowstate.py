@@ -35,6 +35,12 @@ class Validity(unittest.TestCase):
         nv = dict(NV, mem_clock_min_mhz=9001)
         self.assertEqual(S.validity("ok", nvml=nv, expect_sm_clock=2535), (False, ["mem_clock"]))
 
+    def test_required_memory_clock_rejects_missing_readback_or_stable_wrong_value(self):
+        self.assertEqual(S.validity("ok", nvml=NV, expect_mem_clock=10501), (True, []))
+        self.assertEqual(S.validity("ok", nvml=NV, expect_mem_clock=9000), (False, ["mem_clock"]))
+        self.assertEqual(S.validity("ok", nvml=dict(NV, mem_clock_min_mhz=None), expect_mem_clock=10501),
+                         (False, ["mem_clock"]))
+
     def test_memory_clock_readout_jitter_is_tolerated(self):
         # grace2, 12/11 (DEC-045): 9.000 e 9.001 MHz na mesma região, com o mesmo tempo da tentativa refeita.
         nv = dict(NV, mem_clock_min_mhz=9000, mem_clock_max_mhz=9001)

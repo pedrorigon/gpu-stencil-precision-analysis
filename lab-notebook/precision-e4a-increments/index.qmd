@@ -1,0 +1,29 @@
+---
+title: "E4a. Perda de incrementos na evolução térmica"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+[Pré-registro](preregistration.qmd) · [Mapa científico](../index.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-e4a-increments")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+show_table(snapshot, "adequacao", product = "evidence")
+show_table(snapshot, "incrementos", n = 40, product = "evidence")
+show_evidence_figure(snapshot, "incrementos.png", "Atualizações perdidas em RN e SR por distância direcional")
+```
+
+## Interpretação e próxima investigação
+
+**[PENDENTE]** Separar o que se perdeu na soma do que se perdeu na escrita.
+Registrar o efeito da colocação e a hipótese a testar em nova entrada.

@@ -1,0 +1,29 @@
+---
+title: "E2b. Piloto de refinamento horizontal FP64"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+[Pré-registro](preregistration.qmd) · [Mapa científico](../index.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-e2-horizontal")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+show_table(snapshot, "recibos", product = "evidence")
+show_table(snapshot, "estimativas", product = "evidence")
+show_evidence_figure(snapshot, "ordem.png", "Ordens observadas do piloto térmico")
+```
+
+## Interpretação e próxima investigação
+
+**[PENDENTE]** Verificar as diferenças nos centros coincidentes e o acoplamento das
+estimativas. Registrar as condições para transferir o método à carga experimental.

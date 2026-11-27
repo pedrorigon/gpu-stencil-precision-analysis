@@ -54,6 +54,8 @@ add_executable(fletcher_model_check tests/numerical/fletcher_model_check.cpp)
 add_executable(moment_division_check tests/numerical/moment_division_check.cpp)  # DEC-048, versão 6 do tc16
 add_executable(repetitions_check tests/numerical/repetitions_check.cpp)
 target_include_directories(repetitions_check PRIVATE applications/common)
+add_executable(hotspot_increment_check tests/numerical/hotspot_increment_check.cpp)
+target_include_directories(hotspot_increment_check PRIVATE applications/common applications/hotspot3d)
 target_include_directories(moment_division_check PRIVATE applications/common)
 target_compile_options(moment_division_check PRIVATE -ffp-contract=off)
 add_executable(integer_rounding_check tests/numerical/integer_rounding_check.cpp)  # DEC-048, versão 5 do tci8fp64
@@ -181,6 +183,7 @@ foreach(t
     tests/correctness/test_hotspot3d_analytic.py
     tests/correctness/test_hotspot3d_modes.py
     tests/correctness/test_hotspot3d_extended.py
+    tests/correctness/test_hotspot3d_increment.py
     tests/correctness/test_fletcher_extended.py
     tests/correctness/test_hotspot3d_sanitizer.py
     tests/numerical/test_stencil_compare.py
@@ -204,6 +207,7 @@ add_test(NAME test_precision_contract COMMAND precision_contract_check)
 add_test(NAME test_fixed_point COMMAND fixed_point_check)
 add_test(NAME test_fletcher_model COMMAND fletcher_model_check)
 add_test(NAME test_repetitions COMMAND repetitions_check)
+add_test(NAME test_hotspot_increment COMMAND hotspot_increment_check)
 add_test(NAME test_precision_v2_moment_division COMMAND moment_division_check)
 add_test(NAME test_precision_v2_integer_rounding COMMAND integer_rounding_check)
 add_test(NAME test_tensor_mma COMMAND tensor_mma_check)

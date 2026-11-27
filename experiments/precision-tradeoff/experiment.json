@@ -74,7 +74,8 @@
     "arguments": [
       "--protocol=full",
       "--region-seconds=2",
-      "--max-attempts=3"
+      "--max-attempts=3",
+      "--require-memory-clock"
     ],
     "timeout_s": 1800,
     "prepare_timeout_s": 1800

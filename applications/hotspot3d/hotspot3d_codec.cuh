@@ -30,6 +30,7 @@
 #include "fixed_point.hpp"
 #include "emulated_float.hpp"
 #include "numeric_diagnostics.cuh"
+#include "hotspot3d_increment.hpp"
 #include <cfloat>
 
 namespace hotspot3d {
@@ -197,6 +198,10 @@ struct HwFpCodec {
     static bool saturated(U u) { return (u & L::kMagMask) == L::kMaxCode; }
 };
 
+template<class K> struct IncrementLayout { using type = void; };
+template<bool SR> struct IncrementLayout<HwFpCodec<stencil::LayoutF16, SR>> { using type = stencil::LayoutF16; };
+template<bool SR> struct IncrementLayout<HwFpCodec<stencil::LayoutBF16, SR>> { using type = stencil::LayoutBF16; };
+
 // Ponto fixo sem sinal de B bits: resolução uniforme no intervalo, com diferenças e soma exatas em inteiros.
 template <int B, bool SR>
 struct FixedCodec {
@@ -277,10 +282,11 @@ struct F32DeltaCodec {
 };
 
 // Uma atualização, igual no kernel e na referência CPU (mesma ordem dos termos do original).
-template <class K>
+template <class K, bool ObserveIncrement = false>
 HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K::U e, typename K::U s, typename K::U n,
                                    typename K::U below, typename K::U above, typename K::U pw, const DeltaParams<K>& d,
-                                   std::uint32_t r,stencil::NumericDiagnostics* diagnostics=nullptr) {
+                                   std::uint32_t r,stencil::NumericDiagnostics* diagnostics=nullptr,
+                                   IncrementSample* sample=nullptr) {
     if constexpr(ArithmeticInfo<K>::active) {
         using C=typename ArithmeticInfo<K>::C;
         const C vm=K::load(m);
@@ -308,6 +314,19 @@ HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K:
     const auto stored=K::step(m,vm,acc,r);
 #if defined(__CUDA_ARCH__)
     if(diagnostics)stencil::observe_store(&diagnostics->field[0],vm+acc,K::value(stored),vm,CodecBounds<K>::lo,CodecBounds<K>::hi);
+    if constexpr (ObserveIncrement) {
+        using Layout = typename IncrementLayout<K>::type;
+        if (sample) {
+            const double max_state = stencil::fp_decode<Layout>(Layout::kMaxCode);
+            const float raw = vm + acc;
+            const auto rn = HwFp<Layout>::rn(raw);
+            const auto sr = stencil::fp_encode<Layout, true>(raw, r);
+            const double exact_update = double(vm) + double(acc);
+            *sample = {vm, acc, raw, K::value(stored), stencil::fp_decode<Layout>(rn), stencil::fp_decode<Layout>(sr),
+                       acc != 0 ? directional_gap<Layout>(m, acc > 0) : 0,
+                       isfinite(exact_update) && fabs(exact_update) <= max_state};
+        }
+    }
 #endif
     return stored;
     }

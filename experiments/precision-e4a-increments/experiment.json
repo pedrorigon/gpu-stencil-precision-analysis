@@ -1,0 +1,89 @@
+{
+  "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "precision-e4a-increments",
+  "title": "E4a: thermal update loss before addition and at storage",
+  "protocol": {
+    "status": "draft",
+    "measurement_use": "exploratory",
+    "preregistration": "lab-notebook/precision-e4a-increments/preregistration.qmd"
+  },
+  "applications": {
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-512x512x8-s5000"
+        ],
+        "strategy_id": [
+          "fp16-increment",
+          "fp16-increment-sr",
+          "bf16-increment",
+          "bf16-increment-sr"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "planner",
+    "replicates": 10,
+    "seed": 20261205,
+    "seeds": "paired",
+    "order": "shuffle"
+  },
+  "metrics": {
+    "catalog": "applications/integration/metrics/catalog.json",
+    "select": [
+      "relative_l2_error",
+      "max_abs_error"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=full",
+      "--operation=fields",
+      "--increment-diagnostics",
+      "--measurement-use=exploratory"
+    ],
+    "timeout_s": 3600,
+    "prepare_timeout_s": 1800,
+    "placement": "pinned"
+  },
+  "controls": {
+    "policy": "pcad"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "publication": {
+    "io_profile": "experiments/_config/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "extends": "experiments/_config/targets/stencil-x86_64.json"
+    },
+    "grace": {
+      "site": "pcad/grace",
+      "extends": "experiments/_config/targets/stencil-aarch64.json"
+    }
+  },
+  "outcomes": {
+    "accept_terminal": [
+      "invalid_terminal",
+      "censored"
+    ],
+    "operational_retries": 1
+  },
+  "analyses": [
+    {
+      "id": "diagnostics",
+      "builtin": "ingest"
+    }
+  ]
+}

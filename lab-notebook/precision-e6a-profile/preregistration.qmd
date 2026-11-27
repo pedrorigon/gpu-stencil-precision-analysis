@@ -1,0 +1,36 @@
+---
+title: "E6a. Tráfego em L2 e DRAM no HotSpot3D"
+---
+
+**[PROPOSTA]** Diagnóstico exploratório Q3/H5. O tempo de cada lançamento perfilado
+tem finalidade diagnóstica. [Plano de mecanismos e controles](../../docs/11-plano-execucao-pesquisa.md)
+
+## Pergunta e hipótese
+
+Onde um estado compacto diminui tráfego de DRAM por ponto-passo? Com a aritmética FP32,
+prever diferença maior nos casos em que a redução de bytes desloca o estado para o cache.
+Menos DRAM com custo constante motiva uma ablação de conversão, ocupação ou banda em L2.
+Hit rate isolado é insuficiente para inferir gargalo. [FitFloat](https://sc26.supercomputing.org/proceedings/papers/paper_pages/pap545.html) ·
+[Roofline hierárquico](https://escholarship.org/uc/item/6vm033sj)
+
+## Desenho e controles
+
+- HotSpot3D `512x512x8` e `1024x1024x8`, mesmo passo e semente de entrada registrados.
+  Usar `fp32`, `fp16s`, `bf16s` e `fp8e4m3s`. Conferir cálculo, acumulação, dados de
+  potência, escalas, layout, configuração e contêineres. A escala do E4M3 integra seu custo.
+- Um alvo aceito no PCAD, com três lançamentos selecionados no meio da trajetória.
+  Registrar `--cache-control none`, replay de aplicação e `--clock-control none`. Verificar
+  comparabilidade das janelas, versão, disponibilidade e o priming. Um replay frio pode
+  servir como controle separado para diagnosticar a residência.
+- Verificar nomes e contagem dos kernels, bytes por nível, unidades e ponto-passos úteis.
+  Registrar permissões ausentes como desfecho específico. Comparar recursos de compilação
+  e, no próximo contraste, tetos e contadores suportados para conversão e ocupação. Coletar
+  tempo em outra execução sob o contrato correspondente. [Guia do Nsight Compute](https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html)
+
+## Análise e decisão
+
+Reconciliar as oito células e preservar contadores faltantes. Gerar tabela por lançamento
+e figura de bytes de leitura + escrita na DRAM e bytes em L2 por ponto-passo. Lançamentos
+do replay descrevem diagnóstico, sem replicação de sessão. Uma fronteira observada motiva
+um controle de localidade ou conversão em nova condição. Distinguir efeito de largura,
+escala e instruções. [Edição de análise](index.qmd)

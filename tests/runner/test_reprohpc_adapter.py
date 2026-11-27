@@ -33,7 +33,7 @@ def make_plan(path, *options):
 def settings(**values):
     return SimpleNamespace(**({"protocol": "smoke", "region_seconds": None, "warmup_ms": 20,
                                "max_repetitions": None, "sentinel_workload": None, "sentinel_precision": "fp32",
-                               "measurement_use": None} | values))
+                               "measurement_use": None, "require_memory_clock": False} | values))
 
 
 @pytest.mark.parametrize(("protocol", "measurement_use"), [("smoke", None), ("full", "automation_validation_only")])
@@ -177,7 +177,7 @@ def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, mo
     assert module.execute(args, "clock-verify") == 0
     assert Path(commands[0][1]).relative_to(ROOT).as_posix() == "applications/integration/probe_load.py"
     assert commands[0][commands[0].index("--soak") + 1] == "30"
-    monkeypatch.setattr(module, "read_control_record", lambda path: {})
+    monkeypatch.setattr(module, "read_control_record", lambda path: SimpleNamespace(requested=lambda name: None))
     native = []
     def measurement(build, record, row, workload, output, args, controls, observed, prior):
         native.append((row["trial_id"], workload["application"]))
@@ -185,6 +185,9 @@ def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, mo
     monkeypatch.setattr(module, "Measurement", measurement)
     assert module.execute(args, "run") == 0
     assert len(commands) == 1 and native == [("test", "fletcher")]
+    args.require_memory_clock = True
+    with pytest.raises(ReproError, match="requires a paired GPU memory clock"):
+        module.execute(args, "run")
     (tmp_path / "row.csv").write_text("run_order,trial_id\n1,other\n")
     with pytest.raises(ReproError, match="differs from the prepared design"):
         module.execute(args, "run")

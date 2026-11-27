@@ -14,7 +14,7 @@ subordinate_count=65536
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q --no-install-recommends ca-certificates curl gnupg git numactl linux-cpupower podman uidmap
+apt-get install -y -q --no-install-recommends ca-certificates curl gnupg git numactl linux-cpupower podman slirp4netns uidmap
 
 curl -fsSL "$repository/gpgkey" | gpg --batch --yes --dearmor -o "$keyring"
 gpg --batch --show-keys --with-fingerprint "$keyring"

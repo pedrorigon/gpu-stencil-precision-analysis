@@ -124,6 +124,7 @@ class Measurement:
         self.cpus = observed.affinity
         clock = observed.requested("gpu_clock_mhz")
         self.clock = clock.value if clock and clock.required and clock.tolerance == 0 else None
+        self.memory_clock = observed.requested("gpu_memory_mhz") if args.require_memory_clock else None
         self.env = C.run_env()
         self.image = os.environ.get("REPROHPC_IMAGE_ID")
         self.session = os.environ["REPROHPC_SESSION_ID"]
@@ -213,7 +214,8 @@ class Measurement:
         contaminated = bool(before) or bool(after) or (isinstance(nprocs, int) and nprocs > 1)
         timing = res.get("timing") or {}
         valid, reasons = S.validity(status, contaminated, before is None or after is None, nv, self.clock,
-                                    timing.get("kernel_region_total_s"), self.region)
+                                    timing.get("kernel_region_total_s"), self.region,
+                                    expect_mem_clock=self.memory_clock.value if self.memory_clock else None)
         clock_ok = "" if self.clock is None else nv.get("sm_clock_min_mhz") == self.clock == nv.get("sm_clock_max_mhz")
         fields = E.fields_for(row["application"])
         comparisons = self.compare(directory) if status == "ok" else {}

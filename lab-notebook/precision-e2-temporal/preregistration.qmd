@@ -1,0 +1,30 @@
+---
+title: "E2a. Refinamento temporal FP64"
+---
+
+**[PROPOSTA]** Este braço estima a componente temporal da DEC-050 nas cargas âncora.
+O piloto horizontal de HotSpot3D e o pareamento físico espacial completo são passos
+separados, com o suporte declarado. [Protocolo de adequação](../../docs/11-plano-execucao-pesquisa.md#adequação-da-dec-050)
+
+## Pergunta e hipótese
+
+As diferenças entre (dt,dt/2,dt/4) indicam ordem observável, acima do piso de FP64 e
+com direções alinhadas na região de interesse? Se norma, ordem ou alinhamento não forem
+resolvíveis, a escala de discretização permanece indeterminada nesse campo. [Mazumder et al.](https://arxiv.org/html/2610.09089)
+
+## Desenho e controles
+
+- Um grupo de três execuções FP64 por carga em uma GPU aceita, com saída integral dos campos.
+  Usar `precision-e2-temporal`, sem usar a duração para comparar políticas.
+- Conferir horizonte efetivo, `steps`, `dt`, referência, contorno, parâmetros de entrada e fonte.
+  No Fletcher, verificar a correção (4^k) da amplitude na convenção do solver e comparar `p` e
+  `q` por região. Exigir descritores, hashes e contrato de cada nível.
+- Validar previamente a escrita de `execution.json` e `refinement.json` e a rejeição de
+  séries incompatíveis. A origem da referência fica registrada por hash de campo.
+
+## Análise e decisão
+
+Aplicar `analysis/numerical/adequacy.py` sobre a coleta verificada. Gerar tabela de ordem,
+RMSE, alinhamento e motivos por campo, e figura de ordem quando houver estimativa. O braço
+temporal fornece evidência para dimensionar E2b. Manter κ indeterminado sem componente
+espacial pareada. [Edição de análise](index.qmd)

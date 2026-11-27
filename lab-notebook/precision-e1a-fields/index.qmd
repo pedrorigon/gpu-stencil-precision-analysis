@@ -1,0 +1,29 @@
+---
+title: "E1a. Triagem numérica nas cargas âncora"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+[Pré-registro](preregistration.qmd) · [Mapa científico](../index.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-e1a-fields")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+show_table(snapshot, "recibos", product = "evidence")
+show_table(snapshot, "adequacao", product = "evidence")
+show_evidence_figure(snapshot, "trajetorias.png", "Erro das amostras ao longo do tempo por campo e implementação")
+```
+
+## Interpretação e próxima investigação
+
+**[PENDENTE]** Ligar a edição verificada à decisão sobre alcance, colocação ou pesos.
+Registrar explicações concorrentes, efeitos indeterminados e o próximo contraste.
