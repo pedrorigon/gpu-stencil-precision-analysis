@@ -4,7 +4,7 @@
   "id": "precision-e1a-fields",
   "title": "E1a: anchor workloads and numerical screening",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "exploratory",
     "preregistration": "lab-notebook/precision-e1a-fields/preregistration.qmd"
   },

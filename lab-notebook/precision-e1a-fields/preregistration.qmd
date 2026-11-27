@@ -2,7 +2,7 @@
 title: "E1a. Triagem numérica nas cargas âncora"
 ---
 
-**[PROPOSTA]** Desenho exploratório da DEC-079. [Plano e cobertura](../../docs/11-plano-execucao-pesquisa.md)
+**[PRÉ-REGISTRADO · 27/11/2026]** Desenho exploratório da DEC-079. [Plano e cobertura](../../docs/11-plano-execucao-pesquisa.md)
 
 ## Pergunta e hipóteses
 
@@ -25,6 +25,9 @@ mecanismo e confirmação exigem novas coletas. [Croci e Giles](https://doi.org/
   Guardar desfechos por domínio, amostra faltante e tentativa. A coleta é diagnóstica.
   Usar condições observadas e artefatos para explicar diferenças, com interpretação de custo
   nos braços sem coleta de campos.
+- Reservar tempo para o preparo das duas aplicações e para a extração dos campos. Em
+  `tupi2`, o preparo com a matriz CUDA completa levou 1.481 s na validação de campo.
+  A prévia de alocação deve acomodar o preparo, a coleta e a publicação dos recibos.
 
 ## Análise e decisão
 
