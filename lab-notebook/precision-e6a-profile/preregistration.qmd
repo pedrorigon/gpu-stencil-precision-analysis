@@ -9,6 +9,10 @@ Os passos técnicos `841694.4` e `841694.16` verificaram contadores, replay e le
 recursos no `tupi2`. A edição de análise foi exercitada com fixtures antes da coleta.
 As dez células desta execução continuam reservadas para investigar a representação e
 o tráfego. A ablação do halo por faces pertence aos controles de organização de E8.
+O preparo do perfil exclusivo do HotSpot3D compila os dois binários térmicos e o
+comparador. O recibo registra a seleção CTest para referência de CPU, propriedades
+analíticas, modos, comparador e importação Nsight. O smoke integrado conserva a suíte
+das duas aplicações.
 
 ## Pergunta e hipótese
 

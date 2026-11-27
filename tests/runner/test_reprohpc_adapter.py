@@ -156,6 +156,41 @@ def test_extractor_reports_the_first_valid_attempt_of_the_row(tmp_path):
         "metric": "kernel_time_per_sim_s", "value": 0.8, "status": "invalid", "source": None}
 
 
+def test_hotspot_only_profile_prepares_and_records_its_own_validation_scope(tmp_path, monkeypatch):
+    module = adapter()
+    build, output = (tmp_path / name for name in ("build", "out"))
+    for directory in (build, output):
+        directory.mkdir()
+    for binary in ("hotspot3d", "hotspot3d_nofma", "stencil_compare"):
+        (build / binary).write_text(binary)
+    for key, value in {"WORKSPACE": tmp_path, "OUTPUT_DIR": output, "SOURCE_DIR": tmp_path,
+                       "PLAN_CSV": tmp_path / "plan.csv"}.items():
+        monkeypatch.setenv("REPROHPC_" + key, str(value))
+
+    def materialize(_source, layout, _plan, _args):
+        layout.mkdir()
+        for name in ("design.csv", "design.meta.json"):
+            (layout / name).write_text(name)
+        return [{"application": "hotspot3d", "precision": "fp32mixed"}]
+
+    commands = []
+
+    def command(argv, **_kwargs):
+        commands.append(argv)
+        return "CUDA release 12.9, V12.9.86" if argv[0] == "nvcc" else f"{build}\n"
+
+    monkeypatch.setattr(module, "materialize_design", materialize)
+    monkeypatch.setattr(module.subprocess, "check_output", command)
+    monkeypatch.setattr(module.subprocess, "run", command)
+    module.prepare(settings(operation="profile", protocol="full"))
+    assert commands[0][1:] == ["stencil_compare", "hotspot3d", "hotspot3d_nofma"]
+    proof = json.loads((output / module.BUILD_RECORD).read_text())
+    selected = re.compile(proof["ctest_filter"])
+    assert selected.fullmatch("test_hotspot3d_modes") and selected.fullmatch("test_kernel_profile_parse")
+    assert not selected.fullmatch("test_fletcher_physics")
+    assert "--no-tests=error" in commands[1] and commands[1][-1] == selected.pattern
+
+
 def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, monkeypatch):
     module = adapter()
     layout = tmp_path / "stencil-layout"

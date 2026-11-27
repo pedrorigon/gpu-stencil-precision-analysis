@@ -68,18 +68,26 @@ def prepare(args) -> None:
     source, layout = Path(os.environ["REPROHPC_SOURCE_DIR"]), workspace / "stencil-layout"
     design_rows = materialize_design(source, layout, Path(os.environ["REPROHPC_PLAN_CSV"]), args)
     light = args.protocol == "smoke" and {row["precision"] for row in design_rows} <= {"fp32", "fp64"}
+    profile_hotspot = args.operation == "profile" and {row["application"] for row in design_rows} == {"hotspot3d"}
+    ctest_filter = None
     build_args = [str(source / "applications/build.sh")]
-    if light:
+    if profile_hotspot:
+        build_args += ["stencil_compare", "hotspot3d", "hotspot3d_nofma"]
+        ctest_filter = "^(test_hotspot3d_(analytic|cpu_bitwise|modes)|test_stencil_compare|test_kernel_profile_parse)$"
+    elif light:
         build_args += ["stencil_compare", "fletcher", "fletcher_fp64", "hotspot3d"]
     build_output = subprocess.check_output(build_args, text=True)
     (output / "build.log").write_text(build_output)
     build = build_output.splitlines()[-1]
     build_dir = Path(build).resolve()
     require(build_dir.is_relative_to(source), "Build path is outside the staged stencil source")
-    if light:
+    if light and not profile_hotspot:
         subprocess.run(["python3", str(source / "tests/numerical/test_stencil_compare.py"), "--build-dir", build], check=True)
     else:
-        subprocess.run(["ctest", "--test-dir", build, "--output-on-failure"], check=True)
+        test_args = ["ctest", "--test-dir", build, "--output-on-failure"]
+        if ctest_filter:
+            test_args += ["--no-tests=error", "-R", ctest_filter]
+        subprocess.run(test_args, check=True)
     binaries = sorted(build_dir.glob("fletcher*/fletcher_CUDA")) + [build_dir / "hotspot3d", build_dir / "stencil_compare"]
     checksums = {str(path.relative_to(build_dir)): sha256(path) for path in binaries}
     digest_file = "tested-binaries.sha256"
@@ -88,7 +96,9 @@ def prepare(args) -> None:
     require("release 12.9," in nvcc, "This stencil protocol requires CUDA 12.9")
     state = {"build": str(build_dir.relative_to(source)), "nvcc": nvcc,
              "design_sha256": sha256(layout / "design.csv"), "binaries_sha256": checksums,
-             "tested_binaries": str((build_dir / digest_file).relative_to(source)), "cuda_tests": not light}
+             "tested_binaries": str((build_dir / digest_file).relative_to(source)), "cuda_tests": not light or profile_hotspot}
+    if ctest_filter:
+        state["ctest_filter"] = ctest_filter
     write_json(workspace / BUILD_RECORD, state)
     write_json(output / BUILD_RECORD, state)
     for name in ("design.csv", "design.meta.json"):
