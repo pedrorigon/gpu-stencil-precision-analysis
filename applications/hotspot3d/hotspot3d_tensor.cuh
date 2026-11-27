@@ -122,15 +122,32 @@ __device__ void tensor_axis(const float* in,float* delta,float coeff) {
 }
 // Dedicated 3D tensor path: one 8³ tile, halo 1, three directional banded MMAs.
 // Neumann boundaries are implemented by clamping the loads, including partial tiles.
-template<class Cod>
+template<class Cod, bool FacesOnly = false>
 __global__ void hotspot_tensor_kernel(const typename Cod::U* power,const typename Cod::U* in,typename Cod::U* out,
                                      int nx,int ny,int nz,DeltaCoeffs c,std::uint32_t key,stencil::NumericDiagnostics* diagnostics=nullptr) {
     __shared__ float tile[1000],delta[512];
-    for(int i=threadIdx.x;i<1000;i+=128) {
-        const int x=min(nx-1,max(0,int(blockIdx.x)*8+i%10-1));
-        const int y=min(ny-1,max(0,int(blockIdx.y)*8+(i/10)%10-1));
-        const int z=min(nz-1,max(0,int(blockIdx.z)*8+i/100-1));
-        tile[i]=Cod::value(in[(static_cast<long long>(z)*ny+y)*nx+x]);
+    const auto load = [&](int tx, int ty, int tz) {
+        const int x = min(nx - 1, max(0, int(blockIdx.x) * 8 + tx - 1));
+        const int y = min(ny - 1, max(0, int(blockIdx.y) * 8 + ty - 1));
+        const int z = min(nz - 1, max(0, int(blockIdx.z) * 8 + tz - 1));
+        tile[(tz * 10 + ty) * 10 + tx] = Cod::value(in[(static_cast<long long>(z) * ny + y) * nx + x]);
+    };
+    if constexpr (FacesOnly) {
+        // Each directional MMA sees an axial line with both transverse coordinates in [1, 8].
+        for (int i = threadIdx.x; i < 512; i += 128)
+            load(i % 8 + 1, (i / 8) % 8 + 1, i / 64 + 1);
+        for (int i = threadIdx.x; i < 384; i += 128) {
+            const int face = i / 64;
+            const int side = (face % 2) * 9;
+            const int a = i % 8 + 1;
+            const int b = (i / 8) % 8 + 1;
+            if (face < 2) load(side, a, b);
+            else if (face < 4) load(a, side, b);
+            else load(a, b, side);
+        }
+    } else {
+        for (int i = threadIdx.x; i < 1000; i += 128)
+            load(i % 10, (i / 10) % 10, i / 100);
     }
     for(int i=threadIdx.x;i<512;i+=128)delta[i]=0;
     __syncthreads();
@@ -194,8 +211,8 @@ __global__ void hotspot_integer_tensor_kernel(const double* power,const double* 
         if(diagnostics)stencil::observe_store(&diagnostics->field[0],out[n],out[n],v,-DBL_MAX,DBL_MAX);
     }
 }
-template<class Cod>auto tensor_kernel() {
+template<class Cod, bool FacesOnly = false>auto tensor_kernel() {
     if constexpr(TensorInfo<Cod>::integer)return hotspot_integer_tensor_kernel<Cod>;
-    else return hotspot_tensor_kernel<Cod>;
+    else return hotspot_tensor_kernel<Cod, FacesOnly>;
 }
 } // namespace hotspot3d

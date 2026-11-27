@@ -154,6 +154,7 @@ constexpr Strategy STRATEGIES[] = {
     HS3D_EXT("fp16c", "fp16", "nearest"),HS3D_EXT("bf16c", "bf16", "nearest"),
     HS3D_EXT("i16q12", "i16q12", "nearest"),HS3D_EXT("i32q24", "i32q24", "nearest"),HS3D_EXT("i16q12sr", "i16q12", "stochastic"),
     HS3D_EXT("tc16", "fp16", "nearest"),HS3D_EXT("tcbf16", "bf16", "nearest"),
+    HS3D_EXT("tc16faces", "fp16", "nearest"),
     HS3D_EXT("tce4m3", "fp8-e4m3", "nearest"),HS3D_EXT("tce5m2", "fp8-e5m2", "nearest"),HS3D_EXT("tcbf16x9", "fp32", "nearest"),
     HS3D_EXT("emue4m3", "logical-e4m3", "nearest"),HS3D_EXT("emue5m2", "logical-e5m2", "nearest"),
     HS3D_EXT("emufp6", "logical-e3m2", "nearest"),HS3D_EXT("emufp4", "logical-e2m1", "nearest"),
@@ -490,7 +491,7 @@ private:
 template <class Cod> struct CodecUnit { using U = typename Cod::U; static constexpr bool kOzaki = Cod::kOzaki; };
 template <> struct CodecUnit<void> { using U = unsigned char; static constexpr bool kOzaki = false; };
 
-template <Fmt S, Fmt C, Fmt A, class Cod = void, int Temporal = 1, bool ForceMixed = false>
+template <Fmt S, Fmt C, Fmt A, class Cod = void, int Temporal = 1, bool ForceMixed = false, bool TensorFaces = false>
 int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_proc0) {
     using namespace hotspot3d;
     constexpr bool CODEC = !std::is_void<Cod>::value;  // estratégias estendidas (DEC-028)
@@ -579,7 +580,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
             hotspot_temporal_kernel<DS,Temporal,TemporalUpdate><<<tg,256,2*TemporalTile<Temporal>::V*sizeof(DS),execution_stream>>>(pp,in,out,lnx,lny,lnz,temporal_update,batch_count<0?Temporal:batch_count,diagnostics_d);
         } else if constexpr(TENSOR) {
             if constexpr(TensorInfo<Cod>::integer)hotspot_integer_tensor_kernel<Cod><<<g,b,0,execution_stream>>>(pp,in,out,lnx,lny,lnz,typed_dc,0u,diagnostics_d);
-            else hotspot_tensor_kernel<Cod><<<g,b,0,execution_stream>>>(pp,in,out,lnx,lny,lnz,dc,Cod::kStochastic?stencil::rounding_step_key(step,o.rounding_seed):0u,diagnostics_d);
+            else hotspot_tensor_kernel<Cod, TensorFaces><<<g,b,0,execution_stream>>>(pp,in,out,lnx,lny,lnz,dc,Cod::kStochastic?stencil::rounding_step_key(step,o.rounding_seed):0u,diagnostics_d);
         }
         else if constexpr (OZAKI)
             hotspot_ozaki_kernel<<<g,b,0,execution_stream>>>(pp, in, out, lnx, lny, lnz, oz);
@@ -610,7 +611,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     const auto tw0 = HostClock::now();
     cudaFuncAttributes attr{};
     if constexpr(Temporal>1)CUDA_CHECK(cudaFuncGetAttributes(&attr,hotspot_temporal_kernel<DS,Temporal,TemporalUpdate>));
-    else if constexpr(TENSOR) CUDA_CHECK(cudaFuncGetAttributes(&attr,tensor_kernel<Cod>()));
+    else if constexpr(TENSOR) CUDA_CHECK(cudaFuncGetAttributes(&attr,(tensor_kernel<Cod, TensorFaces>())));
     else if constexpr (OZAKI) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_ozaki_kernel));
     else if constexpr (CODEC) CUDA_CHECK(cudaFuncGetAttributes(&attr, hotspot_delta_kernel<Cod>));
     else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncGetAttributes(&attr,o.diagnostics?hotspot_opt1_kernel<DS,true>:hotspot_opt1_kernel<DS,false>));
@@ -815,7 +816,7 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     CUDA_CHECK(cudaMemcpy(p_d, power.data(), bytes, cudaMemcpyHostToDevice));
     ev_h2d.record_stop();
     if constexpr(Temporal>1)CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_temporal_kernel<DS,Temporal,TemporalUpdate>,cudaFuncCachePreferShared));
-    else if constexpr(TENSOR) CUDA_CHECK(cudaFuncSetCacheConfig(tensor_kernel<Cod>(),cudaFuncCachePreferShared));
+    else if constexpr(TENSOR) CUDA_CHECK(cudaFuncSetCacheConfig((tensor_kernel<Cod, TensorFaces>()),cudaFuncCachePreferShared));
     else if constexpr (OZAKI) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_ozaki_kernel, cudaFuncCachePreferL1));
     else if constexpr (CODEC) CUDA_CHECK(cudaFuncSetCacheConfig(hotspot_delta_kernel<Cod>, cudaFuncCachePreferL1));
     else if constexpr (UNIFORM) CUDA_CHECK(cudaFuncSetCacheConfig(o.diagnostics?hotspot_opt1_kernel<DS,true>:hotspot_opt1_kernel<DS,false>, cudaFuncCachePreferL1));
@@ -1121,6 +1122,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     if constexpr(Temporal>1) {nc.backend="cuda_temporal_shared";nc.kernel="hotspot_temporal_kernel";nc.quantization="native_fp32_at_every_substep";}
     if constexpr(TENSOR) {
         nc.backend="cuda_tensor_mma";nc.kernel="hotspot_tensor_kernel";nc.tensor=true;nc.storage_only=false;
+        if constexpr (TensorFaces) nc.logical = "tc16";
+        w.kv("tensor_input_tile_points", TensorFaces ? 896 : 1000);
         nc.minimum_cc=TensorInfo<Cod>::minimum_cc;nc.accumulation="fp32";nc.product="exact_low_precision_product";
         nc.operands=TensorInfo<Cod>::parts==3?"bf16_3_input_components; exact_integer_weights; 3_nonzero_MMA_of_9":TensorInfo<Cod>::kind==stencil::tensor::Kind::F16?"fp16":TensorInfo<Cod>::kind==stencil::tensor::Kind::BF16?"bf16":TensorInfo<Cod>::kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
         nc.quantization="MMA_operands_and_state_store; fp32_epilogue";
@@ -1399,6 +1402,10 @@ int main(int argc, char** argv) {
     HOTSPOT3D_EXT("i32q24", ComputeCodec<stencil::I32Q24,stencil::I32Q24>)
     HOTSPOT3D_EXT("i16q12sr", ComputeCodec<stencil::I16Q12,stencil::I32Q24,true>)
     HOTSPOT3D_EXT("tc16", TensorCodec<HwFpCodec<LayoutF16,false>,stencil::tensor::Kind::F16>)
+    if (o.precision == "tc16faces") {
+        using Codec = TensorCodec<HwFpCodec<LayoutF16, false>, stencil::tensor::Kind::F16>;
+        return run<Fmt::F32, Fmt::F32, Fmt::F32, Codec, 1, false, true>(o, st, t_proc0);
+    }
     HOTSPOT3D_EXT("tcbf16", TensorCodec<HwFpCodec<LayoutBF16,false>,stencil::tensor::Kind::BF16>)
     HOTSPOT3D_EXT("tce4m3", TensorCodec<HwFpCodec<LayoutE4M3,false>,stencil::tensor::Kind::E4M3>)
     HOTSPOT3D_EXT("tce5m2", TensorCodec<HwFpCodec<LayoutE5M2,false>,stencil::tensor::Kind::E5M2>)

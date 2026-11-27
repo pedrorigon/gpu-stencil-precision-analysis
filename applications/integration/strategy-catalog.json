@@ -1666,6 +1666,16 @@
             "minimum_compute_capability": 80,
             "calculation": "fp16",
             "accumulation": "fp32"
+          },
+          {
+            "id": "tc16faces",
+            "kernel_version": 2,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma_face_halo",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp32"
           }
         ]
       },

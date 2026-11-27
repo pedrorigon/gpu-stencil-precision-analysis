@@ -64,6 +64,15 @@ for precision, esize in (("fp32", 4), ("fp64", 8)):
                 "organizações FP32 original adaptada e mista registradas")
 
 # Estratégias reduzidas (DEC-004) e memória do host (DEC-023)
+for nx, ny, nz in ((16, 16, 16), (19, 17, 7), (9, 8, 2)):
+    grid = ["--nx", nx, "--ny", ny, "--nz", nz, "--steps", 13, "--seed", 11, "--mode", "validate"]
+    a = t.hotspot(f"tc16-{nx}", "--precision", "tc16", *grid)
+    b = t.hotspot(f"tc16faces-{nx}", "--precision", "tc16faces", *grid)
+    t.check(same_bytes(os.path.join(a["_dir"], "final_state.bin"), os.path.join(b["_dir"], "final_state.bin")),
+            f"TC16: halo por faces preserva os bits em {nx}x{ny}x{nz}")
+    t.check(a["config"]["tensor_input_tile_points"] == 1000 and b["config"]["tensor_input_tile_points"] == 896,
+            "TC16: carregamentos por tile registrados")
+
 for precision, esize in (("fp16s", 2), ("fp8e4m3s", 1)):
     base = ["--precision", precision, "--nx", 130, "--ny", 66, "--nz", 6, "--steps", 25, "--seed", 11]
     a = t.hotspot(f"bench-a-{precision}", *base)
