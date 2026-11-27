@@ -232,6 +232,29 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertEqual({r["indicador"] for r in indicators}, {"indeterminado"})
         self.assertEqual({r["application"] for r in indicators if r["hipotese"] == "P9-H3"}, {"hotspot3d"})
 
+    def test_pilot_requires_paired_clocks_and_diagnoses_each_allocation(self):
+        data = Path(self.tmp.name) / "pilot"
+        generated = rscript(SIMULATE, "--output", data, "--blocks", "6", "--blocks-per-session", "2",
+                            "--nodes", "tupi5", "--clean")
+        self.assertEqual(generated.returncode, 0, generated.stderr)
+        complete = self.analyse(data, "pilot-complete", "--no-figures", "--replicate-rule-only")
+        self.assertEqual(complete.returncode, 0, complete.stderr)
+        self.assertTrue(self.table("regra_sessoes", "pilot-complete"))
+        stability = self.table("sensibilidade_sessoes_piloto", "pilot-complete")
+        self.assertEqual(len(stability), 6)
+        self.assertEqual({(r["sessoes_retidas"], r["blocos_retidos"]) for r in stability}, {("2", "4")})
+        self.assertTrue(all(math.isfinite(float(r["meia_largura_projetada"])) for r in stability))
+
+        runs = read_csv(data / "runs_all.csv")
+        for row in runs:
+            if row["session"] == "1":
+                row["gpu_memory_lock_mhz"] = ""
+        write_csv(data / "runs_all.csv", runs, list(runs[0]))
+        incomplete = self.analyse(data, "pilot-missing-lock", "--no-figures", "--replicate-rule-only")
+        self.assertEqual(incomplete.returncode, 0, incomplete.stderr)
+        self.assertFalse((self.out / "pilot-missing-lock" / "tables" / "regra_sessoes.csv").exists())
+        self.assertFalse((self.out / "pilot-missing-lock" / "tables" / "sensibilidade_sessoes_piloto.csv").exists())
+
     def test_missing_required_column_is_an_error(self):
         rows = read_csv(self.data / "runs_all.csv")
         data = Path(self.tmp.name) / "dados_sem_valid"

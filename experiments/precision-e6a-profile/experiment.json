@@ -93,7 +93,7 @@
       "extends": "experiments/_config/targets/stencil-x86_64.json",
       "runtime": {
         "image": "gpu-stencil-env:nixpkgs-6f06d20-profiling",
-        "image_archive_sha256": "2270bf38b5e8cebdbf01a1a9221a8df824f95e7c5f7d79b87a2a12a731f63a64"
+        "image_archive_sha256": "f8d84cfe5207851ff41e8f66b3b07a756fc9e93b3ca1513a96b3dc373b93f0be"
       }
     }
   },

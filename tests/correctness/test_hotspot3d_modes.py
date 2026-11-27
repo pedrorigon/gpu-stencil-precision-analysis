@@ -50,7 +50,16 @@ for precision, esize in (("fp32", 4), ("fp64", 8)):
     t.check(a["build"]["git_commit"] != "" and a["device"]["uuid"].startswith("GPU-"), f"proveniência registrada ({precision})")
     if precision == "fp32":
         mixed = t.hotspot("validate-fp32mixed", *base[2:], "--precision", "fp32mixed", "--mode", "validate")
-        t.check(same_bytes(fa, os.path.join(mixed["_dir"], "final_state.bin")), "FP32 em ambos os kernels, bit a bit")
+        comparison = t.compare(fa, "f32", os.path.join(mixed["_dir"], "final_state.bin"), "f32")
+        t.check(comparison["nonfinite_candidate"] == comparison["nonfinite_reference"] == 0
+                and comparison["max_abs_error"] <= 0.001,
+                f"dois kernels FP32 com FMA, erro máximo de {comparison['max_abs_error']:.9g} K (DEC-046)")
+        ordinary_nofma = t.hotspot("validate-fp32-nofma", *base, "--mode", "validate", exe="hotspot3d_nofma")
+        mixed_nofma = t.hotspot("validate-fp32mixed-nofma", *base[2:], "--precision", "fp32mixed",
+                                "--mode", "validate", exe="hotspot3d_nofma")
+        t.check(same_bytes(os.path.join(ordinary_nofma["_dir"], "final_state.bin"),
+                           os.path.join(mixed_nofma["_dir"], "final_state.bin")),
+                "FP32 em ambos os kernels sem contração de FMA, bit a bit")
         t.check(a["config"]["kernel"] == "hotspot_opt1_kernel" and mixed["config"]["kernel"] == "hotspot_mixed_kernel",
                 "organizações FP32 original adaptada e mista registradas")
 

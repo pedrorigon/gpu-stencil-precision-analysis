@@ -29,10 +29,13 @@ hypothesis_indicators <- function(planned, accuracy, h3, plan, scope_complete) {
 }
 
 pilot_sizing_ready <- function(expected, observed, plan) {
-  if (!nrow(expected) || n_distinct(observed$gpu_lock_mhz, na.rm = TRUE) != 1L ||
-      any(!is.finite(observed$gpu_lock_mhz))) return(FALSE)
+  if (!nrow(expected) || !nrow(observed)) return(FALSE)
+  clocks <- c("gpu_lock_mhz", "gpu_memory_lock_mhz")
+  if (!all(clocks %in% names(observed)) ||
+      !all(vapply(observed[clocks], function(x) all(is.finite(x) & x > 0) && n_distinct(x) == 1L,
+                  logical(1)))) return(FALSE)
   counts <- expected %>% count(replicate, name = "esperado")
-  per_session <- observed %>% count(session, replicate, name = "observado") %>%
-    left_join(counts, by = "replicate") %>% filter(observado == esperado) %>% count(session)
+  per_session <- observed %>% count(session_label, replicate, name = "observado") %>%
+    left_join(counts, by = "replicate") %>% filter(observado == esperado) %>% count(session_label)
   sum(per_session$n >= plan$replicates$pilot_blocks_per_session) >= plan$replicates$pilot_sessions
 }

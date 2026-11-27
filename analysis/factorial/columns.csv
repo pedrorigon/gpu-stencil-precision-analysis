@@ -79,6 +79,7 @@ runs_all,kernel_version,chr,sim,Versão do kernel da implementação selecionada
 runs_all,stochastic,lgl,sim,Arredondamento estocástico declarado no catálogo,,controle,recibo,
 runs_all,reprohpc_accepted,lgl,sim,O recibo encerrou esta linha no plano atômico,,controle,recibo,
 runs_all,gpu_lock_mhz,num,nao,Trava de clock gráfico comprovada pela sessão,,controle,recibo,
+runs_all,gpu_memory_lock_mhz,num,nao,Trava de clock de memória comprovada pela sessão,,controle,recibo,
 runs_all,acc_nonfinite_reference,num,nao,Não finitos no campo de referência,,controle,recibo,
 runs_all,acc_q_nonfinite_reference,num,nao,Não finitos no campo q de referência,,controle,recibo,
 runs_all,acc_q_nonfinite_candidate,num,nao,Não finitos no campo q do candidato,,controle,recibo,

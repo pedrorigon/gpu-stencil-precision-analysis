@@ -123,6 +123,7 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
   resid <- list()
   rsum <- list()
   session_rules <- list()
+  pilot_diagnostics <- list()
   for (i in seq_len(nrow(groups))) {
     g <- groups[i, ]
     d <- primary %>% filter(node == g$node, application == g$application)
@@ -142,9 +143,14 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
     if (identical(mi$kind, "sessao_interacao") && pilot_sizing_ready(expected, d, plan)) {
       session_rules[[i]] <- session_rule(vc, length(mi$beta), plan) %>%
         mutate(node = g$node, application = g$application, sessoes_observadas = nlevels(mi$data$sessao), .before = 1)
+      if (replicate_rule_only) {
+        pilot_diagnostics[[i]] <- pilot_stability(d, plan) %>%
+          mutate(node = g$node, application = g$application, .before = 1)
+      }
     }
   }
   if (length(session_rules)) wt(bind_rows(session_rules), "regra_sessoes")
+  if (length(pilot_diagnostics)) wt(bind_rows(pilot_diagnostics), "sensibilidade_sessoes_piloto")
   wt(bind_rows(fits), "modelo_ajustes")
   wt(bind_rows(vcs), "modelo_componentes_variancia")
   wt(bind_rows(rsum), "modelo_residuos_resumo")

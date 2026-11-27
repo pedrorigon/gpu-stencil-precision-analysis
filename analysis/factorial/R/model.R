@@ -232,3 +232,27 @@ session_rule <- function(vc, n_cells, plan, sessions = 2:12, per_session = 1:6) 
            meia_largura = exp(qt(1 - (1 - lv) / 2, gl) * ep) - 1,
            meta = plan$replicates$target_halfwidth, meta_atingida = meia_largura <= meta)
 }
+
+# Avalia a influência de cada alocação sem trocar a regra baseada no piloto completo.
+pilot_stability <- function(d, plan) {
+  sessions <- sort(unique(d$session_label))
+  map_dfr(sessions, function(omitted) {
+    retained <- filter(d, session_label != omitted)
+    row <- tibble(sessao_omitida = omitted, sessoes_retidas = n_distinct(retained$session_label),
+                  blocos_retidos = n_distinct(retained$replicate))
+    result <- tryCatch(fit_time_model(retained), error = identity)
+    if (inherits(result, "error")) {
+      return(mutate(row, modelo = "falha", meia_largura_projetada = NA_real_, notas = conditionMessage(result)))
+    }
+    components <- variance_components(result)
+    projected <- if (result$kind == "sessao_interacao") {
+      session_rule(components, length(result$beta), plan, sessions = length(sessions),
+                   per_session = plan$replicates$pilot_blocks_per_session)$meia_largura
+    } else NA_real_
+    row %>%
+      mutate(modelo = result$kind, meia_largura_projetada = projected,
+             notas = paste(unique(result$notes), collapse = " | ")) %>%
+      bind_cols(components %>% select(componente, dp) %>%
+                  pivot_wider(names_from = componente, values_from = dp, names_prefix = "dp_"))
+  })
+}

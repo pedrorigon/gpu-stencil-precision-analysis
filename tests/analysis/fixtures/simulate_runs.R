@@ -175,7 +175,7 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
       strategy_id = ifelse(precision == "fp8e4m3s", "e4m3-state", precision),
       strategy_label = toupper(precision), implementation_id = precision, kernel_version = "1",
       trial_id = paste0("trial-", run_order), reprohpc_accepted = TRUE, framework_attempt = 1L,
-      gpu_lock_mhz = 2445, workload_id, replicate, session,
+      gpu_lock_mhz = 2445, gpu_memory_lock_mhz = 10501, workload_id, replicate, session,
       job = as.character(900000 + 100 * ni + as.integer(session)), run_order, attempt, final_attempt = attempt == n_attempts,
       status, contaminated = reason %in% "contaminated", valid,
       invalid_reasons = ifelse(valid %in% TRUE, "", reason), retry_reason = ifelse(is.na(retry), "", retry),
