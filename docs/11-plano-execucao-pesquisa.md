@@ -19,10 +19,17 @@
 O **primeiro artigo** é uma caracterização sistemática da precisão reduzida, mista e emulada.
 As contribuições são uma decomposição das políticas numéricas por componente, a identificação
 dos mecanismos de erro nos dois regimes físicos, a explicação dos custos em diferentes GPUs
-e um acervo de resultados positivos e negativos. O modelo preditivo de custo e erro,
-a seleção adaptativa de precisão e o estudo aprofundado da dinâmica do erro são trabalhos
-posteriores da dissertação. A campanha completa do artigo prevê A100, RTX 4090, L40S e H200.
-P100 e V100 saíram do escopo aprovado.
+e um acervo de resultados positivos e negativos. A campanha completa prevê A100, RTX 4090,
+L40S e H200, com aceite por plataforma. P100 e V100 saíram do escopo aprovado.
+O [programa científico do mestrado](12-programa-cientifico-mestrado.md) registra o papel do
+artigo, as direções concorrentes de otimização, a previsão e a seleção prospectiva.
+
+**[APROVADO · DEC-079 · 27/11/2026]** Executar o plano R0–R8 deste artigo, com E1–E9
+em etapas e dois eixos de igual prioridade. E4a investiga adequação e perda de incrementos.
+E6a investiga custo, com separação explícita entre L2, DRAM, cálculo e conversões. Preparar
+os controles e as análises dos dois eixos em paralelo com R1/R2/R4. Os 18 tratamentos do
+estudo integrado e os subconjuntos exploratórios são a primeira evidência sobre uma
+caracterização que abrange todas as famílias da matriz abaixo. [Decisão registrada](06-decisoes-e-pendencias.md)
 
 ## Perguntas e hipóteses do artigo
 
@@ -42,6 +49,37 @@ pré-registro de cada novo experimento.
 ## Estratégias e prioridades
 
 O [catálogo](10-catalogo-de-estrategias.md) distingue mecanismo de implementação. Para cada contraste, fixar a versão, os formatos dos operandos, coeficientes, cálculo e acumulação. A [documentação dos mecanismos](precision-implementation.md) dá o ponto de partida.
+
+### Matriz de cobertura científica
+
+`F` e `H` indicam Fletcher e HotSpot3D. `RTX` e `L40` são os dois produtos Ada. A e H2
+indicam A100 e H200. Os alvos de cada célula dependem de aceite e compatibilidade. Os
+nomes em código identificam implementações de partida, versionadas no catálogo. R8 exige
+que cada família tenha evidência interpretada ou decisão rastreável de exclusão ou
+adiamento. Uma descoberta pode promover uma alternativa, substituir um contraste
+redundante ou restringir o domínio de uma conclusão.
+
+| Família e ponto de partida | Mecanismo e teste | Aplicações e alvos de partida | Evidência, estado e prioridade |
+|---|---|---|---|
+| FP32/FP64, originais e CUDA ajustados | Q1–Q4, E1/E2/E6/E7/E8 | F/H, RTX/L40/A/H2 | Contrato, tolerância, custo por ponto-passo, configuração e orçamento de ajuste. Original preservado. Aceite e ajuste antecipados em R2/R4. |
+| FP16/BF16 e cálculo/acumulação mista, `fp16`, `bf16`, `fp16s`, `bf16s`, `fp16a32` e caminhos Fletcher | Q2/H3, Q3/H5, E1/E3/E6/E7 | F/H, RTX/L40/A/H2 | Comparar estado compacto com cálculo/acumulação largos e reduzir um componente por vez. Aritmética e domínios dependem da implementação. |
+| FP8 e outros formatos reduzidos, `fp8e4m3s`, E5M2, `emue4m3`, `emufp4`, `emufp6` | Q2/H4, Q3/H5, E1/E3/E6 | F/H, RTX/A primeiro | Alcance, subnormais, saturação e largura física. Semântica lógica e tráfego são critérios independentes. Confirmar instrução executada antes de atribuir ganho a FP8 nativo. |
+| ExMy e varreduras E/M, A1 | Q2/H4, E3b | F/H, primeiro alvo aceito | Usar oráculo e grade com E e M variando independentemente. Estender em torno das transições. Custo de variantes compactas avaliado à parte. |
+| Estado, pesos, incrementos e entradas, C1/C2/C4 | Q1/H1/H2, Q2/H3, E3a/E4/E5 | F/H, primeiro alvo, depois condição retida | Campos e interação, resposta a constantes, passo, fase, incremento e acumulador. C1 depende de equivalência da formulação. |
+| Ponto fixo e aritmética inteira, `i16q12`, `i32q24`, DP4A | Q2/H4, Q4/H6, E1/E3/E8 | F/H, RTX/A primeiro | Registrar escala, overflow, arredondamento e ISA. Incluir representantes por mecanismo e avaliar redundância de variantes. |
+| Escala e compactação, `fp8e4m3s`, escala matricial e A2 | Q2/H4, Q3/H5, E3/E6/E8 | F/H, RTX/A, validar L40/H2 | Bits físicos, metadados, recodificação e blocos parciais. A2 separa escala da unidade matricial. |
+| Palavra dupla, `dw32`, B1 | Q4/H6, E8b | F em RTX/A, estender H, L40/H2 por aceite | Medir alcance, erro, custo dos componentes e efeito de contração. `dw32` existente em F. B1 em H depende de validação. |
+| Expansões inteiras e Ozaki, `tci8fp64v5`, CRT, `oz64`, B2 | Q4/H6, E8b | F/H, RTX/A primeiro | Comparar qualidade equivalente, domínio e custo de fatias, reconstrução e epílogo. v5 no Fletcher tem evidência histórica local. |
+| Correção TF32/FP16/BF16 e caminhos CUDA/MMA/DMMA, `tc32control`, `tc16v8`, `tcbf16x9`, B3/B4 | Q3/H7, Q4/H6, E6/E8 | F/H, RTX/A/H2 conforme ISA, L40 para contraste Ada | Comparar organização e operandos antes de atribuir custo à unidade. Auditar SASS, escalar ajustado, trabalho redundante e epílogo. |
+| RN, SR e colocação, `fp16d`/`fp16dsr`, `bf16d`/`bf16dsr`, C4/C5 | Q1/H1/H2, E4/E5 | H e depois F, primeiro alvo e réplica retida | Par com mesma aritmética, incremento pré-soma, atualização escrita, viés por seed e custo de sorteio. Dithering condicionado a um viés observado. |
+| Compensação e resíduo, `fp16res`, B5/C3 | Q1/H1, Q2/H3, E4/E5/E8 | H e F quando justificado, primeiro alvo | Verificar se preservar a atualização muda adequação e medir custo do estado adicional. Usar como controle de mecanismo. |
+| Fusão, cadência e variantes híbridas, `fp32dt2`, `fp32dt4` e caminhos já implementados | Q3/H5/H7, E6/E8 | H e controles F, RTX/A primeiro | Medir halo, conversões, pressão de registradores e trabalho útil. Ablação para o Paper 1. Novas técnicas do Paper 2 dependem dessa evidência. |
+| ZFP, posits/takums e adaptação | Quadro comparativo da literatura | Agenda posterior | Adiados pela dependência de novos contratos e pelo custo de implementação. Rever se uma descoberta demonstrar relevância para uma hipótese do primeiro artigo. |
+
+Atualizar a última coluna com o identificador da análise, domínio e decisão quando uma
+família avançar. O [diário](../lab-notebook/index.qmd) liga a pergunta, hipótese, contraste,
+evidência, análise, descoberta, decisão, teste seguinte e contribuição. A interpretação
+versionada do próprio experimento sustenta mudanças de estado.
 
 ### Estratégias a implementar em R3
 
@@ -125,6 +163,29 @@ A equivalência física dos níveis espaciais permanece pendente para as cargas 
   contagens e separar a ablação de versões. Um contraste entre modelos é estudo de caso
   com mecanismo medido, com inferência limitada ao hardware e às condições amostradas.
 
+### Controles CUDA e adequação
+
+Preparar baselines em R0–R4. Preservar os originais para rastreabilidade. Para inferência
+de custo, ajustar os caminhos CUDA FP32/FP64 no mesmo orçamento e guardar launch,
+flags, binário, SASS, dispositivo, tempos e critério de seleção. Usar esta hierarquia de
+controles quando o contraste exigir:
+
+- Igualdade numérica antes da comparação de organização. Conferir campos, fonte,
+  contorno, tempo físico e trabalho útil, com igualdade de bits onde o contrato permitir.
+- Armazenamento físico com operandos, cálculo e acumulação comparáveis. Escala, largura
+  do contêiner, alinhamento, metadados e número de conversões entram no custo.
+- Cálculo e acumulação com o mesmo estado e coeficientes. Registrar aritmética e FMA
+  efetivos. Para MMA, controlar layout, operandos e trabalho redundante no escalar.
+- Conversão e reconstrução medidas em diagnósticos separados e no custo total. Para medir
+  cache, registrar replay, priming e clock do perfil. Verificar tráfego e tetos medidos.
+
+DEC-046 continua o critério confirmatório de E7a. A DEC-050 estima erro de discretização
+no suporte em que houver pareamento físico. Registrar erro de preparação dos parâmetros,
+erro de implementação e fidelidade à referência FP64 separadamente. Relatar adequação às
+grandezas físicas com a justificativa da tolerância. Referência incompatível ou evidência
+insuficiente produz classificação indeterminada. Mudanças materiais nesses contratos,
+hipóteses ou critérios exigem deliberação antes da coleta confirmatória.
+
 Para resultados finais, exigir cobertura dos tratamentos ou falha final documentada,
 estabilidade de controles, integridade de hashes, fidelidade avaliada e regeneração
 programática das tabelas e figuras. Os critérios quantitativos da DEC-041 para a campanha
@@ -148,17 +209,52 @@ Tupi e Grace são os alvos PCAD do desenho inicial. Qualquer extensão a A100 ou
 | **E8** Ablação | Comparar v1 e candidata nas mesmas cargas e GPUs, com hashes determinísticos e métricas por unidade, formato e versão. |
 | **E9** Energia | Validar o contador NVML contra a integral da potência em regime estável, seguindo o M1. Fixar duração mínima confiável e documentar incerteza antes da análise de energia por ponto-passo. |
 
+### Desenhos iniciais e decisões
+
+| Etapa | Contraste programado e critério de passagem |
+|---|---|
+| **R5** | Preservar 108 ensaios, 18 células × 2 blocos × 3 alocações de uma GPU aceita. Estimar variação de sessão × célula e resíduo, examinar blocos, estabilidade e sensibilidade. Avaliar a meia-largura de 0,5%, o menor efeito de interesse prático e custo em GPU-hora. Fixar J/K e semente da primeira confirmação. Outros estimandos, cargas ou GPUs podem exigir seus próprios pilotos. |
+| **E1a/E1b** | Triagem inicial nas cargas `hs3d-512x512x8-s5000` e `fl-tti-c184-a16-t0.5`, com referência FP64, campos completos no fim e trajetórias selecionadas. Rotular alcance, posição, não finitude, inadequação e indeterminação. E1b usa lacunas da matriz para ampliar por mecanismo. |
+| **E2a/E2b** | Validar o protocolo temporal dos dois solvers e o piloto térmico horizontal com centros coincidentes. Aplicar em carga física se fonte, contorno, descritores e horizonte forem compatíveis. Reportar piso, ordem observada e alinhamento. |
+| **E4a/E4b e E5** | E4a isola incremento pré-soma, atualização pré-escrita e estado escrito em pares RN/SR do HotSpot3D. Reportar perda versus distância direcional, com empates, saturação e domínio separados. E4b separa soma, escrita e representação residual conforme o achado. E5 compara propagação, viés e variância por seed nos dois operadores. |
+| **E6a** | No HotSpot3D, contrastar `fp32`, `fp16s`, `bf16s` e `fp8e4m3s` nos regimes L2/DRAM com tempo fora do profiler. Medir tráfego, conversão, registradores e ocupação, com controle de replay e tetos. Começar ao lado de E4a. Usar Fletcher para custo de coeficientes e escalabilidade ou escolher um controle mais simples de cache com justificativa científica. |
+| **E3a/E3b** | Cruzar estado e pesos no Fletcher, com resposta a constantes, fase, ambos os campos e interação vetorial. Varrer E/M na região de transição identificada. Confirmar a direção em outra entrada ou meio e registrar refutação quando o mecanismo não se transferir. |
+| **E7a/E7b** | A primeira confirmação usa `precision-tradeoff`, com D8 e análise de sensibilidade do primeiro bloco. A segunda confirma mecanismos em desenho novo, com condições retidas e hipóteses congeladas ao fim da exploração. |
+| **E8a/E8b e E9** | Ablações de organização e unidade, e fronteira de emulação vs. FP64 com qualidade igual. E9 depende de M1 para comparar energia. Uma não reprodução aciona diagnóstico de semântica, faixa, clocks ou organização antes de ampliar a campanha. |
+
+### Prontidão e transferência
+
+Para cada coleta, registrar perguntas, trabalhos relacionados, estimandos, falsificadores,
+desenho, validações, critérios, análise e recuperação em `lab-notebook/`. Implementar as
+figuras e tabelas em R antes da coleta e verificar o pipeline com fixtures identificadas
+em edição separada. Fechar cobertura e integridade, estimar efeitos, investigar explicações
+alternativas e registrar a decisão antes de avançar para um experimento dependente. Tratar
+descoberta exploratória e confirmação independente em edições e coletas distintas.
+
+Preservar atributos disponíveis antes da decisão, custo de calibradores e atributos
+retrospectivos em campos identificáveis. Reter cargas, condições de entrada, horizontes ou
+configurações para teste posterior. Um dispositivo estudado neste artigo pode ser retido
+do ajuste, e a interpretação desse teste deve declarar o conhecimento prévio. Os ramos do
+Paper 2 e a modelagem do Paper 3 recebem os artefatos, sem implementação antecipada.
+
 ## Sequência de trabalho
 
 | Fase | Aceite |
 |---|---|
-| R0 | Base integrada e versões fixadas |
+| R0 | Base integrada, versões fixadas, cobertura rastreável e baselines designados |
 | R1 | Séries FP64 e adequação por campo, com casos indeterminados documentados |
 | R2 | Catálogo e desenho verificados no smoke |
 | R3 | Candidatos e controles validados contra referência e fronteiras |
 | R4 | Matriz de compatibilidade e verificações em cada novo hardware |
-| R5 | Piloto elegível para escolher alocações e blocos da coleta confirmatória |
-| R6 e R7 | Evidência de acurácia, desempenho, recursos e mecanismos nas investigações que forem registradas |
-| R8 | Tabelas e figuras regeneradas e revisão científica reunida no diário para artigo e dissertação |
+| R5 | Piloto elegível para escolher alocações e blocos da primeira coleta confirmatória |
+| R6 e R7 | Evidência de adequação e custo, ablação explicativa, resultados adversos e pelo menos um teste independente com domínio declarado |
+| R8 | Matriz de cobertura reconciliada, tabelas e figuras regeneradas, artefato verificável e artigo revisado |
 
-A sequência imediata é o [aceite de campo](../validations/field-acceptance.md), o [piloto R5](../lab-notebook/precision-replication-pilot/index.qmd) e o [estudo confirmatório](../lab-notebook/precision-tradeoff/index.qmd).
+As primeiras dependências de campo são o [aceite PCAD](../validations/field-acceptance.md)
+e o [aceite A100](grid5000-operational-and-experimental-guide.md). Preparar E1a, E2,
+E4a e E6a em paralelo. O [piloto R5](../lab-notebook/precision-replication-pilot/index.qmd)
+precede o [estudo confirmatório](../lab-notebook/precision-tradeoff/index.qmd). O R5 é a
+primeira coleta metodológica. E1a inicia a triagem, e E4a e E6a iniciam as frentes de
+mecanismo. Estimar o custo de alocação após o smoke e o piloto, incluindo preparo,
+referências, margens, checkpoints e perfis. O teto de campanha e as alterações materiais
+do protocolo passam por deliberação antes da coleta correspondente.

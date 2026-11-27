@@ -14,6 +14,8 @@
 | DEC-073 e 075 | Blocos atômicos dentro de sessões. Q1 é estimativa, H2b e H3 HotSpot3D são confirmatórias, H4 e os desfechos são descritivos. As oito decisões estão no pré-registro |
 | DEC-076 | Validação de campo em uma alocação, seguida de preparação R5. LFS com verificação de encerramento, revisão, protocolo e cota |
 | DEC-077 | Nova série científica integrada. Catálogo único, submódulo na raiz, derivados em Git comum e pacotes brutos elegíveis no próprio layout de brutos. O diário mantém pré-registros, saídas calculadas e revisão humana |
+| DEC-078 · 27/11/2026 | **[APROVADO]** Especializar o mestrado em precisão orientada à arquitetura para estênceis explícitos. Preservar o Paper 1 como caracterização ampla, investigar as direções concorrentes do Paper 2, preparar a previsão do Paper 3 e integrar uma seleção estática verificada. A escolha da técnica, a adaptação e o plano operacional detalhado seguem suas próprias deliberações. [Programa do mestrado](12-programa-cientifico-mestrado.md) |
+| DEC-079 · 27/11/2026 | **[APROVADO]** Executar R0–R8 e E1–E9 no Paper 1, com cobertura por famílias, baselines antecipados, E4a e E6a em paralelo e análises R verificadas antes das coletas. Preservar o protocolo R5 de 108 ensaios e a DEC-046 na primeira fatia integrada. Mudanças materiais de método, critério ou orçamento serão deliberadas antes da confirmação correspondente. [Plano detalhado](11-plano-execucao-pesquisa.md) |
 
 Referências [Métricas e adequação](05-metricas-e-validacao.md) · [Emenda](09-emenda-blocos-atomicos.md) · [Pré-registro](../lab-notebook/precision-tradeoff/preregistration.qmd) · [Custódia](campanhas.md)
 

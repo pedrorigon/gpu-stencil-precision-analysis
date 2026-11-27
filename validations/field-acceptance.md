@@ -1,6 +1,6 @@
 # Aceite de campo da integração PCAD
 
-**[PENDENTE]** Após autorização específica, usar uma alocação exclusiva com uma GPU em Tupi ou Grace, escolhida pela liberação prevista entre os nós elegíveis. Conferir limite da QoS e a verificação da trava sob carga. A falha de trava atribuída ao ambiente em tentativas anteriores motiva conferir o controle antes de aceitar qualquer linha.
+**[PENDENTE]** O aceite de campo e o piloto R5 estão autorizados pela DEC-079, na ordem dos critérios de prontidão. Usar uma alocação exclusiva com uma GPU em Tupi ou Grace, escolhida pela liberação prevista entre os nós elegíveis. Conferir limite da QoS e a verificação da trava sob carga. Diagnosticar helper, tabela de clocks do driver e readback antes de aceitar uma linha científica.
 
 ## Preparação
 
@@ -24,4 +24,4 @@ rh experiment run validations/native-stencil-smoke --target "$TARGET" --node "$N
   --deployment "$profile" --mode allocation --state "$STATE/native" --allow-draft
 ```
 
-Registre a restauração dos controles, os SHA-256 e as lacunas. Se um controle obrigatório falhar, preserve o diagnóstico e encerre a validação da revisão. O aceite de uma família cobre a família medida. A outra família, retomada entre alocações, Grid’5000 e overhead exigem suas próprias validações. O R5 depende deste aceite e de autorização própria. [Protocolo R5](../experiments/precision-replication-pilot/README.md)
+Registre a restauração dos controles, os SHA-256 e as lacunas. Se um controle obrigatório falhar, preserve o diagnóstico e encerre o aceite daquela sessão. O aceite cobre o alvo e os caminhos medidos. O R5 começa após o aceite dos controles previstos no protocolo e a verificação do pipeline de análise. [Protocolo R5](../experiments/precision-replication-pilot/README.md) · [DEC-079](../docs/06-decisoes-e-pendencias.md)
