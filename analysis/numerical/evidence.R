@@ -46,16 +46,32 @@ if (operation == "fields") {
     passed <- if ("acc_criterion_pass" %in% names(runs)) {
       tolower(as.character(runs$acc_criterion_pass))
     } else rep(NA_character_, nrow(runs))
+    count_or_missing <- function(column) {
+      if (column %in% names(runs)) as.numeric(runs[[column]]) else rep(NA_real_, nrow(runs))
+    }
+    fletcher <- runs$application %in% "fletcher"
+    reference_nonfinite <- count_or_missing("acc_nonfinite_reference")
+    reference_q_nonfinite <- count_or_missing("acc_q_nonfinite_reference")
+    compared <- if_else(fletcher, count_or_missing("acc_n_compared_interior"), count_or_missing("acc_n_compared"))
+    compared_q <- count_or_missing("acc_q_n_compared_interior")
+    nonfinite <- reference_nonfinite > 0 | (fletcher & reference_q_nonfinite > 0)
+    supported <- reference_nonfinite == 0 & compared > 0 &
+      (!fletcher | (reference_q_nonfinite == 0 & compared_q > 0))
     summary <- runs |>
-      mutate(adequacy = case_when(
-        usable & passed %in% c("true", "1") ~ "atende DEC-046",
-        usable & passed %in% c("false", "0") ~ "fora da DEC-046",
-        TRUE ~ "indeterminada"
-      )) |>
+      mutate(adequacy_reason = case_when(
+        !usable ~ "coleta indisponível",
+        nonfinite ~ "referência não finita",
+        !coalesce(supported, FALSE) ~ "suporte da referência indeterminado",
+        passed %in% c("true", "1", "false", "0") ~ "critério histórico",
+        TRUE ~ "comparação indisponível"),
+        adequacy = case_when(
+          adequacy_reason == "critério histórico" & passed %in% c("true", "1") ~ "atende DEC-046",
+          adequacy_reason == "critério histórico" & passed %in% c("false", "0") ~ "fora da DEC-046",
+          TRUE ~ "indeterminada")) |>
       select(any_of(c("node", "application", "workload_id", "strategy_id", "implementation_id", "trial_id",
                       "rounding_seed", "status", "reprohpc_accepted", "reference_sha256", "reference_q_sha256",
                       "acc_max_abs_error", "acc_max_abs_error_rel_running_plane_max_interior",
-                      "acc_q_max_abs_error_rel_running_plane_max_interior", "adequacy")))
+                      "acc_q_max_abs_error_rel_running_plane_max_interior", "adequacy", "adequacy_reason")))
     write_csv(summary, file.path(tables, "adequacao.csv"))
   }
   evolution <- read_input("evolution_all.csv")
@@ -89,6 +105,7 @@ if (operation == "fields") {
              add_lost = increment != 0 & sum == state,
              rn_lost = increment != 0 & rn == state,
              sr_lost = increment != 0 & sr == state,
+             reaches_store = eligible & is.finite(sum) & sum != state,
              correct_store = case_when(grepl("sr$", implementation_id) ~ stored == sr,
                                        TRUE ~ stored == rn),
              interval = case_when(!eligible ~ "fora do contraste",
@@ -102,6 +119,9 @@ if (operation == "fields") {
                 rn_fracao = mean(rn_lost, na.rm = TRUE), sr_fracao = mean(sr_lost, na.rm = TRUE),
                 rn_erro_medio_k = mean((rn - sum) * scale_k_per_unit, na.rm = TRUE),
                 sr_erro_medio_k = mean((sr - sum) * scale_k_per_unit, na.rm = TRUE),
+                chegam_escrita = sum(reaches_store, na.rm = TRUE),
+                rn_erro_apos_soma_k = mean(((rn - sum) * scale_k_per_unit)[reaches_store], na.rm = TRUE),
+                sr_erro_apos_soma_k = mean(((sr - sum) * scale_k_per_unit)[reaches_store], na.rm = TRUE),
                 armazenamentos_divergentes = sum(!correct_store | is.na(correct_store)), .groups = "drop")
     write_csv(classified, file.path(tables, "incrementos.csv"))
     shown <- filter(classified, interval != "fora do contraste", armazenamentos_divergentes == 0) |>

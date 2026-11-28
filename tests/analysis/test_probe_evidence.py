@@ -57,7 +57,15 @@ def write_profile_fixture(directory):
 def test_evidence_notebook_products(tmp_path, operation, figure):
     if operation == "fields":
         (tmp_path / "runs_all.csv").write_text(
-            "reprohpc_accepted,status,acc_criterion_pass,implementation_id\nTrue,ok,True,fp16d\nFalse,compare_missing,,bf16d\n")
+            "reprohpc_accepted,status,acc_criterion_pass,implementation_id,application,acc_nonfinite_reference,"
+            "acc_n_compared,acc_n_compared_interior,acc_q_n_compared_interior,acc_q_nonfinite_reference\n"
+            "True,ok,True,fp16d,hotspot3d,0,100,,,\n"
+            "False,compare_missing,,bf16d,hotspot3d,,,,,\n"
+            "True,ok,False,fp16d,hotspot3d,1,99,,,\n"
+            "True,ok,False,fp16d,hotspot3d,0,100,,,\n"
+            "True,ok,False,fp16s,fletcher,0,130,100,99,1\n"
+            "True,ok,False,fp16s,fletcher,0,130,100,,0\n"
+            "True,ok,True,fp32,fletcher,0,130,100,100,0\n")
         (tmp_path / "evolution_all.csv").write_text(
             "node,trial_id,application,field,implementation_id,step,time_s,rmse,nonfinite_candidate,nonfinite_reference\n"
             "fixture,t,hotspot3d,temperature,fp16d,1,0.1,0.003,0,0\n"
@@ -70,7 +78,8 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
         (tmp_path / "increment_samples.csv").write_text(
             "node,workload_id,implementation_id,trial_id,seed,step,state,increment,sum,stored,rn,sr,gap,in_domain,scale_k_per_unit\n"
             "fixture,w,fp16d,t,101,1,1,0.125,1.125,1,1,1.5,0.5,1,1\n"
-            "fixture,w,fp16d,t,101,1,1,0.25,1.25,1,1,1.5,0.5,1,1\n")
+            "fixture,w,fp16d,t,101,1,1,0.25,1.25,1,1,1.5,0.5,1,1\n"
+            "fixture,w,fp16d,t,101,1,1,0.00000001,1,1,1,1,0.5,1,1\n")
     elif operation == "refinement":
         (tmp_path / "refinement_estimates.csv").write_text(
             "application,workload_id,field,time_order,space_order,status\n"
@@ -88,6 +97,18 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
     if operation == "fields":
         for app in ("hotspot3d", "fletcher"):
             assert (out / f"figures/trajetorias-{app}.png").stat().st_size > 100
+        with (out / "tables/adequacao.csv").open(newline="") as stream:
+            adequacy = list(csv.DictReader(stream))
+        assert [(row["adequacy"], row["adequacy_reason"]) for row in adequacy] == [
+            ("atende DEC-046", "critério histórico"), ("indeterminada", "coleta indisponível"),
+            ("indeterminada", "referência não finita"), ("fora da DEC-046", "critério histórico"),
+            ("indeterminada", "referência não finita"), ("indeterminada", "suporte da referência indeterminado"),
+            ("atende DEC-046", "critério histórico")]
+        with (out / "tables/incrementos.csv").open(newline="") as stream:
+            below = next(row for row in csv.DictReader(stream) if row["interval"] == "abaixo de meia distância")
+        assert below["soma_perdida"] == "1" and below["chegam_escrita"] == "1"
+        assert float(below["rn_erro_apos_soma_k"]) == -0.125
+        assert float(below["sr_erro_apos_soma_k"]) == 0.375
     if operation == "profile":
         with (out / "tables/trafego.csv").open(newline="") as stream:
             rows = list(csv.DictReader(stream))
