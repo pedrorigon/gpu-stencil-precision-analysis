@@ -230,6 +230,25 @@ def test_dispatch_reads_executor_row_and_only_profiles_during_probe(tmp_path, mo
         module.execute(args, "run")
 
 
+@pytest.mark.parametrize("workload", ("fl-tti-unified-smoke", "hs3d-unified-smoke"))
+def test_clock_probe_keeps_load_and_disables_final_state_storage(tmp_path, monkeypatch, workload):
+    import probe_load
+
+    design = tmp_path / "design.csv"
+    design.write_text(f"workload_id,precision,rounding_seed\n{workload},fp64,29\n")
+    monkeypatch.setattr(sys, "argv", ["probe_load.py", "--design", str(design), "--row", "1",
+                                    "--build-dir", str(tmp_path / "build"), "--host-memory", "pinned",
+                                    "--output", str(tmp_path / "probe"), "--seconds", "5", "--soak", "30"])
+    commands = []
+    monkeypatch.setattr(probe_load.subprocess, "run", lambda argv, **_: commands.append(argv) or SimpleNamespace(returncode=0))
+    assert probe_load.main() == 0
+    command, = commands
+    assert "--no-save-final" in command
+    assert command[command.index("--min-region-s") + 1] == "35"
+    assert command[command.index("--rounding-seed") + 1] == "29"
+    assert command[command.index("--mode") + 1] == "benchmark"
+
+
 @pytest.mark.parametrize("value", ["0", "-1", str(2**31)])
 def test_dispatch_rejects_nonrepresentable_repetition_caps(value, monkeypatch, capsys):
     module = adapter()

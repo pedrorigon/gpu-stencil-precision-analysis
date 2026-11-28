@@ -24,7 +24,7 @@ def main() -> int:
     workload = C.load_workloads(C.workload_catalogs())[row["workload_id"]]
     Path(args.output).mkdir(parents=True, exist_ok=True)
     command = C.command(args.build_dir, workload, row["precision"], args.output, "clock-probe", 0,
-                        host_memory=args.host_memory, extra=("--min-region-s", args.seconds + args.soak,
+                        host_memory=args.host_memory, extra=("--no-save-final", "--min-region-s", args.seconds + args.soak,
                                                              "--max-repetitions", 10000000,
                                                              "--rounding-seed", row["rounding_seed"]))
     return subprocess.run(command, env=C.run_env()).returncode

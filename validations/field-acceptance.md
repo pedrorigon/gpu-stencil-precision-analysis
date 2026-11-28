@@ -18,7 +18,8 @@ interrupções em `841694.13` e `841694.24`.
 
 Calcular o orçamento do smoke nativo a partir da compilação, calibração, coleta do
 bloco inteiro e publicação. O passo `841694.17` gastou 1.481 s no preparo e publicou
-2,4 GB de binários e evidências. O bloco projetado exigia 2.160 s de coleta e 2.513 s
+2,49 GB de evidências, dos quais 2,44 GB eram estados finais das sondas de clock.
+O bloco projetado exigia 2.160 s de coleta e 2.513 s
 de reserva de publicação. As execuções técnicas na alocação existente podem congelar
 seu próprio orçamento sem mudar as 18 linhas ou as taxas conservadoras de I/O.
 Registrar `publication_budget.last_decision`, inclusive se a sessão parar sem ensaios.

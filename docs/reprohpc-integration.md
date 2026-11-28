@@ -57,6 +57,12 @@ campos de application clocks. O recibo continua preservando o texto. A auditoria
 passou a exigir leituras numéricas positivas para verificar coincidência com os
 valores padrão. O campo `locked_range` registra separadamente a ausência de leitura.
 
+As sondas de calibração executam a carga durante o soak e a janela de verificação.
+O adaptador deixa de escrever o campo final da sonda, que é produzido depois da
+janela medida. O JSON da aplicação, o checksum do estado, o NVML e o recibo dos
+controles documentam a carga executada. Os ensaios de adequação usam seus próprios
+campos, descritores e hashes. [Implementação da sonda](../applications/integration/probe_load.py)
+
 ## Verificar e analisar
 
 ```bash
