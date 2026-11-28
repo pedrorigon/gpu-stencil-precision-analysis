@@ -76,6 +76,9 @@ def test_publication_smoke_reproduces_the_registered_pilot_plan(tmp_path):
 
 
 def test_profile_plan_controls_kernel_organization_and_storage(tmp_path):
+    from reprohpc.deployment import Deployment
+    from reprohpc.specs import compile_run, load_specification
+
     name = "precision-e6a-profile"
     needs_bundle_history(DEPLOYMENT[name])
     plan = tmp_path / "plan.csv"
@@ -89,6 +92,13 @@ def test_profile_plan_controls_kernel_organization_and_storage(tmp_path):
              ("bf16-state", "bf16s"), ("e4m3-state", "fp8e4m3s")}
     for workload in ("hs3d-512x512x8-s5000", "hs3d-1024x1024x8-s5000"):
         assert {(row["strategy_id"], row["implementation_id"]) for row in rows if row["workload_id"] == workload} == pairs
+    probe = Deployment.load(ROOT / DEPLOYMENT[name]).apply(load_specification(ROOT / LOCATIONS[name]))
+    compile_space = tmp_path / "compile"
+    compile_space.mkdir()
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    compiled = compile_run(probe, "tupi", revision, compile_space, allow_working_tree=True)
+    assert "source/build/*/hotspot3d" in compiled.workload.prepared_artifacts
+    assert "source/build/*/fletcher*/fletcher_CUDA" not in compiled.workload.prepared_artifacts
 
 
 @pytest.mark.skipif(shutil.which("Rscript") is None, reason="Rscript generates the design")

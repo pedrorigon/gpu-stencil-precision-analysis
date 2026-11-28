@@ -14,7 +14,6 @@
     "artifacts": [
       "stencil-build.json",
       "stencil-layout/*",
-      "source/build/*/fletcher*/fletcher_CUDA",
       "source/build/*/hotspot3d",
       "source/build/*/stencil_compare",
       "source/build/*/CMakeCache.txt",
