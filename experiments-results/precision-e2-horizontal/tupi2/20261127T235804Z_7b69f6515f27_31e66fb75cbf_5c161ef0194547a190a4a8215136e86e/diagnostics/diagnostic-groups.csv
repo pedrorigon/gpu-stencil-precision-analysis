@@ -1,0 +1,4 @@
+configuration,metric,unit,label
+64ccf1a2eee4b04c70a0ca98d0eb47d8c1625de988292d13c24a1500f20e81c8,relative_l2_error,1,"node=tupi2, application=hotspot3d, strategy_id=fp64, workload_id=hs3d-horizontal-24x24x4-s5000"
+64ccf1a2eee4b04c70a0ca98d0eb47d8c1625de988292d13c24a1500f20e81c8,max_abs_error,field unit,"node=tupi2, application=hotspot3d, strategy_id=fp64, workload_id=hs3d-horizontal-24x24x4-s5000"
+64ccf1a2eee4b04c70a0ca98d0eb47d8c1625de988292d13c24a1500f20e81c8,max_abs_error_rel_running_plane_max_interior,1,"node=tupi2, application=hotspot3d, strategy_id=fp64, workload_id=hs3d-horizontal-24x24x4-s5000"

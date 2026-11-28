@@ -25,5 +25,22 @@ show_evidence_figure(snapshot, "ordem.png", "Ordens observadas do piloto térmic
 
 ## Interpretação e próxima investigação
 
-**[PENDENTE]** Verificar as diferenças nos centros coincidentes e o acoplamento das
-estimativas. Registrar as condições para transferir o método à carga experimental.
+**[VALIDADO · exploratório]** A linha do passo Slurm `841694.23` terminou com cinco
+execuções FP64, suporte comum de 2.304 células e horizonte de 0,7291667 ms.
+As ordens observadas foram **1,0001 no tempo** e **1,9981 no plano**, com
+cosseno acima de 0,9999999999 em ambas as séries. A estimativa de RMSE da componente
+temporal foi 0,01148435 K e a horizontal, 0,00019866 K. A estimativa conjunta com
+acoplamento foi 0,01148195 K. O caso usa entrada cosenoidal suave, potência nula e
+quatro camadas fixas. Estas condições delimitam a estimativa.
+
+Como verificação diagnóstica independente, comparei os estados FP64 à recorrência
+discreta dos modos constante e cosenoidal, usando os coeficientes registrados em cada
+execução. A maior diferença foi 7,56 × 10⁻¹¹ K nos cinco estados. A verificação separa
+o erro de implementação observado da escala de discretização do piloto. O refinamento
+das cargas âncora ainda requer pareamento de entrada, contorno e suporte espacial.
+
+O recibo `bb5057c45603f630b42647778e3f04292557c2195fd2a67d8862d4a07d723dec`
+identifica o estudo congelado em `31e66fb`. A tabela e a figura vieram da análise
+`4553f24f6ffecbc84caef03d6a74795427144521cd3dae6969f865042a13ea48`.
+O diagnóstico adicional e seu resultado estão em
+`.reprohpc/validations/paper1-tupi2-841694/e2b-discrete-oracle.{py,csv}`.

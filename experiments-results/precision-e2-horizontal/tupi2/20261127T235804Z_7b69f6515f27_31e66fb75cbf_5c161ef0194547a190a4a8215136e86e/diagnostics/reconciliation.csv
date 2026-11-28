@@ -1,0 +1,2 @@
+trial_id,run_order,block,repeat,treatment_id,state,attempts,sessions,last_status,accepted_attempt_id,application,strategy_id,workload_id
+b0001-c0001-r001,1,1,1,4012cdb8c961f73be96feb09dae760c0c96ebb06c1a67ff864b566aa54e7009a,accepted,1,1,ok,5c161ef0194547a190a4a8215136e86e:0001:b0001-c0001-r001:a1,hotspot3d,fp64,hs3d-horizontal-24x24x4-s5000
