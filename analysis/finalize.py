@@ -48,6 +48,11 @@ def committed(revision, path):
     return hash_bytes(frozen_bytes(revision, path)).hexdigest()
 
 
+def exists_at(revision, path):
+    require(REVISION.fullmatch(revision), "Execution has no complete project revision")
+    return subprocess.run(["git", "cat-file", "-e", f"{revision}:{path}"], cwd=ROOT, capture_output=True).returncode == 0
+
+
 def relocations():
     """Paths moved after an execution froze them (DEC-080). Frozen receipts keep the original paths."""
     path = ROOT / "validations/relocations.json"
@@ -97,7 +102,9 @@ def verify_definition(spec, execution, plan_path):
         else:
             require(sha256(path) == item["sha256"], f"Frozen input differs: {frozen}")
     plan = plan_path.relative_to(ROOT).as_posix()
-    plan = next((old for old, new in moved.items() if new == plan), plan)
+    if not exists_at(revision, plan):
+        # An execution frozen before the relocation committed its plan under the original path.
+        plan = next((old for old, new in moved.items() if new == plan), plan)
     require(sha256(plan_path) == committed(revision, plan), "The analysis plan differs from the one committed with the execution")
     return prereg
 

@@ -83,6 +83,7 @@ def test_relocated_definition_is_verified_against_its_frozen_content(tmp_path, m
                        "execution": {"arguments": ["--operation=fields"]}, "targets": {"tupi": {}}}
     frozen = {old_spec: (json.dumps(frozen_document) + "\n").encode(), old_prereg: b"# Frozen exploratory plan\n"}
     monkeypatch.setattr(finalize, "frozen_bytes", lambda revision, path: frozen[path])
+    monkeypatch.setattr(finalize, "exists_at", lambda revision, path: path in frozen)
     current = {**frozen_document, "protocol": {**frozen_protocol, "preregistration": new_prereg},
                "layout": {"raw": "validations/raw-output", "results": "validations/results"}}
     write_json(tmp_path / new_spec, current)
@@ -102,6 +103,34 @@ def test_relocated_definition_is_verified_against_its_frozen_content(tmp_path, m
     with pytest.raises(ReproError, match="Frozen input differs"):
         finalize.verify_definition(spec, execution, tmp_path / new_prereg)
 
+
+
+def test_definition_frozen_after_the_relocation_is_read_from_its_new_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    old_prereg, new_spec, new_prereg = ("lab-notebook/probe/preregistration.qmd", "validations/probe/experiment.json",
+                                        "validations/probe/protocolo.qmd")
+    (tmp_path / "validations/probe").mkdir(parents=True)
+    write_json(tmp_path / "validations/relocations.json",
+               {"paths": {"experiments/probe/experiment.json": new_spec, old_prereg: new_prereg}})
+    protocol = {"status": "registered", "measurement_use": "exploratory", "preregistration": new_prereg}
+    document = {"id": "probe", "protocol": protocol, "design": {"source": "planner", "seed": 1},
+                "execution": {"arguments": ["--operation=fields"]}, "targets": {"tupi": {}},
+                "layout": {"raw": "validations/raw-output", "results": "validations/results"}}
+    write_json(tmp_path / new_spec, document)
+    (tmp_path / new_prereg).write_text("# Exploratory plan\n")
+    frozen = {name: (tmp_path / name).read_bytes() for name in (new_spec, new_prereg)}
+    monkeypatch.setattr(finalize, "frozen_bytes", lambda revision, path: frozen[path])
+    monkeypatch.setattr(finalize, "exists_at", lambda revision, path: path in frozen)
+    revision = "c" * 40
+    entry = {"id": "probe", "target": "tupi", "project_revision": revision, "protocol": protocol,
+             "specification": {"path": new_spec, "sha256": hashlib.sha256(frozen[new_spec]).hexdigest()},
+             "preregistration": {"path": new_prereg, "sha256": hashlib.sha256(frozen[new_prereg]).hexdigest()}}
+    execution = SimpleNamespace(experiment=entry, provenance={"revision": revision, "definitions": [new_spec, new_prereg]})
+    spec = SimpleNamespace(id="probe", document=document)
+    assert finalize.verify_definition(spec, execution, tmp_path / new_prereg) == entry["preregistration"]
+    (tmp_path / new_prereg).write_text("# Edited after collection\n")
+    with pytest.raises(ReproError, match="Frozen input differs"):
+        finalize.verify_definition(spec, execution, tmp_path / new_prereg)
 
 def test_derived_snapshot_is_idempotent_and_detects_edits(tmp_path, monkeypatch):
     monkeypatch.setattr(finalize, "ROOT", tmp_path)
