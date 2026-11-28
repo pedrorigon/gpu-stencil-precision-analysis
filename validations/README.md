@@ -21,4 +21,6 @@ O [protocolo integrado de campo](field-acceptance.md) governa as alocações PCA
 
 Para rodar validações registradas numa alocação Slurm já existente, `_tools/existing-allocation-step.sh` congela a revisão, confere os hashes do bundle, do worker e do intérprete e executa a definição com o orçamento compilado por `_tools/compile_existing_allocation.py`. O `reprohpc queue` encadeia esses passos a partir do próprio nó alocado, sem processo persistente no nó de acesso e sem depender do controlador local. [Contrato da fila](../reprohpc/docs/contract.md#queued-steps-in-an-existing-allocation)
 
+Os perfis de `_config/` enviam o estudo como um bundle Git a partir de `bundle_base`. O ReproHPC limita esse bundle a 1 MB. Quando as edições versionadas o aproximarem do limite, acrescente um commit recente ao ramo `paper1-bundle-base` dos checkouts do PCAD e de Lille e avance `bundle_base` para ele nos perfis. Não altere o HEAD nem a árvore desses checkouts. A base atual é `fafd49f`.
+
 Os passos técnicos de V11 e V12 também ficam em `_tools/`. São eles `fletcher-block-shape-triage.sh`, a triagem de forma de bloco do Fletcher analisada por `fletcher-block-shape.R`, e `clock-probe-state-check.sh`, que confere as sondas de clock sem campos finais. Os dois fixam alocação, nó, binários e entradas por SHA-256 e guardam o manifesto da saída.
