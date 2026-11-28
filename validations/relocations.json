@@ -37,5 +37,14 @@
     "validations/precision-e4a-increments/protocolo.qmd -> ../precision-e1a-fields/preregistration.qmd",
     "validations/precision-e6a-profile/protocolo.qmd -> ../../experiments/precision-e6a-profile/experiment.json"
   ],
-  "frozen_links_note": "Protocols of executed validations stay byte-identical to their frozen revision, so their old relative links are not rewritten."
+  "frozen_links_note": "Protocols of executed validations stay byte-identical to their frozen revision, so their old relative links are not rewritten.",
+  "remote": {
+    "pcad:~/gpu-stencil-precision-analysis/experiments-raw-output/pcad-publication-smoke": "pcad:~/gpu-stencil-precision-analysis/.reprohpc/validations/raw/pcad-publication-smoke",
+    "pcad:~/gpu-stencil-precision-analysis/experiments-raw-output/precision-e2-horizontal": "pcad:~/gpu-stencil-precision-analysis/.reprohpc/validations/raw/precision-e2-horizontal",
+    "pcad:~/gpu-stencil-precision-analysis/experiments-raw-output/precision-e4a-increments": "pcad:~/gpu-stencil-precision-analysis/.reprohpc/validations/raw/precision-e4a-increments",
+    "pcad:~/gpu-stencil-precision-analysis/experiments-raw-output/precision-e6a-profile": "pcad:~/gpu-stencil-precision-analysis/.reprohpc/validations/raw/precision-e6a-profile",
+    "pcad:~/gpu-stencil-precision-analysis/experiments-raw-output/publication-smoke": "pcad:~/gpu-stencil-precision-analysis/.reprohpc/validations/raw/publication-smoke",
+    "pcad:~/gpu-stencil-precision-analysis/experiments-raw-output/telemetry-overhead": "pcad:~/gpu-stencil-precision-analysis/.reprohpc/validations/raw/telemetry-overhead"
+  },
+  "remote_note": "Moved on 2026-11-27 after independent attestation; receipt hashes were unchanged after the move."
 }
