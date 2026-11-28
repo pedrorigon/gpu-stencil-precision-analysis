@@ -38,13 +38,13 @@ O backend planeja `cpufreq-set` por domínio completo de `related_cpus` dentro d
 
 O `gpu_control` atua no nó, sem índice NVIDIA. O backend exige uma única GPU física identificada pelo mesmo UUID da alocação. O wrapper seleciona a interface conforme o driver, e a trava gráfica isolada requer driver ≥ 530. O `gpu_powerlimit` recebe um índice NVIDIA conferido por UUID. Em `tupi2`, `SLURM_STEP_GPUS=0`, `CUDA_VISIBLE_DEVICES=0`, índice NVIDIA 0 e minor Linux 0 coincidiam no dispositivo observado, no barramento `0000:01:00.0`. O NVIDIA 590.44.01 reportou 150–510 W e 450 W como padrão e limite em vigor. O `gpu_powerlimit` desse nó pertence a `root:tupi` e retornou `Permission denied` ao consultar a ajuda com a conta do estudo. O limite de potência permaneceu em 450 W durante o diagnóstico. [Wrappers PCAD](https://gppd-hpc.inf.ufrgs.br/#orgda34438) · [NVIDIA SMI](https://docs.nvidia.com/deploy/nvidia-smi/index.html)
 
-| Memória anunciada em `tupi2` (MHz) | Extremos gráficos nos pares do driver (MHz) |
-|---:|---:|
-| 10.501 | 225–3.120 |
-| 10.251 | 225–3.120 |
-| 5.001 | 225–3.120 |
-| 810 | 210–3.105 |
-| 405 | 210–645 |
+| Memória anunciada em `tupi2` (MHz) | Extremos gráficos nos pares do driver (MHz) | Pares distintos |
+|---:|---:|---:|
+| 10.501 | 225–3.120 | 194 |
+| 10.251 | 225–3.120 | 194 |
+| 5.001 | 225–3.120 | 194 |
+| 810 | 210–3.105 | 194 |
+| 405 | 210–645 | 30 |
 
 A ajuda de `gpu_control` anunciou os mesmos extremos. A tabela completa contém pontos discretos. No passo `841694.7`, o par `10501 2400`, presente na consulta da GPU, retornou código 2 e a mensagem `mem_clock fora do sanity range 100..4000 MHz`. A divergência ocorre na interface executável do wrapper. Uma segunda validação interna ou uma diferença de versão instalada explicaria o sintoma. A causa administrativa segue pendente. O teste não alterou a configuração. Um par válido é pré-condição e a verificação sob carga determina se a trava se mantém. [Pares do PCAD](https://gppd-hpc.inf.ufrgs.br/#orgb21dab3) · [NVIDIA SMI](https://docs.nvidia.com/deploy/nvidia-smi/index.html)
 
