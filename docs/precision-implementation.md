@@ -109,6 +109,20 @@ HORSE (§3–4) usa a fração de trabalho útil `S` e a inflação por fusão `
 
 Para o HotSpot, a contagem ideal sem reutilização entre passos inclui temperatura lida, temperatura escrita e potência. Para o Fletcher, são dois componentes no tempo corrente, dois no anterior e duas escritas, além dos dez arrays do modelo nas variantes que os leem explicitamente. A taxa efetiva de DRAM depende da residência em cache. Relatar separadamente bytes teóricos, bytes observados por nível por ponto-passo, linhas de halo, MMAs emitidas, trabalho útil e custo do epílogo. Uma extensão testável usa `max(B_DRAM/b_DRAM, B_L2/b_L2, N_MMA/p_MMA, F_CUDA/p_CUDA)` como limite inferior otimista do tempo por ponto-passo, com `B` em bytes, `b` em bytes/s e os tetos `p` medidos na condição do desenho. Incluir conversões, packing, redução e reconstrução como trabalho do caminho correspondente e medir dependências e barreiras em ablações. Quando a aplicação tiver lançamentos sequenciais, somar limites das fases sequenciais. As medições abaixo são um teste diagnóstico das premissas de tráfego e preenchimento. [Roofline hierárquico](https://escholarship.org/uc/item/6vm033sj)
 
+Para a RTX 4090, o teto de catálogo para MMA densa FP16 com acumulação FP32 é
+165,2 TFLOP/s. A fração de 18,75% do HotSpot reduz esse termo a 31,0 TFLOP/s de
+operações direcionais úteis. O teto FP32 de catálogo é 82,6 TFLOP/s. Na A100, aplicar
+a mesma fração ao teto denso FP16 de 312 TFLOP/s dá 58,5 TFLOP/s, ante 19,5 TFLOP/s
+de FP32 escalar. São termos separados do modelo para a mesma unidade de trabalho.
+O epílogo, a quantização e o tráfego por ponto-passo ainda precisam entrar na comparação.
+Para o problema inteiro, a A100 de 40 GB também oferece 40 MB anunciados de L2 e
+1.555 GB/s de HBM2, e a RTX 4090 expôs 72 MiB de L2 no PCAD. Por exemplo, os
+48 MiB dos três buffers de 16 bits no maior caso de E6a cabem pela capacidade nominal
+da RTX. Essa estimativa ultrapassa a capacidade nominal de L2 da A100. Isso produz uma
+hipótese arquitetural que exige contadores em ambos os alvos. A L40S de Grace tem
+864 GB/s de GDDR6 de catálogo. O inventário em campo deve fixar L2, driver e clocks
+antes de projetar seus pontos de transição. [NVIDIA Ada, apêndice A](https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf) · [NVIDIA Ampere](https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/nvidia-ampere-architecture-whitepaper.pdf) · [NVIDIA L40S](https://www.nvidia.com/pt-br/data-center/l40s/)
+
 **[VALIDADO]** `tc16faces` conserva a representação, as MMAs das três direções, as operações do epílogo e o clamp de `tc16`. As coordenadas transversais de cada leitura de uma linha pertencem ao interior do ladrilho. Carregar só o interior e as seis faces reduz de 1.000 para 896 os elementos decodificados por bloco completo. Em `tupi2/841694.16`, a saída coincidiu bit a bit em três malhas, duas delas com tiles parciais. A matriz de modos do HotSpot3D passou 50/50 verificações. Binários CUDA 12.9.86, Release, SM80/SM89, projeto `d66032a`. [Kernel](../applications/hotspot3d/hotspot3d_tensor.cuh) · [Teste em GPU](../tests/correctness/test_hotspot3d_modes.py)
 
 O PTX registra `mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32` e os dois cubins contêm `HMMA`. Em SM80/89, o SASS de cada variante contém três posições HMMA e quatro barreiras estáticas. A contagem estática de instruções `LDG` sobe de 9 para 12 no caminho por faces. As contagens estáticas não representam transações nem a frequência dinâmica de execução. Ambos os cubins usam 6.048 bytes estáticos de shared memory e zero bytes de pilha. Os dois kernels usam 39 registradores/thread em SM80 e 40 em SM89. Os registros são da compilação e o replay na RTX 4090 confirmou 40 em ambos os casos.
@@ -128,6 +142,18 @@ Os 72 MiB de L2 observados na RTX 4090 cobrem os 1,5 MiB dos três buffers FP16 
 | Atribuir custo à reconstrução ou à cadência | Separar quantização, epílogo e reconstrução nas expansões INT8, CRT, Ozaki e palavra dupla contra FP64 nativo. Na fusão temporal, registrar contagem de pontos intermediários, fronteiras por passo, arredondamento, armazenamento e sensibilidade à ordem. |
 
 Um artefato publicado pode servir como controle de mecanismo quando a carga é um operador homogêneo com a mesma condição de contorno, dados, precisão efetiva e unidades. A estrela isolada dos artefatos auditados remove partes da atualização térmica e do TTI. O confronto de kernels completos depende de preservar essas partes, conferir a adequação e fixar orçamento de ajuste antes das comparações de artigo. [R2/R4 e E8](11-plano-execucao-pesquisa.md)
+
+**[PROPOSTA · E8]** Testar se a perda de coalescência explica o aumento de bytes em L2
+na versão por faces. O contraste principal fixa operandos, acumulação, ordem das
+MMAs, passos, seeds e tamanho dos tiles. Compara o cubo de referência, as faces e
+uma intervenção que agrupe as cargas contíguas em X por warp. O bit a bit no domínio
+valida o papel de controle. Em novas geometrias que representem residência em L2 e
+streaming, medir setores globais por solicitação, bytes por nível, instruções de
+endereço, warps ativos e ciclos no pipe tensorial. Manter pontos-passo úteis como
+denominador. Se agrupar as cargas reduzir setores e bytes sem diminuir tempo,
+investigar dependências e conversão antes de atribuir o desfecho a coalescência.
+A confirmação do efeito usa alocações independentes elegíveis e dimensionamento
+adequado à razão de tempos dessa ablação. [Hipóteses Q3 e E8](11-plano-execucao-pesquisa.md)
 
 ## Próximos testes
 
