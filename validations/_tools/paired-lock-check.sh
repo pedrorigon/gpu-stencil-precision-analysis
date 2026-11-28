@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # V12 · Paired memory and graphics lock on tupi2 after the PCAD gpu_control fix of 28/11/2026 (DEC-080).
-# Locks 10,501 MHz memory with 2,490 MHz graphics, the graphics clock ReproHPC calibrated on this node, and runs the
-# scalar Fletcher FP32 kernel for at least 8 s with NVML sampling. Every loaded sample must show both clocks. Then it
-# sets the power limit to its current value through gpu_powerlimit, restores both controls and records the idle state.
+# Usage: paired-lock-check.sh [MEMORY_MHZ [GRAPHICS_MHZ]], by default 10,251 and 2,490 MHz, the graphics clock
+# ReproHPC calibrated on this node. It locks the pair and runs the scalar Fletcher FP32 kernel for at least 8 s with
+# NVML sampling. Every loaded sample must show both clocks. Then it sets the power limit to its current value through
+# gpu_powerlimit, restores both controls and records the idle state. Step 841694.48 showed that the driver accepts
+# 10,501 MHz but runs CUDA work at 10,251 MHz, the P2 memory clock of this GeForce board.
 # Diagnostic only. The binaries mount at /binaries: the image's HOME is /build, where its entrypoint links the driver.
 set -euo pipefail
 umask 077
@@ -12,8 +14,9 @@ test "$SLURM_JOB_ID" = 841694
 test "$(hostname -s)" = tupi2
 image=b50453877805b468653084eae0e366cd8a11c9f5937b354f917a744cb1809fce
 native="$stage/native-raw/native-stencil-smoke/tupi2/20261127T232435Z_7b69f6515f27_0d30f5ceb3c7_aa5f230a77204c279427363749aac562/sessions/0001/attempt-0001/artifacts/prepared-artifacts/source/build/x86_64-sm89-nix-oci"
-memory_mhz=10501
-graphics_mhz=2490
+memory_mhz=${1:-10251}
+graphics_mhz=${2:-2490}
+[[ $memory_mhz =~ ^[0-9]+$ && $graphics_mhz =~ ^[0-9]+$ ]]
 out="$stage/paired-lock-$SLURM_STEP_ID"
 mkdir "$out"
 restore_clocks=0

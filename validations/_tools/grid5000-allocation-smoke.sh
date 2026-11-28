@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # V03 · A100 acceptance on Grid'5000 Lille as a passive OAR deploy job (DEC-080).
 # Usage: oarsub ... -t deploy -p "host IN ('NODE')" "bash STAGE/grid5000-allocation-smoke.sh NODE ATTEMPT"
+# NODE may be "auto" for a queued job: the single host of the OAR node file. Any Lille node can rehearse the A100 path.
 # STAGE holds paper1-reprohpc.pyz, provision-debian13.sh, ssh-bin/ and field-ssh; the study checkout is at REVISION.
 # The deployed node runs the worker with the pinned CPython of the target, not with its system python3: attempt 2253875
 # stopped at "The node interpreter differs from the pinned SHA-256". Outputs carry the ATTEMPT suffix, so earlier
@@ -20,8 +21,12 @@ python_sha=5d57be9687bd2c6612900d06ab99ec5f1237d866ddfea06bdcb856e4844ce638
 export REPROHPC_REVISION=8a56cc76656f07bb8faca521d36560a0d2296238
 
 test -n "${OAR_JOB_ID:-}"
-[[ $attempt =~ ^r[0-9]+$ ]]
+[[ $attempt =~ ^[a-z0-9-]+$ ]]
 export OAR_FILE_NODES="${OAR_FILE_NODES:-${OAR_NODEFILE:?}}"
+if [[ $node = auto ]]; then
+    node=$(sort -u "$OAR_FILE_NODES")
+    [[ $node =~ ^[a-z0-9-]+\.lille\.grid5000\.fr$ ]]
+fi
 test "$(sort -u "$OAR_FILE_NODES")" = "$node"
 test "$(oarstat -s -j "$OAR_JOB_ID")" = "$OAR_JOB_ID: Running"
 test "$(git -C "$study" rev-parse HEAD)" = "$revision"
