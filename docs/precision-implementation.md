@@ -166,6 +166,18 @@ verificados em condição retida. O SHA-256 do manifesto da execução técnica 
 O código da análise em R, a tabela de razões e as figuras estão em
 `.reprohpc/validations/paper1-tupi2-841694/analysis-baseline-launch/`.
 
+**[PROPOSTA · diagnóstico Fletcher]** Comparar `32×8`, `16×16`, `64×4`, `16×8`,
+`32×4` e `64×2` com o mesmo orçamento em FP32 e FP64. A hipótese é que a largura
+do warp ao longo de X e o custo do halo em Y alterem o tempo por passo pela forma
+do bloco. Fixar os binários escalares, discretização, fonte, contorno e relógio
+gráfico. Usar cubos físicos de 40 e 184 pontos por lado, com halo e camada absorvente
+do mesmo tamanho. A primeira malha tem capacidade nominal de residência em L2
+para os arrays de estado e coeficientes nos dois formatos. A segunda excede L2.
+Registrar a geometria efetiva, carga nominal, contadores disponíveis e clocks
+observados. Conferir os bits de `p` e `q` em cada configuração antes de comparar
+as três rodadas embaralhadas de tempo. Usar `32×8` como denominador pareado.
+Essa triagem indica candidatos para validar em outra condição. [Kernel escalar](../applications/fletcher/kernels/kernel_propagate.hpp)
+
 **[PROPOSTA · E8]** Testar se a perda de coalescência explica o aumento de bytes em L2
 na versão por faces. O contraste principal fixa operandos, acumulação, ordem das
 MMAs, passos, seeds e tamanho dos tiles. Compara o cubo de referência, as faces e

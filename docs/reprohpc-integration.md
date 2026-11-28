@@ -50,6 +50,18 @@ A ajuda de `gpu_control` anunciou os mesmos extremos. A tabela completa contém 
 
 O passo `841694.16` solicitou 2.400 MHz gráficos. A leitura NVML registrou 46 e 109 amostras com utilização ≥80% nas cargas térmicas residentes e de streaming, respectivamente. Todas observaram 2.400 MHz de SM, 10.251 MHz de memória e máscara de eventos zero. A primeira carga atingiu 3,42 s de janela efetiva de kernel antes do teto de repetições. A segunda chegou a 8,01 s. O diagnóstico comparou duas cargas escalares. O `auto` foi reconhecido para os dois resets e a leitura imediata posterior mostrou 2.805 MHz gráficos e memória em 10.501 MHz, com o dispositivo ainda em P0. No passo 7, após repouso, a leitura voltou ao estado inicial de 210/405 MHz. Persistence estava habilitado antes e depois do passo 16. Uma configuração inicial numérica implica reaplicar seu par e a leitura instantânea descreve o estado observado naquele momento. [Controle e epilog do PCAD](https://gppd-hpc.inf.ufrgs.br/#orgdadcfda)
 
+Na calibração do passo `841694.17`, as nove cargas de Fletcher e HotSpot3D
+cobriram FP32, FP64, BF16, FP16 e armazenamento E4M3. A leitura nas 18 regiões
+de scout e verificação ficou em 10.251 MHz de memória em todas as 10.928 amostras,
+inclusive nas 10.388 com utilização ≥80%. A verificação cobriu 142,67 s com
+2.490 MHz de SM e zero eventos nas leituras sob carga. O scout teve 1.121 amostras
+sob carga com eventos de limitação. As regiões são sondas da mesma alocação.
+A série completa fica em `.reprohpc/validations/paper1-tupi2-841694/analysis-native-probe-clocks/`
+com SHA-256 da tabela `9e4e928559295849087bb0bb122e69960d5407ef3bff09e0c105ce50e6bb3e3b`.
+Essa evidência delimita a frequência observada por política e carga. Uma comparação
+entre estados de memória requer observar transições ou comparar estados em condições
+controladas e verificadas. [Recibo e origem](06-decisoes-e-pendencias.md)
+
 O ReproHPC guarda a tabela consultada, a fase da falha, as configurações solicitadas e as verificações da carga. A opção `calibration_require_memory` impede o R5 de registrar uma trava somente gráfica. A etapa de fechamento executa o reset também em sessões interativas, registrando o reconhecimento do comando quando um intervalo de clocks fica sem leitura. Em batch, o registro mantém o epilog pendente até o fim do job. A recuperação por diário exige nova alocação exclusiva e o estado inicial declarado. [Contrato do framework](../reprohpc/docs/contract.md) · [R5](../lab-notebook/precision-replication-pilot/preregistration.qmd)
 
 O driver 590.44.01 devolveu `[Requested functionality has been deprecated]` nos quatro
