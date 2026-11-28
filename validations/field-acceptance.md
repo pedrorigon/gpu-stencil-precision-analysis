@@ -11,6 +11,11 @@ driver e limite de potência. Se a preparação revelar outro limite, manter os 
 anteriores e usar uma nova área de publicação técnica para calibrar o nó selecionado.
 Registrar o perfil de implantação utilizado e verificar os dois clocks no novo recibo.
 
+O `MaxWall` da QoS `short` consultado no Slurm em 27/11/2026 foi 4 horas.
+Nas chamadas em uma alocação existente, um manifesto sem duração explícita chega
+ao worker com o limite padrão de 600 s. Essa configuração do worker produziu as
+interrupções em `841694.13` e `841694.24`.
+
 Calcular o orçamento do smoke nativo a partir da compilação, calibração, coleta do
 bloco inteiro e publicação. O passo `841694.17` gastou 1.481 s no preparo e publicou
 2,4 GB de binários e evidências. O bloco projetado exigia 2.160 s de coleta e 2.513 s

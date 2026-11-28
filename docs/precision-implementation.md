@@ -143,6 +143,27 @@ Os 72 MiB de L2 observados na RTX 4090 cobrem os 1,5 MiB dos três buffers FP16 
 
 Um artefato publicado pode servir como controle de mecanismo quando a carga é um operador homogêneo com a mesma condição de contorno, dados, precisão efetiva e unidades. A estrela isolada dos artefatos auditados remove partes da atualização térmica e do TTI. O confronto de kernels completos depende de preservar essas partes, conferir a adequação e fixar orçamento de ajuste antes das comparações de artigo. [R2/R4 e E8](11-plano-execucao-pesquisa.md)
 
+**[VALIDADO, diagnóstico]** No passo `841694.26`, o HotSpot3D escalar executou a
+mesma grade de seis tamanhos de bloco em FP32 e FP64, com ordem embaralhada em
+três blocos técnicos. Os 72 ensaios completaram a região medida de pelo menos
+0,2 s. As outras 24 execuções verificaram igualdade bit a bit por precisão em
+duas malhas, incluindo contornos de uma malha parcial. Em `128×128×16`,
+`128×1` reduziu o tempo em relação a `64×4` em 2,1% no FP32 e 34,9% no FP64
+pelas medianas das razões pareadas. Em `768×768×16`, a melhor configuração
+FP32 foi `64×4`; o melhor resultado FP64, com `64×2`, diferiu em 0,4% do
+original. São observações de uma alocação.
+
+As duas configurações distribuem 16.384 threads em 128 ou 64 CTAs na carga
+pequena. A RTX 4090 observada tem 128 SMs. Isso motiva testar, em outra carga
+residente, se a distribuição inicial do FP64 entre SMs explica o efeito.
+No caso grande, ambas as grades excedem a contagem de SMs em várias ondas.
+O candidato a baseline ajustado por regime é `128×1` no FP64 de malhas
+pequenas. Para validar a seleção, repetir o contraste sob trajetórias e clocks
+verificados em condição retida. O SHA-256 do manifesto da execução técnica é
+`b170bf08b981d0bcb9eec4ae20eefa459d04d971b32becdb9be6f4be72c9cc0a`.
+O código da análise em R, a tabela de razões e as figuras estão em
+`.reprohpc/validations/paper1-tupi2-841694/analysis-baseline-launch/`.
+
 **[PROPOSTA · E8]** Testar se a perda de coalescência explica o aumento de bytes em L2
 na versão por faces. O contraste principal fixa operandos, acumulação, ordem das
 MMAs, passos, seeds e tamanho dos tiles. Compara o cubo de referência, as faces e
