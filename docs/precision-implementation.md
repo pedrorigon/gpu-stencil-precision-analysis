@@ -168,6 +168,18 @@ O roteiro que rodou está versionado, com os mesmos bytes, em
 em [`hotspot-block-shape.R`](../validations/_tools/hotspot-block-shape.R). A tabela de razões e as
 figuras estão em `.reprohpc/validations/paper1-tupi2-841694/analysis-baseline-launch/`.
 
+**[VALIDADO, diagnóstico]** No passo `841694.57`, o Nsight Compute mediu `hotspot_opt1_kernel` nas seis formas
+da triagem, sob a trava pareada de 10.251/2.490 MHz, com o binário que a triagem rodou. O kernel usa 38
+registradores por thread no FP32 e 40 no FP64, com ocupação teórica de 100%. Na malha `128×128×16`, as
+formas de 256 threads lançam 64 CTAs e ocupam só metade dos 128 SMs, com razão de 0,49 entre os ciclos
+ativos médio e máximo. As formas de 128 threads lançam 128 CTAs e ficam entre 0,90 e 0,94. No FP64,
+o lançamento cai de 11,0 µs (`32×8`) para 7,3 µs (`128×1`), em linha com os −34,9% da triagem. No FP32,
+todas as formas ficam perto de 4 µs, limitadas por latência. Na malha `768×768×16`, todas as formas são
+limitadas pela DRAM, com 95% de ocupação alcançada, e os tempos coincidem. A distribuição do trabalho FP64
+entre os SMs explica o ganho na malha pequena, como no Fletcher. O roteiro é
+[`hotspot-block-shape-profile.sh`](../validations/_tools/hotspot-block-shape-profile.sh), e o manifesto da
+saída tem SHA-256 `0b15cfd9578b1c892832b8368f2632229c65c0db6affaf9c94bc599b1098bc60`.
+
 **[VALIDADO, diagnóstico]** No passo `841694.44`, o Fletcher escalar executou seis formas
 de bloco em FP32 e FP64, em cubos físicos de 40 e 184 pontos, sob trava gráfica de
 2.400 MHz. O estado do primeiro cabe em L2, e o do segundo excede. As 24 execuções de validação confirmaram os mesmos bits de `p` e `q` entre as
