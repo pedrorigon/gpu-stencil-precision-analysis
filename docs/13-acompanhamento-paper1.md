@@ -26,7 +26,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M2 | Custódia | V16 duas cópias verificadas | em andamento | V02, V05, V06, V07, V08 e V09: recibos idênticos local × PCAD | Grace e A100 |
 | M3 Validação numérica | Corretude | V15, 31 testes CUDA | em andamento | SM89 aprovado (`.17`, `.31`) | SM80, ARM64 e SM90 |
 | M3 | Referências | V05 refinamento horizontal | concluído e validado | Oráculo analítico; ordem 1,0001 e 1,9981 | — |
-| M3 | Referências | V06 refinamento temporal | concluído e validado | `841694.39`; HotSpot ordem 1,0000; Fletcher 1,19 (`p`, `q`); edição `755153c2` | Conferir fonte e correção `4^k` do Fletcher (ordem abaixo de 2) |
+| M3 | Referências | V06 refinamento temporal | concluído e validado | `841694.39`; HotSpot ordem 1,0000; Fletcher 1,19 (`p`, `q`); edição `755153c2` | Fonte do Fletcher avança um passo (termo de 1ª ordem; `4^k` correto): decidir modelo de dois termos ou nível `dt/8` para κ |
 | M3 | Triagem | V07 adequação nas cargas âncora | concluído e validado | `841694.40`: 23/23; DEC-046 atendida por 7 políticas do Fletcher e 2 do HotSpot3D; edição `54eda4d3` | Base da seleção de políticas dos X |
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |

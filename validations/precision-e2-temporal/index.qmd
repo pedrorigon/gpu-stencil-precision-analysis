@@ -50,6 +50,17 @@ congelado em `0795690` e o ReproHPC `3dc81e5`. A tabela e a figura vieram da edi
 na publicação PCAD e no controlador. As duas listas de recibos canônicas tiveram SHA-256
 `a313d995de14d3b686c0e3c1b11b46585cd7922c70b30d895557226c5721d885`.
 
-**[PENDENTE]** Antes de usar a escala temporal do Fletcher no refinamento espacial, conferir no
-solver a amostragem temporal da fonte e a correção `4^k`. Se a conferência não explicar a ordem,
-registrar uma validação com o nível `dt/8`. Ela mostra se a ordem tende a 2 ou se fica perto de 1.
+**[VALIDADO · análise do código]** A conferência da fonte explica a ordem. A cada passo, o
+[laço](../../applications/fletcher/src/instrumented.cpp) soma `Source(dt, it-1)` ao campo corrente.
+Em seguida, o [driver](../../applications/fletcher/backends/cuda/cuda_driver.cpp) grava
+`2·cur − old + dt²·L(cur)` e troca os buffers. Na recorrência dos campos com a fonte já somada, a
+forçante do passo n vale s(t₍ₙ₊₁₎)/dt². A correção `4^k` compensa exatamente o fator 1/dt², porque o
+problema é linear. O avanço de um passo na fonte desloca a solução de dt no tempo e gera um erro de
+primeira ordem, somado ao de segunda ordem do leapfrog. A ordem observada de 1,19 é compatível com
+essa mistura. A convenção vem do código original e vale também para a referência FP64. Ela não
+altera as comparações de precisão, mas altera a escala do erro de discretização usada em κ.
+
+**[PENDENTE]** Para κ no Fletcher, estimar o erro temporal com um modelo de dois termos, de
+primeira e de segunda ordem, sobre os três níveis. A alternativa é acrescentar o nível `dt/8`: pelo
+diagnóstico, a ordem observada deve cair na direção de 1. Uma variante com a fonte centrada no
+passo serviria de controle, mas muda a física do solver e exige decisão própria.
