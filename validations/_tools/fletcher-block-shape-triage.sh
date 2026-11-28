@@ -3,6 +3,7 @@
 # Six block shapes in FP32 and FP64 on cubes of 40 and 184 physical points under a 2,400 MHz graphics lock.
 # The bits of p and q must match across shapes at every timed edge before the three shuffled timing blocks run.
 # Diagnostic only: it selects candidates to confirm under verified clocks. Analysis: fletcher-block-shape.R.
+# The binaries mount at /binaries: the image's HOME is /build, where its entrypoint links the host driver.
 set -euo pipefail
 umask 077
 export LC_ALL=C TZ=UTC
@@ -39,7 +40,7 @@ awk '/^(Cpus_allowed_list|Mems_allowed_list):/' /proc/self/status > "$out/placem
 gpu_control 2400 > "$out/control.stdout" 2> "$out/control.stderr"
 restore=1
 podman run --interactive --rm --pull=never --device "nvidia.com/gpu=$device" --env CUDA_DEVICE_ORDER=PCI_BUS_ID \
-    --volume "$native:/build:ro" --volume "$out:/field" --workdir /field "$image" python3 - <<'PY' > "$out/run.stdout" 2> "$out/run.stderr"
+    --volume "$native:/binaries:ro" --volume "$out:/field" --workdir /field "$image" python3 - <<'PY' > "$out/run.stdout" 2> "$out/run.stderr"
 import csv
 from hashlib import file_digest
 from itertools import product
@@ -66,7 +67,7 @@ def run(size, kind, shape, label, extra, time):
     directory = root / label
     directory.mkdir()
     program = ('fletcher' if kind == 'fp32' else 'fletcher_fp64') + '/fletcher_CUDA'
-    cmd = ['/build/' + program, 'TTI', size, size, size, 16, 12.5, 12.5, 12.5, '0.001', time, *shape,
+    cmd = ['/binaries/' + program, 'TTI', size, size, size, 16, 12.5, 12.5, 12.5, '0.001', time, *shape,
            '--device', '0', '--output-dir', directory, '--run-id', label, '--nvml-interval-ms', '50', *extra]
     with (directory / 'stdout.txt').open('x') as output, (directory / 'stderr.txt').open('x') as errors:
         subprocess.run(list(map(str, cmd)), stdout=output, stderr=errors, timeout=240, check=True)

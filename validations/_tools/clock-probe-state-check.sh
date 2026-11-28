@@ -2,6 +2,7 @@
 # V12 · Clock probes without final fields (bf02639), as a step of allocation 841694 on tupi2 (DEC-080).
 # The saved-state and checksum-only probes of each anchor workload must keep one final checksum, at least 5 s of
 # kernel region and NVML samples in the region. Diagnostic only; no clock is changed.
+# The binaries mount at /binaries: the image's HOME is /build, where its entrypoint links the host driver.
 set -euo pipefail
 umask 077
 export LC_ALL=C TZ=UTC
@@ -33,7 +34,7 @@ git -C "$work/source" fetch -q -- "$source_bundle" HEAD
 git -C "$work/source" switch -q --detach "$revision"
 podman run --interactive --rm --pull=never --device "nvidia.com/gpu=$device" --env CUDA_DEVICE_ORDER=PCI_BUS_ID \
     --env PYTHONPATH=/framework.pyz:/study/applications/integration \
-    --volume "$framework:/framework.pyz:ro" --volume "$work/source:/study:ro" --volume "$native:/build:ro" \
+    --volume "$framework:/framework.pyz:ro" --volume "$work/source:/study:ro" --volume "$native:/binaries:ro" \
     --volume "$check:/field" --workdir /field "$image" python3 - <<'PY' > "$check/run.stdout" 2> "$check/run.stderr"
 import csv
 import json
@@ -61,11 +62,11 @@ for number, name in enumerate(workloads, 1):
         directory = root / label
         directory.mkdir()
         if save:
-            argv = C.command('/build', catalogue[name], 'fp64', directory, 'clock-probe', 0, host_memory='pinned',
+            argv = C.command('/binaries', catalogue[name], 'fp64', directory, 'clock-probe', 0, host_memory='pinned',
                              extra=('--min-region-s', 5, '--max-repetitions', 10000000, '--rounding-seed', 29))
         else:
             argv = [sys.executable, '/study/applications/integration/probe_load.py', '--design', str(design), '--row',
-                    str(number), '--build-dir', '/build', '--host-memory', 'pinned', '--output', str(directory),
+                    str(number), '--build-dir', '/binaries', '--host-memory', 'pinned', '--output', str(directory),
                     '--seconds', '3', '--soak', '2']
         started = monotonic()
         with (directory / 'stdout.txt').open('w') as output, (directory / 'stderr.txt').open('w') as errors:
