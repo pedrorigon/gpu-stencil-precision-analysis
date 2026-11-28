@@ -1,7 +1,9 @@
 """Freeze a registered validation for an existing allocation with an explicit walltime budget (DEC-080).
 
 The budget replaces only the session walltime (and, for rows that publish fields, the publication caps). The plan,
-workload, controls, metadata and runtime must stay identical to the regular compilation.
+workload, controls, metadata and runtime must stay identical to the regular compilation. A rehearsal also accepts a
+draft or operational validation, so its pipeline can be checked before a campaign. It publishes only to a
+`rehearsal-raw` directory, whose receipts and clock registry never count as the validation.
 """
 import argparse
 import json
@@ -19,6 +21,7 @@ parser.add_argument("budget", type=int, help="Walltime budget in seconds inside 
 parser.add_argument("--target", default="tupi")
 parser.add_argument("--node", default=socket.gethostname().split(".")[0])
 parser.add_argument("--publication-caps", action="store_true", help="Allow field-heavy rows to publish within the budget")
+parser.add_argument("--rehearsal", action="store_true", help="Rehearse a draft or operational validation in rehearsal-raw")
 args = parser.parse_args()
 sys.path.insert(0, args.worker)
 
@@ -30,8 +33,13 @@ from reprohpc.specs import compile_run, load_specification  # noqa: E402
 
 source = load_specification(Path(args.directory))
 assert source.directory.parent == source.root / "validations", "Only validations run with an existing-allocation budget"
-assert source.document["protocol"]["status"] == "registered", "The validation protocol must be registered"
-assert source.document["protocol"]["measurement_use"] == "exploratory", "Validations are exploratory"
+protocol = source.document["protocol"]
+if args.rehearsal:
+    assert protocol["status"] in ("draft", "operational", "registered"), "Unknown validation status"
+    assert protocol["measurement_use"] in ("exploratory", "automation_validation_only"), "Validations are diagnostic"
+else:
+    assert protocol["status"] == "registered", "The validation protocol must be registered"
+    assert protocol["measurement_use"] == "exploratory", "Validations are exploratory"
 assert 600 <= args.budget <= 14400, "Budget outside 600-14400 s"
 with TemporaryDirectory(prefix="validation-compile-") as staging:
     spec = Deployment.load(Path(args.profile)).apply(source)
@@ -40,6 +48,8 @@ with TemporaryDirectory(prefix="validation-compile-") as staging:
     data = {**initial, "resources": {**initial["resources"], "walltime_s": args.budget}}
     if args.publication_caps:
         data["publication"] = {**initial["publication"], "max_publish_s": 3000, "max_unpublished_s": 5400}
+    if args.rehearsal:
+        assert Path(initial["publication"]["results_dir"]).name == "rehearsal-raw", "A rehearsal publishes to rehearsal-raw"
     frozen = Experiment.parse(data)
     assert digest(make_plan(frozen.design)) == digest(make_plan(compiled.design))
     assert frozen.workload == compiled.workload and frozen.controls == compiled.controls
