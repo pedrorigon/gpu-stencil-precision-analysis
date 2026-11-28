@@ -44,3 +44,5 @@ identifica o estudo congelado em `31e66fb`. A tabela e a figura vieram da análi
 `4553f24f6ffecbc84caef03d6a74795427144521cd3dae6969f865042a13ea48`.
 O diagnóstico adicional e seu resultado estão em
 `.reprohpc/validations/paper1-tupi2-841694/e2b-discrete-oracle.{py,csv}`.
+Os brutos verificados estão na publicação PCAD e no controlador. As duas listas de
+recibos canônicas tiveram SHA-256 `7e330a0a8cdbd726fdf3653d6c12592ee682875783a6bba81ef89a7f9e4bd938`.

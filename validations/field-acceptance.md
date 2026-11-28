@@ -11,6 +11,13 @@ driver e limite de potência. Se a preparação revelar outro limite, manter os 
 anteriores e usar uma nova área de publicação técnica para calibrar o nó selecionado.
 Registrar o perfil de implantação utilizado e verificar os dois clocks no novo recibo.
 
+Calcular o orçamento do smoke nativo a partir da compilação, calibração, coleta do
+bloco inteiro e publicação. O passo `841694.17` gastou 1.481 s no preparo e publicou
+2,4 GB de binários e evidências. O bloco projetado exigia 2.160 s de coleta e 2.513 s
+de reserva de publicação. As execuções técnicas na alocação existente podem congelar
+seu próprio orçamento sem mudar as 18 linhas ou as taxas conservadoras de I/O.
+Registrar `publication_budget.last_decision`, inclusive se a sessão parar sem ensaios.
+
 | Passo | Ação | Aceite |
 |---|---|---|
 | 1 | `publication-smoke` | Preparo e testes leves, políticas PCAD, calibração, NVML e RAPL conforme o alvo, checkpoint, recibo, isolamento do controlador |

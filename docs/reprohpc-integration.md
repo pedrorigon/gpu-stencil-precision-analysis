@@ -52,6 +52,11 @@ O passo `841694.16` solicitou 2.400 MHz gráficos. A leitura NVML registrou 46 e
 
 O ReproHPC guarda a tabela consultada, a fase da falha, as configurações solicitadas e as verificações da carga. A opção `calibration_require_memory` impede o R5 de registrar uma trava somente gráfica. A etapa de fechamento executa o reset também em sessões interativas, registrando o reconhecimento do comando quando um intervalo de clocks fica sem leitura. Em batch, o registro mantém o epilog pendente até o fim do job. A recuperação por diário exige nova alocação exclusiva e o estado inicial declarado. [Contrato do framework](../reprohpc/docs/contract.md) · [R5](../lab-notebook/precision-replication-pilot/preregistration.qmd)
 
+O driver 590.44.01 devolveu `[Requested functionality has been deprecated]` nos quatro
+campos de application clocks. O recibo continua preservando o texto. A auditoria
+passou a exigir leituras numéricas positivas para verificar coincidência com os
+valores padrão. O campo `locked_range` registra separadamente a ausência de leitura.
+
 ## Verificar e analisar
 
 ```bash
