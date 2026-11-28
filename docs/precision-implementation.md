@@ -163,8 +163,10 @@ O candidato a baseline ajustado por regime é `128×1` no FP64 de malhas
 pequenas. Para validar a seleção, repetir o contraste sob trajetórias e clocks
 verificados em condição retida. O SHA-256 do manifesto da execução técnica é
 `b170bf08b981d0bcb9eec4ae20eefa459d04d971b32becdb9be6f4be72c9cc0a`.
-O código da análise em R, a tabela de razões e as figuras estão em
-`.reprohpc/validations/paper1-tupi2-841694/analysis-baseline-launch/`.
+O roteiro que rodou está versionado, com os mesmos bytes, em
+[`hotspot-block-shape-triage.sh`](../validations/_tools/hotspot-block-shape-triage.sh), e a análise
+em [`hotspot-block-shape.R`](../validations/_tools/hotspot-block-shape.R). A tabela de razões e as
+figuras estão em `.reprohpc/validations/paper1-tupi2-841694/analysis-baseline-launch/`.
 
 **[VALIDADO, diagnóstico]** No passo `841694.44`, o Fletcher escalar executou seis formas
 de bloco em FP32 e FP64, em cubos físicos de 40 e 184 pontos, sob trava gráfica de
