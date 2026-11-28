@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 28/11/2026, 13h15.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 28/11/2026, 14h00.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -19,9 +19,9 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M1 | Estratégias novas | A1, A2, B1, C1, C2, C4 | pendente | — | Priorizar pelo experimento que habilitam |
 | M1 | Tensor Cores | Auditoria do estado da arte e ablação `tc16faces` | em andamento | [Auditoria](precision-implementation.md#auditoria-de-tensorização-do-paper-1); `tc16faces` mais lento | V10: coalescência, mapeamento, 2:4 |
 | M2 Ambiente | Tupi (RTX 4090) | V02 smoke nativo completo | concluído e validado | `841694.31`: 18/18, recibos idênticos em duas cópias, trava gráfica 2.490 MHz | — |
-| M2 | Tupi | V12 trava pareada memória + gráfico | bloqueado | `gpu_control` recusa 10.501 MHz em `tupi2/4/6` | Consulta do responsável ao PCAD |
+| M2 | Tupi | V12 trava pareada memória + gráfico | concluído e validado | Correção do PCAD; `841694.49`: 10.251/2.490 MHz em 162 de 162 amostras; `gpu_powerlimit` OK; ReproHPC `3af5f6e` | — |
 | M2 | Grace (L40S) | V18 smoke | em andamento | `841690`: trava pareada 9.001/2.490 MHz aplicada e verificada; linhas 1–2 | Sessão 0002 (`841744`) na fila do `grace2` |
-| M2 | A100 | V03 aceite no `chuc` | pendente | `2253875`: implantação e A100 visíveis; solver recusado pelo intérprete; driver corrigido `1e9b672` | Reservar a partir de 30/11 às 08h UTC (`chuc` ocupado) |
+| M2 | A100 | V03 aceite no `chuc` | em andamento | `2253875`: implantação e A100 visíveis; solver recusado pelo intérprete; driver corrigido `1e9b672`; ensaio na V100 (OAR `2254076`, na fila de `chifflot-7/8`) | Depois do ensaio, reservar o `chuc` a partir de 30/11 às 08h UTC |
 | M2 | H200 | V19 aceite no `chicoree` | pendente | — | Planejar janela `exotic` |
 | M2 | Custódia | V16 duas cópias verificadas | em andamento | V02, V05, V06, V07, V08 e V09: recibos idênticos local × PCAD | Grace e A100 |
 | M3 Validação numérica | Corretude | V15, 31 testes CUDA | em andamento | SM89 aprovado (`.17`, `.31`) | SM80, ARM64 e SM90 |
@@ -31,7 +31,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
 | M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais | Confirmar os candidatos sob clocks verificados antes dos X |
-| M5 Método | Piloto | V13 R5 | aguardando aprovação | Plano congelado; o Grace aceita a trava pareada (V18) | Decidir se o R5 roda no Grace, já declarado como alvo |
+| M5 Método | Piloto | V13 R5 | aguardando aprovação | Trava pareada validada no Tupi (V12) e no Grace (V18); ensaio técnico no `tupi2`; envio em cadeia testado a seco | Registrar o protocolo e aprovar as três alocações no `tupi2` |
 | M5 | Energia | V14 M1 | pendente | — | Depois do aceite |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |
