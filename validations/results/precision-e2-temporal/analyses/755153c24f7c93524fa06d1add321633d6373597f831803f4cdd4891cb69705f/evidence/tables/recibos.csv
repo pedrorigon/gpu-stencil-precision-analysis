@@ -1,0 +1,3 @@
+application,workload_id,strategy_id,implementation_id,node,session,trial_id,attempt,reprohpc_accepted,phase,status,reason
+hotspot3d,hs3d-512x512x8-s5000,fp64,fp64,tupi2,0001,b0001-c0002-r001,1,TRUE,refinement,ok,NA
+fletcher,fl-tti-c184-a16-t0.5,fp64,fp64,tupi2,0001,b0001-c0001-r001,1,TRUE,refinement,ok,NA
