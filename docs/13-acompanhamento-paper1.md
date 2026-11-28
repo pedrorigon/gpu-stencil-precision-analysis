@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 28/11/2026, 15h55.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 28/11/2026, 16h25.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -21,11 +21,11 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M2 Ambiente | Tupi (RTX 4090) | V02 smoke nativo completo | concluído e validado | `841694.31`: 18/18, recibos idênticos em duas cópias, trava gráfica 2.490 MHz | — |
 | M2 | Tupi | V12 trava pareada memória + gráfico | concluído e validado | Correção do PCAD; `841694.49`: 10.251/2.490 MHz em 162 de 162 amostras; `gpu_powerlimit` OK; ReproHPC `3af5f6e` | — |
 | M2 | Grace (L40S) | V18 smoke | concluído e validado | `841690` e `841744`: 4/4 linhas; trava pareada 2.490/9.001 MHz verificada e reverificada na retomada; recibos idênticos nas duas cópias | — |
-| M2 | Grace (L40S) | V02 smoke nativo ARM64 | em andamento | Pipeline validado no `tupi2` (`841694.54`: CTest 31/31, 18/18 sob trava pareada); submetido como `841752` | Buscar, atestar e registrar os testes CUDA em ARM64 |
+| M2 | Grace (L40S) | V02 smoke nativo ARM64 | concluído e validado | `841752`: CTest 31/31 e 18/18; recibos idênticos (`a71a6c19…`); trava de 885/9.001 MHz, porque o L40S atinge o limite de potência no HotSpot3D FP32 de 1024² | Decidir a trava do Grace para R5 e X |
 | M2 | A100 | V03 aceite no `chuc` | em andamento | `2253875`: implantação e A100 visíveis; solver recusado pelo intérprete; driver corrigido `1e9b672`; ensaio na V100 (OAR `2254076`, na fila de `chifflot-7/8`) | Depois do ensaio, reservar o `chuc` a partir de 30/11 às 08h UTC |
 | M2 | H200 | V19 aceite no `chicoree` | pendente | — | Planejar janela `exotic` |
-| M2 | Custódia | V16 duas cópias verificadas | em andamento | V02, V05–V09 e V18: recibos idênticos local × PCAD | V02 no Grace e A100 |
-| M3 Validação numérica | Corretude | V15, 31 testes CUDA | em andamento | SM89 aprovado (`.17`, `.31`) | SM80, ARM64 e SM90 |
+| M2 | Custódia | V16 duas cópias verificadas | em andamento | V02 (Tupi e Grace), V05–V09 e V18: recibos idênticos local × PCAD | A100 |
+| M3 Validação numérica | Corretude | V15, 31 testes CUDA | em andamento | SM89 aprovado no Tupi (`.17`, `.31`, `.54`) e no Grace ARM64 (`841752`) | SM80 (A100) e SM90 (H200) |
 | M3 | Referências | V05 refinamento horizontal | concluído e validado | Oráculo analítico; ordem 1,0001 e 1,9981 | — |
 | M3 | Referências | V06 refinamento temporal | concluído e validado | `841694.39`; HotSpot ordem 1,0000; Fletcher 1,19 (`p`, `q`); edição `755153c2` | Fonte do Fletcher avança um passo (termo de 1ª ordem; `4^k` correto): decidir modelo de dois termos ou nível `dt/8` para κ |
 | M3 | Triagem | V07 adequação nas cargas âncora | concluído e validado | `841694.40`: 23/23; DEC-046 atendida por 7 políticas do Fletcher e 2 do HotSpot3D; edição `54eda4d3` | Base da seleção de políticas dos X |
