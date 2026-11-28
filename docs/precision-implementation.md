@@ -224,6 +224,25 @@ contadores reproduzem a ordem das razões de tempo da triagem. O roteiro é
 [`fletcher-block-shape-profile.sh`](../validations/_tools/fletcher-block-shape-profile.sh), e o manifesto da
 saída tem SHA-256 `c7d1bd97bd88176638826da15447e19cd87accd3450c68743da75a143237288a`.
 
+**[VALIDADO, diagnóstico]** No passo `841694.59`, os candidatos das triagens foram cronometrados nas cargas
+âncora dos X, que nenhuma triagem usou, sob a trava pareada e em três blocos embaralhados. Todas as
+amostras com carga das 108 execuções mantiveram os dois clocks, sem eventos. Uma execução do HotSpot3D
+1024² em FP64 não teve amostra acima de 80% de utilização e ficou sem essa conferência. A tabela dá a
+razão mediana em relação à forma original (`32×8` no Fletcher e `64×4` no HotSpot3D).
+
+| Carga | FP32 | FP64 |
+|---|---|---|
+| Fletcher 376³ | `32×4` 1,011; `64×4` 1,007; `16×8` 1,226; `16×16` 1,196; `64×2` 1,313 | `16×8` 0,912; `32×4` 0,912; `64×2` 0,913; `16×16` 0,958; `64×4` 0,992 |
+| HotSpot3D 512²×8 | `32×4` 0,994; `128×2` 1,040; `128×1` 1,199; demais até 1,016 | `128×2` 1,000; `32×8` 1,001; `128×1` 1,017; `32×4` 1,026 |
+| HotSpot3D 1024²×8 | todas entre 1,002 e 1,010 | todas entre 0,994 e 1,001 |
+
+O `128×1` do HotSpot3D melhora só a malha pequena da triagem. Nas âncoras, nenhuma forma ganha mais de 1%
+da original, e o FP32 de 512² piora 20% com `128×1`. No Fletcher, as formas de 128 threads mantêm um
+ganho de cerca de 9% no FP64 de 376³, depois dos 25% de `32×4` em 184³. No FP32 de 376³, a forma
+original é a mais rápida. A escolha dos baselines continua em aberto, mas os dados por carga estão
+completos. O roteiro é [`block-shape-anchor-check.sh`](../validations/_tools/block-shape-anchor-check.sh),
+e o manifesto da saída tem SHA-256 `649e995cac2d5018b9571abe80f3190e046ba225912c2184f91a38f163a27a66`.
+
 **[PROPOSTA · E8]** Testar se a perda de coalescência explica o aumento de bytes em L2
 na versão por faces. O contraste principal fixa operandos, acumulação, ordem das
 MMAs, passos, seeds e tamanho dos tiles. Compara o cubo de referência, as faces e
