@@ -37,19 +37,41 @@ def command(*args, capture=False):
     return subprocess.run(args, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None).stdout
 
 
-def committed(revision, path):
+def frozen_bytes(revision, path):
     require(REVISION.fullmatch(revision), "Execution has no complete project revision")
     result = subprocess.run(["git", "show", f"{revision}:{path}"], cwd=ROOT, capture_output=True)
     require(result.returncode == 0, f"Cannot read {path} from frozen revision {revision}")
-    return hash_bytes(result.stdout).hexdigest()
+    return result.stdout
+
+
+def committed(revision, path):
+    return hash_bytes(frozen_bytes(revision, path)).hexdigest()
+
+
+def relocations():
+    """Paths moved after an execution froze them (DEC-080). Frozen receipts keep the original paths."""
+    path = ROOT / "validations/relocations.json"
+    return read_json(path)["paths"] if path.is_file() else {}
+
+
+def comparable(document, moved):
+    """A definition without its storage layout and with relocated protocol paths, for comparison across a move."""
+    value = json.loads(json.dumps(document))
+    value.pop("layout", None)
+    protocol = value.get("protocol", {})
+    if "preregistration" in protocol:
+        protocol["preregistration"] = moved.get(protocol["preregistration"], protocol["preregistration"])
+    return value
 
 
 def verify_definition(spec, execution, plan_path):
     entry = execution.experiment
     prereg = entry["preregistration"]
     current = spec.document["protocol"]
-    require(entry["id"] == spec.id and entry["protocol"] == current and
-            prereg["path"] == current.get("preregistration") and entry["target"] in spec.document["targets"],
+    moved = relocations()
+    require(entry["id"] == spec.id and comparable({"protocol": entry["protocol"]}, moved)["protocol"] == current and
+            moved.get(prereg["path"], prereg["path"]) == current.get("preregistration") and
+            entry["target"] in spec.document["targets"],
             "The local protocol differs from the verified execution")
     exploratory = spec.id == PILOT or evidence_operation(spec) is not None
     require(current["measurement_use"] == ("exploratory" if exploratory else "scientific"),
@@ -64,11 +86,19 @@ def verify_definition(spec, execution, plan_path):
         item["path"] in execution.provenance.get("definitions", []) for item in inputs),
         "The worker did not verify the protocol inputs against the execution revision")
     for item in inputs:
-        path = ROOT / item["path"]
-        require(path.resolve().is_relative_to(ROOT) and sha256(path) == item["sha256"] ==
-                committed(revision, item["path"]), f"Frozen input differs: {item['path']}")
-    require(sha256(plan_path) == committed(revision, plan_path.relative_to(ROOT).as_posix()),
-            "The analysis plan differs from the one committed with the execution")
+        frozen = item["path"]
+        path = ROOT / moved.get(frozen, frozen)
+        require(path.resolve().is_relative_to(ROOT) and item["sha256"] == committed(revision, frozen),
+                f"Frozen input differs: {frozen}")
+        if item is entry["specification"] and frozen in moved:
+            # A relocated definition may only gain its storage layout and the new protocol path.
+            require(comparable(read_json(path), moved) ==
+                    comparable(json.loads(frozen_bytes(revision, frozen)), moved), f"Relocated definition differs: {frozen}")
+        else:
+            require(sha256(path) == item["sha256"], f"Frozen input differs: {frozen}")
+    plan = plan_path.relative_to(ROOT).as_posix()
+    plan = next((old for old, new in moved.items() if new == plan), plan)
+    require(sha256(plan_path) == committed(revision, plan), "The analysis plan differs from the one committed with the execution")
     return prereg
 
 
@@ -122,8 +152,15 @@ def fetch(spec, target, execution, deployment, host):
     return ROOT / spec.layout["raw"] / spec.id / fetched[0]["node"] / fetched[0]["execution"]
 
 
+def notebook_project(spec):
+    """Validations render in their own Quarto site; the scientific diary keeps the experiments (DEC-080)."""
+    return ROOT / ("validations" if (ROOT / "validations" / spec.id / "index.qmd").is_file() else "lab-notebook")
+
+
 def code_sha():
     paths = [*(ROOT / "analysis").rglob("*"), *(ROOT / "lab-notebook").rglob("*")]
+    paths += [p for p in (ROOT / "validations").rglob("*")
+              if p.suffix in (".qmd", ".R", ".yml") and p.relative_to(ROOT / "validations").parts[0] not in ("results", "raw-output")]
     paths += [ROOT / name for name in ("docs/09-plano-de-analise.md", "applications/integration/dispatch.py",
                                        "applications/integration/strategy_registry.py")]
     return {p.relative_to(ROOT).as_posix(): sha256(p) for p in sorted(paths)
@@ -159,11 +196,14 @@ def make_snapshot(spec, runs, plan_path, ledgers):
     prereg = ROOT / spec.document["protocol"]["preregistration"]
     complete = all(item["completed"] for item in source) and set(selected) == set(expected)
     dirty = command("git", "status", "--porcelain", "--untracked-files=all", "--", "analysis", "applications",
-                    "lab-notebook", "experiments", "flake.nix", "flake.lock", capture=True)
+                    "lab-notebook", "experiments", "validations", ":(exclude)validations/raw-output",
+                    ":(exclude)validations/results", "flake.nix", "flake.lock", capture=True)
     framework = command("git", "-C", str(ROOT / "reprohpc"), "rev-parse", "HEAD", capture=True).strip()
+    validation = spec.directory.parent == ROOT / "validations"
     current = {"schema": "stencil-analysis-snapshot/1", "experiment": spec.id, "expected_targets": expected,
                "scope_complete": complete,
-               "analytical_use": "pilot_sizing" if spec.id == PILOT else "exploratory" if operation else "confirmatory",
+               "analytical_use": ("pilot_sizing" if spec.id == PILOT else "validation" if validation else
+                                  "exploratory" if operation else "confirmatory"),
                "preregistration": {"path": spec.relative(prereg), "sha256": sha256(prereg)},
                "analysis_plan": {"path": spec.relative(plan_path), "sha256": sha256(plan_path)},
                "sources": source, "results_root": spec.layout["results"], "campaign_events": add_campaign_entries(selected, ledgers),
@@ -206,7 +246,7 @@ def derive(spec, executions, snapshot, plan_path):
 
 
 def render(spec, output):
-    notebook = ROOT / "lab-notebook"
+    notebook = notebook_project(spec)
     target = notebook / "_site" / spec.id / output.name
     target.parent.mkdir(parents=True, exist_ok=True)
     with locked(target.parent / f".{output.name}.lock"):
@@ -244,8 +284,9 @@ def main():
     args = parser.parse_args()
     try:
         spec = load_specification(args.experiment)
-        require(spec.root == ROOT and spec.directory.parent == ROOT / "experiments" and
-                "preregistration" in spec.document["protocol"], "Choose a scientific experiment in experiments/")
+        require(spec.root == ROOT and spec.directory.parent in (ROOT / "experiments", ROOT / "validations") and
+                "preregistration" in spec.document["protocol"],
+                "Choose a registered definition in experiments/ or validations/")
         require(args.target is not None if args.execution or args.deployment or args.host else True,
                 "Fetching options require --target")
         runs = list(args.run)

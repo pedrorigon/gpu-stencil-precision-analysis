@@ -62,7 +62,7 @@ Essa evidência delimita a frequência observada por política e carga. Uma comp
 entre estados de memória requer observar transições ou comparar estados em condições
 controladas e verificadas. [Recibo e origem](06-decisoes-e-pendencias.md)
 
-O ReproHPC guarda a tabela consultada, a fase da falha, as configurações solicitadas e as verificações da carga. A opção `calibration_require_memory` impede o R5 de registrar uma trava somente gráfica. A etapa de fechamento executa o reset também em sessões interativas, registrando o reconhecimento do comando quando um intervalo de clocks fica sem leitura. Em batch, o registro mantém o epilog pendente até o fim do job. A recuperação por diário exige nova alocação exclusiva e o estado inicial declarado. [Contrato do framework](../reprohpc/docs/contract.md) · [R5](../lab-notebook/precision-replication-pilot/preregistration.qmd)
+O ReproHPC guarda a tabela consultada, a fase da falha, as configurações solicitadas e as verificações da carga. A opção `calibration_require_memory` impede o R5 de registrar uma trava somente gráfica. A etapa de fechamento executa o reset também em sessões interativas, registrando o reconhecimento do comando quando um intervalo de clocks fica sem leitura. Em batch, o registro mantém o epilog pendente até o fim do job. A recuperação por diário exige nova alocação exclusiva e o estado inicial declarado. [Contrato do framework](../reprohpc/docs/contract.md) · [R5](../validations/precision-replication-pilot/protocolo.qmd)
 
 O driver 590.44.01 devolveu `[Requested functionality has been deprecated]` nos quatro
 campos de application clocks. O recibo continua preservando o texto. A auditoria

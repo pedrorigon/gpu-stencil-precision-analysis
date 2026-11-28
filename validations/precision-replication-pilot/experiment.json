@@ -7,7 +7,7 @@
     "status": "draft",
     "measurement_use": "exploratory",
     "notes": "D4 sizing pilot. Keep these measurements separate from the confirmatory experiment.",
-    "preregistration": "lab-notebook/precision-replication-pilot/preregistration.qmd"
+    "preregistration": "validations/precision-replication-pilot/protocolo.qmd"
   },
   "applications": {
     "fletcher": {
@@ -143,5 +143,9 @@
         "import platform; print('Python', platform.python_version(), platform.python_implementation())"
       ]
     }
-  ]
+  ],
+  "layout": {
+    "raw": "validations/raw-output",
+    "results": "validations/results"
+  }
 }

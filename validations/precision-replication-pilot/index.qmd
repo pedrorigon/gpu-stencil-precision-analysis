@@ -7,7 +7,7 @@ params:
   snapshot_sha256: ""
 ---
 
-O objetivo é estimar quanto da variabilidade de desempenho vem da alocação e quantos blocos são necessários por sessão. [Protocolo prospectivo](preregistration.qmd)
+O objetivo é estimar quanto da variabilidade de desempenho vem da alocação e quantos blocos são necessários por sessão. [Protocolo prospectivo](protocolo.qmd)
 
 ## Evidência gerada por código
 
@@ -40,4 +40,4 @@ show_evidence_figure(snapshot, "piloto-meia-largura.png",
 
 ## Revisão e próximo experimento
 
-**Escolha de J e K pendente.** A revisão humana deve registrar os ajustes elegíveis, o orçamento, as limitações e a decisão de dimensionamento que seguirá para o [estudo confirmatório](../precision-tradeoff/index.qmd).
+**Escolha de J e K pendente.** A revisão humana deve registrar os ajustes elegíveis, o orçamento, as limitações e a decisão de dimensionamento que seguirá para o [estudo confirmatório](../../lab-notebook/precision-tradeoff/index.qmd).

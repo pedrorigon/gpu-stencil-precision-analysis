@@ -1,6 +1,8 @@
 """The parameterized Quarto project renders a verified analysis snapshot without editing source."""
 
 import base64
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -42,9 +44,63 @@ def test_quarto_renders_partial_snapshot_and_reuses_its_edition(tmp_path, monkey
     html = (site / experiment / "index.html").read_text()
     assert "indeterminado" in html and "tupi1" in html and before in html
     assert 'data:image/png;base64,' in html
-    assert (site / "precision-replication-pilot/index.html").is_file()
+    assert not (site / "precision-replication-pilot").exists()  # validations render in their own site (DEC-080)
     assert sha256(prereg) == before
     assert finalize.render(SimpleNamespace(id=experiment), output) == site
+
+
+@pytest.mark.skipif(shutil.which("quarto") is None, reason="requires Quarto")
+def test_validation_notebook_renders_in_the_validation_site(tmp_path, monkeypatch):
+    ignore = shutil.ignore_patterns("_site", ".quarto", "*_files", "results", "raw-output")
+    shutil.copytree(ROOT / "lab-notebook", tmp_path / "lab-notebook", ignore=ignore)
+    shutil.copytree(ROOT / "validations", tmp_path / "validations", ignore=ignore)
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    validation = "precision-e2-horizontal"
+    protocol = tmp_path / "validations" / validation / "protocolo.qmd"
+    before = sha256(protocol)
+    output = tmp_path / "validations/results" / validation / "analyses" / "evidence"
+    output.mkdir(parents=True)
+    write_json(output / "snapshot.json", {
+        "schema": "stencil-analysis-snapshot/1", "experiment": validation, "scope_complete": False,
+        "analytical_use": "validation", "expected_targets": ["tupi"], "sources": [],
+        "preregistration": {"path": protocol.relative_to(tmp_path).as_posix(), "sha256": before},
+        "outputs": finalize.files_sha(output)})
+    site = finalize.render(SimpleNamespace(id=validation), output)
+    assert site.is_relative_to(tmp_path / "validations/_site")
+    assert (site / validation / "index.html").is_file() and (site / "index.html").is_file()
+    assert not (tmp_path / "lab-notebook/_site").exists()
+    assert sha256(protocol) == before
+
+
+def test_relocated_definition_is_verified_against_its_frozen_content(tmp_path, monkeypatch):
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    old_spec, old_prereg = "experiments/probe/experiment.json", "lab-notebook/probe/preregistration.qmd"
+    new_spec, new_prereg = "validations/probe/experiment.json", "validations/probe/protocolo.qmd"
+    (tmp_path / "validations/probe").mkdir(parents=True)
+    write_json(tmp_path / "validations/relocations.json", {"paths": {old_spec: new_spec, old_prereg: new_prereg}})
+    frozen_protocol = {"status": "registered", "measurement_use": "exploratory", "preregistration": old_prereg}
+    frozen_document = {"id": "probe", "protocol": frozen_protocol, "design": {"source": "planner", "seed": 1},
+                       "execution": {"arguments": ["--operation=fields"]}, "targets": {"tupi": {}}}
+    frozen = {old_spec: (json.dumps(frozen_document) + "\n").encode(), old_prereg: b"# Frozen exploratory plan\n"}
+    monkeypatch.setattr(finalize, "frozen_bytes", lambda revision, path: frozen[path])
+    current = {**frozen_document, "protocol": {**frozen_protocol, "preregistration": new_prereg},
+               "layout": {"raw": "validations/raw-output", "results": "validations/results"}}
+    write_json(tmp_path / new_spec, current)
+    (tmp_path / new_prereg).write_bytes(frozen[old_prereg])
+    revision = "b" * 40
+    entry = {"id": "probe", "target": "tupi", "project_revision": revision, "protocol": frozen_protocol,
+             "specification": {"path": old_spec, "sha256": hashlib.sha256(frozen[old_spec]).hexdigest()},
+             "preregistration": {"path": old_prereg, "sha256": hashlib.sha256(frozen[old_prereg]).hexdigest()}}
+    execution = SimpleNamespace(experiment=entry, provenance={"revision": revision, "definitions": [old_spec, old_prereg]})
+    spec = SimpleNamespace(id="probe", document=current)
+    assert finalize.verify_definition(spec, execution, tmp_path / new_prereg) == entry["preregistration"]
+    write_json(tmp_path / new_spec, {**current, "design": {"source": "planner", "seed": 2}})
+    with pytest.raises(ReproError, match="Relocated definition differs"):
+        finalize.verify_definition(spec, execution, tmp_path / new_prereg)
+    write_json(tmp_path / new_spec, current)
+    (tmp_path / new_prereg).write_text("# Edited after collection\n")
+    with pytest.raises(ReproError, match="Frozen input differs"):
+        finalize.verify_definition(spec, execution, tmp_path / new_prereg)
 
 
 def test_derived_snapshot_is_idempotent_and_detects_edits(tmp_path, monkeypatch):

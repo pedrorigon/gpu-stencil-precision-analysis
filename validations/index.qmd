@@ -1,0 +1,25 @@
+---
+title: "Validações do Paper 1"
+---
+
+**[DEC-080]** Validações verificam se implementações, ferramentas, protocolos e ambientes servem
+ao propósito declarado. Suas medições são diagnósticas: podem motivar hipóteses, mas não servem
+de evidência para as afirmações do artigo. Os experimentos científicos ficam no
+[diário científico](../lab-notebook/index.qmd) e só começam quando os critérios G1–G7 de
+[prontidão](../docs/11-plano-execucao-pesquisa.md) são atendidos. O estado de cada atividade
+está no [acompanhamento](../docs/13-acompanhamento-paper1.md).
+
+| Código | Validação | Objetivo | Caderno |
+|---|---|---|---|
+| V01–V03 | Smokes de publicação, execução nativa e Grid'5000 | Ambiente, controles e publicação por alvo | [README](README.md) |
+| V04 | Overhead do controlador | Custo da instrumentação | [README](controller-overhead/README.md) |
+| V05 | Refinamento horizontal (antigo E2b) | Estimativa de discretização com oráculo | [Caderno](precision-e2-horizontal/index.qmd) |
+| V06 | Refinamento temporal (antigo E2a) | Protocolo temporal dos dois solvers | [Caderno](precision-e2-temporal/index.qmd) |
+| V07 | Triagem de adequação (antigo E1a) | Selecionar políticas viáveis nas cargas âncora | [Caderno](precision-e1a-fields/index.qmd) |
+| V08 | Instrumentação de incrementos (antigo E4a) | Sonda de perda na soma e na escrita | [Caderno](precision-e4a-increments/index.qmd) |
+| V09 | Harness de perfil (antigo E6a) | Contadores, replay e controle de organização | [Caderno](precision-e6a-profile/index.qmd) |
+| V13 | Piloto de variância (R5) | Dimensionar alocações e blocos do X6 | [Caderno](precision-replication-pilot/index.qmd) |
+
+As demais validações (V10–V12 e V14–V19) estão descritas no plano e no acompanhamento. Os brutos
+ficam em `raw-output/`, fora do Git e em duas cópias verificadas. Os derivados ficam em `results/`.
+O mapa [relocations.json](relocations.json) liga os caminhos congelados pelas execuções aos atuais.

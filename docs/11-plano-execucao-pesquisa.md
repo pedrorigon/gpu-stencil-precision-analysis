@@ -195,6 +195,60 @@ histórica estão no [plano de análise pré-registrado](09-plano-de-analise.md)
 
 Tupi e Grace são os alvos PCAD do desenho inicial. Qualquer extensão a A100 ou H200 depende de seleção explícita, validação dos controles e comprovação do caminho de execução de cada estratégia. Sem replicação de nós, comparações entre GPUs são estudos de caso. A integração concentra a orquestração e a recuperação no ReproHPC.
 
+## Desenvolvimento, validação e experimentação (DEC-080)
+
+**[APROVADO · 27/11/2026]** O trabalho do Paper 1 passa por três fases distintas.
+
+- **Desenvolvimento.** Implementar estratégias, otimizar kernels, aprimorar aplicações e ferramentas e corrigir problemas. A evidência são o código e os testes.
+- **Validação.** Verificar se uma implementação, ferramenta, protocolo ou ambiente serve ao propósito, com critério de aceitação declarado antes da coleta. Inclui corretude numérica e funcional, desempenho preliminar, diagnóstico arquitetural, controles experimentais, instrumentação e preparação metodológica. As medições são diagnósticas: podem motivar hipóteses, nunca as confirmam. Dados, análises e resultados ficam em [validations/](../validations/index.qmd).
+- **Experimentação científica.** Responder a uma pergunta registrada do Paper 1 com implementações validadas, baselines competitivos e ambiente qualificado, seguindo desenho, métricas e critérios definidos antes da coleta. Dados e resultados ficam em `experiments/`, `experiments-raw-output/` e `experiments-results/`.
+
+**Critérios de prontidão de um experimento científico.**
+
+| Critério | Exigência |
+|---|---|
+| G1. Implementação | Contrato numérico registrado. Testes de corretude aprovados na GPU-alvo e na revisão congelada. Caminho ISA conferido em PTX/SASS. Domínio de validade declarado. |
+| G2. Competitividade | Baseline nativo ajustado por GPU com orçamento fixo de ajuste. A implementação atinge pelo menos 70% do teto medido do recurso limitante, ou a lacuna é explicada por um mecanismo demonstrado. |
+| G3. Ambiente | Experimentos de tempo exigem smoke completo na revisão congelada e a trava pareada verificada sob carga. Experimentos puramente numéricos dispensam a trava e exigem determinismo e os mesmos binários. |
+| G4. Referências | FP64 reprodutível por hash, estimativa de discretização nas cargas usadas ou indeterminação declarada, tolerâncias congeladas. |
+| G5. Desenho | Pré-registro completo, réplicas dimensionadas por piloto quando o estimando é tempo, pipeline em R e figuras verificados com dados artificiais. |
+| G6. Custódia | *Fetch*, atestação em duas cópias e pacote verificados. |
+| G7. Aprovação | Confirmatórios e campanhas de custo relevante aprovados pelo responsável. |
+
+**Classificação das atividades.** Os nomes E1–E9 abaixo continuam como linhas de investigação. Cada atividade tem agora uma classe e um código.
+
+| Atividade anterior | Classe | Código |
+|---|---|---|
+| Smokes de publicação, execução nativa e Grid'5000; aceite de campo | Validação de ambiente e controles | V01–V03, V18 (Grace), V19 (H200) |
+| Overhead do controlador e da telemetria | Validação de instrumentação | V04 |
+| E2b e E2a | Validação de referência e discretização | V05, V06 |
+| E1a | Validação: triagem de adequação para selecionar políticas | V07 |
+| E4a | Validação da instrumentação numérica | V08 |
+| E6a | Validação do harness de perfil e diagnóstico arquitetural | V09 |
+| Auditoria e ablações de Tensor Cores | Validação de qualidade de implementação | V10 |
+| Ajuste de baselines | Validação de baselines | V11 |
+| Trava de clocks e sondas | Validação de controles | V12 |
+| R5 | Validação metodológica: piloto de variância sob a trava pareada | V13 |
+| Validação M1 de energia | Validação de instrumento | V14 |
+| Corretude por GPU, custódia e HPCAtlas | Validação | V15, V16, V17 |
+| E3, E4/E5, E6, E8 | Experimentos científicos | X1 (E3), X2 (E4/E5), X3 (E6), X4 e X5 (E8) |
+| E7a, E7b, E9 | Experimentos científicos | X6 (`precision-tradeoff`), X7, X8 |
+
+**Experimentos científicos do Paper 1.**
+
+| Experimento | Pergunta e hipóteses | Desenho | Pré-requisitos |
+|---|---|---|---|
+| X1. Fronteiras de adequação | Q2 · H3, H4 | Componente (estado, coeficientes, incremento) × grade E/M nas transições × aplicação × duas cargas âncora e uma retida | V05–V07, A1 e C2. Dispensa a trava. |
+| X2. Estagnação e colocação | Q1 · H1, H2 | RN/SR × posição (incremento, acumulação, escrita) × operador × horizonte, com sementes dimensionadas por piloto | V08, C1 e C4. Dispensa a trava. |
+| X3. Custo da representação | Q3 · H5 | Só armazenamento, com controle de mesma organização, em tamanhos do regime residente em L2 ao limitado por DRAM, nas quatro GPUs | V09, V11, V12 e piloto próprio |
+| X4. Unidade matricial | Q3 · H7 | Escalar ajustado vs. MMA no mesmo contrato, com previsão do modelo HORSE registrada antes da medição | V10, V11 e ambiente qualificado |
+| X5. Alta fidelidade emulada | Q4 · H6 | `dw32`, INT8/Ozaki, CRT e BF16×9 vs. FP64 ajustado e DMMA, com fidelidade igual | B1, DMMA verificado e ambiente qualificado |
+| X6. Estudo integrado | P9-Q1 · P9-H2b, P9-H3 | 18 células, J e K do piloto V13 | V13 e congelamento das implementações |
+| X7. Transferência | Previsões de X1–X5 | Condições retidas | X1–X5 |
+| X8. Energia | Fronteira de energia | Depende de V14 | V14 |
+
+O dimensionamento do piloto V13 vale para as razões de tempo do X6. X3–X5 precisam de pilotos próprios. O acompanhamento contínuo está em [docs/13](13-acompanhamento-paper1.md).
+
 ## Experimentos e critérios de passagem
 
 | Experimento | Protocolo e evidência exigida |
@@ -217,7 +271,7 @@ Tupi e Grace são os alvos PCAD do desenho inicial. Qualquer extensão a A100 ou
 | **E1a/E1b** | Triagem inicial nas cargas `hs3d-512x512x8-s5000` e `fl-tti-c184-a16-t0.5`, com referência FP64, campos completos no fim e trajetórias selecionadas. Rotular alcance, posição, não finitude, inadequação e indeterminação. E1b usa lacunas da matriz para ampliar por mecanismo. |
 | **E2a/E2b** | Validar o protocolo temporal dos dois solvers e o piloto térmico horizontal com centros coincidentes. Aplicar em carga física se fonte, contorno, descritores e horizonte forem compatíveis. Reportar piso, ordem observada e alinhamento. |
 | **E4a/E4b e E5** | E4a isola incremento pré-soma, atualização pré-escrita e estado escrito em pares RN/SR do HotSpot3D. Reportar perda versus distância direcional, com empates, saturação e domínio separados. E4b separa soma, escrita e representação residual conforme o achado. E5 compara propagação, viés e variância por seed nos dois operadores. |
-| **E6a** | No HotSpot3D, usar o controle FP32 no kernel misto para isolar a organização CUDA nos contrastes de armazenamento. Confrontar os regimes L2/DRAM, com tempo fora do profiler. Medir tráfego, conversão, registradores e ocupação, com controle de replay e tetos. Começar ao lado de E4a. Usar Fletcher para custo de coeficientes e escalabilidade ou justificar um controle mais simples de cache. [Pré-registro](../lab-notebook/precision-e6a-profile/preregistration.qmd) |
+| **E6a** | No HotSpot3D, usar o controle FP32 no kernel misto para isolar a organização CUDA nos contrastes de armazenamento. Confrontar os regimes L2/DRAM, com tempo fora do profiler. Medir tráfego, conversão, registradores e ocupação, com controle de replay e tetos. Começar ao lado de E4a. Usar Fletcher para custo de coeficientes e escalabilidade ou justificar um controle mais simples de cache. [Pré-registro](../validations/precision-e6a-profile/protocolo.qmd) |
 | **E3a/E3b** | Cruzar estado e pesos no Fletcher, com resposta a constantes, fase, ambos os campos e interação vetorial. Varrer E/M na região de transição identificada. Confirmar a direção em outra entrada ou meio e registrar refutação quando o mecanismo não se transferir. |
 | **E7a/E7b** | A primeira confirmação usa `precision-tradeoff`, com D8 e análise de sensibilidade do primeiro bloco. A segunda confirma mecanismos em desenho novo, com condições retidas e hipóteses congeladas ao fim da exploração. |
 | **E8a/E8b e E9** | Ablações de organização e unidade, e fronteira de emulação vs. FP64 com qualidade igual. E9 depende de M1 para comparar energia. Uma não reprodução aciona diagnóstico de semântica, faixa, clocks ou organização antes de ampliar a campanha. |
@@ -252,7 +306,7 @@ Paper 2 e a modelagem do Paper 3 recebem os artefatos, sem implementação antec
 
 As primeiras dependências de campo são o [aceite PCAD](../validations/field-acceptance.md)
 e o [aceite A100](grid5000-operational-and-experimental-guide.md). Preparar E1a, E2,
-E4a e E6a em paralelo. O [piloto R5](../lab-notebook/precision-replication-pilot/index.qmd)
+E4a e E6a em paralelo. O [piloto R5](../validations/precision-replication-pilot/index.qmd)
 precede o [estudo confirmatório](../lab-notebook/precision-tradeoff/index.qmd). O R5 é a
 primeira coleta metodológica. E1a inicia a triagem, e E4a e E6a iniciam as frentes de
 mecanismo. Estimar o custo de alocação após o smoke e o piloto, incluindo preparo,

@@ -1,8 +1,8 @@
 # Custódia de experimentos
 
-Os recibos do ReproHPC identificam a revisão, os arquivos congelados, o plano, os controles, os ensaios aceitos e os artefatos por alocação. `experiments-raw-output/<experimento>/<nó>/<execução>/` guarda a estrutura materializada. Derivados por execução e sínteses ficam em `experiments-results/`. As validações técnicas e seus logs ficam em `.reprohpc/validations/` e `.reprohpc/logs/`. O piloto R5 é exploratório.
+Os recibos do ReproHPC identificam a revisão, os arquivos congelados, o plano, os controles, os ensaios aceitos e os artefatos por alocação. `experiments-raw-output/<experimento>/<nó>/<execução>/` guarda a estrutura materializada. Derivados por execução e sínteses ficam em `experiments-results/`. Pela DEC-080, as validações V05–V13 guardam brutos em `validations/raw-output/<validação>/<nó>/<execução>/` e derivados versionados em `validations/results/`. Os smokes V01–V03 e seus logs ficam em `.reprohpc/validations/` e `.reprohpc/logs/`. O piloto R5 (V13) é uma validação metodológica. Artefatos que estavam em armazenamento temporário ficam preservados com SHA-256 em `.reprohpc/validations/preserved/`.
 
-Mantenha duas cópias verificadas dos brutos científicos, uma no armazenamento de publicação e outra no controlador. Use `reprohpc results "$RUN" --attest` em cada cópia e compare a lista de recibos. Registre locais, datas e hash do inventário no diário.
+Mantenha duas cópias verificadas dos brutos científicos e de validação, uma no armazenamento de publicação e outra no controlador. Use `reprohpc results "$RUN" --attest` em cada cópia e compare a lista de recibos. Registre locais, datas e hash do inventário no diário.
 
 ## Pacotes em Git LFS
 

@@ -21,10 +21,14 @@ EXPERIMENTS = sorted(LOCATIONS)
 # Publication and runtime paths for the new definitions come from the deployment profile.
 PCAD = "experiments/_config/pcad.json"
 PCAD_VALIDATION = "validations/_config/pcad.json"
-DEPLOYMENT = {**{name: PCAD for name, location in LOCATIONS.items() if location.startswith("experiments/")},
-            "precision-e6a-profile": "experiments/_config/pcad-profiling.json",
-            "publication-smoke": PCAD_VALIDATION, "native-stencil-smoke": PCAD_VALIDATION,
+DEPLOYMENT = {**{name: PCAD if location.startswith("experiments/") else PCAD_VALIDATION
+               for name, location in LOCATIONS.items()},
+            "precision-e6a-profile": "validations/_config/pcad-profiling.json",
             "grid5000-smoke": "validations/_config/grid5000.json"}
+# Operational smokes keep raw and results in the local operational area; the validations moved by DEC-080
+# version their derived results under validations/results and keep raw executions out of Git.
+VALIDATION_LAYOUTS = ({"raw": ".reprohpc/validations/raw", "results": ".reprohpc/validations/results"},
+                      {"raw": "validations/raw-output", "results": "validations/results"})
 OPERATIONAL = ("source", "bundle_base", "image_archive", "worker_python_archive", "results_dir", "log_dir", "account")
 
 
@@ -123,7 +127,9 @@ def test_technical_validations_and_scientific_experiments_stay_apart():
         layout = document.get("layout", {})
         validation = location.startswith("validations/")
         if validation:
-            assert layout == {"raw": ".reprohpc/validations/raw", "results": ".reprohpc/validations/results"}, name
+            assert layout in VALIDATION_LAYOUTS, name
+            if layout == VALIDATION_LAYOUTS[1]:
+                assert document["protocol"]["preregistration"] == f"{location}/protocolo.qmd", name
         else:
             assert layout.get("raw", "experiments-raw-output") == "experiments-raw-output", name
             assert layout.get("results", "experiments-results") == "experiments-results", name

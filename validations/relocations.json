@@ -1,0 +1,41 @@
+{
+  "schema": "stencil-relocations/1",
+  "decision": "DEC-080",
+  "date": "2026-11-27",
+  "rule": "Frozen executions keep their recorded paths. Analyses resolve them here and compare contents with the frozen revision.",
+  "paths": {
+    "experiments/precision-e1a-fields/experiment.json": "validations/precision-e1a-fields/experiment.json",
+    "experiments/precision-e2-horizontal/experiment.json": "validations/precision-e2-horizontal/experiment.json",
+    "experiments/precision-e2-temporal/experiment.json": "validations/precision-e2-temporal/experiment.json",
+    "experiments/precision-e4a-increments/experiment.json": "validations/precision-e4a-increments/experiment.json",
+    "experiments/precision-e6a-profile/experiment.json": "validations/precision-e6a-profile/experiment.json",
+    "experiments/precision-replication-pilot/README.md": "validations/precision-replication-pilot/README.md",
+    "experiments/precision-replication-pilot/design/design.csv": "validations/precision-replication-pilot/design/design.csv",
+    "experiments/precision-replication-pilot/experiment.json": "validations/precision-replication-pilot/experiment.json",
+    "lab-notebook/precision-e1a-fields/index.qmd": "validations/precision-e1a-fields/index.qmd",
+    "lab-notebook/precision-e1a-fields/preregistration.qmd": "validations/precision-e1a-fields/protocolo.qmd",
+    "lab-notebook/precision-e2-horizontal/index.qmd": "validations/precision-e2-horizontal/index.qmd",
+    "lab-notebook/precision-e2-horizontal/preregistration.qmd": "validations/precision-e2-horizontal/protocolo.qmd",
+    "lab-notebook/precision-e2-temporal/index.qmd": "validations/precision-e2-temporal/index.qmd",
+    "lab-notebook/precision-e2-temporal/preregistration.qmd": "validations/precision-e2-temporal/protocolo.qmd",
+    "lab-notebook/precision-e4a-increments/index.qmd": "validations/precision-e4a-increments/index.qmd",
+    "lab-notebook/precision-e4a-increments/preregistration.qmd": "validations/precision-e4a-increments/protocolo.qmd",
+    "lab-notebook/precision-e6a-profile/index.qmd": "validations/precision-e6a-profile/index.qmd",
+    "lab-notebook/precision-e6a-profile/preregistration.qmd": "validations/precision-e6a-profile/protocolo.qmd",
+    "lab-notebook/precision-replication-pilot/index.qmd": "validations/precision-replication-pilot/index.qmd",
+    "lab-notebook/precision-replication-pilot/preregistration.qmd": "validations/precision-replication-pilot/protocolo.qmd"
+  },
+  "directories": {
+    "experiments-raw-output/precision-e2-horizontal": "validations/raw-output/precision-e2-horizontal",
+    "experiments-raw-output/precision-e4a-increments": "validations/raw-output/precision-e4a-increments",
+    "experiments-raw-output/precision-e6a-profile": "validations/raw-output/precision-e6a-profile",
+    "experiments-results/precision-e2-horizontal": "validations/results/precision-e2-horizontal",
+    "experiments-results/precision-e4a-increments": "validations/results/precision-e4a-increments",
+    "experiments-results/precision-e6a-profile": "validations/results/precision-e6a-profile"
+  },
+  "frozen_links": [
+    "validations/precision-e4a-increments/protocolo.qmd -> ../precision-e1a-fields/preregistration.qmd",
+    "validations/precision-e6a-profile/protocolo.qmd -> ../../experiments/precision-e6a-profile/experiment.json"
+  ],
+  "frozen_links_note": "Protocols of executed validations stay byte-identical to their frozen revision, so their old relative links are not rewritten."
+}

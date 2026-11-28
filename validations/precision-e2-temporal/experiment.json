@@ -1,14 +1,25 @@
 {
   "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
   "schema": "reprohpc.experiment/2",
-  "id": "precision-e4a-increments",
-  "title": "E4a: thermal update loss before addition and at storage",
+  "id": "precision-e2-temporal",
+  "title": "E2a: FP64 temporal refinement on the anchor workloads",
   "protocol": {
     "status": "registered",
     "measurement_use": "exploratory",
-    "preregistration": "lab-notebook/precision-e4a-increments/preregistration.qmd"
+    "preregistration": "validations/precision-e2-temporal/protocolo.qmd"
   },
   "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-c184-a16-t0.5"
+        ],
+        "strategy_id": [
+          "fp64"
+        ]
+      }
+    },
     "hotspot3d": {
       "manifest": "applications/hotspot3d/application.json",
       "levels": {
@@ -16,18 +27,15 @@
           "hs3d-512x512x8-s5000"
         ],
         "strategy_id": [
-          "fp16-increment",
-          "fp16-increment-sr",
-          "bf16-increment",
-          "bf16-increment-sr"
+          "fp64"
         ]
       }
     }
   },
   "design": {
     "source": "planner",
-    "replicates": 10,
-    "seed": 20261205,
+    "replicates": 1,
+    "seed": 20261204,
     "seeds": "paired",
     "order": "shuffle"
   },
@@ -35,14 +43,14 @@
     "catalog": "applications/integration/metrics/catalog.json",
     "select": [
       "relative_l2_error",
-      "max_abs_error"
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
     ]
   },
   "execution": {
     "arguments": [
-      "--protocol=full",
-      "--operation=fields",
-      "--increment-diagnostics",
+      "--protocol=smoke",
+      "--operation=refinement",
       "--measurement-use=exploratory"
     ],
     "timeout_s": 3600,
@@ -85,5 +93,9 @@
       "id": "diagnostics",
       "builtin": "ingest"
     }
-  ]
+  ],
+  "layout": {
+    "raw": "validations/raw-output",
+    "results": "validations/results"
+  }
 }

@@ -42,4 +42,4 @@ rh experiment run validations/native-stencil-smoke --target "$TARGET" --node "$N
   --deployment "$profile" --mode allocation --state "$STATE/native" --allow-draft
 ```
 
-Registre a restauração dos controles, os SHA-256 e as lacunas. Se um controle obrigatório falhar, preserve o diagnóstico e encerre o aceite daquela sessão. O aceite cobre o alvo e os caminhos medidos. O R5 começa após o aceite dos controles previstos no protocolo e a verificação do pipeline de análise. [Protocolo R5](../experiments/precision-replication-pilot/README.md) · [DEC-079](../docs/06-decisoes-e-pendencias.md)
+Registre a restauração dos controles, os SHA-256 e as lacunas. Se um controle obrigatório falhar, preserve o diagnóstico e encerre o aceite daquela sessão. O aceite cobre o alvo e os caminhos medidos. O R5 começa após o aceite dos controles previstos no protocolo e a verificação do pipeline de análise. [Protocolo R5](../validations/precision-replication-pilot/README.md) · [DEC-079](../docs/06-decisoes-e-pendencias.md)

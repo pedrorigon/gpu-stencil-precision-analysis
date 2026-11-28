@@ -1,12 +1,12 @@
 {
   "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
   "schema": "reprohpc.experiment/2",
-  "id": "precision-e2-temporal",
-  "title": "E2a: FP64 temporal refinement on the anchor workloads",
+  "id": "precision-e1a-fields",
+  "title": "E1a: anchor workloads and numerical screening",
   "protocol": {
     "status": "registered",
     "measurement_use": "exploratory",
-    "preregistration": "lab-notebook/precision-e2-temporal/preregistration.qmd"
+    "preregistration": "validations/precision-e1a-fields/protocolo.qmd"
   },
   "applications": {
     "fletcher": {
@@ -16,7 +16,17 @@
           "fl-tti-c184-a16-t0.5"
         ],
         "strategy_id": [
-          "fp64"
+          "fp64",
+          "fp32",
+          "fp16-state",
+          "bf16-difference",
+          "e4m3-state",
+          "fp16-dt2-difference",
+          "i16q12-integer",
+          "e4m3-software-arithmetic",
+          "fp32-double-word",
+          "fp16-tensor",
+          "fp64-int8-emulated"
         ]
       }
     },
@@ -27,7 +37,18 @@
           "hs3d-512x512x8-s5000"
         ],
         "strategy_id": [
-          "fp64"
+          "fp64",
+          "fp32",
+          "fp32-increment",
+          "fp16-state",
+          "bf16",
+          "e4m3-state",
+          "fp16-increment",
+          "fp16-increment-sr",
+          "fp16-residual-state",
+          "i16q12-integer",
+          "e4m3-software-arithmetic",
+          "fp64-ozaki"
         ]
       }
     }
@@ -35,7 +56,7 @@
   "design": {
     "source": "planner",
     "replicates": 1,
-    "seed": 20261204,
+    "seed": 20261203,
     "seeds": "paired",
     "order": "shuffle"
   },
@@ -49,8 +70,8 @@
   },
   "execution": {
     "arguments": [
-      "--protocol=smoke",
-      "--operation=refinement",
+      "--protocol=full",
+      "--operation=fields",
       "--measurement-use=exploratory"
     ],
     "timeout_s": 3600,
@@ -93,5 +114,9 @@
       "id": "diagnostics",
       "builtin": "ingest"
     }
-  ]
+  ],
+  "layout": {
+    "raw": "validations/raw-output",
+    "results": "validations/results"
+  }
 }

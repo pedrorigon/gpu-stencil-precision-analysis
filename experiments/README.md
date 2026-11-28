@@ -1,9 +1,9 @@
 # Experimentos científicos
 
-- [1. Piloto de dimensionamento R5](precision-replication-pilot/README.md) estima o número de alocações e blocos. O desenho prevê 108 ensaios num único nó escolhido antes da execução.
-- [2. Desempenho e fidelidade](precision-tradeoff/README.md) é o estudo confirmatório. O desenho de 270 ensaios por alvo é preliminar até a decisão de dimensionamento.
+**[DEC-080]** Este diretório contém apenas experimentos científicos: perguntas registradas do Paper 1, com implementações validadas, baselines competitivos, ambiente qualificado e desenho definido antes da coleta. Um experimento só começa quando atende aos critérios G1–G7 de prontidão do [plano](../docs/11-plano-execucao-pesquisa.md). Desenvolvimento e validações ficam em [validations/](../validations/index.qmd), inclusive quando medem tempo, tráfego ou erro em GPU.
 
-Os diagnósticos exploratórios iniciais cobrem [E1a, fidelidade dos campos](../lab-notebook/precision-e1a-fields/index.qmd), [E2a, refinamento temporal](../lab-notebook/precision-e2-temporal/index.qmd), [E2b, refinamento horizontal](../lab-notebook/precision-e2-horizontal/index.qmd), [E4a, perda de incrementos](../lab-notebook/precision-e4a-increments/index.qmd) e [E6a, tráfego em L2 e DRAM](../lab-notebook/precision-e6a-profile/index.qmd). Os respectivos pré-registros definem quando cada evidência pode orientar o contraste seguinte.
+- [X6. Desempenho e fidelidade](precision-tradeoff/README.md) é o estudo confirmatório integrado de 18 células. Aguarda o dimensionamento do piloto de variância (V13) e o congelamento das implementações.
+- X1–X5, X7 e X8 estão definidos no [plano](../docs/11-plano-execucao-pesquisa.md) e entram aqui quando seus pré-requisitos forem atendidos.
 
 Cada diretório declara aplicação, nível de estratégia, desenho, controles, métricas e análises em `experiment.json`. O pré-registro vive em [lab-notebook/](../lab-notebook/index.qmd). `_config/` contém alvos e perfis de armazenamento, imagem e intérprete específicos do projeto. O ReproHPC fornece os perfis de infraestrutura e os controles genéricos dos clusters.
 

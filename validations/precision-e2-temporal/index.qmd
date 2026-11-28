@@ -7,7 +7,7 @@ params:
   snapshot_sha256: ""
 ---
 
-[Pré-registro](preregistration.qmd) · [Mapa científico](../index.qmd)
+[Protocolo de validação](protocolo.qmd) · [Índice das validações](../index.qmd)
 
 ## Evidência gerada por código
 

@@ -1,10 +1,20 @@
-# Validações técnicas
+# Validações
 
-| Validação | Finalidade | Linhas |
-|---|---|---:|
-| [publication-smoke/](publication-smoke/experiment.json) | Construção leve, calibração, recibos, checkpoints e retomada | 4 |
-| [native-stencil-smoke/](native-stencil-smoke/experiment.json) | Build e CTest completos, uma réplica atômica com matriz de tratamentos em tamanho real, FP64 e métricas | 18 |
-| [grid5000-smoke/](grid5000-smoke/README.md) | Verificar implantação OAR e a pilha de execução em Lille | 4 |
-| [controller-overhead/](controller-overhead/README.md) | Medir overhead de instrumentação, controlador e checkpoints com comparação bloqueada | Depende do desenho |
+**[DEC-080]** Desenvolvimento, validação e experimentação científica são fases distintas. Uma validação verifica se uma implementação, ferramenta, protocolo ou ambiente serve ao propósito declarado, com critério de aceitação definido antes da coleta. As medições de uma validação são diagnósticas, mesmo quando medem tempo, tráfego ou erro em GPU. Elas podem motivar hipóteses, mas não servem de evidência para as afirmações do artigo. Os experimentos científicos ficam em [experiments/](../experiments/README.md).
 
-O [protocolo integrado de campo](field-acceptance.md) governa a próxima alocação PCAD. Os perfis em `_config/` apontam as validações para `.reprohpc/validations/raw` e `.reprohpc/validations/results`. As definições registram `automation_validation_only` e sua evidência fica fora da série científica.
+| Código | Validação | Finalidade | Linhas |
+|---|---|---|---:|
+| V01 | [publication-smoke/](publication-smoke/experiment.json) | Construção leve, calibração, recibos, checkpoints e retomada | 4 |
+| V02 | [native-stencil-smoke/](native-stencil-smoke/experiment.json) | Build e CTest completos, uma réplica atômica com matriz de tratamentos em tamanho real, FP64 e métricas | 18 |
+| V03 | [grid5000-smoke/](grid5000-smoke/README.md) | Implantação OAR e pilha de execução em Lille | 4 |
+| V04 | [controller-overhead/](controller-overhead/README.md) | Overhead de instrumentação, controlador e checkpoints com comparação bloqueada | Depende do desenho |
+| V05 | [precision-e2-horizontal/](precision-e2-horizontal/index.qmd) | Estimativa de discretização no refinamento horizontal, com oráculo analítico | 1 |
+| V06 | [precision-e2-temporal/](precision-e2-temporal/index.qmd) | Protocolo de refinamento temporal dos dois solvers | 2 |
+| V07 | [precision-e1a-fields/](precision-e1a-fields/index.qmd) | Triagem de adequação nas cargas âncora para selecionar políticas | 23 |
+| V08 | [precision-e4a-increments/](precision-e4a-increments/index.qmd) | Sonda de perda de incrementos na soma e na escrita | 40 |
+| V09 | [precision-e6a-profile/](precision-e6a-profile/index.qmd) | Harness de contadores Nsight, replay e controle de organização | 10 |
+| V13 | [precision-replication-pilot/](precision-replication-pilot/README.md) | Piloto de variância para dimensionar o X6, sob a trava pareada | 108 |
+
+As demais validações do plano (V10–V12 e V14–V19) cobrem Tensor Cores, baselines, controles de clock, energia, corretude por GPU, custódia, HPCAtlas e os alvos Grace e H200. O [índice](index.qmd) é o site Quarto das validações e o [acompanhamento](../docs/13-acompanhamento-paper1.md) registra o estado de cada uma.
+
+O [protocolo integrado de campo](field-acceptance.md) governa as alocações PCAD. Os perfis em `_config/` publicam as validações no PCAD e no Grid'5000 em `.reprohpc/validations/raw`. Localmente, os smokes V01–V03 mantêm brutos e resultados em `.reprohpc/validations/`. As validações V05–V13 guardam brutos em `raw-output/`, fora do Git e em duas cópias verificadas, e os derivados versionados em `results/`. O mapa [relocations.json](relocations.json) liga os caminhos congelados pelas execuções anteriores à DEC-080 aos atuais, e o `analysis/finalize.py` usa esse mapa para verificar o conteúdo contra a revisão congelada.

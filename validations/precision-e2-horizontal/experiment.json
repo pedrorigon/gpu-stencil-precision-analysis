@@ -6,7 +6,7 @@
   "protocol": {
     "status": "registered",
     "measurement_use": "exploratory",
-    "preregistration": "lab-notebook/precision-e2-horizontal/preregistration.qmd"
+    "preregistration": "validations/precision-e2-horizontal/protocolo.qmd"
   },
   "applications": {
     "hotspot3d": {
@@ -72,5 +72,9 @@
       "id": "diagnostics",
       "builtin": "ingest"
     }
-  ]
+  ],
+  "layout": {
+    "raw": "validations/raw-output",
+    "results": "validations/results"
+  }
 }

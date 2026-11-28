@@ -14,7 +14,7 @@ A duração de kernel pode variar entre alocações mesmo com os controles nomin
 - Usar as 18 células do estudo confirmatório, com região nominal de dois segundos, uma GPU exclusiva e a mesma trava verificada nas alocações. Usar a semente de ordem `20261202`.
 - Preservar todas as tentativas e desfechos. Conferir o desenho congelado e os recibos. Exigir dois blocos elegíveis por alocação e por aplicação para o dimensionamento.
 
-A definição está em `experiments/precision-replication-pilot/experiment.json` e o modelo de sessões em `docs/09-emenda-blocos-atomicos.md`.
+A definição está em `validations/precision-replication-pilot/experiment.json` e o modelo de sessões em `docs/09-emenda-blocos-atomicos.md`.
 
 ## Análise fixada antes da coleta
 

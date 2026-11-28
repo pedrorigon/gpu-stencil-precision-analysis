@@ -33,6 +33,20 @@ __pycache__/
 
 /experiments-results/**/analyses/.*.lock
 
+# Validation evidence (DEC-080) follows the same rule: raw executions stay local in two verified
+# copies, packages and derived results are versioned under validations/.
+/validations/raw-output/**
+!/validations/raw-output/README.md
+!/validations/raw-output/*/
+!/validations/raw-output/*/*/
+!/validations/raw-output/*/*/*.tar.zst
+!/validations/raw-output/*/*/*.tar.zst.sha256
+/validations/results/**/analyses/.*.lock
+# Per-cell increment consolidations are reproducible from raw data and hashed in snapshot.json.
+/validations/results/**/native/increment_samples.csv
+/validations/_site/
+/validations/.quarto/
+
 # Third-party class PDFs and large Rodinia inputs stay local.
 /docs/references/aulas/**/*.pdf
 /applications/third_party/rodinia_3.1/data/hotspot3D/*_512x*

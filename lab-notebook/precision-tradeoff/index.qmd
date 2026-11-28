@@ -7,7 +7,7 @@ params:
   snapshot_sha256: ""
 ---
 
-O [piloto de dimensionamento](../precision-replication-pilot/index.qmd) estima quantas alocações e blocos são necessários para a meta de precisão em Q1. Com esse desenho, estimaremos razões de tempo por nó e carga, a adequação dos campos de Fletcher e HotSpot3D e a interação entre armazenamento e tamanho da malha térmica. [Pré-registro e critérios](preregistration.qmd)
+O [piloto de dimensionamento](../../validations/precision-replication-pilot/index.qmd) estima quantas alocações e blocos são necessários para a meta de precisão em Q1. Com esse desenho, estimaremos razões de tempo por nó e carga, a adequação dos campos de Fletcher e HotSpot3D e a interação entre armazenamento e tamanho da malha térmica. [Pré-registro e critérios](preregistration.qmd)
 
 ## Evidência gerada por código
 

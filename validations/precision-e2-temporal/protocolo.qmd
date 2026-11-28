@@ -28,4 +28,4 @@ Aplicar `analysis/numerical/adequacy.py` sobre a coleta verificada. Gerar tabela
 RMSE, alinhamento e motivos por campo, e figura de ordem quando houver estimativa. Usar
 E2a para orientar o refinamento espacial posterior das cargas âncora. O piloto E2b tem
 sua própria série temporal na malha manufaturada. Manter κ indeterminado sem componente
-espacial pareada. [Edição de análise](index.qmd) · [Piloto horizontal](../precision-e2-horizontal/preregistration.qmd)
+espacial pareada. [Edição de análise](index.qmd) · [Piloto horizontal](../precision-e2-horizontal/protocolo.qmd)

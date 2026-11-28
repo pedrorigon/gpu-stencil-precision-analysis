@@ -125,5 +125,5 @@ O plano `docs/09-plano-de-analise.md` incorpora a emenda `docs/09-emenda-blocos-
 ## 11. Antes de registrar
 
 1. ~~Decidir D1 a D8~~ (feito em 25/11/2026, DEC-075).
-2. Rodar o piloto R5 após o aceite de campo (P0.2), conforme a DEC-079, e fixar J, K e a semente. [Piloto R5](../precision-replication-pilot/index.qmd) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
+2. Rodar o piloto R5 após o aceite de campo (P0.2), conforme a DEC-079, e fixar J, K e a semente. [Piloto R5](../../validations/precision-replication-pilot/index.qmd) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
 3. Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.
