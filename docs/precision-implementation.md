@@ -197,6 +197,21 @@ alocação. O SHA-256 do manifesto da execução técnica é
 análise em [`fletcher-block-shape.R`](../validations/_tools/fletcher-block-shape.R).
 [Kernel escalar](../applications/fletcher/kernels/kernel_propagate.hpp)
 
+**[VALIDADO, diagnóstico]** No passo `841694.55`, o Nsight Compute 2025.2.1 mediu três lançamentos
+de `kernel_propagate` por configuração, sob a trava pareada de 10.251/2.490 MHz. As formas usaram 126
+registradores por thread no FP32 e 127 no FP64. Por isso, a ocupação teórica foi a mesma, 33,3%, em todas
+as formas, e a hipótese de ocupação limitada por registradores fica descartada. No cubo de 40 pontos, as
+formas de 256 threads lançam 25 a 30 CTAs para 128 SMs, e as de 128 threads lançam 50 a 80. O mesmo
+trabalho FP64 se espalha por cerca do dobro de SMs, e o lançamento cai de 2.198 µs (`32×8`) para
+1.126 µs (`16×8`). A distribuição de CTAs explica o efeito no cubo pequeno. No cubo de 184 pontos, a
+razão entre os ciclos ativos médio e máximo dos SMs sobe de 0,74 em `32×8` para 0,98 em `32×4`, com
+9,6 ms contra 12,9 ms por lançamento. Com o mesmo número de CTAs, `16×8` fica em 0,84, o que é
+compatível com o efeito das peças parciais em X. No FP32 de 184³, todas as formas trazem cerca de 669 MB
+de DRAM por lançamento, e `64×2` triplica os bytes de L2, de 1,5 para 4,6 GB, por causa do halo em Y. Os
+contadores reproduzem a ordem das razões de tempo da triagem. O roteiro é
+[`fletcher-block-shape-profile.sh`](../validations/_tools/fletcher-block-shape-profile.sh), e o manifesto da
+saída tem SHA-256 `c7d1bd97bd88176638826da15447e19cd87accd3450c68743da75a143237288a`.
+
 **[PROPOSTA · E8]** Testar se a perda de coalescência explica o aumento de bytes em L2
 na versão por faces. O contraste principal fixa operandos, acumulação, ordem das
 MMAs, passos, seeds e tamanho dos tiles. Compara o cubo de referência, as faces e
