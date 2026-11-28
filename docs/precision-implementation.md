@@ -154,7 +154,9 @@ FP32 foi `64×4`; o melhor resultado FP64, com `64×2`, diferiu em 0,4% do
 original. São observações de uma alocação.
 
 As duas configurações distribuem 16.384 threads em 128 ou 64 CTAs na carga
-pequena. A RTX 4090 observada tem 128 SMs. Isso motiva testar, em outra carga
+pequena. A RTX 4090 observada tem 128 SMs. Nos pares FP64 da carga pequena,
+as 51 amostras com utilização de pelo menos 80% registraram 2.835 MHz de SM,
+10.251 MHz de memória e máscara de eventos zero. Isso motiva testar, em outra carga
 residente, se a distribuição inicial do FP64 entre SMs explica o efeito.
 No caso grande, ambas as grades excedem a contagem de SMs em várias ondas.
 O candidato a baseline ajustado por regime é `128×1` no FP64 de malhas
