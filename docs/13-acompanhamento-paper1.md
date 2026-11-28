@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 28/11/2026, 14h00.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 28/11/2026, 15h10.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
 | M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais | Confirmar os candidatos sob clocks verificados antes dos X |
-| M5 Método | Piloto | V13 R5 | aguardando aprovação | Trava pareada validada no Tupi (V12) e no Grace (V18); ensaio técnico no `tupi2`; envio em cadeia testado a seco | Registrar o protocolo e aprovar as três alocações no `tupi2` |
+| M5 Método | Piloto | V13 R5 | aguardando aprovação | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco | Registrar o protocolo e aprovar as três alocações no `tupi2` |
 | M5 | Energia | V14 M1 | pendente | — | Depois do aceite |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |
