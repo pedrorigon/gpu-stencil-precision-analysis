@@ -173,6 +173,9 @@ if (operation == "profile") {
       write_csv(traffic, file.path(tables, "trafego.csv"))
       shown <- filter(traffic, is.finite(bytes_por_ponto_passo))
       if (nrow(shown)) {
+        controls_first <- c("fp32", "fp32mixed", "fp16s", "bf16s", "fp8e4m3s")
+        implementations <- c(controls_first, sort(setdiff(shown$implementation_id, controls_first)))
+        shown <- mutate(shown, implementation_id = factor(implementation_id, levels = implementations))
         plot <- ggplot(shown, aes(implementation_id, bytes_por_ponto_passo, colour = hierarquia, shape = hierarquia)) +
           geom_point(position = position_dodge(width = 0.42), alpha = 0.7) +
           facet_wrap(vars(node, workload_id, cache), ncol = 2) +
