@@ -1,0 +1,2 @@
+application,workload_id,strategy_id,implementation_id,node,session,trial_id,attempt,reprohpc_accepted,phase,status,reason
+hotspot3d,hs3d-horizontal-24x24x4-s5000,fp64,fp64,tupi2,0001,b0001-c0001-r001,1,TRUE,refinement,ok,NA

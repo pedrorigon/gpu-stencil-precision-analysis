@@ -1,0 +1,141 @@
+{
+  "analysis_code": {
+    "analysis/factorial/R/accuracy.R": "336d81827b0df094e2e3ed94ac668219a3e3991cc3dcb121d9541930d2b7fe70",
+    "analysis/factorial/R/bootstrap.R": "c895899a59d0a355f80889f67786ac53f69ea690dc042f76c8568aface579357",
+    "analysis/factorial/R/completion.R": "aed4a0175ca772bc476bad62d5f26367ff113276f03ee6438ab96a6e29305c91",
+    "analysis/factorial/R/contrasts.R": "d1619d3821418307c033cb84cc57867049a3e42743c41ebba212f3e105233a29",
+    "analysis/factorial/R/figures.R": "b542892953c466a252c0f5bf24bb5a92e5652aec1d6504225e5eff7e19c1a9bd",
+    "analysis/factorial/R/hypotheses.R": "40a5fddea00a04cf5ded4b00262c34d0a3f2474ae5b799b1d3f2f460d7b22d57",
+    "analysis/factorial/R/investigation.R": "e26e4f74b33c57862a75a6ce2bfc417d709ccd39065b7a9bc07f03995b9542d5",
+    "analysis/factorial/R/io.R": "0643a4fa24b5b1b61c0190cee69c9516016015c0e26ba2c7f8500b64886a1da3",
+    "analysis/factorial/R/model.R": "528e1dd7f875a09897667916c9f2173acf39290c46b3cdc2d7fadbe606d9a6c2",
+    "analysis/factorial/R/pipeline.R": "05b0838be96b155d56838c67352098b634bafb8a8eba77200f0f79a9ce51cfff",
+    "analysis/factorial/R/qc.R": "464ddbf09fa83b58353c3fee4fb4132051a97048747e6081fdcd40e1f6292297",
+    "analysis/factorial/R/selection.R": "e5ae1e2448208f7ebadecc64747b00791476f818263c7931b76cd52cb8e3edb5",
+    "analysis/factorial/R/util.R": "d1a172e072e9e45b5bd36958f6e5ee380ec5301016ed6dcf361d51193a376a6c",
+    "analysis/factorial/columns.csv": "7a4df008b7fa6e6e940ef3e57f3fec308877fb4cc994124ee965bd48778b87e2",
+    "analysis/factorial/consolidate.py": "0062d9797abbc3f312b60b87ea82b0ad6de2cf0bbbcc10bee381c9d8f980ad18",
+    "analysis/factorial/modules.R": "fb016e5e9bd0cf528d2518ffd5b1fe02741e5fb81f3b7ea5b52d0c2efadc5292",
+    "analysis/factorial/run.R": "8500f9bcb9471e5f841b292e34cf890c42e93a6639c084c540f87aebacfc2db5",
+    "analysis/finalize.py": "61b603555f59e632a7b9314ab2d3cedf6d8639e4431ceda4d55f5fc5bd98a172",
+    "analysis/numerical/adequacy.py": "40ba1e711145e1f14cef7fd34583fa0484658404059021e7616b0309adda9322",
+    "analysis/numerical/evidence.R": "316ae2f5a95e9a4f0c4f24117ad826c1f30f609d852f64141f75cee73f9daf67",
+    "analysis/numerical/fields.py": "8ac1b1a602d5920249f6f9a3cb8ad4de29acf9845b0f5c86d571933c97c0d42d",
+    "analysis/numerical/horizontal_oracle.py": "f608525bf9e13264df7d2b569178fe563da45d26ed26fbd130b8e1681c645026",
+    "analysis/numerical/probe_tables.py": "325537618881084ab901505c05e9970b651a6623e6b5c034921a8dee4c042266",
+    "analysis/theme.R": "9cb03386b407c8ec6072d2ee4b39815035c2db3e98e21ab09f61a985465249b3",
+    "applications/integration/dispatch.py": "32ef06bdbd5f151d6730f498c6fe56fb78e0f675641ebad381600d6e275ce15f",
+    "applications/integration/strategy_registry.py": "b6091899b6f4edbde5b749f3281b5a006e5693ed44d2825a0e5eed242ce8beeb",
+    "docs/09-plano-de-analise.md": "a37cace37fa5d4ec7237da3e511fa17bd02b146dc95b8358245561b92610a53b",
+    "lab-notebook/README.md": "16e574ea850950a79e3deed470a8c82fd50ebc87b4e2b68605d44ae2f1ba7089",
+    "lab-notebook/_quarto.yml": "1f89c575c168cf6fd4945e6f4be0b64822e8c462202685d880f26ed90ba6a510",
+    "lab-notebook/_templates/index.qmd": "1ef8c749d32245b9de7f0557d13483e651114dedf2b971878118aa9216027ce5",
+    "lab-notebook/_templates/preregistration.qmd": "58427cf4549c13c984993744d6e527bddf08863e9d34303f3ce79e4697edaf33",
+    "lab-notebook/index.qmd": "2cdeb2eb0a5770cc1191ec289b0a8c1e68c0219896fbb5029fd82b50035fb0c4",
+    "lab-notebook/notebook.R": "345f58f9545fe5060a578d28b9648b1c1f077591c1b20ac1b6489ed7571dc59e",
+    "lab-notebook/precision-tradeoff/index.qmd": "86cb87fd9a5feb31e50d48d6559ff291df15270b843ec5c333b536574663961a",
+    "lab-notebook/precision-tradeoff/preregistration.qmd": "6a437833ae6fd9dc219fb395c8f7d32079cf339588cbd20daa4c662439e116d7",
+    "validations/_quarto.yml": "180e61ce9a51209427b0cc5708a8940b9d5b0bfef68094c8d0d63eb547babfc1",
+    "validations/index.qmd": "e4608f2efcd1e9e650cc196a696778d65f6bd5ded3e649a5d3bcd3e507cf6aea",
+    "validations/notebook.R": "b5144c91875a0965b6fbfbb2c7fff5844ff3d28b73a3cf918b03463575abaa89",
+    "validations/precision-e1a-fields/index.qmd": "9e96eebbca9958cfabd56735aaa6c82717ad15625c232418e4edc296b271ced3",
+    "validations/precision-e1a-fields/protocolo.qmd": "c54f2d9acb10e5c7fdcc258379e30fd804b796c370bb7d7197a6ff3b31a7601a",
+    "validations/precision-e2-horizontal/index.qmd": "f74ed4401b7fcad1e1a191f7706701985e0ad03bc259acf3293d2595c71dc90d",
+    "validations/precision-e2-horizontal/protocolo.qmd": "dc0854b8582b5a95409427a41f9974434509931b60ef2cd2682cb349f1516c04",
+    "validations/precision-e2-temporal/index.qmd": "c847847af34701dd119bd804f56f96a2bc297d31b91f96332eb6058a465265f2",
+    "validations/precision-e2-temporal/protocolo.qmd": "cb052cf5c5c3f78d3e3cd10caeaf0482c56a9b4fa540866c5193d82913ae837a",
+    "validations/precision-e4a-increments/index.qmd": "d03fbe5593d98da3376ad96e1ddb2fbd17282f69a5871e0584aca8468788f37d",
+    "validations/precision-e4a-increments/protocolo.qmd": "50863f5908f6c6ddbbe53f77f6bf4d9d31e1a94abba41d2074cabe334db386aa",
+    "validations/precision-e6a-profile/index.qmd": "694d20392bacc0d736febb8dd24817b0063551f517fc117e1c490be4491b9794",
+    "validations/precision-e6a-profile/protocolo.qmd": "28de1f065e6fe589b446a06cf95db2744bfc5b6d4b297e2e17584e897417835f",
+    "validations/precision-replication-pilot/index.qmd": "61d18118fe7264224674248e69dedbd88626faad16ed5152955347b1dfdd3f77",
+    "validations/precision-replication-pilot/protocolo.qmd": "56056745523e63b4409c31d94727d81ee0144543f9480d2114bf0ba39d834d55"
+  },
+  "analysis_dirty": false,
+  "analysis_plan": {
+    "path": "validations/precision-e2-horizontal/protocolo.qmd",
+    "sha256": "dc0854b8582b5a95409427a41f9974434509931b60ef2cd2682cb349f1516c04"
+  },
+  "analysis_revision": "f5696137b8581ff68e7abe6e493006c9b99184f4",
+  "analytical_use": "validation",
+  "campaign_events": [],
+  "environment": {
+    "Pandoc": "pandoc 3.8.3",
+    "Python": "3.13.17",
+    "Quarto": "1.9.37",
+    "R": [
+      "R version 4.5.3 (2026-03-11) ",
+      "nlme 3.1.168 ",
+      "dplyr 1.2.0 ",
+      "tidyr 1.3.2 ",
+      "readr 2.2.0 ",
+      "purrr 1.2.1 ",
+      "stringr 1.6.0 ",
+      "ggplot2 4.0.2 ",
+      "scales 1.4.0 ",
+      "jsonlite 2.0.0 ",
+      "digest 0.6.39 ",
+      "knitr 1.51 ",
+      "rmarkdown 2.30 ",
+      "base64enc 0.1.6 ",
+      "htmltools 0.5.9 "
+    ]
+  },
+  "environment_lock_sha256": "6c43a352562a6088ebf7ac6c450bccd87fa1b8d929f43113f6349cc1cea32cd9",
+  "evidence_operation": "refinement",
+  "expected_targets": [
+    "tupi"
+  ],
+  "experiment": "precision-e2-horizontal",
+  "outputs": {
+    "evidence/figures/ordem.pdf": "096b42668d3f5c4f8f56b677e35a3922caa857f32e8769e682df54e62420613d",
+    "evidence/figures/ordem.png": "c628456c984bffd31960cf9f18c24404c2a5f7f8777c83826116ae085c7d08f5",
+    "evidence/tables/cobertura.csv": "b7ea618714ba41135d791938fdba07b0eee2374a7ddddd1ad8c4ed85fa3c8cf6",
+    "evidence/tables/estimativas.csv": "1f0284829a25b63897717ce1e4c2beb6028d61ab948e21eb7b87c7093f4f75e3",
+    "evidence/tables/recibos.csv": "555d3725d1745a8b359d64406318dd6c2cdf1af3c1b22e556bd1d3695668e7de",
+    "native/consolidation.json": "dce21abe800e3ffb0f25e07911d1f796afeff984d903b957aef0069dbf79fb0a",
+    "native/planned.csv": "47afc35dcf74dd90b9876ddd5226faff7470d7ba955b939e5d67c8d08336e5b0",
+    "native/probe_receipts.csv": "d27f4b819cbb6017a17ecd5697afc7a1d999c60be501dd9a11adb3e51dbf9c0b",
+    "native/refinement_estimates.csv": "a1e80181b4c6b7860bcb6cf059da3d1580dc07d8ced068dca8dd6f12f08cf8d9",
+    "native/runs_all.csv": "5e6fe4fc9d0b4e2518161a00ddb9d20c1b0d248b1248d83909ea1df3e4deaea1"
+  },
+  "preregistration": {
+    "path": "validations/precision-e2-horizontal/protocolo.qmd",
+    "sha256": "dc0854b8582b5a95409427a41f9974434509931b60ef2cd2682cb349f1516c04"
+  },
+  "reprohpc_revision": "f1c38afbf074b08e2f1dc79762851ebe90720082",
+  "results_root": "validations/results",
+  "schema": "stencil-analysis-snapshot/1",
+  "scope_complete": true,
+  "sources": [
+    {
+      "completed": true,
+      "derived": [
+        {
+          "analysis": "diagnostics",
+          "path": "validations/results/precision-e2-horizontal/tupi2/20261127T235804Z_7b69f6515f27_31e66fb75cbf_5c161ef0194547a190a4a8215136e86e/diagnostics",
+          "sha256": "bb6eef3d51d21130c0bc7230890e994970b0ad58277b20688fe72964a1d96173"
+        }
+      ],
+      "execution": "validations/raw-output/precision-e2-horizontal/tupi2/20261127T235804Z_7b69f6515f27_31e66fb75cbf_5c161ef0194547a190a4a8215136e86e",
+      "inventory": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "841694",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "bb5057c45603f630b42647778e3f04292557c2195fd2a67d8862d4a07d723dec",
+          "session": "0001",
+          "started_utc": "2026-11-27T23:58:05.111661+00:00",
+          "state": "completed",
+          "trials": 1
+        }
+      ],
+      "plan_sha256": "908e1bb52352f854c980dd9e9b7f812b0e23455427e2921d499954504687fd09",
+      "revision": "31e66fb75cbf7801e8d4ccfdc92cf025e5cb7128",
+      "target": "tupi"
+    }
+  ]
+}

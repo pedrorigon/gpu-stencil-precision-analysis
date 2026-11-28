@@ -44,7 +44,9 @@ A comparação usa as mesmas saídas por um método analítico. O refinamento da
 
 O recibo `bb5057c45603f630b42647778e3f04292557c2195fd2a67d8862d4a07d723dec`
 identifica o estudo congelado em `31e66fb`. A tabela e a figura vieram da análise
-`4553f24f6ffecbc84caef03d6a74795427144521cd3dae6969f865042a13ea48`.
+`4553f24f6ffecbc84caef03d6a74795427144521cd3dae6969f865042a13ea48`. Depois da DEC-080, a mesma
+execução foi refinalizada como validação V05 na edição `20836e6c73e58c9432a679f399cdb9285e2bd0bcf545815c0ad1413ab027014a`,
+com tabelas idênticas às da edição anterior.
 Os brutos verificados estão na publicação PCAD e no controlador. As duas listas de
 recibos canônicas tiveram SHA-256 `7e330a0a8cdbd726fdf3653d6c12592ee682875783a6bba81ef89a7f9e4bd938`.
 

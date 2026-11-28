@@ -1,0 +1,9 @@
+configuration,metric,unit,label
+343d65517e4c4d2510e1d7a28912a704577020a1ff012f77b30b00959386a9d3,relative_l2_error,1,"node=tupi2, application=hotspot3d, strategy_id=bf16-increment-sr, workload_id=hs3d-512x512x8-s5000"
+343d65517e4c4d2510e1d7a28912a704577020a1ff012f77b30b00959386a9d3,max_abs_error,field unit,"node=tupi2, application=hotspot3d, strategy_id=bf16-increment-sr, workload_id=hs3d-512x512x8-s5000"
+440781b59519b2358f53e20401eebced88aa92fbe611f0c4980eaf2d3925cdd3,relative_l2_error,1,"node=tupi2, application=hotspot3d, strategy_id=fp16-increment, workload_id=hs3d-512x512x8-s5000"
+440781b59519b2358f53e20401eebced88aa92fbe611f0c4980eaf2d3925cdd3,max_abs_error,field unit,"node=tupi2, application=hotspot3d, strategy_id=fp16-increment, workload_id=hs3d-512x512x8-s5000"
+71b2a4ddc7dfa937f0dec4f0466521c6932208bf3a928f2fa4fa9ffb02622412,relative_l2_error,1,"node=tupi2, application=hotspot3d, strategy_id=fp16-increment-sr, workload_id=hs3d-512x512x8-s5000"
+71b2a4ddc7dfa937f0dec4f0466521c6932208bf3a928f2fa4fa9ffb02622412,max_abs_error,field unit,"node=tupi2, application=hotspot3d, strategy_id=fp16-increment-sr, workload_id=hs3d-512x512x8-s5000"
+8f1668929698a1595e7d35eab058d569120545c020667f2758bf9efed4b52f9f,relative_l2_error,1,"node=tupi2, application=hotspot3d, strategy_id=bf16-increment, workload_id=hs3d-512x512x8-s5000"
+8f1668929698a1595e7d35eab058d569120545c020667f2758bf9efed4b52f9f,max_abs_error,field unit,"node=tupi2, application=hotspot3d, strategy_id=bf16-increment, workload_id=hs3d-512x512x8-s5000"

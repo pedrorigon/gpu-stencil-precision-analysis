@@ -1,0 +1,11 @@
+application,workload_id,strategy_id,implementation_id,node,session,trial_id,attempt,reprohpc_accepted,phase,status,reason
+hotspot3d,hs3d-512x512x8-s5000,e4m3-state,fp8e4m3s,tupi2,0001,b0001-c0009-r001,1,True,profile,ok,
+hotspot3d,hs3d-512x512x8-s5000,fp16-state,fp16s,tupi2,0001,b0001-c0005-r001,1,True,profile,ok,
+hotspot3d,hs3d-1024x1024x8-s5000,fp32,fp32mixed,tupi2,0001,b0001-c0004-r001,1,True,profile,ok,
+hotspot3d,hs3d-512x512x8-s5000,fp32,fp32mixed,tupi2,0001,b0001-c0003-r001,1,True,profile,ok,
+hotspot3d,hs3d-1024x1024x8-s5000,e4m3-state,fp8e4m3s,tupi2,0001,b0001-c0010-r001,1,True,profile,ok,
+hotspot3d,hs3d-512x512x8-s5000,bf16-state,bf16s,tupi2,0001,b0001-c0007-r001,1,True,profile,ok,
+hotspot3d,hs3d-1024x1024x8-s5000,fp32,fp32,tupi2,0001,b0001-c0002-r001,1,True,profile,ok,
+hotspot3d,hs3d-1024x1024x8-s5000,bf16-state,bf16s,tupi2,0001,b0001-c0008-r001,1,True,profile,ok,
+hotspot3d,hs3d-512x512x8-s5000,fp32,fp32,tupi2,0001,b0001-c0001-r001,1,True,profile,ok,
+hotspot3d,hs3d-1024x1024x8-s5000,fp16-state,fp16s,tupi2,0001,b0001-c0006-r001,1,True,profile,ok,

@@ -1,0 +1,35 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 80,
+    "increment_samples.csv": 1321120,
+    "planned.csv": 40,
+    "probe_receipts.csv": 40,
+    "runs_all.csv": 40
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261128T012912Z_f1c38afbf074_61722e3a74c0_1d92fdaaebfa4f52bb0728f10a728dc7",
+      "node": "tupi2",
+      "plan_sha256": "5aabdf890fcb6cc6e9b02ad979d2730bc32e73dec88fd8d7ea4c64907d89e4b2",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "841694",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "abf3b5ce844b75c69e76654d3b0e8878d5e9426436f8566eed6fa4c8b35f3c65",
+          "session": "0001",
+          "started_utc": "2026-11-28T01:29:13.131812+00:00",
+          "state": "completed",
+          "trials": 40
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "61722e3a74c0d21f1562574c17feeffec66aa1e2"
+}

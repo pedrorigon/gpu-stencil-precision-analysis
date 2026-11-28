@@ -26,5 +26,22 @@ show_evidence_figure(snapshot, "trafego.png", "Bytes por ponto-passo por cache, 
 
 ## Interpretação e próxima investigação
 
-**[PENDENTE]** Conferir contadores, unidade, fase e priming. Selecionar o controle de
-conversão ou hierarquia que possa explicar a próxima comparação de tempo.
+**[VALIDADO · V09 · 27/11/2026]** O harness funciona. A execução
+`20261128T011314Z_f1c38afbf074_61722e3a74c0_86f9890e93b14f72982d8088aa553f7f`
+(`tupi2/841694.35`, 10 de 10 linhas, recibo `c05ac5c4…`, idêntico nas cópias local e do PCAD)
+leu L2, DRAM, ocupação e registradores com cache e replay explícitos. Os três lançamentos por
+kernel concordam entre si, e o controle `fp32mixed` reproduz o tráfego do FP32 original.
+Edição de análise `8b10f7549a92986cd9e76db9610b2b3c68d0125d5fe17fec43767edd027a4cd0`.
+
+Observações diagnósticas, sob replay e sem medida de tempo, que motivam o X3 e não o confirmam:
+
+- Em `512×512×8`, todo o estado reside em L2 e o tráfego de DRAM é nulo. Por ponto-passo,
+  a L2 cai de 14,5 B (FP32) para 7,5 B (FP16/BF16) e 4,1 B (E4M3).
+- Em `1024×1024×8`, o FP32 ocupa 1,33× a L2 e satura a DRAM (9,9 B por ponto-passo, 92% do
+  pico, 59% de acerto em L2). FP16/BF16 ocupam 0,67× a L2 (0,45 B de DRAM) e o E4M3 não
+  usa DRAM. O armazenamento compacto muda o regime de memória dessa carga âncora.
+- A diferença de 38 para 40 registradores entre `fp32` e `fp32mixed` não alterou a ocupação
+  (88% de warps ativos nos dois). O E4M3 usa 47 registradores e 73% de warps ativos.
+
+Próximo passo: o X3 testa, com tempo medido fora do profiler e em ambiente qualificado, se a
+transição de regime vira ganho de tempo e onde a conversão ou a ocupação o anulam.
