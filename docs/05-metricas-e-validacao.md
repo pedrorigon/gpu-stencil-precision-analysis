@@ -47,6 +47,16 @@ feita durante cópias e alocações, as atrasava; DEC-031). Por simulação: `en
 restaurações curtas entre repetições. **[PENDENTE]:** a duração mínima em que o contador é confiável (experimento M1,
 carga constante de 60 s ou mais); até lá, a análise trata a energia como descritiva.
 
+**[VALIDADO · piloto do V14]** No passo `841694.60` do `tupi2`, sob a trava pareada de 10.251/2.490 MHz, três cargas
+estáveis rodaram com regiões de 0,1 a 60 s, três vezes cada, em ordem embaralhada e com amostras de potência a cada
+20 ms. As cargas foram Fletcher FP32 (cerca de 308 W), Fletcher FP64 (121 W) e HotSpot3D FP32 (155 W). A diferença
+mediana entre o contador e a integral da potência foi de até 2,4% com 10 s, 1,2% com 30 s e 0,5% com 60 s. Com 2 s,
+ficou entre −2,1% e +34%, e abaixo de 1 s chegou a centenas de por cento. A potência média pelo contador estabiliza a
+partir de 5 s. As regiões de 2 s do protocolo dos X não sustentam energia por ponto-passo sem um protocolo próprio.
+O critério de aceite do V14 continua pendente. O roteiro é
+[`energy-counter-pilot.sh`](../validations/_tools/energy-counter-pilot.sh), e o manifesto da saída tem SHA-256
+`039005618f47ea40caad2d216b562ddbda4b11fb2fe4a44345442a406a813829`.
+
 ### 2.2.3 Validade de uma medição (DEC-041)
 Uma regra única (`applications/integration/rowstate.py`), gravada em `runs.csv` (`valid`, `invalid_reasons`) e usada pelo
 executor, pela cadeia de jobs e pela análise: inválida com status diferente de `ok`, contaminação (outro processo de

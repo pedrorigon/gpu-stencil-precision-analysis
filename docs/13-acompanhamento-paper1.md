@@ -33,6 +33,6 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
 | M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais; perfis (`.55` e `.57`): distribuição de CTAs e equilíbrio dos SMs nas duas aplicações, sem limite de registradores | Escolher o baseline por carga e precisão; dados das âncoras (`.59`): Fletcher FP64 −9% com `32×4` em 376³, HotSpot3D sem ganho |
 | M5 Método | Piloto | V13 R5 | aguardando aprovação | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco | Registrar o protocolo e aprovar as três alocações no `tupi2` |
-| M5 | Energia | V14 M1 | pendente | — | Depois do aceite |
+| M5 | Energia | V14 M1 | aguardando aprovação | Piloto `841694.60`: contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34% | Definir o critério de aceite e a duração das regiões de energia |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |
