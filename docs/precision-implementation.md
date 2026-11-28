@@ -166,17 +166,34 @@ verificados em condição retida. O SHA-256 do manifesto da execução técnica 
 O código da análise em R, a tabela de razões e as figuras estão em
 `.reprohpc/validations/paper1-tupi2-841694/analysis-baseline-launch/`.
 
-**[PROPOSTA · diagnóstico Fletcher]** Comparar `32×8`, `16×16`, `64×4`, `16×8`,
-`32×4` e `64×2` com o mesmo orçamento em FP32 e FP64. A hipótese é que a largura
-do warp ao longo de X e o custo do halo em Y alterem o tempo por passo pela forma
-do bloco. Fixar os binários escalares, discretização, fonte, contorno e relógio
-gráfico. Usar cubos físicos de 40 e 184 pontos por lado, com halo e camada absorvente
-do mesmo tamanho. A primeira malha tem capacidade nominal de residência em L2
-para os arrays de estado e coeficientes nos dois formatos. A segunda excede L2.
-Registrar a geometria efetiva, carga nominal, contadores disponíveis e clocks
-observados. Conferir os bits de `p` e `q` em cada configuração antes de comparar
-as três rodadas embaralhadas de tempo. Usar `32×8` como denominador pareado.
-Essa triagem indica candidatos para validar em outra condição. [Kernel escalar](../applications/fletcher/kernels/kernel_propagate.hpp)
+**[VALIDADO, diagnóstico]** No passo `841694.44`, o Fletcher escalar executou seis formas
+de bloco em FP32 e FP64, em cubos físicos de 40 e 184 pontos, sob trava gráfica de
+2.400 MHz. O estado do primeiro cabe em L2, e o do segundo excede. As 24 execuções de validação confirmaram os mesmos bits de `p` e `q` entre as
+formas, em cada malha e precisão. Os 72 ensaios cronometrados, em três blocos embaralhados,
+tiveram todas as amostras com carga a 2.400 MHz, memória a 10.251 MHz sem trava e máscara de
+eventos zero. A tabela dá a razão mediana do tempo do kernel em relação a `32×8`.
+
+| Malha | Precisão | `16×16` | `64×4` | `16×8` | `32×4` | `64×2` |
+|---|---|---|---|---|---|---|
+| 40³ | FP32 | 1,023 | 1,088 | 0,755 | 0,922 | 1,147 |
+| 40³ | FP64 | 0,999 | 1,009 | 0,512 | 0,524 | 0,544 |
+| 184³ | FP32 | 1,078 | 1,066 | 0,949 | 0,931 | 1,262 |
+| 184³ | FP64 | 1,001 | 1,006 | 0,872 | 0,746 | 0,998 |
+
+Os extremos de cada célula ficaram a menos de 0,4% da mediana. No cubo de 40 pontos, `32×8`
+lança 30 CTAs numa GPU de 128 SMs. As três formas de 128 threads lançam de 50 a 80 CTAs e
+reduzem o tempo do FP64 em cerca de metade, efeito parecido com o do HotSpot3D na malha
+pequena. No cubo de 184 pontos, `32×4` reduz o tempo do FP64 em 25%. As causas candidatas são
+a distribuição de CTAs entre SMs, a ocupação limitada por registradores no FP64 e a largura
+útil em X. O harness da V09 pode medi-las com contadores. Os candidatos a baseline ajustado
+são `16×8` nas duas precisões do cubo pequeno e `32×4` nas duas do cubo grande. Como o ajuste
+muda o denominador de qualquer ganho das precisões reduzidas, a seleção precisa ser confirmada
+sob clocks verificados em condição retida antes dos experimentos X. São observações de uma
+alocação. O SHA-256 do manifesto da execução técnica é
+`a779d69d68fd497cb337c6d6a4048e3b2d5e132952874d754ecc5c1d87dffa05`. O roteiro está em
+[`fletcher-block-shape-triage.sh`](../validations/_tools/fletcher-block-shape-triage.sh) e a
+análise em [`fletcher-block-shape.R`](../validations/_tools/fletcher-block-shape.R).
+[Kernel escalar](../applications/fletcher/kernels/kernel_propagate.hpp)
 
 **[PROPOSTA · E8]** Testar se a perda de coalescência explica o aumento de bytes em L2
 na versão por faces. O contraste principal fixa operandos, acumulação, ordem das

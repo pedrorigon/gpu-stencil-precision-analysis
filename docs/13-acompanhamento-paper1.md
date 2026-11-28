@@ -30,7 +30,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M3 | Triagem | V07 adequação nas cargas âncora | concluído e validado | `841694.40`: 23/23; DEC-046 atendida por 7 políticas do Fletcher e 2 do HotSpot3D; edição `54eda4d3` | Base da seleção de políticas dos X |
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
-| M4 | Baselines | V11 forma de bloco | em andamento | HotSpot: `128×1` FP64 −34,9% na malha pequena; triagem do Fletcher em `841694.44` | Analisar com `fletcher-block-shape.R` |
+| M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais | Confirmar os candidatos sob clocks verificados antes dos X |
 | M5 Método | Piloto | V13 R5 | aguardando aprovação | Plano congelado; o Grace aceita a trava pareada (V18) | Decidir se o R5 roda no Grace, já declarado como alvo |
 | M5 | Energia | V14 M1 | pendente | — | Depois do aceite |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
