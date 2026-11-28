@@ -4,7 +4,7 @@
     "tupi": {
       "runtime": {
         "source": "~/gpu-stencil-precision-analysis",
-        "bundle_base": "5bf5bb589e667fa485e06ee03ae26a0ee534635c",
+        "bundle_base": "fafd49f4b6aaa6a5b3d69b676ea364c5627e3a78",
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-profiling.tar",
         "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
       },
