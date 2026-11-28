@@ -25,5 +25,31 @@ show_evidence_figure(snapshot, "ordem.png", "Ordem observada para os campos com 
 
 ## Interpretação e próxima investigação
 
-**[PENDENTE]** Revisar suporte, ordem, fonte e horizonte. Registrar a condição física
-que o refinamento espacial posterior precisa preservar.
+**[VALIDADO · exploratório]** O passo Slurm `841694.39` do `tupi2` executou as duas cargas
+âncora em FP64 com `dt`, `dt/2` e `dt/4` e o mesmo tempo final. Os dois ensaios terminaram
+aceitos. As três séries tiveram diferenças decrescentes acima do piso de FP64 e cosseno acima
+de 0,95, como exige a DEC-050.
+
+| Carga | Campo | Ordem temporal | Cosseno | RMSE temporal estimado |
+|---|---|---|---|---|
+| `hs3d-512x512x8-s5000` | `temperature` | 1,0000 | 0,99999999999 | 0,003455 K |
+| `fl-tti-c184-a16-t0.5` | `p` | 1,185 | 0,9962 | 3,08 × 10⁻⁴ |
+| `fl-tti-c184-a16-t0.5` | `q` | 1,189 | 0,9964 | 3,68 × 10⁻⁴ |
+
+No HotSpot3D, a ordem 1,0000 é a esperada para o passo explícito de primeira ordem do modelo
+do Rodinia. No Fletcher, a ordem observada fica perto de 1,19 nos dois campos. O leapfrog
+centrado tem ordem formal 2. Com três níveis não é possível separar duas causas: um regime
+ainda pré-assintótico ou um termo de primeira ordem no tempo. A injeção da fonte e a correção
+de amplitude por `4^k` são os primeiros pontos a conferir. A estimativa de RMSE do Fletcher
+supõe a ordem observada e fica provisória até essa conferência. Nenhum campo tem componente
+espacial pareada, por isso κ continua indeterminado, como prevê o protocolo.
+
+O recibo `4641cae2dcf4e33e72457cbb22c3f08de620b5c5246571f48c294a73e634d4ea` identifica o estudo
+congelado em `0795690` e o ReproHPC `3dc81e5`. A tabela e a figura vieram da edição
+`755153c24f7c93524fa06d1add321633d6373597f831803f4cdd4891cb69705f`. Os brutos verificados estão
+na publicação PCAD e no controlador. As duas listas de recibos canônicas tiveram SHA-256
+`a313d995de14d3b686c0e3c1b11b46585cd7922c70b30d895557226c5721d885`.
+
+**[PENDENTE]** Antes de usar a escala temporal do Fletcher no refinamento espacial, conferir no
+solver a amostragem temporal da fonte e a correção `4^k`. Se a conferência não explicar a ordem,
+registrar uma validação com o nível `dt/8`. Ela mostra se a ordem tende a 2 ou se fica perto de 1.
