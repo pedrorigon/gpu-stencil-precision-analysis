@@ -26,5 +26,39 @@ show_evidence_figure(snapshot, "trajetorias-hotspot3d.png", "RMSE em kelvin por 
 
 ## Interpretação e próxima investigação
 
-**[PENDENTE]** Ligar a edição verificada à decisão sobre alcance, colocação ou pesos.
-Registrar explicações concorrentes, efeitos indeterminados e o próximo contraste.
+**[VALIDADO · exploratório]** O passo Slurm `841694.40` do `tupi2` executou as 23 linhas da
+triagem nas cargas âncora. Todas foram aceitas, sem valores não finitos no candidato ou na
+referência. Sem componente espacial pareada, a adequação usa o critério histórico da DEC-046:
+razão por plano de até 0,1 em `p` e `q` no Fletcher e erro absoluto máximo de até 0,001 K no
+HotSpot3D.
+
+No Fletcher (`fl-tti-c184-a16-t0.5`), sete implementações atendem: FP64, FP64 emulado por INT8
+(`tci8fp64`), FP32 de palavra dupla (`dw32`), FP32, estado FP16 (`fp16s`), FP16 em Tensor Cores
+(`tc16`) e diferença `dt²` em FP16 (`fp16nd`). A maior razão entre elas é 0,035, no `fp16nd`.
+BF16 (0,30 em `p`), I16Q12 (0,98 em `p` e 1,86 em `q`) e os dois FP8 E4M3 (acima de 10) ficam
+fora. Nas políticas que atendem, o RMSE cresce de 5 a 47 vezes entre os passos 50 e 500 e se
+estabiliza na segunda metade. Nas de 8 bits e no I16Q12, continua crescendo até o fim.
+
+No HotSpot3D (`hs3d-512x512x8-s5000`), só FP64 e FP64 de Ozaki (`oz64`, 1,2 × 10⁻¹¹ K) atendem.
+O FP32 termina com 0,026 K de erro máximo, e seu RMSE cresce ao longo dos 5.000 passos. A forma de
+incremento em FP32 (`fp32d`) reduz o erro máximo para 0,0054 K, ainda acima do limiar. Em FP16, o
+incremento com arredondamento ao mais próximo (`fp16d`) chega a 3,1 K de RMSE no meio da evolução.
+Com arredondamento estocástico (`fp16dsr`), o mesmo incremento termina em 0,0065 K de RMSE, sem
+crescer. Os estados de 16 e 8 bits (`fp16s`, `bf16` e FP8) e o I16Q12 erram dezenas de kelvin. O
+padrão é compatível com a perda na escrita observada em V08, em que o incremento fica abaixo do
+espaçamento do formato.
+
+A triagem é descritiva, com um exemplar por família e uma carga por aplicação. Ela não estima
+efeitos. O limiar absoluto do HotSpot3D é mais restritivo que o do Fletcher, e κ (DEC-050) continua
+indeterminado sem a componente espacial.
+
+O recibo `3c4e44c6e2d989d0d7a28f6ee7d34ab0de6c015048a27d5bbeb1639fc8a6b7d1` identifica o estudo
+congelado em `0795690` e o ReproHPC `3dc81e5`. A tabela e as figuras vieram da edição
+`54eda4d3754b4ee168f5480407e19bd49c8305aa7dcb77c52373d3ecf4e2f398`. Os 4,1 GB de brutos verificados
+estão na publicação PCAD e no controlador. As duas listas de recibos canônicas tiveram SHA-256
+`81560249a76f3d826bba1c706fcdca13c9094a683a5ae327db7fdc7abfcb0343`.
+
+**[PENDENTE]** Para os experimentos X, o conjunto do Fletcher que atende a DEC-046 é o ponto de
+partida. No HotSpot3D, verificar se FP32 de incremento e incremento FP16 com SR atendem quando a
+decisão usar κ, depois do refinamento espacial. O contraste RN × SR do incremento FP16 é hipótese
+para o X2.
