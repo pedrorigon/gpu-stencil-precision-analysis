@@ -49,7 +49,7 @@ with TemporaryDirectory(prefix="validation-compile-") as staging:
     if args.publication_caps:
         data["publication"] = {**initial["publication"], "max_publish_s": 3000, "max_unpublished_s": 5400}
     if args.rehearsal:
-        assert Path(initial["publication"]["results_dir"]).name == "rehearsal-raw", "A rehearsal publishes to rehearsal-raw"
+        assert Path(initial["results_dir"]).name == "rehearsal-raw", "A rehearsal publishes to rehearsal-raw"
     frozen = Experiment.parse(data)
     assert digest(make_plan(frozen.design)) == digest(make_plan(compiled.design))
     assert frozen.workload == compiled.workload and frozen.controls == compiled.controls
