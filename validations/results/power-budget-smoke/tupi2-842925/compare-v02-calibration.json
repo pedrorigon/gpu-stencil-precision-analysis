@@ -1,0 +1,86 @@
+{
+  "fixed": {
+    "attempt": ".reprohpc/validations/raw/native-stencil-smoke/tupi2/20261128T003110Z_44631ea05a4f_668072a07bbd_27f0215196964ba384f3ec0e5dc05245/sessions/0001/attempt-0001",
+    "report": {
+      "graphics_mhz": 2490,
+      "identity": "3f4186cf9ab038135ed88aa60e109d1b975928b50da55e1093e5ec3b2d2800c0",
+      "memory_mhz": null,
+      "registry": {
+        "origin": {
+          "gpu_uuid": "GPU-91d3be37-2d26-794d-a2b7-dac91db1c152",
+          "host": "tupi2",
+          "job_id": "841694",
+          "run_id": "aa5f230a77204c279427363749aac562",
+          "session_id": "0001",
+          "verified_utc": "2026-11-27T23:55:13.772828+00:00"
+        },
+        "path": "default--nvidia-geforce-rtx-4090.json",
+        "sha256": "f38fd170cb659cebac21af92cb489613c5b7a1d2203bab62503b674a9f94519c"
+      },
+      "reverified": false,
+      "scope": "experiment",
+      "source": "registered"
+    },
+    "power_limit_w": "450.00",
+    "scout": [],
+    "attempts": [
+      {
+        "graphics_mhz": 2490,
+        "memory_mhz": null,
+        "status": "verified",
+        "failed_phase": null,
+        "diagnostic": null,
+        "power_capped_samples": null
+      }
+    ]
+  },
+  "budget": {
+    "attempt": ".reprohpc/validations/paper1-tupi-power-budget/raw/power-budget-smoke/tupi2/20261203T162215Z_b8df9c545cea_20f852a52a51_210488d493fd41a79f15f53d9b5a4b9f/sessions/0001/attempt-0001",
+    "report": {
+      "graphics_mhz": 2775,
+      "identity": "bfa9d99f4a44524f09be6c7984c08c85727ecfac97db63f2d493682a8f1fb5e1",
+      "memory_mhz": 10251,
+      "power_limit_w": 450.0,
+      "regime": "power_budget",
+      "registry": {
+        "origin": {
+          "gpu_uuid": "GPU-91d3be37-2d26-794d-a2b7-dac91db1c152",
+          "host": "tupi2",
+          "job_id": "842898",
+          "run_id": "3d6d6ad63a03406781b33b68afe0c90b",
+          "session_id": "0001",
+          "verified_utc": "2026-12-03T15:28:34.593284+00:00"
+        },
+        "path": "power-budget--nvidia-geforce-rtx-4090.json",
+        "sha256": "233443dee4b4ca6c15ff64c53e51b018f3076ae284bd76a19133cbf844c1e181"
+      },
+      "reverified": false,
+      "scope": "experiment",
+      "source": "registered"
+    },
+    "regime": "power_budget",
+    "power_limit_w": "450.00",
+    "default_power_limit_w": "450.00",
+    "scout": [],
+    "attempts": [
+      {
+        "graphics_mhz": 2775,
+        "memory_mhz": 10251,
+        "status": "verified",
+        "failed_phase": null,
+        "diagnostic": null,
+        "power_capped_samples": {
+          "10": 6,
+          "11": 0,
+          "12": 0,
+          "13": 0,
+          "14": 0,
+          "16": 10,
+          "18": 11,
+          "3": 0,
+          "6": 11
+        }
+      }
+    ]
+  }
+}

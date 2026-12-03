@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """V12 · Check a power budget smoke attempt against the acceptance criteria registered before collection (DEC-081).
 
-Usage: power-budget-acceptance.py ATTEMPT [--receipts-match yes|no]
+Usage: power-budget-acceptance.py ATTEMPT [--origin ATTEMPT] [--receipts-match yes|no]
 
 ATTEMPT is a published session attempt of validations/power-budget-smoke (sessions/NNNN/attempt-NNNN). The criteria
 are those of validations/power-budget-smoke/README.md:
@@ -13,6 +13,8 @@ are those of validations/power-budget-smoke/README.md:
    power-limited: the software power cap, or a peak draw of at least 98% of the enforced limit (amended on
    2026-12-03 after tupi2 job 842898, as the README records);
 5. the receipts are identical in the local and PCAD copies (given by the caller from the attestation).
+A session that reverified a registered lock has no scout: criterion 2 then reads --origin, the attempt that calibrated
+the lock, whose run must be the registry's origin.
 It prints one JSON verdict per criterion and exits 0 only when all of them pass.
 """
 import argparse
@@ -26,10 +28,17 @@ POWER_OR_THERMAL = 0xEC
 VIOLATIONS = 0xE8
 
 
-def check(attempt: Path, receipts_match: bool | None) -> dict:
+def check(attempt: Path, receipts_match: bool | None, origin: Path | None = None) -> dict:
     report = json.loads((attempt / "report.json").read_text())
     history = json.loads((attempt / "artifacts/clock-calibration.json").read_text())
     calibration = report.get("calibration") or {}
+    scouted, origin_run = history, None
+    if calibration.get("source") == "registered":
+        registered = (calibration.get("registry") or {}).get("origin", {}).get("run_id")
+        if origin is not None:
+            origin_run = json.loads((origin / "report.json").read_text()).get("run_id")
+            if origin_run == registered:
+                scouted = json.loads((origin / "artifacts/clock-calibration.json").read_text())
     verdict = {}
 
     verified = [entry for entry in history.get("attempts", []) if entry.get("status") == "verified"]
@@ -43,12 +52,13 @@ def check(attempt: Path, receipts_match: bool | None) -> dict:
         "lock": [lock.get("graphics_mhz"), lock.get("memory_mhz")], "verified_rows": lock.get("verified_rows"),
         "anchor_rows": history.get("rows"), "power_capped_samples": lock.get("power_capped_samples")}
 
-    scout = history.get("scout", [])
+    scout = scouted.get("scout", [])
     expected = [row["row"] for row in scout
                 if row.get("events") is None or row["events"] & POWER_OR_THERMAL != SOFTWARE_POWER_CAP]
-    verdict["2_ceiling_rows"] = {"pass": bool(expected) and history.get("budget_rows") == expected,
-                                 "budget_rows": history.get("budget_rows"), "expected": expected,
-                                 "ceiling_mhz": history.get("ceiling_mhz")}
+    verdict["2_ceiling_rows"] = {"pass": bool(expected) and scouted.get("budget_rows") == expected,
+                                 "budget_rows": scouted.get("budget_rows"), "expected": expected,
+                                 "ceiling_mhz": scouted.get("ceiling_mhz"), "source": calibration.get("source"),
+                                 "origin_run": origin_run if scouted is not history else None}
 
     rows, trials = [], report.get("trials", [])
     for runs in sorted(attempt.glob("artifacts/trials/*/stencil/runs.csv")):
@@ -87,10 +97,11 @@ def check(attempt: Path, receipts_match: bool | None) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("attempt", type=Path)
+    parser.add_argument("--origin", type=Path, help="Attempt that calibrated a registered lock")
     parser.add_argument("--receipts-match", choices=("yes", "no"))
     args = parser.parse_args()
     match = None if args.receipts_match is None else args.receipts_match == "yes"
-    verdict = check(args.attempt, match)
+    verdict = check(args.attempt, match, args.origin)
     print(json.dumps(verdict, indent=2))
     return 0 if all(item["pass"] is True for item in verdict.values()) else 1
 

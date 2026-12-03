@@ -1,0 +1,90 @@
+{
+  "1_calibration": {
+    "pass": true,
+    "regime": "power_budget",
+    "enforced_w": "450.00",
+    "default_w": "450.00",
+    "lock": [
+      2775,
+      10251
+    ],
+    "verified_rows": [
+      3,
+      6,
+      10,
+      11,
+      12,
+      13,
+      14,
+      16,
+      18
+    ],
+    "anchor_rows": [
+      3,
+      6,
+      10,
+      11,
+      12,
+      13,
+      14,
+      16,
+      18
+    ],
+    "power_capped_samples": {
+      "10": 6,
+      "11": 0,
+      "12": 0,
+      "13": 0,
+      "14": 0,
+      "16": 10,
+      "18": 11,
+      "3": 0,
+      "6": 11
+    }
+  },
+  "2_ceiling_rows": {
+    "pass": true,
+    "budget_rows": [
+      3,
+      11,
+      13,
+      14
+    ],
+    "expected": [
+      3,
+      11,
+      13,
+      14
+    ],
+    "ceiling_mhz": 2820.0,
+    "source": "registered",
+    "origin_run": "3d6d6ad63a03406781b33b68afe0c90b"
+  },
+  "3_rows": {
+    "pass": true,
+    "state": "completed",
+    "trials": 18,
+    "trial_statuses": [
+      "ok"
+    ],
+    "valid_rows": 18,
+    "control_violations": []
+  },
+  "4_events": {
+    "pass": true,
+    "thermal_or_slowdown": [],
+    "below_ceiling_without_cap": [],
+    "rows_with_power_cap": [
+      "fletcher/fl-tti-c184-a16-t0.5/fp32",
+      "fletcher/fl-tti-c376-a16-t0.5/fp32",
+      "hotspot3d/hs3d-1024x1024x8-s5000/bf16",
+      "hotspot3d/hs3d-1024x1024x8-s5000/e4m3-state",
+      "hotspot3d/hs3d-512x512x8-s5000/e4m3-state",
+      "hotspot3d/hs3d-1024x1024x8-s5000/fp16"
+    ]
+  },
+  "5_receipts": {
+    "pass": true,
+    "note": "from the local and PCAD attestations"
+  }
+}
