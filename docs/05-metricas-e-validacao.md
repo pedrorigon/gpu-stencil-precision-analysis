@@ -53,7 +53,7 @@ estáveis rodaram com regiões de 0,1 a 60 s, três vezes cada, em ordem embaral
 mediana entre o contador e a integral da potência foi de até 2,4% com 10 s, 1,2% com 30 s e 0,5% com 60 s. Com 2 s,
 ficou entre −2,1% e +34%, e abaixo de 1 s chegou a centenas de por cento. A potência média pelo contador estabiliza a
 partir de 5 s. As regiões de 2 s do protocolo dos X não sustentam energia por ponto-passo sem um protocolo próprio.
-O critério de aceite do V14 continua pendente. O roteiro é
+Pela DEC-084, a energia só vem de regiões de pelo menos 30 s, com concordância de até 2% entre contador e integral em cada ensaio. Nos 27 ensaios de 30 e 60 s, a maior diferença foi 1,33%; com 10 s, chegou a 3,82%. O piloto se repete sob o orçamento de potência no Grace. O roteiro é
 [`energy-counter-pilot.sh`](../validations/_tools/energy-counter-pilot.sh), e o manifesto da saída tem SHA-256
 `039005618f47ea40caad2d216b562ddbda4b11fb2fe4a44345442a406a813829`.
 
