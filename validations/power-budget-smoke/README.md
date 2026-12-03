@@ -21,4 +21,13 @@ definição: um clock abaixo do teto só aparece com potência limitada. As dema
 primeira execução fica registrada como falha do critério 3 sob a regra original, e as novas execuções usam o
 ReproHPC `3362fd7`.
 
+**Emenda 2 em 03/12/2026, depois da segunda execução no `tupi2` (Slurm `842919`).** Com o mesmo teto registrado,
+cinco linhas passaram. No HotSpot3D E4M3 em 1024², uma de nove amostras ficou em 2.715 MHz sem marca e com 236 W,
+entre amostras marcadas a 160 W e a 450 W, enquanto a carga subia ao limite de 450 W. A NVML calcula a potência
+como média de cerca de um segundo, e a marca do limite oscila enquanto o limitador age. Uma amostra abaixo do teto
+passa a contar como limitada quando ela ou uma amostra carregada vizinha estiver limitada. As outras proteções não
+mudam: nenhum evento térmico, de desaceleração ou de freio, nenhum clock acima do teto, memória travada e o mesmo
+limite de potência. A regra por região do estudo e o critério 4 já avaliavam a região inteira. As novas execuções
+usam o ReproHPC `b8df9c5` ou posterior.
+
 A comparação com a trava fixa (`power-budget-compare.py`) é descritiva e não entra no aceite. Se algum critério falhar, a DEC-081 não entra em vigor e a falha é registrada com diagnóstico. [DEC-081](../../docs/06-decisoes-e-pendencias.md) · [Contrato da calibração](../../reprohpc/docs/contract.md#workload-driven-pcad-clock-calibration)
