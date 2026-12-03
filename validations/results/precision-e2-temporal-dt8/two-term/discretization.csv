@@ -1,0 +1,3 @@
+application,workload_id,field,reference_sha256,space_scope,time_model,time_rmse,time_model_bias,time_order_012,time_order_123,time_alignment_012,time_alignment_123,time_status,space_status,status
+fletcher,fl-tti-c184-a16-t0.5,p,d0011723220b88afdacb2e03f99ef3dddd73ec00007ecb2bb9237d2c6a39ace3,,two_term,0.0003166296404152417,0.0328258780943945,1.1853422426469047,1.1014683915857018,0.9961624447584061,0.9989739941884554,estimated,missing_spatial_refinement,incomplete_refinement
+fletcher,fl-tti-c184-a16-t0.5,q,08349f04d270822f87fc9dfb3b147ed4c68ca3b6fa8ef3a4ab59159314121c24,,two_term,0.0003785748557249246,0.0330032056540792,1.1893926365871075,1.1031653349398067,0.9964238396051409,0.9990477902032954,estimated,missing_spatial_refinement,incomplete_refinement

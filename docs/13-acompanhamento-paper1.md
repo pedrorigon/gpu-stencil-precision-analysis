@@ -28,7 +28,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M2 | Custódia | V16 duas cópias verificadas | em andamento | V02 (Tupi e Grace), V05–V09 e V18: recibos idênticos local × PCAD; V03 e ensaios na V100: recibos idênticos local × Lille (manifesto `80904f1b…`) | Smoke do orçamento no Grace |
 | M3 Validação numérica | Corretude | V15, 31 testes CUDA | em andamento | SM89 aprovado no Tupi (`.17`, `.31`, `.54`) e no Grace ARM64 (`841752`) | SM80 (A100) e SM90 (H200) |
 | M3 | Referências | V05 refinamento horizontal | concluído e validado | Oráculo analítico; ordem 1,0001 e 1,9981 | — |
-| M3 | Referências | V06 refinamento temporal | concluído e validado | `841694.39`; HotSpot ordem 1,0000; Fletcher 1,19 (`p`, `q`); edição `755153c2` | DEC-082 implementada (`fe1f2bc`); V06b na fila do `tupi2` (`842900`) |
+| M3 | Referências | V06 refinamento temporal | concluído e validado | `841694.39`; HotSpot ordem 1,0000; Fletcher 1,19 (`p`, `q`); edição `755153c2`; V06b `842900` (DEC-082): modelo de dois termos validado (viés 3,3% em `p` e `q`; ordem 1,19 → 1,10), recibos `0b2238c6…` em duas cópias | — |
 | M3 | Triagem | V07 adequação nas cargas âncora | concluído e validado | `841694.40`: 23/23; DEC-046 atendida por 7 políticas do Fletcher e 2 do HotSpot3D; edição `54eda4d3` | Base da seleção de políticas dos X |
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |

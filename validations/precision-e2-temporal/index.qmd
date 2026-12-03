@@ -60,7 +60,14 @@ primeira ordem, somado ao de segunda ordem do leapfrog. A ordem observada de 1,1
 essa mistura. A convenção vem do código original e vale também para a referência FP64. Ela não
 altera as comparações de precisão, mas altera a escala do erro de discretização usada em κ.
 
-**[PENDENTE]** Para κ no Fletcher, estimar o erro temporal com um modelo de dois termos, de
+**[VALIDADO · V06b, DEC-082]** O nível `dt/8` (Slurm `842900`, `tupi2`) testou o modelo de dois termos.
+O viés estimado pelo resíduo de terceira ordem ficou em 3,3% em `p` e em `q`, abaixo do limite de 10%
+registrado antes da coleta. A ordem observada caiu de 1,19 para 1,10 entre os níveis 0–2 e 1–3, como o
+diagnóstico previa. O erro temporal do nível de produção ficou em 3,17·10⁻⁴ (`p`) e 3,79·10⁻⁴ (`q`) em
+RMS, cerca de 3% acima da extrapolação de um termo. [Protocolo](../precision-e2-temporal-dt8/protocolo.qmd) ·
+[Resultados](../results/precision-e2-temporal-dt8/two-term/discretization.csv)
+
+**[SUBSTITUÍDO pela DEC-082]** Para κ no Fletcher, estimar o erro temporal com um modelo de dois termos, de
 primeira e de segunda ordem, sobre os três níveis. A alternativa é acrescentar o nível `dt/8`: pelo
 diagnóstico, a ordem observada deve cair na direção de 1. Uma variante com a fonte centrada no
 passo serviria de controle, mas muda a física do solver e exige decisão própria.

@@ -1,0 +1,32 @@
+{
+  "analysis_sha256": "30bb50173c2a676b3d48ce4737d170e03af76910d2ae3499cfb838951f6c86a8",
+  "counts": [],
+  "git": {
+    "changes": [
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/attempts.csv",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/diagnostic-groups.csv",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/diagnostics/beda74c76e73be035b480feb1e57da9e1b2cbfc153c805aa04a47c2e3da6a701-max_abs_error.pdf",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/diagnostics/beda74c76e73be035b480feb1e57da9e1b2cbfc153c805aa04a47c2e3da6a701-max_abs_error_rel_running_plane_max_interior.pdf",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/diagnostics/beda74c76e73be035b480feb1e57da9e1b2cbfc153c805aa04a47c2e3da6a701-relative_l2_error.pdf",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/diagnostics/index.csv",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/diagnostics/r-version.txt",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/inputs.json",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/manifest.json",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/observations.csv",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/reconciliation.csv",
+      "?? validations/results/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/diagnostics/sessions.csv",
+      "?? validations/results/precision-e2-temporal-dt8/two-term/discretization.csv"
+    ],
+    "commit": "5ffd13c1fe9bf218d39e60b3a44e95e3bb615964",
+    "dirty": true,
+    "n_changes": 13
+  },
+  "inputs": {
+    "validations/raw-output/precision-e2-temporal-dt8/tupi2/20261203T151213Z_1104e91911dd_fe1f2bc70328_7170b8285fe74604b08734ba33bfd84f/sessions/0001/attempt-0001/artifacts/trials/b0001-c0001-r001/stencil/runs/refinement/refinement.json": "465292aada892ec7a7f30a998a0b4c01ba997587bfbb89588319d5e4d4e16ce6"
+  },
+  "kappa_limit": 0.1,
+  "minimum_alignment": 0.95,
+  "protocol": "stencil_numerical_adequacy/1",
+  "roundoff_factor": 7.105427357601002e-15,
+  "two_term_max_bias": 0.1
+}

@@ -1,0 +1,2 @@
+trial_id,run_order,block,repeat,treatment_id,state,attempts,sessions,last_status,accepted_attempt_id,application,strategy_id,workload_id
+b0001-c0001-r001,1,1,1,05143725bd301c9975495a92aed014f635853de6da25f949815b1f8eb6310bb9,accepted,1,1,ok,7170b8285fe74604b08734ba33bfd84f:0001:b0001-c0001-r001:a1,fletcher,fp64,fl-tti-c184-a16-t0.5

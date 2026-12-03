@@ -1,0 +1,13 @@
+{
+  "attempts.csv": "e80b95d23518d2be516812b5ce9c61a8fcf5ac6085be7c27bf8ba0bd83877e5e",
+  "diagnostic-groups.csv": "1c4e7f772d6863a65600da25c41fcb68b401a51f24847d6aca4bbe69f8ad540b",
+  "diagnostics/beda74c76e73be035b480feb1e57da9e1b2cbfc153c805aa04a47c2e3da6a701-max_abs_error.pdf": "8f99f9679d1e266b622cae261044c1976836de3dc1a0a7a331f2621c3e83d896",
+  "diagnostics/beda74c76e73be035b480feb1e57da9e1b2cbfc153c805aa04a47c2e3da6a701-max_abs_error_rel_running_plane_max_interior.pdf": "8b0549034f405522dbede9f6a8a61759d6140203a28b14ffccf5ed31c6104d32",
+  "diagnostics/beda74c76e73be035b480feb1e57da9e1b2cbfc153c805aa04a47c2e3da6a701-relative_l2_error.pdf": "f39629595892549cdea2f5795774a5b479b1b1f52afd77c8a5ba75520107a28b",
+  "diagnostics/index.csv": "7f67df46f98c8577e3ccd39a68ed9f6a3fc74a9837ea87a1e0ceca774e648b93",
+  "diagnostics/r-version.txt": "32110970ebe3a55b68f73a857c513b25bbe92cf6f2ae69ffe3f203da5d6c9f35",
+  "inputs.json": "2c7d6b692c4ebe01e606fdc7fd52c7a8914a988bba89b5f8caa44fe35da8a498",
+  "observations.csv": "8ad7082019605d410c595b6222bff347b2437a0033bae0bb7419524c93a5fcb6",
+  "reconciliation.csv": "e0e6d36702c81d7eeb5bc5ef6d3e283b46c2d2b1e9d7a529ce84ced537ae0564",
+  "sessions.csv": "49dd9ffb1b2bb6f05d48f45f017f9bbf29328eba7382585a85065e905eac41ea"
+}
