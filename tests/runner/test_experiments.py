@@ -112,10 +112,11 @@ def test_scientific_design_is_reproduced_by_its_generator():
     assert json.loads(result.stdout)["reproduced"] is True
 
 
-def test_scientific_definitions_leave_collection_and_registration_pending():
-    for name in ("precision-tradeoff", "precision-replication-pilot"):
+def test_only_the_r5_pilot_is_registered_before_the_x():
+    """The R5 pilot was registered on 03/12/2026 (DEC-081, DEC-085); the X stay draft until its sizing."""
+    for name, status in (("precision-tradeoff", "draft"), ("precision-replication-pilot", "registered")):
         spec = json.loads((ROOT / LOCATIONS[name] / "experiment.json").read_text())
-        assert spec["protocol"]["status"] == "draft"
+        assert spec["protocol"]["status"] == status, name
         assert (ROOT / spec["protocol"]["preregistration"]).is_file()
 
 
