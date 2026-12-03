@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # V03 · A100 acceptance on Grid'5000 Lille as a passive OAR deploy job (DEC-080).
-# Usage: oarsub ... -t deploy -p "host IN ('NODE')" "bash STAGE/grid5000-allocation-smoke.sh NODE ATTEMPT"
+# Usage: oarsub ... -t deploy -p "host IN ('NODE')" "bash STAGE/grid5000-allocation-smoke.sh NODE ATTEMPT [IMAGE]"
 # NODE may be "auto" for a queued job: the single host of the OAR node file. Any Lille node can rehearse the A100 path.
+# IMAGE is debian13-big by default. That image ships NVIDIA's open kernel modules, which need compute capability 7.5 or
+# newer: on the V100 of chifflot-8 (7.0), attempt 2254076 stopped at "nvidia-ctk cdi generate" with "Driver Not
+# Loaded". Pascal and Volta nodes take debiannvlegacy13-big, the same revision with the proprietary module.
 # STAGE holds paper1-reprohpc.pyz, provision-debian13.sh, ssh-bin/ and field-ssh; the study checkout is at REVISION.
 # The deployed node runs the worker with the pinned CPython of the target, not with its system python3: attempt 2253875
 # stopped at "The node interpreter differs from the pinned SHA-256". Outputs carry the ATTEMPT suffix, so earlier
@@ -10,6 +13,8 @@ set -euo pipefail
 umask 077
 node=${1:?node}
 attempt=${2:?attempt}
+image=${3:-debian13-big}
+image_revision=2026111610
 stage="$HOME/paper1-a100-20261127"
 study="$HOME/gpu-stencil-precision-analysis"
 revision=3c82c1aba7d34307ae78605f7bf2def52ac7b768
@@ -22,6 +27,7 @@ export REPROHPC_REVISION=8a56cc76656f07bb8faca521d36560a0d2296238
 
 test -n "${OAR_JOB_ID:-}"
 [[ $attempt =~ ^[a-z0-9-]+$ ]]
+[[ $image = debian13-big || $image = debiannvlegacy13-big ]]
 export OAR_FILE_NODES="${OAR_FILE_NODES:-${OAR_NODEFILE:?}}"
 if [[ $node = auto ]]; then
     node=$(sort -u "$OAR_FILE_NODES")
@@ -34,6 +40,7 @@ test -z "$(git -C "$study" status --porcelain --untracked-files=no)"
 printf '%s  %s\n' "$worker_sha" "$stage/paper1-reprohpc.pyz" | sha256sum --check --quiet
 printf '%s  %s\n' "$archive_sha" "$archive" | sha256sum --check --quiet
 printf '%s\n' "$OAR_JOB_ID" > "$stage/job-id-$attempt.txt"
+printf '%s %s\n' "$image" "$image_revision" > "$stage/image-$attempt.txt"
 oarstat -fj "$OAR_JOB_ID" > "$stage/allocation-$attempt.txt"
 export FIELD_NODE_KEYS="$stage/${node%%.*}-${OAR_JOB_ID}.known_hosts"
 export FIELD_ALLOCATED_NODE="$node"
@@ -43,7 +50,7 @@ cd "$study"
 printf '%s\n' deploying > "$stage/phase-$attempt.txt"
 python3 "$stage/paper1-reprohpc.pyz" experiment deploy validations/grid5000-smoke --target chuc --node "$node" \
     --deployment validations/_config/grid5000.json --revision "$revision" \
-    --image debian13-big --image-revision 2026111610 --host "$node" --provision "$stage/provision-debian13.sh" \
+    --image "$image" --image-revision "$image_revision" --host "$node" --provision "$stage/provision-debian13.sh" \
     --apply --receipt "$stage/deployment-$attempt.json" > "$stage/deploy-output-$attempt.json" 2> "$stage/deploy-$attempt.stderr"
 test -s "$stage/deployment-$attempt.json"
 test -s "$FIELD_NODE_KEYS"
