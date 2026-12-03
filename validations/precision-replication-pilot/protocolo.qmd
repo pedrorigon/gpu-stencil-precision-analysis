@@ -6,11 +6,12 @@ title: "1. Protocolo de dimensionamento das réplicas"
 
 ## Motivação e pergunta
 
-A duração de kernel pode variar entre alocações mesmo com os controles nominalmente iguais. Qual combinação de alocações \(J\) e blocos \(K\) por alocação permite uma meia-largura relativa de 0,5% para o IC de 95% das razões de tempo de Q1? O piloto estima as variâncias de sessão × célula e do resíduo.
+A duração de kernel pode variar entre alocações mesmo com os controles nominalmente iguais. Qual combinação de alocações \(J\) e blocos \(K\) por alocação permite uma meia-largura relativa de 0,5% para o IC de 95% das razões de tempo de Q1 e das razões de energia por simulação (DEC-085)? O piloto estima as variâncias de sessão × célula e do resíduo.
 
 ## Desenho prospectivo
 
 - Fixar o alvo e um único nó antes da coleta. Usar pelo menos três alocações com IDs de job distintos e dois blocos atômicos por alocação, totalizando seis blocos e 108 ensaios previstos.
+- Executar a mesma definição em dois nós, cada um com suas três alocações e seu próprio dimensionamento: primeiro o `tupi2` (RTX 4090, alvo `tupi`) e depois o `grace2` (L40S, alvo `grace`), como medição própria de variância do Grace (DEC-081). A execução do Grace espera a tabela de formas do L40S (V11b) e calibra sua própria trava, com o limite padrão de 350 W.
 - Usar as 18 células do estudo confirmatório, com região nominal de 30 s (DEC-085), uma GPU exclusiva e a mesma trava verificada nas alocações. Usar a semente de ordem `20261202`.
 - Preservar todas as tentativas e desfechos. Conferir o desenho congelado e os recibos. Exigir dois blocos elegíveis por alocação e por aplicação para o dimensionamento.
 
