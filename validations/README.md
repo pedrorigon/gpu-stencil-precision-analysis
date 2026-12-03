@@ -13,6 +13,8 @@
 | V07 | [precision-e1a-fields/](precision-e1a-fields/index.qmd) | Triagem de adequação nas cargas âncora para selecionar políticas | 23 |
 | V08 | [precision-e4a-increments/](precision-e4a-increments/index.qmd) | Sonda de perda de incrementos na soma e na escrita | 40 |
 | V09 | [precision-e6a-profile/](precision-e6a-profile/index.qmd) | Harness de contadores Nsight, replay e controle de organização | 10 |
+| V06b | [precision-e2-temporal-dt8/](precision-e2-temporal-dt8/protocolo.qmd) | Quarto nível temporal (`dt/8`) para o modelo de dois termos do Fletcher (DEC-082) | 1 |
+| V11b | [block-shape-tuning/](block-shape-tuning/protocolo.qmd) | Forma de bloco por GPU para todas as estratégias dos X, nas âncoras e sob o orçamento (DEC-083) | 162 |
 | V12 | [power-budget-smoke/](power-budget-smoke/README.md) | Bloco do V02 sob o regime de orçamento de potência da calibração (DEC-081, proposta) | 18 |
 | V13 | [precision-replication-pilot/](precision-replication-pilot/README.md) | Piloto de variância para dimensionar o X6, sob a trava pareada | 108 |
 

@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 03/12/2026, 14h45 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 03/12/2026, 16h00 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -28,12 +28,12 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M2 | Custódia | V16 duas cópias verificadas | em andamento | V02 (Tupi e Grace), V05–V09 e V18: recibos idênticos local × PCAD; V03 e ensaios na V100: recibos idênticos local × Lille (manifesto `80904f1b…`) | Smoke do orçamento no Grace |
 | M3 Validação numérica | Corretude | V15, 31 testes CUDA | em andamento | SM89 aprovado no Tupi (`.17`, `.31`, `.54`) e no Grace ARM64 (`841752`) | SM80 (A100) e SM90 (H200) |
 | M3 | Referências | V05 refinamento horizontal | concluído e validado | Oráculo analítico; ordem 1,0001 e 1,9981 | — |
-| M3 | Referências | V06 refinamento temporal | concluído e validado | `841694.39`; HotSpot ordem 1,0000; Fletcher 1,19 (`p`, `q`); edição `755153c2` | DEC-082: coletar o nível `dt/8` e ajustar o modelo de dois termos validado no quarto nível |
+| M3 | Referências | V06 refinamento temporal | concluído e validado | `841694.39`; HotSpot ordem 1,0000; Fletcher 1,19 (`p`, `q`); edição `755153c2` | DEC-082 implementada (`fe1f2bc`); V06b na fila do `tupi2` (`842900`) |
 | M3 | Triagem | V07 adequação nas cargas âncora | concluído e validado | `841694.40`: 23/23; DEC-046 atendida por 7 políticas do Fletcher e 2 do HotSpot3D; edição `54eda4d3` | Base da seleção de políticas dos X |
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
-| M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais; perfis (`.55` e `.57`): distribuição de CTAs e equilíbrio dos SMs nas duas aplicações, sem limite de registradores | DEC-083: ajustar todas as estratégias por GPU, mesma grade e orçamento, nas âncoras e sob o regime do experimento; original como sensibilidade |
+| M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais; perfis (`.55` e `.57`): distribuição de CTAs e equilíbrio dos SMs nas duas aplicações, sem limite de registradores | DEC-083 implementada (`fd32565`); V11b (162 ensaios) no `tupi2` depois do smoke do orçamento |
 | M5 Método | Piloto | V13 R5 | aguardando aprovação | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco | Registrar o protocolo e aprovar as três alocações no `tupi2` |
-| M5 | Energia | V14 M1 | em andamento | Piloto `841694.60`: contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34% | DEC-084: regiões ≥ 30 s e concordância ≤ 2%; repetir o piloto sob o orçamento no Grace |
+| M5 | Energia | V14 M1 | em andamento | Piloto `841694.60`: contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34% | DEC-084: regiões ≥ 30 s e concordância ≤ 2%; piloto sob o orçamento no Grace na fila (`842901`, depois do smoke) |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |
