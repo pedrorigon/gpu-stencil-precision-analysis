@@ -1,0 +1,9 @@
+{
+  "rule": "regions >= 30 s, |counter - integral| <= 2% of the integral",
+  "pass": true,
+  "judged_regions": 18,
+  "failed_run_orders": [],
+  "max_abs_disagreement_pct": 1.2733557256463843,
+  "regions": 36,
+  "manifest_sha256": "45888a1fb62764f5d3bab944803fb67216600c12ea1a1ed96a80d6b96928f055"
+}
