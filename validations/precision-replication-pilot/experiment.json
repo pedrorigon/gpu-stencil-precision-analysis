@@ -6,7 +6,7 @@
   "protocol": {
     "status": "draft",
     "measurement_use": "exploratory",
-    "notes": "D4 sizing pilot. Keep these measurements separate from the confirmatory experiment.",
+    "notes": "D4 sizing pilot under the power budget regime (DEC-081) with the GPU's tuned block shapes (DEC-083). Keep these measurements separate from the confirmatory experiment.",
     "preregistration": "validations/precision-replication-pilot/protocolo.qmd"
   },
   "applications": {
@@ -76,6 +76,7 @@
       "--region-seconds=2",
       "--max-attempts=3",
       "--require-memory-clock",
+      "--block-policy=tuned",
       "--measurement-use=exploratory"
     ],
     "timeout_s": 1800,
@@ -100,7 +101,9 @@
       ]
     },
     "calibration_scope": "experiment",
-    "calibration_require_memory": true
+    "calibration_group": "power-budget",
+    "calibration_require_memory": true,
+    "calibration_regime": "power_budget"
   },
   "resources": {
     "qos": "short",
