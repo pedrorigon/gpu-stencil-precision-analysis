@@ -21,7 +21,7 @@ from reprohpc.api import (
 from reprohpc.contrib.nvidia import (
     gpu_compute_apps as compute_apps, gpu_device_uuid as device_uuid,
 )
-from reprohpc.adapters.nvidia import gpu_temperature
+from reprohpc.adapters.nvidia import gpu_query, gpu_temperature
 
 ROOT = str(Path(__file__).resolve().parents[2])
 APPLICATIONS = ("fletcher", "hotspot3d")
@@ -121,6 +121,8 @@ def executable(build_dir, application, precision):
 def workload_args(w):
     """Argumentos de linha de comando do HotSpot3D para um workload do catálogo."""
     args = ["--nx", w["nx"], "--ny", w["ny"], "--nz", w["nz"], "--steps", w["steps"], "--input", w["input"]]
+    if w.get("block_x") is not None:  # DEC-083; sem forma explícita, o binário usa a do original (64x4)
+        args += ["--block-x", w["block_x"], "--block-y", w["block_y"]]
     if w.get("dt_scale"):
         args += ["--dt-scale", w["dt_scale"]]
     if w["input"] == "synthetic":
@@ -141,6 +143,38 @@ def fletcher_args(w):
     if (w.get("snapshot_copies") or "").strip().lower() in ("1", "true", "yes"):
         args += ["--snapshot-copies"]
     return [str(a) for a in args]
+
+
+BLOCK_POLICIES = ("original", "tuned")
+
+
+def gpu_name(uuid):
+    return gpu_query(("name",), uuid)[0]["name"]
+
+
+def shaped_workload(workload, row, policy="original", gpu=None, catalog=None):
+    """DEC-083: a forma do bloco de um tratamento. Um fator block_shape a nomeia; a política tuned lê a escolha
+    congelada da GPU para a estratégia; a política original mantém a do código. Devolve o workload e o registro."""
+    catalog = catalog or load_json(os.path.join(ROOT, "applications/integration/block-shapes.json"))
+    app = workload["application"]
+    grid = {item["id"] for item in catalog["grid"][app]}
+    factor = (row.get("block_shape") or "").strip()
+    if policy not in BLOCK_POLICIES:
+        raise ValueError(f"política de bloco desconhecida: {policy}")
+    if factor and policy != "original":
+        raise ValueError("um fator block_shape dispensa a política tuned")
+    if factor:
+        shape, source = factor, "factor"
+    elif policy == "tuned":
+        shape, source = catalog["tuned"].get(gpu or "", {}).get(app, {}).get(row["strategy_id"]), "tuned"
+        if not shape:
+            raise ValueError(f"sem forma ajustada para {app}/{row['strategy_id']} em {gpu!r}")
+    else:
+        return workload, {"block_shape": catalog["original"][app], "block_source": "original"}
+    if shape not in grid:
+        raise ValueError(f"forma de bloco fora da grade de {app}: {shape}")
+    block_x, block_y = (int(part) for part in shape.split("x"))
+    return dict(workload, block_x=block_x, block_y=block_y), {"block_shape": shape, "block_source": source}
 
 
 def command(build_dir, w, precision, outdir, run_id, device, mode="benchmark", nvml_ms=20, warmup_ms=0,

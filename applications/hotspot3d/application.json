@@ -41,6 +41,11 @@
       "where": {
         "active": true
       }
+    },
+    "block_shape": {
+      "json": "applications/integration/block-shapes.json",
+      "pointer": "/grid/hotspot3d",
+      "key": "id"
     }
   },
   "metrics": {

@@ -1,0 +1,46 @@
+---
+title: "V11b: ajuste da forma de bloco por GPU (DEC-083)"
+lang: pt-BR
+---
+
+**Registro em 03/12/2026, antes da coleta.**
+
+## Objetivo
+
+A DEC-083 ajusta a forma de bloco por GPU para todas as estratégias dos X, com a mesma grade e o mesmo
+orçamento. O V11 mostrou que a forma original deixa o Fletcher FP64 lento em algumas malhas. Ajustar só os
+baselines deixaria as precisões reduzidas em desvantagem.
+
+## Desenho
+
+- Uma carga âncora por aplicação: `fl-tti-c376-a16-t0.5` e `hs3d-1024x1024x8-s5000`.
+- Estratégias dos X: FP64, FP32, BF16 diferença e E4M3 estado no Fletcher; FP64, FP32, FP16, BF16 e E4M3 estado
+  no HotSpot3D.
+- Grade de [`block-shapes.json`](../../applications/integration/block-shapes.json): seis formas por aplicação,
+  incluindo a original (32×8 no Fletcher e 64×4 no HotSpot3D).
+- 54 tratamentos e três réplicas em blocos embaralhados, com sementes pareadas, totalizando 162 ensaios.
+- Regime de medição dos X: orçamento de potência (DEC-081), com memória travada e conferência das duas travas.
+  A calibração usa as linhas com 32×8 e 64×4.
+- A réplica 1 grava o estado final e o compara à referência FP64.
+
+## Regra de seleção
+
+Para cada GPU, aplicação e estratégia:
+
+1. Em cada réplica r, a razão de uma forma b é o tempo de kernel por simulação de b dividido pelo da forma
+   original na mesma réplica. Só entram tentativas válidas. Uma forma sem as três réplicas válidas não é
+   elegível.
+2. Uma forma só é elegível se o estado final da réplica 1 tiver o mesmo SHA-256 do estado da forma original.
+   As estratégias dos X arredondam ao mais próximo e calculam cada ponto de forma independente, então a forma
+   do bloco não deve mudar os bits. Uma diferença exclui a forma e fica registrada para investigação.
+3. A candidata é a forma elegível de menor razão mediana. Em empate, vale a ordem da grade, que começa pela
+   original.
+4. A candidata substitui a original só se a razão mediana for no máximo 0,98 e a maior razão das três réplicas
+   ficar abaixo de 1. Caso contrário, fica a original.
+
+A escolha de cada GPU entra em `tuned` no catálogo, com a execução e o recibo de origem, antes dos X. A forma
+original continua disponível para a análise de sensibilidade.
+
+## Uso
+
+Validação exploratória (DEC-080). Os tempos servem à escolha da forma e não confirmam hipóteses.

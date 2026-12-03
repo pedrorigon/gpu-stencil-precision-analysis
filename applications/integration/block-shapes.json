@@ -1,0 +1,27 @@
+{
+  "schema": "stencil-block-shapes/1",
+  "description": "DEC-083: thread block shapes of the scalar CUDA kernels. The grid is the same for every strategy of an application; tuned holds each GPU's frozen choice per strategy, from a block-shape tuning run.",
+  "original": {
+    "fletcher": "32x8",
+    "hotspot3d": "64x4"
+  },
+  "grid": {
+    "fletcher": [
+      {"id": "32x8"},
+      {"id": "16x8"},
+      {"id": "32x4"},
+      {"id": "16x16"},
+      {"id": "64x4"},
+      {"id": "64x2"}
+    ],
+    "hotspot3d": [
+      {"id": "64x4"},
+      {"id": "32x4"},
+      {"id": "32x8"},
+      {"id": "64x2"},
+      {"id": "128x2"},
+      {"id": "128x1"}
+    ]
+  },
+  "tuned": {}
+}

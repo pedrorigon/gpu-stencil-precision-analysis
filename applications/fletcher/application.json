@@ -42,6 +42,11 @@
       "where": {
         "active": true
       }
+    },
+    "block_shape": {
+      "json": "applications/integration/block-shapes.json",
+      "pointer": "/grid/fletcher",
+      "key": "id"
     }
   },
   "metrics": {

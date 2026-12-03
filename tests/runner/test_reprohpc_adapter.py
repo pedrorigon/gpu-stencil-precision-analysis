@@ -33,7 +33,8 @@ def make_plan(path, *options):
 def settings(**values):
     return SimpleNamespace(**({"protocol": "smoke", "region_seconds": None, "warmup_ms": 20,
                                "max_repetitions": None, "sentinel_workload": None, "sentinel_precision": "fp32",
-                               "measurement_use": None, "require_memory_clock": False} | values))
+                               "measurement_use": None, "require_memory_clock": False, "block_policy": "original"}
+                              | values))
 
 
 @pytest.mark.parametrize(("protocol", "measurement_use"), [("smoke", None), ("full", "automation_validation_only")])

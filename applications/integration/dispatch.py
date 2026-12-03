@@ -20,7 +20,7 @@ from measurement import Measurement
 BUILD_RECORD = "stencil-build.json"
 NATIVE_INT_MAX = 2**31 - 1
 FROZEN_COLUMNS = {"run_order", "trial_id", "replicate", "repeat", "seed", "application", "workload_id",
-                  "strategy_id", "implementation_id", "cuda_graph"}
+                  "strategy_id", "implementation_id", "cuda_graph", "block_shape"}
 
 
 def plan_treatments(source: Path, planned: list[dict]) -> list[dict]:
@@ -37,12 +37,18 @@ def plan_treatments(source: Path, planned: list[dict]) -> list[dict]:
         require(index == int(item["run_order"]) and replicate >= 1 and 0 <= seed < 2**64, "Invalid treatment order, replicate or seed")
         require(item.get("cuda_graph", "0") in ("0", "False"), "The stencil protocol fixes CUDA Graphs off")
         stochastic = strategy["numerical"]["rounding"] == "SR"
+        shape = {"block_shape": item["block_shape"]} if item.get("block_shape") else {}
+        if shape:  # DEC-083: a forma planejada precisa estar na grade da aplicação
+            try:
+                C.shaped_workload(workloads[workload_id], dict(item, strategy_id=strategy["id"]))
+            except ValueError as error:
+                raise ReproError(f"Block shape: {error}") from error
         rows.append({"run_order": index, "trial_id": item["trial_id"], "seed": item["seed"], "application": app,
                      "strategy_id": strategy["id"], "strategy_label": strategy["label"],
                      "implementation_id": binary["id"], "kernel_version": binary["kernel_version"],
                      "precision": binary["id"], "workload_id": workload_id, "replicate": replicate,
                      "rounding_seed": item["seed"], "stochastic": str(stochastic).upper(),
-                     "accuracy": int(replicate == 1 or stochastic), "cuda_graph": 0})
+                     "accuracy": int(replicate == 1 or stochastic), "cuda_graph": 0, **shape})
     return rows
 
 
@@ -155,6 +161,7 @@ def execute(args, phase):
     if phase in ("clock-scout", "clock-verify"):
         subprocess.run([sys.executable, str(source / "applications/integration/probe_load.py"), "--design", str(design),
                         "--row", str(first), "--build-dir", str(build), "--host-memory", args.host_memory,
+                        "--block-policy", args.block_policy,
                         "--seconds", os.environ["REPROHPC_CALIBRATION_SECONDS"],
                         "--soak", os.environ["REPROHPC_CALIBRATION_SOAK_S"], "--output", str(output / "probe")],
                        check=True)
@@ -167,6 +174,12 @@ def execute(args, phase):
         if args.require_memory_clock:
             require(controls.requested("gpu_clock_mhz") is not None and controls.requested("gpu_memory_mhz") is not None,
                     "The experiment requires a paired GPU memory clock; see the calibration receipt")
+        try:
+            workload, block = C.shaped_workload(workload, row, args.block_policy,
+                                                C.gpu_name(C.device_uuid("0")) if args.block_policy == "tuned" else None)
+        except (KeyError, ValueError) as error:
+            raise ReproError(f"Block shape: {error}") from error
+        row = dict(row, **block)
         prior = prior_attempts(row)
         rows = Measurement(build, execution, row, workload, output, args, control_path, controls, prior).run()
         return typed_outcome(rows, prior)
@@ -194,6 +207,7 @@ def main():
     parser.add_argument("--profile-launch-count", type=int, default=3)
     parser.add_argument("--profile-cache", choices=("cold", "warm"), default="cold")
     parser.add_argument("--require-memory-clock", action="store_true")
+    parser.add_argument("--block-policy", choices=C.BLOCK_POLICIES, default="original")
     args = parser.parse_args()
     args.measurement_use = args.measurement_use or (
         "automation_validation_only" if args.protocol == "smoke" else "scientific_measurement")
@@ -213,6 +227,8 @@ def main():
                 "Increment diagnostics require an untimed fields experiment")
         require(not args.require_memory_clock or args.operation == "measurement",
                 "The paired memory clock rule applies to timed measurements")
+        require(args.block_policy == "original" or args.operation == "measurement",
+                "Tuned block shapes apply to timed measurements (DEC-083)")
         phase = os.environ["REPROHPC_PHASE"]
         if phase == "prepare":
             prepare(args)
