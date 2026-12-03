@@ -91,3 +91,16 @@ def test_the_registered_rule_adopts_only_clear_and_bitwise_equal_gains(tmp_path)
     reasons = {(row["strategy_id"], row["block_shape"]): row["reason"] for row in table}
     assert reasons[("fp64", "64x2")] == "final_state_differs" and reasons[("fp64", "16x16")] == "missing_valid_replicate"
     assert next(row for row in table if row["block_shape"] == "16x8" and row["strategy_id"] == "fp32")["max_ratio"] > 1
+
+
+def test_every_frozen_table_covers_the_pilot_strategies_and_matches_its_selection():
+    data = json.loads((ROOT / "applications/integration/block-shapes.json").read_text())
+    grid = {app: {item["id"] for item in shapes} for app, shapes in data["grid"].items()}
+    pilot = json.loads((ROOT / "validations/precision-replication-pilot/experiment.json").read_text())
+    strategies = {app: set(spec["levels"]["strategy_id"]) for app, spec in pilot["applications"].items()}
+    assert set(data["tuned"]) == set(data.get("tuned_origin", {}))
+    for gpu, table in data["tuned"].items():
+        assert {app: set(choice) for app, choice in table.items()} == strategies
+        assert all(shape in grid[app] for app, choice in table.items() for shape in choice.values())
+        selection = ROOT / data["tuned_origin"][gpu]["selection"]
+        assert json.loads((selection.parent / "tuned.json").read_text()) == {gpu: table}

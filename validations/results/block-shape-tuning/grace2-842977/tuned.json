@@ -1,0 +1,17 @@
+{
+  "NVIDIA L40S": {
+    "fletcher": {
+      "bf16-difference": "32x4",
+      "e4m3-state": "32x4",
+      "fp32": "64x4",
+      "fp64": "32x8"
+    },
+    "hotspot3d": {
+      "bf16": "64x4",
+      "e4m3-state": "64x4",
+      "fp16": "64x4",
+      "fp32": "64x4",
+      "fp64": "64x4"
+    }
+  }
+}

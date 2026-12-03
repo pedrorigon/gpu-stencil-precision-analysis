@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 03/12/2026, 21h26 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 03/12/2026, 22h27 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -33,8 +33,8 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M3 | Triagem | V07 adequação nas cargas âncora | concluído e validado | `841694.40`: 23/23; DEC-046 atendida por 7 políticas do Fletcher e 2 do HotSpot3D; edição `54eda4d3` | Base da seleção de políticas dos X |
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
-| M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais; perfis (`.55` e `.57`): distribuição de CTAs e equilíbrio dos SMs nas duas aplicações, sem limite de registradores | DEC-083 implementada (`fd32565`); V11b (162 ensaios) rodando no `tupi2` (`842948`, desde 20h46 UTC) e no `grace2` (`842977`, desde 21h09 UTC, com o sucessor `842978` por dependência) |
-| M5 Método | Piloto | V13 R5 | pendente | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco. Emenda de 03/12 (orçamento, formas ajustadas, regiões de 30 s, energia no dimensionamento, clock e potência descritivos) validada com 108 ensaios | Registrar e enviar as três alocações no `tupi2` depois do V11b |
+| M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais; perfis (`.55` e `.57`): distribuição de CTAs e equilíbrio dos SMs nas duas aplicações, sem limite de registradores. DEC-083 implementada (`fd32565`); V11b no L40S (`842977`, 162/162 válidos, recibos `158a5db4…`): Fletcher FP32 64×4, BF16 e E4M3 32×4, FP64 e HotSpot3D originais, tabela congelada | V11b no `tupi2` (`842948`, rodando desde 20h46 UTC) |
+| M5 Método | Piloto | V13 R5 | em andamento | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco. Emenda de 03/12 (orçamento, formas ajustadas, regiões de 30 s, energia no dimensionamento, clock e potência descritivos) validada com 108 ensaios. Registrado em 03/12, com execuções no `tupi2` e no `grace2` | Enviar as três alocações do `grace2` (tabela pronta) e as do `tupi2` depois do V11b |
 | M5 | Energia | V14 M1 | concluído e validado | Piloto `841694.60` (trava fixa, `tupi2`): contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34%. DEC-084: regiões ≥ 30 s e concordância ≤ 2%. Piloto `842926` sob o orçamento (`grace2`): 18/18 regiões de 30 e 60 s dentro de 2% (máximo 1,27%); 5 s até 2,56% | DEC-085: R5 e X com regiões de 30 s; energia elegível entra no dimensionamento do R5 |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |
