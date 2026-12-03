@@ -74,6 +74,41 @@ class Validity(unittest.TestCase):
         self.assertTrue(S.row_done([{"status": "resource_unavailable", "valid": valid}]))
 
 
+class PowerBudget(unittest.TestCase):
+    """DEC-081 (proposta): trava gráfica como teto sob o limite de potência padrão da placa."""
+    CAPPED = dict(NV, sm_clock_min_mhz=870, sm_clock_max_mhz=2490, mem_clock_min_mhz=9001, mem_clock_max_mhz=9001,
+                  clock_event_reasons_union=0x5, enforced_power_limit_mw=350000)
+
+    def budget(self, nv, **kwargs):
+        return S.validity("ok", nvml=nv, expect_sm_clock=2490, expect_mem_clock=9001, sm_clock_tolerance=15,
+                          mem_clock_tolerance=15, expect_power_limit_mw=350000, power_budget=True, **kwargs)
+
+    def test_power_capped_region_is_valid_only_under_the_budget(self):
+        self.assertEqual(self.budget(self.CAPPED), (True, []))
+        self.assertEqual(S.validity("ok", nvml=self.CAPPED, expect_sm_clock=2490, sm_clock_tolerance=15),
+                         (False, ["sm_clock"]))
+
+    def test_clock_below_the_ceiling_needs_the_power_cap(self):
+        self.assertEqual(self.budget(dict(self.CAPPED, clock_event_reasons_union=0x1)), (False, ["sm_clock"]))
+        self.assertEqual(self.budget(dict(self.CAPPED, clock_event_reasons_union=None)),
+                         (False, ["sm_clock", "clock_event"]))
+
+    def test_clock_above_the_ceiling_is_invalid(self):
+        self.assertEqual(self.budget(dict(self.CAPPED, sm_clock_max_mhz=2520)), (False, ["sm_clock"]))
+
+    def test_thermal_slowdown_and_power_brake_are_invalid(self):
+        for mask in (0x24, 0xC, 0x44, 0x84):
+            self.assertEqual(self.budget(dict(self.CAPPED, clock_event_reasons_union=mask)), (False, ["clock_event"]))
+
+    def test_budget_holds_only_at_the_calibrated_power_limit(self):
+        self.assertEqual(self.budget(dict(self.CAPPED, enforced_power_limit_mw=300000)), (False, ["power_limit"]))
+
+    def test_region_at_the_ceiling_without_events_is_valid(self):
+        held = dict(self.CAPPED, sm_clock_min_mhz=2490, clock_event_reasons_union=0)
+        self.assertEqual(self.budget(held), (True, []))
+        self.assertTrue(S.within_budget(held, 2490, 15))
+
+
 class Status(unittest.TestCase):
     def test_normalize(self):
         self.assertEqual(S.normalize_status("ok"), ("ok", ""))

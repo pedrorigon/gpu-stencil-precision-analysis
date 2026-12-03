@@ -125,6 +125,8 @@ class Measurement:
         clock = observed.requested("gpu_clock_mhz")
         self.clock = clock if clock and (args.require_memory_clock or (clock.required and clock.tolerance == 0)) else None
         self.memory_clock = observed.requested("gpu_memory_mhz") if args.require_memory_clock else None
+        # Orçamento de potência (DEC-081, proposta): o ReproHPC anterior a d878050 não o oferece.
+        self.budget = getattr(observed, "power_budget", None) if self.clock else None
         self.env = C.run_env()
         self.image = os.environ.get("REPROHPC_IMAGE_ID")
         self.session = os.environ["REPROHPC_SESSION_ID"]
@@ -213,13 +215,18 @@ class Measurement:
         nprocs = nv.get("compute_procs_max_in_region")
         contaminated = bool(before) or bool(after) or (isinstance(nprocs, int) and nprocs > 1)
         timing = res.get("timing") or {}
+        limit_w = (self.budget or {}).get("power_limit_w")
         valid, reasons = S.validity(status, contaminated, before is None or after is None, nv,
                                     self.clock.value if self.clock else None,
                                     timing.get("kernel_region_total_s"), self.region,
+                                    expect_power_limit_mw=round(limit_w * 1000) if limit_w is not None else None,
                                     expect_mem_clock=self.memory_clock.value if self.memory_clock else None,
                                     sm_clock_tolerance=self.clock.tolerance if self.clock else 0,
-                                    mem_clock_tolerance=self.memory_clock.tolerance if self.memory_clock else 0)
-        clock_ok = "" if self.clock is None else S.clock_matches(nv, "sm", self.clock.value, self.clock.tolerance)
+                                    mem_clock_tolerance=self.memory_clock.tolerance if self.memory_clock else 0,
+                                    power_budget=self.budget is not None)
+        clock_ok = "" if self.clock is None else (
+            S.within_budget(nv, self.clock.value, self.clock.tolerance) if self.budget is not None
+            else S.clock_matches(nv, "sm", self.clock.value, self.clock.tolerance))
         fields = E.fields_for(row["application"])
         comparisons = self.compare(directory) if status == "ok" else {}
         digest, kept = keep_or_drop_state(directory, 0)
@@ -241,6 +248,8 @@ class Measurement:
                    numerical_contract=json.dumps(res.get("config", {}).get("numerical_contract", {}), sort_keys=True),
                    per_problem_setup_s=sum(float(timing.get(key) or 0) for key in ("model_build_s", "input_prep_s")),
                    acc_checksum_match=(res.get("output") or {}).get("post_checksum_equal", ""))
+        if self.budget is not None:
+            row.update(gpu_clock_regime="power_budget", gpu_power_limit_w=limit_w)
         row.update(flatten_result(res))
         for prefix, field in (("acc_", fields[0]), ("acc_q_", "q")):
             row.update({prefix + key: comparisons.get(field, {}).get(key, "") for key in ACCURACY_COLUMNS})

@@ -5,12 +5,16 @@ OUTCOMES = ("resource_unavailable", "domain_unsupported")
 FINAL_FAILURES = ("failed_final", "censored")
 TREATMENT_FAILURES = ("failed", "timeout")
 VALIDITY_REASONS = ("status", "contaminated", "concurrency_unknown", "no_samples", "sm_clock", "mem_clock",
-                    "power_limit", "region_short")
+                    "power_limit", "region_short", "clock_event")
 UNKNOWN_REASONS = ("concurrency_unknown", "no_samples")  # sem informação para decidir: validade desconhecida
 # Variação do clock de memória lido pelo NVML tolerada dentro de uma região, relativa ao maior valor: 9.000 e 9.001 MHz
 # na mesma região são a leitura, não uma troca de estado, que muda o clock em centenas de MHz (DEC-046).
 MEM_CLOCK_TOLERANCE = 0.005
 MAX_TREATMENT_ATTEMPTS = 2
+# Orçamento de potência (DEC-081, proposta): a trava gráfica é um teto que só o limite de potência por software da NVML
+# (bit 2) pode baixar. Desaceleração por hardware, limites térmicos e o freio de potência (bits 3, 5, 6 e 7) invalidam.
+SOFTWARE_POWER_CAP = 0x4
+POWER_BUDGET_VIOLATIONS = 0xE8
 MAX_INSTRUMENT_SESSIONS = 2
 
 
@@ -63,10 +67,24 @@ def clock_matches(nvml, clock, target, tolerance=0):
     return all(value is not None and math.isfinite(value) and abs(value - target) <= tolerance for value in readings)
 
 
+def within_budget(nvml, target, tolerance=0):
+    """Sob o orçamento de potência, o clock gráfico da região não passa do teto e só fica abaixo dele com o limite de
+    potência por software registrado na mesma região."""
+    target = number(target)
+    low, high = (number(nvml.get(f"sm_clock_{bound}_mhz")) for bound in ("min", "max"))
+    events = number(nvml.get("clock_event_reasons_union"))
+    if any(value is None or not math.isfinite(value) for value in (target, low, high, events)):
+        return False
+    return high <= target + tolerance and (low >= target - tolerance or bool(int(events) & SOFTWARE_POWER_CAP))
+
+
 def validity(status, contaminated=False, concurrency_unknown=False, nvml=None, expect_sm_clock=None,
              region_s=None, min_region_s=None, expect_power_limit_mw=None, nvml_expected=True, *,
-             expect_mem_clock=None, sm_clock_tolerance=0, mem_clock_tolerance=0):
-    """(valid, reasons): valid é True, False ou None (desconhecido, conta como inválido na análise)."""
+             expect_mem_clock=None, sm_clock_tolerance=0, mem_clock_tolerance=0, power_budget=False):
+    """(valid, reasons): valid é True, False ou None (desconhecido, conta como inválido na análise).
+
+    Com power_budget, a trava gráfica é teto (within_budget) e a região não pode ter evento térmico, de desaceleração
+    por hardware ou de freio de potência; sem ele, a regra da DEC-041 segue inalterada."""
     nvml = nvml or {}
     reasons = []
     if status != "ok":
@@ -80,7 +98,8 @@ def validity(status, contaminated=False, concurrency_unknown=False, nvml=None, e
         if not samples:
             reasons.append("no_samples")
         else:
-            if expect_sm_clock is not None and not clock_matches(nvml, "sm", expect_sm_clock, sm_clock_tolerance):
+            matches = within_budget if power_budget else lambda nv, target, tol: clock_matches(nv, "sm", target, tol)
+            if expect_sm_clock is not None and not matches(nvml, expect_sm_clock, sm_clock_tolerance):
                 reasons.append("sm_clock")
             mem_min, mem_max = number(nvml.get("mem_clock_min_mhz")), number(nvml.get("mem_clock_max_mhz"))
             if expect_mem_clock is not None and not clock_matches(nvml, "mem", expect_mem_clock, mem_clock_tolerance):
@@ -90,6 +109,10 @@ def validity(status, contaminated=False, concurrency_unknown=False, nvml=None, e
             limit = number(nvml.get("enforced_power_limit_mw"))
             if expect_power_limit_mw is not None and limit is not None and limit != number(expect_power_limit_mw):
                 reasons.append("power_limit")
+            if power_budget:
+                events = number(nvml.get("clock_event_reasons_union"))
+                if events is None or int(events) & POWER_BUDGET_VIOLATIONS:
+                    reasons.append("clock_event")
     if status == "ok" and min_region_s is not None:
         region = number(region_s)
         if region is None or not math.isfinite(region) or region < 0.95 * float(min_region_s):
