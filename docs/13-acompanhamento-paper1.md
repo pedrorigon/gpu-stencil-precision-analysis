@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 28/11/2026, 17h25.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 03/12/2026, 14h55.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -16,13 +16,14 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M1 | Análise | Finalização de execuções congeladas depois da realocação | concluído e validado | `3b428a7`; teste de regressão; V06 finalizada | — |
 | M1 | Ferramentas | HPCAtlas: Grid'5000 invisível com acesso não renovado | concluído e validado | `e153613`, `88e8144`, `4e76d8a`; 133 + 500 testes; estado real: 951 nós marcados em cache, 535 acessíveis após reverificação | — |
 | M1 | Ferramentas | Executor de encadeamentos no nó alocado, sem VS Code | concluído e validado | `3dc81e5`, `0795690`, `008e4ca` (`--after`); filas V06→V07 e V12→V11 em `841694` | — |
+| M1 | Infraestrutura | Regime de orçamento de potência (DEC-081, proposta) | aguardando validação | ReproHPC `d878050` (516 testes); estudo `59e0eec` (179 testes); padrão inalterado | Smoke do orçamento no `grace2`; aprovar a DEC-081 |
 | M1 | Estratégias novas | A1, A2, B1, C1, C2, C4 | pendente | — | Priorizar pelo experimento que habilitam |
 | M1 | Tensor Cores | Auditoria do estado da arte e ablação `tc16faces` | em andamento | [Auditoria](precision-implementation.md#auditoria-de-tensorização-do-paper-1); `tc16faces` mais lento | V10: coalescência, mapeamento, 2:4 |
 | M2 Ambiente | Tupi (RTX 4090) | V02 smoke nativo completo | concluído e validado | `841694.31`: 18/18, recibos idênticos em duas cópias, trava gráfica 2.490 MHz | — |
 | M2 | Tupi | V12 trava pareada memória + gráfico | concluído e validado | Correção do PCAD; `841694.49`: 10.251/2.490 MHz em 162 de 162 amostras; `gpu_powerlimit` OK; ReproHPC `3af5f6e` | — |
 | M2 | Grace (L40S) | V18 smoke | concluído e validado | `841690` e `841744`: 4/4 linhas; trava pareada 2.490/9.001 MHz verificada e reverificada na retomada; recibos idênticos nas duas cópias | — |
-| M2 | Grace (L40S) | V02 smoke nativo ARM64 | concluído e validado | `841752`: CTest 31/31 e 18/18; recibos idênticos (`a71a6c19…`); trava de 885/9.001 MHz; varredura `841760`: HotSpot3D FP32 1024² atinge 350 W até 1.050 MHz, Fletcher segura 2.100 MHz; calibração corrigida (`a510f77`) e conferida no `841761` (900/9.001 MHz verificada nas nove linhas, 18/18) | Decidir entre uma trava por experimento ou por carga no Grace |
-| M2 | A100 | V03 aceite no `chuc` | em andamento | `2253875`: implantação e A100 visíveis; solver recusado pelo intérprete; driver corrigido `1e9b672`; o CPython fixado confere e executa o worker em Debian 13 (frontend de Lille); ensaio na V100 (OAR `2254076`, na fila de `chifflot-7/8`) | Depois do ensaio, reservar o `chuc` a partir de 30/11 às 08h UTC |
+| M2 | Grace (L40S) | V02 smoke nativo ARM64 | concluído e validado | `841752`: CTest 31/31 e 18/18; recibos idênticos (`a71a6c19…`); trava de 885/9.001 MHz; varredura `841760`: HotSpot3D FP32 1024² atinge 350 W até 1.050 MHz, Fletcher segura 2.100 MHz; calibração corrigida (`a510f77`) e conferida no `841761` (900/9.001 MHz verificada nas nove linhas, 18/18) | Trava por carga descartada; DEC-081 (orçamento de potência) aguardando aprovação e validação no `grace2` |
+| M2 | A100 | V03 aceite no `chuc` | em andamento | `2253875`: implantação e A100 visíveis; solver recusado pelo intérprete; driver corrigido `1e9b672`. Ensaio na V100: `2254076` sem driver (`debian13-big` só tem módulos abertos, CC ≥ 7,5); `2255132` com `debiannvlegacy13-big` (driver `6b4aecd`): implantação, provisionamento, CPython fixado, imagem, build SM70 e controles de CPU OK; 1º ensaio inválido pela corrida de afinidade na partida do contêiner (corrigida no ReproHPC `93c0877`; o driver fixava `8a56cc7`); as duas GPUs entraram no contêiner | Atualizar o estágio de Lille para o ReproHPC atual, restringir a uma GPU e repetir o ensaio; depois reservar o `chuc` |
 | M2 | H200 | V19 aceite no `chicoree` | pendente | — | Planejar janela `exotic` |
 | M2 | Custódia | V16 duas cópias verificadas | em andamento | V02 (Tupi e Grace), V05–V09 e V18: recibos idênticos local × PCAD | A100 |
 | M3 Validação numérica | Corretude | V15, 31 testes CUDA | em andamento | SM89 aprovado no Tupi (`.17`, `.31`, `.54`) e no Grace ARM64 (`841752`) | SM80 (A100) e SM90 (H200) |
