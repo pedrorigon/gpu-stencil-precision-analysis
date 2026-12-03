@@ -10,8 +10,9 @@
 # python3: attempt 2253875 stopped at "The node interpreter differs from the pinned SHA-256". Attempt 2255132 lost its
 # first trial to the container startup affinity race of ReproHPC 8a56cc7, fixed in 93c0877, so the worker is current.
 # The experiment asks for one GPU, and an OAR deploy job owns the whole node: the worker sees only GPU 0, by UUID, so
-# the container gets one device and calibration can address one GPU. Outputs carry the ATTEMPT suffix, so earlier
-# attempts stay intact.
+# the container gets one device and calibration can address one GPU. A100 attempt 2255142 stopped before its first
+# trial because the base CPU frequency of chuc's EPYC 7513 was unresolved; ReproHPC 1104e91 reads it. Outputs carry the
+# ATTEMPT suffix, so earlier attempts stay intact.
 set -euo pipefail
 umask 077
 node=${1:?node}
@@ -20,13 +21,13 @@ image=${3:-debian13-big}
 image_revision=2026111610
 stage="$HOME/paper1-a100-20261127"
 study="$HOME/gpu-stencil-precision-analysis"
-revision=b9bfe5a24c23fe5f7ceef23a31a877693cf39bc3
-worker_sha=171c5c4bb17a0f70c1a2611032a37fe8b1785d634acbdccd312cd2be18c9c9c0
+revision=f96eec3c348146031adaeb3c7fd6ef037fd72bca
+worker_sha=ab6bdbd681e8facac4379f8dea482766816ca0f852662ab4717590340ca0752a
 archive="$HOME/gpu-stencil-images/cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
 archive_sha=6774c7f49ee21c1723f7ac91961a5bf9f3ee3ae6e4d82ff58bd358958b546461
 python_rel=python/bin/python3.12
 python_sha=5d57be9687bd2c6612900d06ab99ec5f1237d866ddfea06bdcb856e4844ce638
-export REPROHPC_REVISION=d87805079b43f00bd1c8c30f8b24261b18a68d02
+export REPROHPC_REVISION=1104e91911dd105d5b7dabd9dfb39a950ad566bc
 worker="$stage/paper1-reprohpc-${REPROHPC_REVISION:0:7}.pyz"
 
 test -n "${OAR_JOB_ID:-}"
@@ -69,7 +70,7 @@ set -euo pipefail
 umask 077
 export OAR_JOB_ID=$1
 revision=$2 stage=$3 study=$4 node=$5 attempt=$6 archive=$7 archive_sha=$8 python_rel=$9 python_sha=${10} worker=${11}
-export REPROHPC_REVISION=d87805079b43f00bd1c8c30f8b24261b18a68d02
+export REPROHPC_REVISION=1104e91911dd105d5b7dabd9dfb39a950ad566bc
 test "$(hostname -f)" = "$node"
 test "$(uname -m)" = x86_64
 nvidia-smi --query-gpu=index,uuid,name,driver_version,memory.total --format=csv,noheader
