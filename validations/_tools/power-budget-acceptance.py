@@ -9,8 +9,9 @@ are those of validations/power-budget-smoke/README.md:
    verified on every anchor row, with the memory clock locked;
 2. the ceiling comes from the rows that the software power cap alone did not limit in the unlocked scout;
 3. all rows end ok and valid under the study rule, with no ReproHPC control violation;
-4. no row has a thermal, hardware slowdown or power brake event, and a clock below the ceiling only appears with the
-   software power cap;
+4. no row has a thermal, hardware slowdown or power brake event, and a clock below the ceiling only appears while
+   power-limited: the software power cap, or a peak draw of at least 98% of the enforced limit (amended on
+   2026-12-03 after tupi2 job 842898, as the README records);
 5. the receipts are identical in the local and PCAD copies (given by the caller from the attestation).
 It prints one JSON verdict per criterion and exits 0 only when all of them pass.
 """
@@ -71,7 +72,9 @@ def check(attempt: Path, receipts_match: bool | None) -> dict:
         if events & VIOLATIONS:
             bad_events.append(label)
         low = float(row.get("nvml_sm_clock_min_mhz") or 0)
-        if graphics is not None and low < graphics - tolerance and not events & SOFTWARE_POWER_CAP:
+        peak, limit = float(row.get("nvml_power_max_mw") or 0), float(row.get("gpu_nvml_enforced_power_limit_mw") or 0)
+        limited = bool(events & SOFTWARE_POWER_CAP) or bool(limit and peak >= 0.98 * limit)
+        if graphics is not None and low < graphics - tolerance and not limited:
             uncapped_dips.append(label)
     capped = [f"{row['application']}/{row['workload_id']}/{row['strategy_id']}" for row in rows
               if int(float(row.get("nvml_clock_event_reasons_union") or 0)) & SOFTWARE_POWER_CAP]

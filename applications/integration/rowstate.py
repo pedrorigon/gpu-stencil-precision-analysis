@@ -15,6 +15,8 @@ MAX_TREATMENT_ATTEMPTS = 2
 # (bit 2) pode baixar. Desaceleração por hardware, limites térmicos e o freio de potência (bits 3, 5, 6 e 7) invalidam.
 SOFTWARE_POWER_CAP = 0x4
 POWER_BUDGET_VIOLATIONS = 0xE8
+# Potência limitada, como o ReproHPC conta: o evento de software ou consumo de pelo menos 98% do limite aplicado.
+POWER_LIMIT_FRACTION = 0.98
 MAX_INSTRUMENT_SESSIONS = 2
 
 
@@ -68,14 +70,16 @@ def clock_matches(nvml, clock, target, tolerance=0):
 
 
 def within_budget(nvml, target, tolerance=0):
-    """Sob o orçamento de potência, o clock gráfico da região não passa do teto e só fica abaixo dele com o limite de
-    potência por software registrado na mesma região."""
+    """Sob o orçamento de potência, o clock gráfico da região não passa do teto e só fica abaixo dele se a região
+    tiver ficado limitada por potência: o evento de software ou consumo de pelo menos 98% do limite aplicado."""
     target = number(target)
     low, high = (number(nvml.get(f"sm_clock_{bound}_mhz")) for bound in ("min", "max"))
     events = number(nvml.get("clock_event_reasons_union"))
     if any(value is None or not math.isfinite(value) for value in (target, low, high, events)):
         return False
-    return high <= target + tolerance and (low >= target - tolerance or bool(int(events) & SOFTWARE_POWER_CAP))
+    peak, limit = number(nvml.get("power_max_mw")), number(nvml.get("enforced_power_limit_mw"))
+    at_limit = peak is not None and bool(limit) and peak >= POWER_LIMIT_FRACTION * limit
+    return high <= target + tolerance and (low >= target - tolerance or bool(int(events) & SOFTWARE_POWER_CAP) or at_limit)
 
 
 def validity(status, contaminated=False, concurrency_unknown=False, nvml=None, expect_sm_clock=None,

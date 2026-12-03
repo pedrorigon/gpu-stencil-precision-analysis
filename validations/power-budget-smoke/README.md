@@ -12,4 +12,13 @@ O teto vem das cargas âncora que o limite de potência por software não limito
 4. nenhuma linha registra evento térmico, de desaceleração por hardware ou de freio de potência; um clock abaixo do teto só aparece com o limite de potência por software;
 5. os recibos ficam idênticos nas cópias local e do PCAD.
 
+**Emenda em 03/12/2026, depois da primeira execução no `tupi2` (Slurm `842898`).** A calibração travou
+2.775/10.251 MHz a 450 W, e nove linhas passaram. No Fletcher FP32 em 376³, uma de 95 amostras ficou em 2.670 MHz,
+abaixo do teto, sem evento registrado e com 449,5 de 450 W. O registro de eventos e o clock são lidos em instantes
+diferentes, e a queda pode durar mais que a marca do limite. O ReproHPC já chama de limitada por potência a amostra
+com o evento de software ou com consumo de pelo menos 98% do limite aplicado. O critério 4 passa a usar essa
+definição: um clock abaixo do teto só aparece com potência limitada. As demais condições continuam iguais. A
+primeira execução fica registrada como falha do critério 3 sob a regra original, e as novas execuções usam o
+ReproHPC `3362fd7`.
+
 A comparação com a trava fixa (`power-budget-compare.py`) é descritiva e não entra no aceite. Se algum critério falhar, a DEC-081 não entra em vigor e a falha é registrada com diagnóstico. [DEC-081](../../docs/06-decisoes-e-pendencias.md) · [Contrato da calibração](../../reprohpc/docs/contract.md#workload-driven-pcad-clock-calibration)

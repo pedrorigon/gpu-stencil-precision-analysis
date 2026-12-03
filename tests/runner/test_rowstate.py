@@ -90,6 +90,10 @@ class PowerBudget(unittest.TestCase):
 
     def test_clock_below_the_ceiling_needs_the_power_cap(self):
         self.assertEqual(self.budget(dict(self.CAPPED, clock_event_reasons_union=0x1)), (False, ["sm_clock"]))
+        # tupi2 842898: a dip can outlast the cap's flag while the draw is at the limit.
+        self.assertEqual(self.budget(dict(self.CAPPED, clock_event_reasons_union=0x1, power_max_mw=349500)), (True, []))
+        self.assertEqual(self.budget(dict(self.CAPPED, clock_event_reasons_union=0x1, power_max_mw=300000)),
+                         (False, ["sm_clock"]))
         self.assertEqual(self.budget(dict(self.CAPPED, clock_event_reasons_union=None)),
                          (False, ["sm_clock", "clock_event"]))
 
