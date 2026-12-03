@@ -101,6 +101,17 @@ def test_collection_pipeline(tmp_path, monkeypatch, stub_executables):
         R.collect_workload(stub_executables, R.hotspot_pilot(tmp_path / "fail/inputs", 1), tmp_path / "fail", 0)
 
 
+def test_fletcher_series_with_a_fourth_level(tmp_path, stub_executables):
+    # DEC-082: dt/8 tests the two-term model; every pair of the four levels is compared.
+    fl = R.C.load_workloads(R.C.workload_catalogs())["fl-tti-c248-a16-t0.5"]
+    result = R.collect_workload(stub_executables, fl, tmp_path / "fletcher", 0, levels=4)
+    assert [level["steps"] for level in result["time"]] == [4, 8, 16, 32]
+    assert set(result["fields"]["p"]) == {"t0t1", "t0t2", "t0t3", "t1t2", "t1t3", "t2t3"}
+    for levels, pilot in ((4, True), (5, False), (2, False)):
+        with pytest.raises(ValueError, match="DEC-082"):
+            R.collect_workload(stub_executables, fl, tmp_path / f"reject-{levels}", 0, pilot, levels=levels)
+
+
 @pytest.mark.parametrize("status, field, value, message", [
     (1, None, None, "FP64 falhou"),
     (0, "numerical_contract", {"version": 1}, "contrato numérico 2"),

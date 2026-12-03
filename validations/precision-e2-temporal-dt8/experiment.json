@@ -1,0 +1,91 @@
+{
+  "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "precision-e2-temporal-dt8",
+  "title": "V06b: fourth temporal level (dt/8) for the Fletcher two-term model",
+  "protocol": {
+    "status": "registered",
+    "measurement_use": "exploratory",
+    "preregistration": "validations/precision-e2-temporal-dt8/protocolo.qmd"
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-c184-a16-t0.5"
+        ],
+        "strategy_id": [
+          "fp64"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "planner",
+    "replicates": 1,
+    "seed": 20261205,
+    "seeds": "paired",
+    "order": "shuffle"
+  },
+  "metrics": {
+    "catalog": "applications/integration/metrics/catalog.json",
+    "select": [
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=smoke",
+      "--operation=refinement",
+      "--temporal-levels=4",
+      "--measurement-use=exploratory"
+    ],
+    "timeout_s": 3600,
+    "prepare_timeout_s": 1800,
+    "placement": "pinned"
+  },
+  "outcomes": {
+    "accept_terminal": [
+      "invalid_terminal",
+      "censored"
+    ],
+    "operational_retries": 1
+  },
+  "controls": {
+    "policy": "pcad"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "publication": {
+    "io_profile": "experiments/_config/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "extends": "experiments/_config/targets/stencil-x86_64.json"
+    },
+    "grace": {
+      "site": "pcad/grace",
+      "extends": "experiments/_config/targets/stencil-aarch64.json"
+    }
+  },
+  "analyses": [
+    {
+      "id": "diagnostics",
+      "builtin": "ingest"
+    }
+  ],
+  "layout": {
+    "raw": "validations/raw-output",
+    "results": "validations/results"
+  }
+}

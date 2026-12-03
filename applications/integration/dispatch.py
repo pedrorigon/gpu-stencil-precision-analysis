@@ -189,6 +189,7 @@ def main():
     parser.add_argument("--retain-fields", action="store_true")
     parser.add_argument("--fixed-steps", type=int)
     parser.add_argument("--horizontal-refinement", action="store_true")
+    parser.add_argument("--temporal-levels", type=int, choices=(3, 4), default=3)
     parser.add_argument("--increment-diagnostics", action="store_true")
     parser.add_argument("--profile-launch-count", type=int, default=3)
     parser.add_argument("--profile-cache", choices=("cold", "warm"), default="cold")
@@ -206,6 +207,8 @@ def main():
                 "Fixed steps belong to an untimed fields experiment")
         require(not args.horizontal_refinement or args.operation == "refinement",
                 "Horizontal refinement requires an FP64 refinement experiment")
+        require(args.temporal_levels == 3 or args.operation == "refinement" and not args.horizontal_refinement,
+                "A fourth temporal level belongs to a refinement experiment without the horizontal pilot (DEC-082)")
         require(not args.increment_diagnostics or args.operation == "fields",
                 "Increment diagnostics require an untimed fields experiment")
         require(not args.require_memory_clock or args.operation == "measurement",

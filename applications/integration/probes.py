@@ -90,7 +90,8 @@ def collect(args, build, execution, row, workload, output, controls):
             workload = generated
         try:
             result = refinement.collect_workload(build, workload, directory, 0, args.horizontal_refinement,
-                                                 cpus=controls.affinity, host_memory=args.host_memory)
+                                                 levels=args.temporal_levels, cpus=controls.affinity,
+                                                 host_memory=args.host_memory)
             C.write_json(directory / "refinement.json", {"schema": refinement.SCHEMA, "workloads": [result], "failures": []})
             receipt = {"status": "ok"}
         except (OSError, ValueError) as error:

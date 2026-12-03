@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 import csv
+from itertools import combinations
 import math
 from pathlib import Path
 import sys
@@ -16,6 +17,14 @@ PROTOCOL = "stencil_numerical_adequacy/1"
 KAPPA_LIMIT = 0.1
 MIN_ALIGNMENT = 0.95
 ROUND_OFF_FACTOR = 32 * sys.float_info.epsilon
+# DEC-082: no Fletcher, a fonte entra um passo à frente e soma um termo de primeira ordem ao de segunda do leapfrog.
+# Com u_k = u* + a·h_k + b·h_k² e h_k = h/2^k, (2/3)(u0 + 3u1 − 4u2) estima u0 − u*. A combinação
+# u0 − 7u1 + 14u2 − 8u3 anula u*, a e b e deixa 0,328·c·h³ de um termo de terceira ordem, que enviesaria a estimativa
+# em 0,875·c·h³. As normas saem das distâncias entre pares, porque os coeficientes de cada combinação somam zero.
+TWO_TERM_ESTIMATE = (2 / 3, 2, -8 / 3, 0)
+TWO_TERM_RESIDUAL = (1, -7, 14, -8)
+TWO_TERM_BIAS_PER_RESIDUAL = 0.875 / 0.328125
+MAX_TWO_TERM_BIAS = 0.1
 
 
 def rms_values(comparisons, keys):
@@ -56,6 +65,35 @@ def richardson(comparisons, keys, ratio):
             "factor": correction, "d01": d01, "cells": cells}
 
 
+def combination_square(distances, coefficients):
+    """Quadrado médio de sum c_k u_k, com sum c_k = 0, pelas distâncias RMS entre pares no mesmo suporte."""
+    terms = [-coefficients[i] * coefficients[j] * distances[(i, j)]**2
+             for i, j in combinations(range(len(coefficients)), 2)]
+    return math.fsum(terms), math.fsum(abs(term) for term in terms)
+
+
+def two_term(comparisons):
+    """Erro temporal do nível grosso pelo modelo de primeira e segunda ordem, testado pelo quarto nível."""
+    pairs = list(combinations(range(4), 2))
+    values, cells, floor = rms_values(comparisons, [f"t{i}t{j}" for i, j in pairs])
+    distances = dict(zip(pairs, values))
+    d01, d12, d23 = distances[(0, 1)], distances[(1, 2)], distances[(2, 3)]
+    if min(d01, d12, d23) <= floor:
+        raise ValueError("roundoff_floor")
+    if not d01 > d12 > d23:
+        raise ValueError("nonconvergent")
+    estimate, estimate_scale = combination_square(distances, TWO_TERM_ESTIMATE)
+    residual, residual_scale = combination_square(distances, TWO_TERM_RESIDUAL)
+    resolution = 1e3 * sys.float_info.epsilon
+    if estimate <= resolution * estimate_scale or residual < -resolution * residual_scale:
+        raise ValueError("inconsistent_two_term")
+    rmse = math.sqrt(estimate)
+    bias = TWO_TERM_BIAS_PER_RESIDUAL * math.sqrt(max(residual, 0.0)) / rmse
+    return {"rmse": rmse, "model_bias": bias, "cells": cells, "d01": d01,
+            "order_012": math.log2(d01 / d12), "order_123": math.log2(d12 / d23),
+            "alignment_012": cosine(d01, d12, distances[(0, 2)]), "alignment_123": cosine(d12, d23, distances[(1, 3)])}
+
+
 def total_discretization(comparisons, temporal, spatial):
     """Norma da soma das correções no mesmo suporte, incluindo sua covariância."""
     (t0s1, t1t2, t0t2, t1s1), cells, floor = rms_values(comparisons, ("t0s1", "t1t2", "t0t2", "t1s1"))
@@ -85,10 +123,25 @@ def estimate(workload, field, comparisons):
         "reference_sha256": base["sha256"], "space_scope": workload["space_scope"],
     }
     axes = {}
+    two_terms = workload["application"] == "fletcher" and len(workload["time"]) == 4
     for axis, keys in (("time", ("t0t1", "t1t2", "t0t2")), ("space", ("t2s1", "s1s2", "t2s2"))):
         ratio = workload[f"{axis}_ratio"]
         if ratio is None:
             record[f"{axis}_status"] = "missing_spatial_refinement"
+            continue
+        if axis == "time" and two_terms:
+            record["time_model"] = "two_term"
+            try:
+                result = two_term(comparisons)
+            except ValueError as error:
+                record["time_status"] = str(error)
+                continue
+            record.update({f"time_{key}": value for key, value in result.items() if key not in ("cells", "d01")})
+            if result["model_bias"] > MAX_TWO_TERM_BIAS:
+                record["time_status"] = "two_term_unvalidated"
+                continue
+            axes[axis] = result
+            record["time_status"] = "estimated"
             continue
         try:
             axes[axis] = richardson(comparisons, keys, ratio)
@@ -97,7 +150,11 @@ def estimate(workload, field, comparisons):
         else:
             record.update({f"{axis}_{key}": axes[axis][key] for key in ("order", "alignment", "rmse")})
             record[f"{axis}_status"] = "estimated"
-    if len(axes) == 2:
+    if len(axes) == 2 and two_terms:
+        # A covariância com o refinamento espacial supõe a correção na direção de u0 − u1, o que o modelo de dois
+        # termos não garante.
+        record["status"] = "two_term_coupling_unsupported"
+    elif len(axes) == 2:
         try:
             record["discretization_rmse"] = total_discretization(comparisons, axes["time"], axes["space"])
         except ValueError as error:
@@ -199,7 +256,7 @@ def main():
     counts = Counter((r["application"], r["status"], r["reason"]) for r in rows)
     C.write_json(args.output_dir / "provenance.json", {
         "protocol": PROTOCOL, "kappa_limit": KAPPA_LIMIT, "minimum_alignment": MIN_ALIGNMENT,
-        "roundoff_factor": ROUND_OFF_FACTOR, "git": C.git_state(), "analysis_sha256": C.sha256(__file__),
+        "roundoff_factor": ROUND_OFF_FACTOR, "two_term_max_bias": MAX_TWO_TERM_BIAS, "git": C.git_state(), "analysis_sha256": C.sha256(__file__),
         "inputs": {str(path): C.sha256(path) for path in [args.runs, *args.refinement] if path},
         "counts": [{"application": a, "status": s, "reason": r, "fields": n}
                    for (a, s, r), n in sorted(counts.items())],

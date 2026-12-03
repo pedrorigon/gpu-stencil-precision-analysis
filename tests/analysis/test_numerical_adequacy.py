@@ -39,6 +39,47 @@ def test_richardson_including_coupling(spatial_sign, expected):
     assert r["status"] == "estimated" and r["reference_sha256"] == "a"
 
 
+def two_term_series(third_order=0.0, h=0.1):
+    """Four FP64 levels u_k = u* + a·h_k + b·h_k² + c·h_k³ with h_k = h/2^k, and their pairwise RMS distances."""
+    exact, a, b, c = [1, 2, 3, 4], [1, -1, 0.5, 0.2], [3, 8, -5, 10], [5, -3, 2, 1]
+    levels = [[u + ai * hk + bi * hk**2 + third_order * ci * hk**3 for u, ai, bi, ci in zip(exact, a, b, c)]
+              for hk in (h / 2**k for k in range(4))]
+    rms = lambda v: (sum(x * x for x in v) / len(v)) ** 0.5
+    comparisons = {f"t{i}t{j}": {"rmse": rms([x - y for x, y in zip(levels[i], levels[j])]),
+                                 "reference_rms": rms(levels[j]), "cells": 4, "nonfinite": 0}
+                   for i in range(4) for j in range(i + 1, 4)}
+    error = rms([ai * h + bi * h**2 for ai, bi in zip(a, b)])
+    data = {"application": "fletcher", "workload_id": "wave", "time_ratio": 2, "space_ratio": None,
+            "space_scope": None, "time": [{"states": {"p": {"sha256": "f"}}}] * 4, "fields": {"p": comparisons}}
+    return data, error
+
+
+def test_two_term_temporal_error_is_tested_by_the_fourth_level():
+    data, error = two_term_series()
+    r = A.estimate(data, "p", data["fields"]["p"])
+    assert r["time_model"] == "two_term" and r["time_status"] == "estimated"
+    assert r["time_rmse"] == pytest.approx(error, rel=1e-9)
+    assert r["time_model_bias"] < 1e-6
+    # The first-order term dominates the coarse pair, so the observed order leans to 1 as the levels refine.
+    assert 1 < r["time_order_123"] < r["time_order_012"] < 2
+    # Without a spatial refinement the Fletcher estimate stays a diagnostic, as before.
+    assert r["status"] == "incomplete_refinement" and r["space_status"] == "missing_spatial_refinement"
+
+
+@pytest.mark.parametrize("third_order, status", [(0.5, "estimated"), (40.0, "two_term_unvalidated")])
+def test_a_third_order_term_beyond_the_bias_limit_rejects_the_two_term_model(third_order, status):
+    data, error = two_term_series(third_order)
+    r = A.estimate(data, "p", data["fields"]["p"])
+    assert r["time_status"] == status
+    assert (r["time_model_bias"] <= A.MAX_TWO_TERM_BIAS) == (status == "estimated")
+
+
+def test_two_term_series_must_converge():
+    data, _ = two_term_series()
+    data["fields"]["p"]["t2t3"]["rmse"] = data["fields"]["p"]["t1t2"]["rmse"] * 1.01
+    assert A.estimate(data, "p", data["fields"]["p"])["time_status"] == "nonconvergent"
+
+
 @pytest.mark.parametrize("key, field, value, status", [
     ("t0t1", "cells", 0, "invalid_comparison_support"),
     ("t1t2", "cells", 7, "invalid_comparison_support"),

@@ -1,0 +1,48 @@
+---
+title: "V06b: quarto nível temporal do Fletcher (DEC-082)"
+lang: pt-BR
+---
+
+**Registro em 03/12/2026, antes da coleta.**
+
+## Objetivo
+
+O V06 observou ordem 1,19 no Fletcher, porque a fonte entra um passo à frente e soma um termo de primeira
+ordem ao de segunda ordem do leapfrog. A DEC-082 adota para o κ um modelo de dois termos,
+u(h) = u* + a·h + b·h². Com três níveis, esse modelo se ajusta exatamente e não é testado. O nível `dt/8`
+acrescenta o teste.
+
+## Desenho
+
+- Carga do V06: `fl-tti-c184-a16-t0.5`, referência FP64, mesmo instante final.
+- Quatro níveis: dt, dt/2, dt/4 e dt/8, com a amplitude da fonte corrigida por 4^k como no V06.
+- Uma linha no `tupi2`, sem medição de tempo. As comparações usam o interior de `p` e `q`.
+
+## Análise
+
+`analysis/numerical/adequacy.py` calcula, para cada campo:
+
+- a estimativa do erro temporal do nível grosso, (2/3)(u0 + 3u1 − 4u2);
+- o resíduo u0 − 7u1 + 14u2 − 8u3, que anula u*, a e b;
+- o viés do modelo, 8/3 vezes a norma do resíduo dividida pela estimativa, que é o erro que um termo de
+  terceira ordem introduziria na estimativa.
+
+As normas saem das distâncias RMS entre os seis pares de níveis, porque os coeficientes de cada combinação
+somam zero.
+
+## Critérios de aceite
+
+1. O coletor aceita os quatro níveis: dt·2^k, passos·2^k e contrato numérico 2.
+2. As diferenças consecutivas decrescem e ficam acima do piso de arredondamento (32 ε de FP64 vezes a maior
+   amplitude RMS).
+3. O viés do modelo fica em até 10% da estimativa em `p` e em `q`.
+
+Se os três critérios passarem, o erro temporal do Fletcher usa o modelo de dois termos. Se algum falhar, o
+erro temporal fica indeterminado e a decisão volta ao responsável.
+
+**Expectativa, sem papel no aceite:** a ordem observada entre os níveis 1 a 3 fica mais perto de 1 do que
+entre os níveis 0 a 2.
+
+## Uso
+
+Validação exploratória (DEC-080). Sem referência espacial, o κ do Fletcher continua diagnóstico.

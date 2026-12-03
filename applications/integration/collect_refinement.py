@@ -19,6 +19,9 @@ SCHEMA = "stencil_refinement/1"
 FIELDS = {"fletcher": ("p", "q"), "hotspot3d": ("temperature",)}
 HOTSPOT_PILOT = "hs3d-horizontal-24x24x4-s5000"
 HOTSPOT_RATIO = 3
+# Níveis da série temporal. A DEC-082 acrescenta dt/8 fora do piloto espacial, para testar o modelo de dois termos do
+# Fletcher, cuja fonte entra um passo à frente.
+TEMPORAL_LEVELS = (3, 4)
 
 
 def hotspot_pilot(directory, factor):
@@ -133,11 +136,13 @@ def compare_levels(build, directory, application, field, time, space):
     return comparisons
 
 
-def collect_workload(build, workload, directory, device, pilot=False, **execution):
+def collect_workload(build, workload, directory, device, pilot=False, levels=3, **execution):
     if sys.byteorder != "little":
         raise ValueError("estados de refinamento exigem little-endian")
+    if levels not in TEMPORAL_LEVELS or pilot and levels != 3:
+        raise ValueError("a série temporal tem três níveis, ou quatro fora do piloto espacial (DEC-082)")
     time = [collect_level(build, temporal_workload(workload, i), directory / f"time-{i}", device, **execution)
-            for i in range(3)]
+            for i in range(levels)]
     dt, steps = time[0]["dt"], time[0]["steps"]
     for i, item in enumerate(time):
         if item["dt"] * 2**i != dt or item["steps"] != steps * 2**i or item["contract"] != time[0]["contract"]:
