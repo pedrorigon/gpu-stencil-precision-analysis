@@ -22,7 +22,7 @@ A D1 define Q1 como estimativa primária, H2b e H3 como confirmatórias, com H3 
 - **Primária de tempo:** tempo de kernels por simulação, `kernel_time_per_sim_s` = mediana dos tempos por repetição
   interna da região medida (DEC-041). Vazão derivada: `cell_updates / kernel_time_per_sim_s`.
 - **Secundárias:** `time_total_s` (definição de cada aplicação, apresentada separada por aplicação); energia por
-  simulação `energy_region_mj / repetitions` (só acima da duração mínima validada, seção 6); potência média; memória de pico.
+  simulação `energy_region_mj / repetitions` (só nos ensaios elegíveis da seção 6); potência média; memória de pico.
 - **Fidelidade:** `relative_l2_error`, `max_abs_error`, `max_abs_error_rel_running_plane_max` (Fletcher, malha
   inteira, só registro), `max_abs_error_rel_running_plane_max_interior` (Fletcher, domínio físico), ULP; aprovação:
   HotSpot3D `max_abs_error ≤ 0,001 K`; Fletcher `max_abs_error_rel_running_plane_max_interior ≤ 0,1` nos campos p e
@@ -58,6 +58,13 @@ recalcula a regra; confere apenas que nenhuma linha com `valid = true` viola as 
 
 Energia só é resultado depois do experimento de validação na tupi1 (DEC-041, M1), que fixa a duração mínima
 `energy_min_region_s`. Até lá, os números de energia são descritivos. A temperatura inicial entra como covariável.
+
+**Emenda de 03/12/2026 (DEC-084 e DEC-085).** O V14 fixou a regra sob a trava fixa (`tupi2`) e sob o orçamento de
+potência (`grace2`): a energia de um ensaio só é elegível quando a região durou pelo menos 30 s e o contador NVML
+concordou com a integral da potência amostrada (`nvml_energy_integrated_region_mj`) dentro de 2%. O plano da análise
+guarda os dois limites (`energy.min_region_s` e `energy.max_counter_integral_gap`), e a tabela `energia_elegibilidade`
+conta as exclusões por motivo. O R5 e os X medem regiões de 30 s. No piloto R5, a energia elegível passa pelo mesmo
+modelo misto e pela mesma regra de sessões que o tempo, em tabelas próprias (`regra_sessoes_energia`).
 
 ## 7. Réplicas
 

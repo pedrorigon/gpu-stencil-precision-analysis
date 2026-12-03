@@ -188,3 +188,41 @@ validity_accounting <- function(runs, plan) {
     arrange(node, application, precision, workload_id)
   list(by_status = by_status, reasons = reasons, per_treatment = per_treatment, incoherent = nrow(incoherent))
 }
+
+# ---- Energia elegível (DEC-084, DEC-085) --------------------------------------------------------------------------------
+# A energia por simulação só entra em inferência e no dimensionamento quando a região durou pelo menos min_region_s e o
+# contador NVML concordou com a integral da potência amostrada dentro de max_counter_integral_gap (fração da integral).
+# Sem duração mínima no plano, toda energia fica descritiva. O motivo de cada exclusão fica na linha.
+energy_rows <- function(primary, plan) {
+  emin <- plan$energy$min_region_s
+  gap_max <- plan$energy$max_counter_integral_gap
+  if (!is.null(emin) && is.null(gap_max)) {
+    stop("analysis-plan.json: a duração mínima da energia exige max_counter_integral_gap (DEC-084)")
+  }
+  d <- primary %>% mutate(
+    energia_por_simulacao_mj = energy_region_mj / repetitions,
+    potencia_media_w = energy_region_mj / energy_region_s / 1000,
+    discordancia_integral = (energy_region_mj - nvml_energy_integrated_region_mj) / nvml_energy_integrated_region_mj)
+  if (is.null(emin)) return(d %>% mutate(energia_motivo = "sem_duracao_minima", energia_elegivel = FALSE))
+  d %>% mutate(
+    energia_motivo = case_when(
+      !is.finite(energia_por_simulacao_mj) | energia_por_simulacao_mj <= 0 ~ "nao_finita",
+      !is.finite(energy_region_s) | energy_region_s < emin ~ "regiao_curta",
+      !is.finite(discordancia_integral) ~ "sem_integral",
+      abs(discordancia_integral) > gap_max ~ "discordancia_integral",
+      TRUE ~ ""),
+    energia_elegivel = energia_motivo == "")
+}
+
+energy_eligibility_table <- function(energy) {
+  energy %>% group_by(!!!syms(CELL_KEY)) %>%
+    summarise(linhas = n(), elegiveis = sum(energia_elegivel),
+              regiao_curta = sum(energia_motivo == "regiao_curta"),
+              sem_integral = sum(energia_motivo == "sem_integral"),
+              discordancia_integral = sum(energia_motivo == "discordancia_integral"),
+              nao_finita = sum(energia_motivo == "nao_finita"),
+              discordancia_max_abs = if (any(is.finite(discordancia_integral)))
+                max(abs(discordancia_integral[is.finite(discordancia_integral)])) else NA_real_,
+              .groups = "drop") %>%
+    arrange(!!!syms(CELL_KEY))
+}

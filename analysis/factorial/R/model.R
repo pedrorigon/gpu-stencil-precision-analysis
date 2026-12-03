@@ -234,13 +234,13 @@ session_rule <- function(vc, n_cells, plan, sessions = 2:12, per_session = 1:6) 
 }
 
 # Avalia a influência de cada alocação sem trocar a regra baseada no piloto completo.
-pilot_stability <- function(d, plan) {
+pilot_stability <- function(d, plan, metric = "kernel_time_per_sim_s") {
   sessions <- sort(unique(d$session_label))
   map_dfr(sessions, function(omitted) {
     retained <- filter(d, session_label != omitted)
     row <- tibble(sessao_omitida = omitted, sessoes_retidas = n_distinct(retained$session_label),
                   blocos_retidos = n_distinct(retained$replicate))
-    result <- tryCatch(fit_time_model(retained), error = identity)
+    result <- tryCatch(fit_time_model(retained, metric = metric), error = identity)
     if (inherits(result, "error")) {
       return(mutate(row, modelo = "falha", meia_largura_projetada = NA_real_, notas = conditionMessage(result)))
     }

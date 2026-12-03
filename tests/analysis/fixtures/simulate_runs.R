@@ -9,7 +9,9 @@
 # NÃO são medições: servem só aos testes (tests/analysis/test_factorial_analysis.py).
 #
 # Uso: Rscript tests/analysis/fixtures/simulate_runs.R --output <pasta> [--seed 1] [--blocks 6] [--nodes tupi5,grace1]
-#        [--blocks-per-session 2] [--clean]
+#        [--blocks-per-session 2] [--clean] [--region-s 2]
+# --region-s fixa a região mínima medida (2 s no protocolo original; 30 s pela DEC-085, com energia elegível). A integral
+# da potência difere do contador em até 0,4%, por uma função determinística que não consome números aleatórios.
 # Grava runs_all.csv, evolution_all.csv, planned.csv, verdade_razoes.csv e verdade.json.
 suppressPackageStartupMessages({
   library(dplyr)
@@ -101,7 +103,7 @@ true_ratios <- function(mu, refs = c("fp64", "fp32")) {
 }
 
 simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"), blocks_per_session = 2, clean = FALSE,
-                               sigma_block = 0.006, sigma_session = 0.003, sigma_resid = 0.003,
+                               region_s = 2, sigma_block = 0.006, sigma_session = 0.003, sigma_resid = 0.003,
                                strategies = SIM_STRATEGIES, workloads = SIM_WORKLOADS) {
   seed_rng(seed)
   node_dev <- crossing(node = nodes, strategies %>% select(application, precision)) %>%
@@ -165,7 +167,7 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
       mutate(reason = case_when(motivo == "sorteado" ~ draw_reason, TRUE ~ motivo),
              mult = ifelse(motivo %in% c("sorteado", "no_samples"), draw_factor, 1) * ifelse(kind == "atipica", 1.10, 1),
              tk = ifelse(ran, exp(log_t) * mult, NA_real_),
-             reps = ifelse(ran, pmax(1, ceiling(2 / tk)), NA_real_),
+             reps = ifelse(ran, pmax(1, ceiling(region_s / tk)), NA_real_),
              region = ifelse(ran, reps * tk * (1 + spread1 / 4), NA_real_))
     att$retry <- ifelse(att$attempt > 1, lag(att$reason), "")
     clock <- cumsum(c(0, head(ifelse(ran, att$region, 30) + 5, -1)))
@@ -185,6 +187,7 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
       kernel_region_s = region,
       time_total_s = ifelse(ran, region + 0.4 + cells * 2e-8 * efeito^0.3 * total_noise, NA_real_),
       energy_region_mj = ifelse(ran, power_w * region * 1000, NA_real_), energy_region_s = region,
+      nvml_energy_integrated_region_mj = ifelse(ran, power_w * region * 1000 / (1 + 0.004 * sin(run_order + attempt)), NA_real_),
       power_instant_max_mw = ifelse(ran, round(power_w * 1.15 * 1000), NA_real_),
       final_checksum = ifelse(ran, checksum_of(application, precision, workload_id, ifelse(stochastic, rounding_seed, "")), ""),
       rounding_seed, stochastic, accuracy = as.integer(accuracy),
@@ -256,7 +259,7 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
   truth <- true_ratios(mu)
   list(runs = runs, evolution = evolution, truth = truth, mu = mu,
        params = list(seed = seed, blocks = blocks, nodes = nodes, blocks_per_session = blocks_per_session, clean = clean,
-                     sigma_block = sigma_block, sigma_session = sigma_session, sigma_resid = sigma_resid))
+                     region_s = region_s, sigma_block = sigma_block, sigma_session = sigma_session, sigma_resid = sigma_resid))
 }
 
 `%||%` <- function(a, b) if (is.null(a) || length(a) == 0) b else a
@@ -298,7 +301,8 @@ main <- function() {
   here <- dirname(normalizePath(sub("^--file=", "", file_arg[1])))
   sim <- simulate_factorial(seed = as.integer(get("--seed", "1")), blocks = as.integer(get("--blocks", "6")),
                             nodes = strsplit(get("--nodes", "tupi5,grace1"), ",")[[1]],
-                            blocks_per_session = as.integer(get("--blocks-per-session", "2")), clean = "--clean" %in% args)
+                            blocks_per_session = as.integer(get("--blocks-per-session", "2")), clean = "--clean" %in% args,
+                            region_s = as.numeric(get("--region-s", "2")))
   write_simulation(sim, out, file.path(here, "..", "..", "..", "analysis", "factorial", "columns.csv"))
   cat(sprintf("%d tentativas sintéticas em %s\n", nrow(sim$runs), out))
 }

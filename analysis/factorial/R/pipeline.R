@@ -103,6 +103,10 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
                          mutate(cells = NA_real_))
   }
 
+  # ---- Energia elegível (DEC-084, DEC-085) ----
+  energy <- energy_rows(primary, plan)
+  if (!is.null(plan$energy$min_region_s)) wt(energy_eligibility_table(energy), "energia_elegibilidade")
+
   # ---- Modelo misto por nó e aplicação (§5), resíduos, componentes de variância e regra de réplicas (§7) ----
   groups <- primary %>% group_by(node, application) %>%
     summarise(estimavel = n() > n_distinct(precision, workload_id), .groups = "drop") %>%
@@ -124,6 +128,11 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
   rsum <- list()
   session_rules <- list()
   pilot_diagnostics <- list()
+  # No piloto (DEC-085), a energia elegível passa pelo mesmo modelo e pela mesma regra de sessões que o tempo.
+  energy_fits <- list()
+  energy_vcs <- list()
+  energy_rules <- list()
+  energy_diagnostics <- list()
   for (i in seq_len(nrow(groups))) {
     g <- groups[i, ]
     d <- primary %>% filter(node == g$node, application == g$application)
@@ -148,9 +157,29 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
           mutate(node = g$node, application = g$application, .before = 1)
       }
     }
+    de <- energy %>% filter(node == g$node, application == g$application, energia_elegivel)
+    if (replicate_rule_only && nrow(de) > n_distinct(de$precision, de$workload_id)) {
+      me <- fit_time_model(de, metric = "energia_por_simulacao_mj")
+      energy_fits[[i]] <- tibble(node = g$node, application = g$application, metrica = "energia_por_simulacao_mj",
+                                 modelo = me$kind, n_obs = nrow(me$data), n_celulas = length(me$beta),
+                                 n_blocos = me$n_blocks, n_blocos_sessoes = me$n_block_sessions,
+                                 notas = paste(unique(me$notes), collapse = " | "), estrutura = me$structure)
+      vce <- variance_components(me)
+      energy_vcs[[i]] <- vce %>% mutate(node = g$node, application = g$application, modelo = me$kind, .before = 1)
+      if (identical(me$kind, "sessao_interacao") && pilot_sizing_ready(expected, de, plan)) {
+        energy_rules[[i]] <- session_rule(vce, length(me$beta), plan) %>%
+          mutate(node = g$node, application = g$application, sessoes_observadas = nlevels(me$data$sessao), .before = 1)
+        energy_diagnostics[[i]] <- pilot_stability(de, plan, metric = "energia_por_simulacao_mj") %>%
+          mutate(node = g$node, application = g$application, .before = 1)
+      }
+    }
   }
   if (length(session_rules)) wt(bind_rows(session_rules), "regra_sessoes")
   if (length(pilot_diagnostics)) wt(bind_rows(pilot_diagnostics), "sensibilidade_sessoes_piloto")
+  if (length(energy_fits)) wt(bind_rows(energy_fits), "modelo_ajustes_energia")
+  if (length(energy_vcs)) wt(bind_rows(energy_vcs), "modelo_componentes_variancia_energia")
+  if (length(energy_rules)) wt(bind_rows(energy_rules), "regra_sessoes_energia")
+  if (length(energy_diagnostics)) wt(bind_rows(energy_diagnostics), "sensibilidade_sessoes_piloto_energia")
   wt(bind_rows(fits), "modelo_ajustes")
   wt(bind_rows(vcs), "modelo_componentes_variancia")
   wt(bind_rows(rsum), "modelo_residuos_resumo")
@@ -213,11 +242,9 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
 
   # ---- Exploratórios (§5): tempo total e, depois da validação M1, energia; BH com q do plano ----
   expl <- bootstrap_ratios(primary %>% filter(is.finite(time_total_s), time_total_s > 0), "time_total_s", refs, plan, tests = TRUE)
-  energy <- primary %>% mutate(energia_por_simulacao_mj = energy_region_mj / repetitions,
-                               potencia_media_w = energy_region_mj / energy_region_s / 1000)
   emin <- plan$energy$min_region_s
-  if (!is.null(emin)) {
-    e_ok <- energy %>% filter(is.finite(energia_por_simulacao_mj), energia_por_simulacao_mj > 0, energy_region_s >= emin)
+  e_ok <- energy %>% filter(energia_elegivel)
+  if (!is.null(emin) && nrow(e_ok)) {
     expl <- bind_rows(expl, bootstrap_ratios(e_ok, "energia_por_simulacao_mj", refs, plan, tests = TRUE,
                                              sesoi = plan$sesoi$energy_ratio))
   }
@@ -234,10 +261,12 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
     cell_geomeans(e_desc, "energia_por_simulacao_mj") %>% rename(energia_mg_mj = media_geometrica) %>%
       left_join(e_desc %>% group_by(!!!syms(CELL_KEY)) %>%
                   summarise(potencia_media_w = median(potencia_media_w, na.rm = TRUE),
+                            elegiveis = sum(energia_elegivel),
                             regiao_mediana_s = median(energy_region_s, na.rm = TRUE),
                             temperatura_inicial_mediana_c = median(start_temp_c, na.rm = TRUE), .groups = "drop"),
                 by = CELL_KEY) %>%
-      mutate(situacao = if (is.null(emin)) "descritiva (duração mínima da M1 ainda não fixada)" else "medida") %>%
+      mutate(situacao = if (is.null(emin)) "descritiva (duração mínima da M1 ainda não fixada)" else
+               ifelse(elegiveis > 0, "medida", "descritiva (nenhuma região elegível pela DEC-084)")) %>%
       arrange(!!!syms(CELL_KEY))
   } else tibble()
   wt(energy_tbl, "energia_descritiva")

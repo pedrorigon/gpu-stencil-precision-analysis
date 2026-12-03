@@ -30,6 +30,7 @@ runs_all,repetitions_capped,lgl,nao,o teto de repetições foi atingido antes da
 runs_all,time_total_s,num,nao,tempo total da aplicação (definição de cada aplicação; s),s,resposta,medida,> 0
 runs_all,energy_region_mj,num,nao,energia NVML nas fronteiras da região (mJ),mJ,resposta,medida,≥ 0
 runs_all,energy_region_s,num,nao,duração da janela de energia (s),s,covariavel,medida,> 0
+runs_all,nvml_energy_integrated_region_mj,num,nao,integral da potência NVML amostrada na janela de energia (mJ; conferência da DEC-084),mJ,covariavel,medida,≥ 0
 runs_all,power_instant_max_mw,num,nao,maior potência instantânea na região (mW),mW,covariavel,medida,≥ 0
 runs_all,final_checksum,chr,nao,"checksum dos bits do estado final (no host, sobre a cópia que a medição já faz; repetitions.hpp)",,proveniencia,medida,
 runs_all,acc_checksum_match,lgl,nao,linhas de acurácia: a simulação das amostras terminou no estado da medição (mesmo checksum),,status,derivada,TRUE; FALSE

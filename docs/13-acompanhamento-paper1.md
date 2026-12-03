@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 03/12/2026, 21h14 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 03/12/2026, 21h25 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -13,6 +13,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M1 Desenvolvimento | Infraestrutura | Correções do ReproHPC (afinidade, escrita delimitada, trava pareada, readback, preparo por aplicação) | concluído e validado | 495 testes do ReproHPC; smoke v4 18/18 | — |
 | M1 | Infraestrutura | Sondas de clock sem campos finais (`bf02639`) | concluído e validado | `841694.43`: checksum igual com e sem campo final nas duas cargas | — |
 | M1 | Análise em R | Motivo da adequação indeterminada; perda na soma vs. na escrita | concluído e validado | `bb4750a`; 170 testes | — |
+| M1 | Análise em R | Energia elegível (DEC-084) e dimensionamento da energia no R5 (DEC-085) | concluído e validado | Regra no plano e no contrato; tabelas `energia_elegibilidade` e `regra_sessoes_energia`; 196 testes | — |
 | M1 | Análise | Finalização de execuções congeladas depois da realocação | concluído e validado | `3b428a7`; teste de regressão; V06 finalizada | — |
 | M1 | Ferramentas | HPCAtlas: Grid'5000 invisível com acesso não renovado | concluído e validado | `e153613`, `88e8144`, `4e76d8a`; 133 + 500 testes; estado real: 951 nós marcados em cache, 535 acessíveis após reverificação | — |
 | M1 | Ferramentas | Executor de encadeamentos no nó alocado, sem VS Code | concluído e validado | `3dc81e5`, `0795690`, `008e4ca` (`--after`); filas V06→V07 e V12→V11 em `841694` | — |
@@ -33,7 +34,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M3 | Instrumentação | V08 sonda de incrementos | concluído e validado | 40/40; zero armazenamentos divergentes | Base do X2 |
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
 | M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais; perfis (`.55` e `.57`): distribuição de CTAs e equilíbrio dos SMs nas duas aplicações, sem limite de registradores | DEC-083 implementada (`fd32565`); V11b (162 ensaios) rodando no `tupi2` (`842948`, desde 20h46 UTC) e no `grace2` (`842977`, desde 21h09 UTC, com o sucessor `842978` por dependência) |
-| M5 Método | Piloto | V13 R5 | pendente | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco. Emenda de 03/12 (orçamento, formas ajustadas, clock e potência como desfechos descritivos) validada com 108 ensaios | Registrar e enviar as três alocações no `tupi2` depois do V11b |
-| M5 | Energia | V14 M1 | concluído e validado | Piloto `841694.60` (trava fixa, `tupi2`): contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34%. DEC-084: regiões ≥ 30 s e concordância ≤ 2%. Piloto `842926` sob o orçamento (`grace2`): 18/18 regiões de 30 e 60 s dentro de 2% (máximo 1,27%); 5 s até 2,56% | Duração das regiões do R5 e dos X (decisão pendente) |
+| M5 Método | Piloto | V13 R5 | pendente | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco. Emenda de 03/12 (orçamento, formas ajustadas, regiões de 30 s, energia no dimensionamento, clock e potência descritivos) validada com 108 ensaios | Registrar e enviar as três alocações no `tupi2` depois do V11b |
+| M5 | Energia | V14 M1 | concluído e validado | Piloto `841694.60` (trava fixa, `tupi2`): contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34%. DEC-084: regiões ≥ 30 s e concordância ≤ 2%. Piloto `842926` sob o orçamento (`grace2`): 18/18 regiões de 30 e 60 s dentro de 2% (máximo 1,27%); 5 s até 2,56% | DEC-085: R5 e X com regiões de 30 s; energia elegível entra no dimensionamento do R5 |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |

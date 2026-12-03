@@ -57,7 +57,7 @@ O indicador P9-H3 exige IC de 95% com limite superior menor que 1 para a razão 
 |---|---|---|
 | Fatores primários | `strategy_id` conforme a aplicação, com FP64, FP32 e as formas reduzidas declaradas; `workload_id`, duas cargas por aplicação | `experiment.json` (níveis provisórios) |
 | Bloqueio | bloco (réplica), sessão, nó | desenho |
-| Constantes | `--protocol=full`, região medida de 2 s, até 3 tentativas nativas, 4 CPUs, uma GPU exclusiva, imagem e intérprete fixados (`experiments/_config/targets/`), trava de clock calibrada uma vez por experimento | `experiment.json`, DEC-072 |
+| Constantes | `--protocol=full`, região medida de 30 s (DEC-085), até 3 tentativas nativas, 4 CPUs, uma GPU exclusiva, imagem e intérprete fixados (`experiments/_config/targets/`), trava de clock calibrada uma vez por experimento | `experiment.json`, DEC-072 |
 | Covariáveis observadas | temperatura inicial, trava da sessão (`gpu_lock_mhz`), amostras a ≥98% do limite de potência, eventos de clock | tabelas do ReproHPC e `runs_all` |
 | Resultados declarados | `domain_unsupported`, `resource_unavailable` (desfechos tipados, não falhas) | `experiment.json`, DEC-041 |
 

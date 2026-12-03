@@ -97,8 +97,9 @@
     "pilot_blocks_per_session": 2
   },
   "energy": {
-    "min_region_s": null,
-    "note": "Somente descritiva até a validação M1"
+    "min_region_s": 30,
+    "max_counter_integral_gap": 0.02,
+    "note": "DEC-084 e DEC-085: energia só de regiões de pelo menos 30 s, com contador NVML e integral da potência amostrada dentro de 2% em cada ensaio"
   },
   "outliers": {
     "robust_mad": 3.5,

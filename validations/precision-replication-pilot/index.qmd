@@ -31,6 +31,18 @@ show_table(snapshot, "regra_sessoes", 36)
 show_table(snapshot, "sensibilidade_sessoes_piloto")
 ```
 
+### Energia por simulação (DEC-084 e DEC-085)
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "energia_elegibilidade")
+show_table(snapshot, "modelo_ajustes_energia")
+show_table(snapshot, "modelo_componentes_variancia_energia")
+show_table(snapshot, "regra_sessoes_energia", 36)
+show_table(snapshot, "sensibilidade_sessoes_piloto_energia")
+```
+
 ```{r}
 #| echo: false
 #| results: asis

@@ -73,7 +73,7 @@
   "execution": {
     "arguments": [
       "--protocol=full",
-      "--region-seconds=2",
+      "--region-seconds=30",
       "--max-attempts=3",
       "--require-memory-clock"
     ],

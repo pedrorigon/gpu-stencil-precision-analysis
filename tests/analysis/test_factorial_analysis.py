@@ -263,6 +263,41 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertEqual(incomplete.returncode, 0, incomplete.stderr)
         self.assertFalse((self.out / "pilot-missing-lock" / "tables" / "regra_sessoes.csv").exists())
         self.assertFalse((self.out / "pilot-missing-lock" / "tables" / "sensibilidade_sessoes_piloto.csv").exists())
+        # Regiões de 2 s não sustentam energia (DEC-084): o piloto não dimensiona a energia.
+        self.assertFalse((self.out / "pilot-complete" / "tables" / "regra_sessoes_energia.csv").exists())
+        eligibility = self.table("energia_elegibilidade", "pilot-complete")
+        self.assertTrue(eligibility and all(r["elegiveis"] == "0" and r["regiao_curta"] == r["linhas"] for r in eligibility))
+
+    def test_pilot_sizes_energy_only_from_eligible_regions(self):
+        data = Path(self.tmp.name) / "pilot-energy"
+        generated = rscript(SIMULATE, "--output", data, "--blocks", "6", "--blocks-per-session", "2",
+                            "--nodes", "tupi5", "--clean", "--region-s", "30")
+        self.assertEqual(generated.returncode, 0, generated.stderr)
+        complete = self.analyse(data, "pilot-energy", "--no-figures", "--replicate-rule-only")
+        self.assertEqual(complete.returncode, 0, complete.stderr)
+        eligibility = self.table("energia_elegibilidade", "pilot-energy")
+        self.assertTrue(eligibility and all(r["elegiveis"] == r["linhas"] for r in eligibility))
+        self.assertTrue(all(float(r["discordancia_max_abs"]) <= 0.004 + 1e-9 for r in eligibility))
+        self.assertTrue(self.table("regra_sessoes", "pilot-energy"))
+        rules = self.table("regra_sessoes_energia", "pilot-energy")
+        self.assertEqual({r["application"] for r in rules}, {"fletcher", "hotspot3d"})
+        self.assertTrue(all(math.isfinite(float(r["meia_largura"])) for r in rules))
+        self.assertEqual(len(self.table("sensibilidade_sessoes_piloto_energia", "pilot-energy")), 6)
+        self.assertEqual({r["metrica"] for r in self.table("modelo_ajustes_energia", "pilot-energy")},
+                         {"energia_por_simulacao_mj"})
+
+        # Uma região com 3% entre contador e integral sai da energia; o bloco incompleto tira a regra dessa aplicação.
+        runs = read_csv(data / "runs_all.csv")
+        first = next(row for row in runs if row["valid"] == "True")
+        first["nvml_energy_integrated_region_mj"] = str(float(first["energy_region_mj"]) / 1.03)
+        write_csv(data / "runs_all.csv", runs, list(runs[0]))
+        gap = self.analyse(data, "pilot-energy-gap", "--no-figures", "--replicate-rule-only")
+        self.assertEqual(gap.returncode, 0, gap.stderr)
+        eligibility = self.table("energia_elegibilidade", "pilot-energy-gap")
+        self.assertEqual(sum(int(r["discordancia_integral"]) for r in eligibility), 1)
+        self.assertTrue(self.table("regra_sessoes", "pilot-energy-gap"))
+        rules = self.table("regra_sessoes_energia", "pilot-energy-gap")
+        self.assertEqual({r["application"] for r in rules}, {"fletcher", "hotspot3d"} - {first["application"]})
 
     def test_missing_required_column_is_an_error(self):
         rows = read_csv(self.data / "runs_all.csv")
