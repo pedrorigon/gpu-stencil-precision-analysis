@@ -38,6 +38,21 @@
         "fp32": "64x4",
         "fp64": "64x4"
       }
+    },
+    "NVIDIA GeForce RTX 4090": {
+      "fletcher": {
+        "bf16-difference": "32x4",
+        "e4m3-state": "32x4",
+        "fp32": "32x8",
+        "fp64": "16x8"
+      },
+      "hotspot3d": {
+        "bf16": "64x4",
+        "e4m3-state": "64x4",
+        "fp16": "64x4",
+        "fp32": "64x4",
+        "fp64": "64x4"
+      }
     }
   },
   "tuned_origin": {
@@ -48,6 +63,14 @@
       "execution": "20261203T210153Z_b8df9c545cea_97623cf5db39_aebc28c830b74ae48d3e7fb8a1b82cc0",
       "receipt_sha256": "a22f2dd64644f4b4333bb49552fc80e86427f2664e5687bc02b55ce6cb4f8d4d",
       "selection": "validations/results/block-shape-tuning/grace2-842977/selection.csv"
+    },
+    "NVIDIA GeForce RTX 4090": {
+      "experiment": "block-shape-tuning",
+      "node": "tupi2",
+      "job": "842948",
+      "execution": "20261203T182955Z_b8df9c545cea_3d6a7ee34b2f_60061ee910f747deac480b7ddfe43b24",
+      "receipt_sha256": "1659195026377bde42113d30de9f616cf415c82cb97a863511a075e660a8f998",
+      "selection": "validations/results/block-shape-tuning/tupi2-842948/selection.csv"
     }
   }
 }
