@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 03/12/2026, 16h00 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 03/12/2026, 16h10 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M1 | Análise | Finalização de execuções congeladas depois da realocação | concluído e validado | `3b428a7`; teste de regressão; V06 finalizada | — |
 | M1 | Ferramentas | HPCAtlas: Grid'5000 invisível com acesso não renovado | concluído e validado | `e153613`, `88e8144`, `4e76d8a`; 133 + 500 testes; estado real: 951 nós marcados em cache, 535 acessíveis após reverificação | — |
 | M1 | Ferramentas | Executor de encadeamentos no nó alocado, sem VS Code | concluído e validado | `3dc81e5`, `0795690`, `008e4ca` (`--after`); filas V06→V07 e V12→V11 em `841694` | — |
-| M1 | Infraestrutura | Regime de orçamento de potência (DEC-081, proposta) | aguardando validação | ReproHPC `d878050` (516 testes); estudo `59e0eec` (179 testes); padrão inalterado | Smoke do orçamento no `grace2`; aprovar a DEC-081 |
+| M1 | Infraestrutura | Regime de orçamento de potência (DEC-081, aprovada sob condição) | aguardando validação | ReproHPC `d878050` e `3362fd7` (518 testes); estudo `f434bc6` (195 testes). `tupi2` `842898`: trava 2.775/10.251 MHz a 450 W, 9 linhas OK e parada numa queda no limite de potência sem evento (regra emendada) | Smokes `842919` (`tupi2`) e `842918` (`grace2`) pelos critérios do README |
 | M1 | Estratégias novas | A1, A2, B1, C1, C2, C4 | pendente | — | Priorizar pelo experimento que habilitam |
 | M1 | Tensor Cores | Auditoria do estado da arte e ablação `tc16faces` | em andamento | [Auditoria](precision-implementation.md#auditoria-de-tensorização-do-paper-1); `tc16faces` mais lento | V10: coalescência, mapeamento, 2:4 |
 | M2 Ambiente | Tupi (RTX 4090) | V02 smoke nativo completo | concluído e validado | `841694.31`: 18/18, recibos idênticos em duas cópias, trava gráfica 2.490 MHz | — |
@@ -34,6 +34,6 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M4 Desempenho | Perfil | V09 harness Nsight | concluído e validado | 10/10; controle `fp32mixed` reproduz o tráfego do FP32 | Base do X3 |
 | M4 | Baselines | V11 forma de bloco | concluído e validado | HotSpot: `128×1` FP64 −34,9% na malha pequena; Fletcher (`841694.44`): `16×8` −49% no FP64 de 40³, `32×4` −25% no FP64 de 184³, bits iguais; perfis (`.55` e `.57`): distribuição de CTAs e equilíbrio dos SMs nas duas aplicações, sem limite de registradores | DEC-083 implementada (`fd32565`); V11b (162 ensaios) no `tupi2` depois do smoke do orçamento |
 | M5 Método | Piloto | V13 R5 | aguardando aprovação | Trava pareada validada no Tupi (V12) e no Grace (V18). Ensaio `841694.53`: 36/36 ensaios, regiões a 2.505/10.251 MHz. Envio em cadeia testado a seco | Registrar o protocolo e aprovar as três alocações no `tupi2` |
-| M5 | Energia | V14 M1 | em andamento | Piloto `841694.60`: contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34% | DEC-084: regiões ≥ 30 s e concordância ≤ 2%; piloto sob o orçamento no Grace na fila (`842901`, depois do smoke) |
+| M5 | Energia | V14 M1 | em andamento | Piloto `841694.60`: contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34% | DEC-084: regiões ≥ 30 s e concordância ≤ 2%; piloto sob o orçamento no Grace na fila (`842920`, depois do smoke `842918`) |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |
