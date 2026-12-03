@@ -1,0 +1,242 @@
+{
+  "fixed": {
+    "attempt": ".reprohpc/validations/paper1-grace-locks/raw/native-stencil-smoke/grace2/20261128T194604Z_a510f77e9f3b_ab12e0200012_23664198169b469f907ed94a036f50af/sessions/0001/attempt-0001",
+    "report": {
+      "graphics_mhz": 900,
+      "identity": "3bbe8fccb5f7c9a6f4a26fbe9638902043bdf2e1b4f906d8458eed97ea5e0fa5",
+      "memory_mhz": 9001,
+      "registry": {
+        "origin": {
+          "gpu_uuid": "GPU-7ad4be38-e8b9-3b0b-e933-91fae0488b35",
+          "host": "grace2",
+          "job_id": "841761",
+          "run_id": "23664198169b469f907ed94a036f50af",
+          "session_id": "0001",
+          "verified_utc": "2026-11-28T20:03:21.835929+00:00"
+        },
+        "path": "default--nvidia-l40s.json",
+        "sha256": "a6322a29a0e69528c0f295957d8f3869761212fc0f9f2b0f2c7f0eab735e4f59"
+      },
+      "reverified": false,
+      "scope": "experiment",
+      "source": "calibrated"
+    },
+    "power_limit_w": "350.00",
+    "ceiling_mhz": 933.0,
+    "limited_floor_mhz": 870.0,
+    "memory_candidate_mhz": 9001,
+    "scout": [
+      {
+        "limited": false,
+        "mean_mhz": 2520.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2520.0,
+        "row": 3
+      },
+      {
+        "limited": true,
+        "mean_mhz": 2019.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 1980.0,
+        "row": 6
+      },
+      {
+        "limited": true,
+        "mean_mhz": 2265.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2190.0,
+        "row": 10
+      },
+      {
+        "limited": true,
+        "mean_mhz": 2244.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2205.0,
+        "row": 11
+      },
+      {
+        "limited": true,
+        "mean_mhz": 2199.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2160.0,
+        "row": 12
+      },
+      {
+        "limited": true,
+        "mean_mhz": 933.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 870.0,
+        "row": 13
+      },
+      {
+        "limited": false,
+        "mean_mhz": 2520.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2520.0,
+        "row": 14
+      },
+      {
+        "limited": true,
+        "mean_mhz": 1674.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 1590.0,
+        "row": 16
+      },
+      {
+        "limited": true,
+        "mean_mhz": 1839.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 1770.0,
+        "row": 18
+      }
+    ],
+    "attempts": [
+      {
+        "graphics_mhz": 900,
+        "memory_mhz": 9001,
+        "status": "verified",
+        "failed_phase": null,
+        "diagnostic": null,
+        "power_capped_samples": null
+      }
+    ]
+  },
+  "budget": {
+    "attempt": ".reprohpc/validations/paper1-grace-power-budget/raw/power-budget-smoke/grace2/20261203T162209Z_b8df9c545cea_20f852a52a51_8dc5d5feb3194b0989996f424ad9ab9f/sessions/0001/attempt-0001",
+    "report": {
+      "graphics_mhz": 2490,
+      "identity": "2ce50ea1d108b290de19933fc0506d4f98142cd677931adad260f8cdf2d8ef05",
+      "memory_mhz": 9001,
+      "power_limit_w": 350.0,
+      "regime": "power_budget",
+      "registry": {
+        "origin": {
+          "gpu_uuid": "GPU-7ad4be38-e8b9-3b0b-e933-91fae0488b35",
+          "host": "grace2",
+          "job_id": "842924",
+          "run_id": "8dc5d5feb3194b0989996f424ad9ab9f",
+          "session_id": "0001",
+          "verified_utc": "2026-12-03T20:39:43.244810+00:00"
+        },
+        "path": "power-budget--nvidia-l40s.json",
+        "sha256": "966f669d231b04cb5c7a75d00c47bf689fb21db664f43814e509b11d1ae93137"
+      },
+      "reverified": false,
+      "scope": "experiment",
+      "source": "calibrated"
+    },
+    "regime": "power_budget",
+    "power_limit_w": "350.00",
+    "default_power_limit_w": "350.00",
+    "ceiling_mhz": 2520.0,
+    "limited_floor_mhz": null,
+    "budget_rows": [
+      3,
+      14
+    ],
+    "memory_candidate_mhz": 9001,
+    "scout": [
+      {
+        "events": 0,
+        "limited": false,
+        "max_mhz": 2520.0,
+        "mean_mhz": 2520.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2520.0,
+        "row": 3
+      },
+      {
+        "events": 4,
+        "limited": true,
+        "max_mhz": 2025.0,
+        "mean_mhz": 2007.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 1950.0,
+        "row": 6
+      },
+      {
+        "events": 4,
+        "limited": true,
+        "max_mhz": 2505.0,
+        "mean_mhz": 2298.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2205.0,
+        "row": 10
+      },
+      {
+        "events": 4,
+        "limited": true,
+        "max_mhz": 2505.0,
+        "mean_mhz": 2292.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2205.0,
+        "row": 11
+      },
+      {
+        "events": 4,
+        "limited": true,
+        "max_mhz": 2475.0,
+        "mean_mhz": 2229.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2145.0,
+        "row": 12
+      },
+      {
+        "events": 4,
+        "limited": true,
+        "max_mhz": 1095.0,
+        "mean_mhz": 990.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 870.0,
+        "row": 13
+      },
+      {
+        "events": 0,
+        "limited": false,
+        "max_mhz": 2520.0,
+        "mean_mhz": 2520.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 2520.0,
+        "row": 14
+      },
+      {
+        "events": 4,
+        "limited": true,
+        "max_mhz": 2505.0,
+        "mean_mhz": 1833.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 1575.0,
+        "row": 16
+      },
+      {
+        "events": 4,
+        "limited": true,
+        "max_mhz": 1920.0,
+        "mean_mhz": 1854.0,
+        "memory_mhz": 9001.0,
+        "min_mhz": 1785.0,
+        "row": 18
+      }
+    ],
+    "attempts": [
+      {
+        "graphics_mhz": 2490,
+        "memory_mhz": 9001,
+        "status": "verified",
+        "failed_phase": null,
+        "diagnostic": null,
+        "power_capped_samples": {
+          "10": 11,
+          "11": 10,
+          "12": 10,
+          "13": 11,
+          "14": 0,
+          "16": 11,
+          "18": 11,
+          "3": 0,
+          "6": 11
+        }
+      }
+    ]
+  }
+}
