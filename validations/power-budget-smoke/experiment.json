@@ -6,7 +6,7 @@
   "protocol": {
     "status": "draft",
     "measurement_use": "automation_validation_only",
-    "notes": "Field check of the power budget regime proposed as DEC-081: the native-stencil-smoke block with only the calibration regime changed."
+    "notes": "Field check of the power budget regime proposed as DEC-081: the native-stencil-smoke block with only the calibration regime changed, and the R5 workload check of both locks (--require-memory-clock)."
   },
   "applications": {
     "fletcher": {
@@ -74,6 +74,7 @@
       "--protocol=full",
       "--region-seconds=2",
       "--max-attempts=3",
+      "--require-memory-clock",
       "--measurement-use=automation_validation_only"
     ],
     "timeout_s": 1800,
