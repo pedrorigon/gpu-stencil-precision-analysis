@@ -1,6 +1,7 @@
 """Consolidation uses structured receipts and retains the full planned denominator."""
 
 import csv
+import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -15,17 +16,39 @@ from dispatch import materialize_design
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis"))
-from factorial.consolidate import consolidate
+import factorial.consolidate as consolidation  # noqa: E402
+from factorial.consolidate import consolidate  # noqa: E402
+
+BLOCKS = json.loads((ROOT / "applications/integration/block-shapes.json").read_text())
+GPU = "NVIDIA L40S"
 
 
-def fixture(tmp_path, execution="first", *, use="scientific", complete=False, samples_in_region=2):
+@pytest.fixture(autouse=True)
+def block_table(monkeypatch):
+    # The fixture's revision is not in the git history: the current table stands in for the one at that revision.
+    monkeypatch.setattr(consolidation, "revision_block_table", lambda revision: BLOCKS)
+
+
+def block_record(row, source, wrong_shape):
+    """The block shape the runner records with each measured treatment since DEC-083 (none before it)."""
+    if source is None:
+        return {}
+    app = row["application"]
+    shape = {"original": lambda: BLOCKS["original"][app], "factor": lambda: row["block_shape"],
+             "tuned": lambda: BLOCKS["tuned"][GPU][app][row["strategy_id"]]}[source]()
+    return {"block_shape": wrong_shape or shape, "block_source": source}
+
+
+def fixture(tmp_path, execution="first", *, use="scientific", complete=False, samples_in_region=2, block_source="original",
+            wrong_shape=None, factor_shape=None):
     run = tmp_path / "sample/tupi1" / execution
     scratch = tmp_path / f"scratch-{execution}"
     preparation = scratch / "preparation"
     preparation.mkdir(parents=True)
     ids = ["b0001-c0001-r001", "b0001-c0002-r001", "b0001-c0003-r001"]
     trials = [{"trial_id": label, "block": 1, "repeat": 1, "seed": 123,
-               "factors": {"application": "fletcher", "strategy_id": strategy, "workload_id": "fl-tti-unified-smoke"}}
+               "factors": {"application": "fletcher", "strategy_id": strategy, "workload_id": "fl-tti-unified-smoke",
+                           **({"block_shape": factor_shape} if factor_shape else {})}}
               for label, strategy in zip(ids, ("fp64", "fp32", "e4m3-state"))]
     plan = {"trials": trials}
     write_json(scratch / "plan.json", plan)
@@ -43,7 +66,8 @@ def fixture(tmp_path, execution="first", *, use="scientific", complete=False, sa
     for trial, row, attempts in zip(trials, rows, statuses):
         location = scratch / "trials" / trial["trial_id"] / "stencil"
         location.mkdir(parents=True)
-        evidence = [{**row, "session": "0001", "attempt": idx, "status": status,
+        row = {**row, **block_record(row, block_source, wrong_shape)}
+        evidence = [{**row, "session": "0001", "attempt": idx, "status": status, "gpu_name": GPU,
                      "valid": status == "ok" and idx == len(attempts), "run_dir": f"runs/a{idx}"}
                     for idx, status in enumerate(attempts, 1)]
         with (location / "runs.csv").open("w", newline="") as stream:
@@ -93,6 +117,24 @@ def test_acceptance_is_distinct_from_native_validity_and_preserves_unattempted_r
     assert all(row["session"] == "0001" and row["job"] == "100" for row in rows)
     assert table(output, "evolution_all")[0]["run_dir"] == rows[1]["run_dir"]
     assert [row["nvml_sm_clock_mean_mhz"] for row in rows] == ["", "2300.0", "", ""]
+
+
+def test_each_measured_shape_must_match_its_source_at_the_trial_revision(tmp_path):
+    cases = {"before-dec-083": (None, None), "original": ("original", None), "tuned": ("tuned", None),
+             "factor": ("factor", "16x8")}
+    for name, (source, factor) in cases.items():
+        run = fixture(tmp_path / name, block_source=source, factor_shape=factor)
+        consolidate([run], tmp_path / name / "analysis")
+        rows = table(tmp_path / name / "analysis", "runs_all")
+        assert {row.get("block_source", "") for row in rows} == {source or ""}
+    assert {row["block_shape"] for row in table(tmp_path / "tuned/analysis", "runs_all")} == {"32x8", "64x4"}
+    for name, source, factor in (("wrong-tuned", "tuned", None), ("wrong-factor", "factor", "64x2")):
+        run = fixture(tmp_path / name, block_source=source, wrong_shape="16x8", factor_shape=factor)
+        with pytest.raises(ReproError, match="differs from its source"):
+            consolidate([run], tmp_path / name / "analysis")
+    run = fixture(tmp_path / "unrecorded-factor", block_source=None, factor_shape="16x8")
+    with pytest.raises(ReproError, match="Incomplete block shape record"):
+        consolidate([run], tmp_path / "unrecorded-factor" / "analysis")
 
 
 def test_the_achieved_clock_must_recount_the_region_summary(tmp_path):

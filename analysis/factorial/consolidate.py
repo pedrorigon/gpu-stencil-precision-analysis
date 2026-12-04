@@ -4,10 +4,12 @@ import argparse
 from collections import defaultdict
 from dataclasses import dataclass
 import csv
+from functools import lru_cache
 from hashlib import sha256 as hash_bytes
 from io import TextIOWrapper
 import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -110,6 +112,42 @@ def verify_preparation(archive, execution):
     return native["output_sha256"]
 
 
+# DEC-083: the runner adds the block shape it used, and where the shape came from, to each measured treatment.
+BLOCK_RECORD = ("block_shape", "block_source")
+
+
+@lru_cache(maxsize=None)
+def revision_block_table(revision):
+    """The block shape table of a project revision. The runner reads it from that revision's source tree."""
+    try:
+        text = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:applications/integration/block-shapes.json"],
+                              check=True, capture_output=True, text=True).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise ReproError(f"The block shape table of revision {revision} is unavailable") from error
+    return json.loads(text)
+
+
+def verify_block(record, treatment, attempts, revision, location):
+    """Check the shape a trial ran with against its source: the planned factor, the code's original shape or the GPU's
+    tuned table at the trial's revision."""
+    require(set(record) == set(BLOCK_RECORD), f"Incomplete block shape record: {location}")
+    shape, source = record["block_shape"], record["block_source"]
+    app, strategy = treatment["application"], treatment["strategy_id"]
+    table = revision_block_table(revision)
+    if "block_shape" in treatment:
+        expected = treatment["block_shape"] if source == "factor" else None
+    elif source == "original":
+        expected = table["original"].get(app)
+    elif source == "tuned":
+        gpus = {row.get("gpu_name") for row in attempts}
+        require(len(gpus) == 1, f"Attempts of one trial ran on different GPU models: {location}")
+        expected = table.get("tuned", {}).get(gpus.pop(), {}).get(app, {}).get(strategy)
+    else:
+        expected = None
+    require(expected is not None and shape == expected,
+            f"Block shape {shape} ({source}) differs from its source at revision {revision}: {location}")
+
+
 def achieved_sm_clock(archive, run_dir, members):
     """Mean SM clock of the NVML samples inside the measured region, the window of the runner's NVML summary.
 
@@ -137,12 +175,19 @@ def native_rows(archive, location, design, trial, result, members, tables):
     require(trial_meta["schema"] == "stencil-native-trial/1" and trial_meta["design_sha256"] == design and
             trial_meta["session"] == result["session"] and trial_meta["git"]["commit"] == result["project_revision"] and
             trial_meta["git"]["dirty"] is False, f"Native trial provenance differs: {location}")
-    frozen = {key: str(value) for key, value in trial.items()}
-    require(trial_meta["design_row"] == frozen, f"Prepared treatment differs: {location}")
+    treatment = {key: str(value) for key, value in trial.items()}
+    recorded = trial_meta["design_row"]
+    block = {key: recorded[key] for key in BLOCK_RECORD if key in recorded}
+    require({key: value for key, value in recorded.items() if key not in BLOCK_RECORD} ==
+            {key: value for key, value in treatment.items() if key not in BLOCK_RECORD},
+            f"Prepared treatment differs: {location}")
+    frozen = {**treatment, **block}
     attempts = csv_rows(archive, f"{location}/runs.csv")
     require(attempts and [int(row["attempt"]) for row in attempts] == list(range(1, len(attempts) + 1)) and
             all(all(row.get(key) == value for key, value in frozen.items()) and row["session"] == result["session"]
                 for row in attempts), f"Invalid native attempts or treatment identity: {location}")
+    if block or "block_shape" in treatment:
+        verify_block(block, treatment, attempts, result["project_revision"], location)
     for index, row in enumerate(attempts, 1):
         run_dir = f"{location}/{row['run_dir']}"
         row.update(result, run_dir=run_dir, final_attempt=index == len(attempts),
