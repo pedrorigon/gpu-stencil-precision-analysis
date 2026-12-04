@@ -1,0 +1,59 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 270,
+    "planned.csv": 108,
+    "runs_all.csv": 108
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261203T223240Z_b8df9c545cea_b638db77ca97_084487a45a72492394267e5920db521f",
+      "node": "grace2",
+      "plan_sha256": "b14f85ecaa0a22011593b63c178c44eeecdc64621b8664e6dfa9fefcb0a2d827",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "842994",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "83ea7e8692aca8e87ba3d1b6ef59a6a01cc73013da4a5e1187809bcf3442077a",
+          "session": "0001",
+          "started_utc": "2026-12-04T03:21:18.649112+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "842995",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "406ab002d058c4098a086b017787a46a416eaf93b37ec77bd94fdf082b5c649d",
+          "session": "0002",
+          "started_utc": "2026-12-04T04:04:33.469996+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "842996",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "8d40c82edfdec553796fce33e634ec2ffcfe8ebc6239e1e6fec116b9f1ae3fb1",
+          "session": "0003",
+          "started_utc": "2026-12-04T04:28:40.694859+00:00",
+          "state": "completed",
+          "trials": 36
+        }
+      ],
+      "target": "grace"
+    }
+  ],
+  "stencil_commit": "b638db77ca9733c499aee25638ce7e6e3a003d61"
+}

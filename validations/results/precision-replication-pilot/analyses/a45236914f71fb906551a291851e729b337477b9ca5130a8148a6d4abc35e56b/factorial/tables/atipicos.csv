@@ -1,0 +1,2 @@
+row_id,node,campaign,application,precision,workload_id,replicate,attempt,session,kernel_time_per_sim_s,desvio_relativo,desvio_mad,n_celula
+93,grace2,084487a45a72492394267e5920db521f,hotspot3d,bf16,hs3d-1024x1024x8-s5000,6,1,0003,0.1137996826,0.02692396625,13.151974,6

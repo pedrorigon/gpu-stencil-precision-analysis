@@ -1,0 +1,3 @@
+node,application,metrica,modelo,n_obs,n_celulas,n_blocos,n_blocos_sessoes,notas,estrutura
+grace2,fletcher,energia_por_simulacao_mj,sessao_interacao,48,8,6,6,blocos aninhados em 3 sessões: contrastes com 14 gl da interação sessão × célula,blocos_na_sessao
+grace2,hotspot3d,energia_por_simulacao_mj,sessao_interacao,60,10,6,6,blocos aninhados em 3 sessões: contrastes com 18 gl da interação sessão × célula,blocos_na_sessao
