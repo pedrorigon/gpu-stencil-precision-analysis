@@ -1,0 +1,9 @@
+node,application,modelo,componente,dp,ic95_inf,ic95_sup
+grace2,fletcher,sessao_interacao,bloco,1.958520737e-08,,
+grace2,fletcher,sessao_interacao,sessao,5.284166235e-08,,
+grace2,fletcher,sessao_interacao,sessao_celula,9.67460271e-09,,
+grace2,fletcher,sessao_interacao,residuo,0.001072448097,,
+grace2,hotspot3d,sessao_interacao,bloco,2.252347173e-10,,
+grace2,hotspot3d,sessao_interacao,sessao,0.0007407856494,,
+grace2,hotspot3d,sessao_interacao,sessao_celula,9.517078772e-08,,
+grace2,hotspot3d,sessao_interacao,residuo,0.001579804487,,

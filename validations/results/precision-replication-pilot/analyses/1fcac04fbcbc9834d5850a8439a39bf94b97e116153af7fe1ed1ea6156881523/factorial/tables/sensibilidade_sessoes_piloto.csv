@@ -1,0 +1,4 @@
+node,application,sessao_omitida,sessoes_retidas,blocos_retidos,modelo,meia_largura_projetada,notas,dp_bloco,dp_sessao,dp_sessao_celula,dp_residuo
+grace2,fletcher,084487a45a72492394267e5920db521f/0001,2,4,sessao_interacao,0.001394896419,blocos aninhados em 2 sessões: contrastes com 7 gl da interação sessão × célula,3.693673269e-08,4.981141817e-08,1.019941682e-09,0.001125682097
+grace2,fletcher,084487a45a72492394267e5920db521f/0002,2,4,sessao_interacao,0.001318459655,blocos aninhados em 2 sessões: contrastes com 7 gl da interação sessão × célula,1.621967133e-08,4.200014855e-08,5.05312284e-10,0.001064038211
+grace2,fletcher,084487a45a72492394267e5920db521f/0003,2,4,sessao_interacao,0.001372530884,blocos aninhados em 2 sessões: contrastes com 7 gl da interação sessão × célula,4.72060822e-10,5.984011145e-09,5.281444879e-10,0.001107645472
