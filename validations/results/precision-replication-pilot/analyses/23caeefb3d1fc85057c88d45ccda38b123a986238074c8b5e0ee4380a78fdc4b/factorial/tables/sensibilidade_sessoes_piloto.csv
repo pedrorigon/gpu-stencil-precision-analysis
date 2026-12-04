@@ -1,0 +1,7 @@
+node,application,sessao_omitida,sessoes_retidas,blocos_retidos,modelo,meia_largura_projetada,notas,dp_bloco,dp_sessao,dp_sessao_celula,dp_residuo
+tupi2,fletcher,fb90c22bf3b3483eb7083de954b7d412/0001,2,4,sessao_interacao,0.001262616148,blocos aninhados em 2 sessões: contrastes com 7 gl da interação sessão × célula,8.797090393e-10,2.225749092e-08,8.213369915e-08,0.001018999167
+tupi2,fletcher,fb90c22bf3b3483eb7083de954b7d412/0002,2,4,sessao_interacao,0.001925965293,blocos aninhados em 2 sessões: contrastes com 7 gl da interação sessão × célula,0.0008117961524,0.000920695355,0.0006175375505,0.001285193515
+tupi2,fletcher,fb90c22bf3b3483eb7083de954b7d412/0003,2,4,sessao_interacao,0.002549929067,blocos aninhados em 2 sessões: contrastes com 7 gl da interação sessão × célula,0.0009353494822,0.0009837617209,0.001308678697,0.0008968590587
+tupi2,hotspot3d,fb90c22bf3b3483eb7083de954b7d412/0001,2,4,sessao_interacao,0.00176838916,blocos aninhados em 2 sessões: contrastes com 9 gl da interação sessão × célula,6.971686573e-10,7.942887906e-08,0.0004568905431,0.001305461487
+tupi2,hotspot3d,fb90c22bf3b3483eb7083de954b7d412/0002,2,4,sessao_interacao,0.002008184425,blocos aninhados em 2 sessões: contrastes com 9 gl da interação sessão × célula,9.834112608e-08,0.0004437243672,3.547623798e-10,0.001653935532
+tupi2,hotspot3d,fb90c22bf3b3483eb7083de954b7d412/0003,2,4,sessao_interacao,0.002196751415,blocos aninhados em 2 sessões: contrastes com 9 gl da interação sessão × célula,1.394684012e-09,1.312156744e-07,6.187417665e-09,0.001809068545
