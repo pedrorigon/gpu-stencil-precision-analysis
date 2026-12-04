@@ -65,6 +65,11 @@ concordou com a integral da potência amostrada (`nvml_energy_integrated_region_
 guarda os dois limites (`energy.min_region_s` e `energy.max_counter_integral_gap`), e a tabela `energia_elegibilidade`
 conta as exclusões por motivo. O R5 e os X medem regiões de 30 s. No piloto R5, a energia elegível passa pelo mesmo
 modelo misto e pela mesma regra de sessões que o tempo, em tabelas próprias (`regra_sessoes_energia`).
+A tabela descritiva `clock_potencia_alocacao` dá, por célula e alocação, duas medianas: a do clock SM alcançado e a da
+potência média pelo contador, `energy_region_mj / energy_region_s`. O clock SM alcançado de cada ensaio é a média das
+amostras NVML da região medida (`nvml_sm_clock_mean_mhz`). A consolidação recalcula esse valor a partir de
+`nvml_samples.csv` e exige que a recontagem reproduza o número de amostras e a faixa de clock que o executor
+resumiu. A tabela atende ao protocolo do R5 e não entra na regra de dimensionamento.
 
 ## 7. Réplicas
 

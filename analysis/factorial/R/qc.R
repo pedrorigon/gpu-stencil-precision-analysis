@@ -214,6 +214,18 @@ energy_rows <- function(primary, plan) {
     energia_elegivel = energia_motivo == "")
 }
 
+# Descritivo registrado no protocolo do R5: por célula e alocação, a mediana do clock SM alcançado de cada ensaio (média
+# das amostras NVML da região medida) e da potência média pelo contador (energy_region_mj / energy_region_s). Não entra
+# na regra de dimensionamento.
+allocation_clock_power <- function(energy) {
+  energy %>% group_by(!!!syms(CELL_KEY), session) %>%
+    summarise(ensaios = n(),
+              clock_sm_alcancado_mediana_mhz = median(nvml_sm_clock_mean_mhz[is.finite(nvml_sm_clock_mean_mhz)]),
+              potencia_media_mediana_w = median(potencia_media_w[is.finite(potencia_media_w)]),
+              .groups = "drop") %>%
+    arrange(!!!syms(CELL_KEY), session)
+}
+
 energy_eligibility_table <- function(energy) {
   energy %>% group_by(!!!syms(CELL_KEY)) %>%
     summarise(linhas = n(), elegiveis = sum(energia_elegivel),

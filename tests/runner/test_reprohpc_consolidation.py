@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 from factorial.consolidate import consolidate
 
 
-def fixture(tmp_path, execution="first", *, use="scientific", complete=False):
+def fixture(tmp_path, execution="first", *, use="scientific", complete=False, samples_in_region=2):
     run = tmp_path / "sample/tupi1" / execution
     scratch = tmp_path / f"scratch-{execution}"
     preparation = scratch / "preparation"
@@ -57,6 +57,12 @@ def fixture(tmp_path, execution="first", *, use="scientific", complete=False):
     samples = scratch / "trials" / ids[0] / "stencil/runs/a2/evolution.csv"
     samples.parent.mkdir(parents=True)
     samples.write_text("step,field\n1,p\n")
+    # NVML samples of that run: two inside the measured region [1, 2], one before and one after it.
+    (samples.parent / "nvml_samples.csv").write_text(
+        "t_s,sm_clock_mhz,power_mw\n0.5,2520,100000\n1.0,2400,300000\n2.0,2200,310000\n3.5,2500,90000\n")
+    write_json(samples.parent / "result.json", {"nvml": {
+        "available": True, "region_start_s": 1.0, "region_end_s": 2.0, "n_samples_in_region": samples_in_region,
+        "sm_clock_min_mhz": 2200, "sm_clock_max_mhz": 2400}})
     write_json(scratch / "report.json", {"state": "completed" if complete else "incomplete", "run_id": execution,
                "session_id": "0001", "allocation": {"job_id": "100", "host": "tupi1"},
                "config_sha256": "config", "plan_sha256": digest(plan), "plan_csv_sha256": sha256(scratch / "plan.csv"),
@@ -86,6 +92,13 @@ def test_acceptance_is_distinct_from_native_validity_and_preserves_unattempted_r
     assert [row["final_attempt"] for row in rows] == ["False", "True", "False", "True"]
     assert all(row["session"] == "0001" and row["job"] == "100" for row in rows)
     assert table(output, "evolution_all")[0]["run_dir"] == rows[1]["run_dir"]
+    assert [row["nvml_sm_clock_mean_mhz"] for row in rows] == ["", "2300.0", "", ""]
+
+
+def test_the_achieved_clock_must_recount_the_region_summary(tmp_path):
+    run = fixture(tmp_path, samples_in_region=3)
+    with pytest.raises(ReproError, match="NVML samples differ from the region summary"):
+        consolidate([run], tmp_path / "analysis")
 
 
 def test_typed_terminal_rows_are_not_pending(tmp_path):

@@ -110,6 +110,28 @@ def verify_preparation(archive, execution):
     return native["output_sha256"]
 
 
+def achieved_sm_clock(archive, run_dir, members):
+    """Mean SM clock of the NVML samples inside the measured region, the window of the runner's NVML summary.
+
+    The runner keeps every sample in nvml_samples.csv and summarizes those with region_start_s <= t_s <= region_end_s
+    in result.json (applications/common/nvml_summary.hpp). The recount must reproduce its sample count and clock range,
+    or the derived mean would describe another window.
+    """
+    samples, result = f"{run_dir}/nvml_samples.csv", f"{run_dir}/result.json"
+    if samples not in members or result not in members:
+        return ""
+    nvml = json_member(archive, result).get("nvml") or {}
+    start, end = nvml.get("region_start_s"), nvml.get("region_end_s")
+    if nvml.get("available") is not True or start is None or end is None:
+        return ""
+    inside = [row for row in csv_rows(archive, samples) if start <= float(row["t_s"]) <= end]
+    clocks = [int(row["sm_clock_mhz"]) for row in inside if int(row["sm_clock_mhz"]) >= 0]
+    require(len(inside) == nvml.get("n_samples_in_region") and
+            (not clocks or [min(clocks), max(clocks)] == [nvml.get("sm_clock_min_mhz"), nvml.get("sm_clock_max_mhz")]),
+            f"NVML samples differ from the region summary: {run_dir}")
+    return sum(clocks) / len(clocks) if clocks else ""
+
+
 def native_rows(archive, location, design, trial, result, members, tables):
     trial_meta = json_member(archive, f"{location}/campaign.json")
     require(trial_meta["schema"] == "stencil-native-trial/1" and trial_meta["design_sha256"] == design and
@@ -123,7 +145,8 @@ def native_rows(archive, location, design, trial, result, members, tables):
                 for row in attempts), f"Invalid native attempts or treatment identity: {location}")
     for index, row in enumerate(attempts, 1):
         run_dir = f"{location}/{row['run_dir']}"
-        row.update(result, run_dir=run_dir, final_attempt=index == len(attempts))
+        row.update(result, run_dir=run_dir, final_attempt=index == len(attempts),
+                   nvml_sm_clock_mean_mhz=achieved_sm_clock(archive, run_dir, members))
         tables["runs_all.csv"].append(row)
         sample_file = f"{run_dir}/evolution.csv"
         if result["reprohpc_accepted"] and sample_file in members:

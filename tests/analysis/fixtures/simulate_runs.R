@@ -189,6 +189,7 @@ simulate_factorial <- function(seed = 1, blocks = 6, nodes = c("tupi5", "grace1"
       energy_region_mj = ifelse(ran, power_w * region * 1000, NA_real_), energy_region_s = region,
       nvml_energy_integrated_region_mj = ifelse(ran, power_w * region * 1000 / (1 + 0.004 * sin(run_order + attempt)), NA_real_),
       power_instant_max_mw = ifelse(ran, round(power_w * 1.15 * 1000), NA_real_),
+      nvml_sm_clock_mean_mhz = ifelse(ran, 2445 - 2 * (power_w - 180), NA_real_),
       final_checksum = ifelse(ran, checksum_of(application, precision, workload_id, ifelse(stochastic, rounding_seed, "")), ""),
       rounding_seed, stochastic, accuracy = as.integer(accuracy),
       precision_storage = ifelse(ran, precision_storage, NA), precision_compute = ifelse(ran, precision_compute, NA),

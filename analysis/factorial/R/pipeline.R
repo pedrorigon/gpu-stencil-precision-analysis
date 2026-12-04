@@ -106,6 +106,7 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
   # ---- Energia elegível (DEC-084, DEC-085) ----
   energy <- energy_rows(primary, plan)
   if (!is.null(plan$energy$min_region_s)) wt(energy_eligibility_table(energy), "energia_elegibilidade")
+  wt(allocation_clock_power(energy), "clock_potencia_alocacao")
 
   # ---- Modelo misto por nó e aplicação (§5), resíduos, componentes de variância e regra de réplicas (§7) ----
   groups <- primary %>% group_by(node, application) %>%

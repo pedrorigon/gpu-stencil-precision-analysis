@@ -43,6 +43,16 @@ show_table(snapshot, "regra_sessoes_energia", 36)
 show_table(snapshot, "sensibilidade_sessoes_piloto_energia")
 ```
 
+### Clock SM alcançado e potência média por alocação
+
+Descritivo registrado no protocolo, sem uso na regra de dimensionamento. A tabela mostra a mediana, por célula e alocação, de duas medidas de cada ensaio: o clock SM alcançado, que é a média das amostras NVML da região medida, e a potência média pelo contador de energia.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "clock_potencia_alocacao")
+```
+
 ```{r}
 #| echo: false
 #| results: asis

@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import shutil
+import statistics
 import subprocess
 import tempfile
 import unittest
@@ -285,6 +286,21 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertEqual(len(self.table("sensibilidade_sessoes_piloto_energia", "pilot-energy")), 6)
         self.assertEqual({r["metrica"] for r in self.table("modelo_ajustes_energia", "pilot-energy")},
                          {"energia_por_simulacao_mj"})
+        # Descritivo do protocolo do R5: medianas por célula e alocação do clock alcançado e da potência pelo contador.
+        cells = {}
+        for row in read_csv(data / "runs_all.csv"):
+            if row["valid"] == "True":
+                key = (row["node"], row["application"], row["precision"], row["workload_id"], row["session"])
+                cells.setdefault(key, []).append(row)
+        clock_power = self.table("clock_potencia_alocacao", "pilot-energy")
+        self.assertEqual(len(clock_power), len(cells))
+        for r in clock_power:
+            rows = cells[(r["node"], r["application"], r["precision"], r["workload_id"], r["session"])]
+            self.assertEqual(int(r["ensaios"]), len(rows))
+            self.assertAlmostEqual(float(r["clock_sm_alcancado_mediana_mhz"]),
+                                   statistics.median(float(x["nvml_sm_clock_mean_mhz"]) for x in rows), places=6)
+            self.assertAlmostEqual(float(r["potencia_media_mediana_w"]), statistics.median(
+                float(x["energy_region_mj"]) / float(x["energy_region_s"]) / 1000 for x in rows), places=6)
 
         # Uma região com 3% entre contador e integral sai da energia; o bloco incompleto tira a regra dessa aplicação.
         runs = read_csv(data / "runs_all.csv")
