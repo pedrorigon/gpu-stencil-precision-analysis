@@ -9,6 +9,16 @@ potência, a primeira repetição do HotSpot3D nas cargas limitadas rodou de 6 a
 anterior excluiu 19 das 108 linhas válidas do `grace2`, e o HotSpot3D ficou sem regra de sessões. A análise do `grace2`
 é refeita num snapshot novo, e o snapshot `1fcac04f…` fica preservado. A emenda vale para o `tupi2` e para os X.
 
+**Emenda 2 em 04/12/2026, depois da parada no `tupi2` (Slurm `843004`, DEC-087).** O protocolo aceita uma linha
+abaixo do teto quando uma amostra carregada vizinha está limitada por potência. No nono ensaio da execução
+`75037110…`, uma amostra ficou 45 MHz abaixo do teto, duas leituras depois da amostra limitada, e a sessão parou. A
+NVML calcula a potência como média de cerca de 1 s, e o limitador reage a essa média. A vizinhança passa de uma para
+duas leituras, cerca de 1 s com o monitor a 0,5 s. As outras proteções não mudam: nenhum evento térmico, de
+desaceleração ou de freio, nenhum clock acima do teto, memória travada e o mesmo limite de potência. A execução parada
+fica preservada no PCAD, com oito ensaios válidos num bloco incompleto, e não entra no dimensionamento. O R5 do `tupi2`
+roda numa execução nova da mesma definição, com o ReproHPC `dfdc23a` ou posterior. A execução do `grace2` não muda,
+porque a regra só amplia a aceitação.
+
 Conferir o desenho com `reprohpc experiment design validations/precision-replication-pilot`. Planejar duração com `reprohpc experiment plan`, `--target`, `--node`, o perfil PCAD e `--estimate`. Quando houver um smoke nativo verificado da mesma família, usar `--from-run` para estimar o tempo dos ensaios e as margens operacionais. A DEC-079 autoriza a coleta após o aceite de campo, inclusive a verificação dos clocks gráfico e de memória sob carga. [Perfil PCAD](../_config/pcad.json) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
 
 Depois da coleta, usar `analysis/finalize.py` com a execução exata. Comparar `modelo_ajustes.csv`, `modelo_componentes_variancia.csv` e `regra_sessoes.csv`. A decisão sobre \(J\), \(K\) e a semente confirmatória volta ao pré-registro do estudo e registra a diferença frente às 20 execuções da Etapa 1. [Protocolo do piloto](protocolo.qmd) · [Caderno](index.qmd)
