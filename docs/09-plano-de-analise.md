@@ -77,10 +77,16 @@ A meta é uma meia-largura relativa de 0,5% no IC de 95%. O piloto R5 usa pelo m
 
 ## 8. Controle de qualidade e valores atípicos
 
-Invariantes conferidas antes de qualquer modelo: tempos positivos; `kernel_time_per_sim_s ≤ time_total_s`;
-`repetitions ≥ 1`; `n_compared > 0` nas linhas de acurácia; checksum igual entre repetições e entre nós para a
+Invariantes conferidas antes de qualquer modelo: tempos positivos; `kernel_time_per_sim_s ≤ time_total_s` (emendada
+abaixo); `repetitions ≥ 1`; `n_compared > 0` nas linhas de acurácia; checksum igual entre repetições e entre nós para a
 mesma combinação determinística. Atípico: `|log T − mediana da célula| > 3,5 MAD` e desvio relativo de pelo menos 1%.
 A estimativa principal mantém os atípicos marcados. Uma sensibilidade informa o efeito da exclusão e a descrição inclui limites de Tukey.
+
+**Emenda de 04/12/2026 (DEC-086).** A invariante de tempo compara a mesma simulação: `kernel_region_s ≤ time_total_s`.
+As duas medidas vêm da primeira repetição, enquanto `kernel_time_per_sim_s` é a mediana de todas. Sob o orçamento de
+potência, a primeira repetição do HotSpot3D nas cargas limitadas roda de 6 a 10% mais rápido que a mediana, antes de o
+limitador se acomodar. Por isso, a regra anterior excluía linhas válidas: 19 das 108 no R5 do `grace2`. A mediana
+continua conferida entre o mínimo e o máximo das repetições. A emenda vale para o R5 nos dois nós e para os X.
 
 ## 9. Seleção para investigação dirigida (fase 4 sob demanda)
 

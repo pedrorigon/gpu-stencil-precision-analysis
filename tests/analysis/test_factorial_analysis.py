@@ -178,7 +178,13 @@ class FactorialAnalysis(unittest.TestCase):
         valid = [i for i, r in enumerate(rows) if r["valid"] == "True" and r["status"] == "ok"]
         a, b, c = valid[10], valid[20], valid[30]
         d = next(i for i in valid if rows[i]["acc_n_compared"] and i not in (a, b, c))
-        rows[a]["kernel_time_per_sim_s"] = str(2 * float(rows[a]["time_total_s"]))
+        timed = {int(u["row_id"]) - 1 for u in self.table("linhas_usadas") if u["uso"].startswith("tempo")}
+        e = next(i for i in valid[40:] if i != d and i in timed)
+        rows[a]["kernel_region_s"] = str(2 * float(rows[a]["time_total_s"]))
+        # DEC-086: a mediana das repetições acima do total não viola a invariante quando a região de kernels da mesma
+        # simulação (a primeira repetição) cabe no total.
+        median = float(rows[e]["kernel_time_per_sim_s"])
+        rows[e]["kernel_region_s"], rows[e]["time_total_s"] = str(0.9 * median), str(0.95 * median)
         rows[b]["repetitions"] = "0"
         rows[c]["kernel_time_per_sim_s"] = "-1"
         rows[d]["acc_n_compared"] = "0"
@@ -198,6 +204,7 @@ class FactorialAnalysis(unittest.TestCase):
         for row, check in ((a, "kernel_ate_total"), (b, "repeticoes_minimas"), (c, "tempo_kernel_positivo"),
                            (d, "n_comparado_positivo")):
             self.assertIn((row + 1, check), violations)  # row_id = linha de dados, a partir de 1
+        self.assertNotIn(e + 1, {row for row, _ in violations})
         used = self.table("linhas_usadas", "qc")
         used_ids = {int(u["row_id"]) for u in used}
         self.assertTrue(used_ids)
@@ -205,6 +212,7 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertTrue(all(rows[i - 1]["valid"] == "True" for i in used_ids))
         time_ids = {int(u["row_id"]) for u in used if u["uso"].startswith("tempo")}
         self.assertFalse({a + 1, b + 1, c + 1} & time_ids)
+        self.assertIn(e + 1, time_ids)
         self.assertNotIn(d + 1, {int(u["row_id"]) for u in used if u["uso"] == "acuracia"})
         # Nas cargas sem linha alterada, a razão das médias geométricas é a mesma da análise original.
         touched = {tuple(rows[i][k] for k in CELL) for i in (a, b, c)}

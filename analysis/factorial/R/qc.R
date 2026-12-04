@@ -60,7 +60,10 @@ qc_row_checks <- function(runs) {
       ifelse(is.na(a) & is.na(b), NA, !(a %in% FALSE) & !(b %in% FALSE))
     },
     regiao_positiva = pos_opt(runs$kernel_region_s, "kernel_region_s"),
-    kernel_ate_total = ifelse(is.na(k) | is.na(runs$time_total_s), NA, k <= runs$time_total_s * (1 + eps)),
+    # DEC-086: a região de kernels e o tempo total vêm da mesma simulação, a primeira repetição. A mediana das
+    # repetições pode passar do total sob o orçamento de potência, quando a primeira roda antes de o limite atuar.
+    kernel_ate_total = ifelse(is.na(runs$kernel_region_s) | is.na(runs$time_total_s), NA,
+                              runs$kernel_region_s <= runs$time_total_s * (1 + eps)),
     repeticoes_minimas = if (absent("repetitions")) NA else !is.na(runs$repetitions) & runs$repetitions >= 1,
     min_mediana_max = ifelse(is.na(mn) | is.na(mx) | is.na(k), NA, mn <= k * (1 + eps) & k <= mx * (1 + eps)),
     n_comparado_positivo = ifelse(runs$accuracy_row, n_main & n_q, NA),
@@ -81,7 +84,7 @@ qc_apply <- function(runs) {
     filter(ok %in% FALSE) %>%
     select(-ok) %>%
     left_join(ROW_CHECKS, by = "verificacao") %>%
-    left_join(runs %>% select(all_of(ROW_ID_COLS), kernel_time_per_sim_s, time_total_s, repetitions,
+    left_join(runs %>% select(all_of(ROW_ID_COLS), kernel_time_per_sim_s, kernel_region_s, time_total_s, repetitions,
                               kernel_time_per_sim_min_s, kernel_time_per_sim_max_s, status, invalid_reasons),
               by = "row_id") %>%
     arrange(row_id, verificacao)
