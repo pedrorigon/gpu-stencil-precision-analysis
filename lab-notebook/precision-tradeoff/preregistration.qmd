@@ -2,7 +2,7 @@
 title: "2. Pré-registro de desempenho e fidelidade"
 ---
 
-**[PROPOSTA] Rascunho com o R5 concluído (DEC-089); aguarda a emenda da definição e o registro.** Este documento reúne o que o pré-registro do `experiments/precision-tradeoff` fixa antes da primeira linha científica (P0.4 do roteiro da auditoria metodológica de 25/11/2026). **Decisões D1 a D8: aprovadas pelo usuário em 25/11/2026** (DEC-075). Onde o rascunho listava opções, vale a recomendada, indicada em cada seção. O registro aguarda só o piloto R5, que fixa as réplicas (D4), depois da validação de campo. Nenhuma medição do experimento existe.
+**[PROPOSTA] Rascunho com o R5 concluído (DEC-089) e a definição emendada (DEC-081, DEC-083, DEC-085, DEC-090 e DEC-091); aguarda a verificação dos critérios G1–G7 e o registro.** Este documento reúne o que o pré-registro do `experiments/precision-tradeoff` (X6) e da sua análise secundária com trava fixa (`experiments/precision-tradeoff-fixed-lock`) fixa antes da primeira linha científica (P0.4 do roteiro da auditoria metodológica de 25/11/2026). **Decisões D1 a D8: aprovadas pelo usuário em 25/11/2026** (DEC-075). Onde o rascunho listava opções, vale a recomendada, indicada em cada seção. O piloto R5 fixou as réplicas (D4). Nenhuma medição do experimento existe.
 
 **Registro.** Depois das decisões, este arquivo deixa de mudar. O commit dele vira a revisão registrada, e o `experiment.json` passa a ter `protocol.status: "registered"` e `protocol.preregistration` apontando para cá. O ReproHPC grava o SHA-256 deste arquivo em cada execução e recusa uma versão diferente da revisão. Emendas e resultados vão em registros posteriores que citam este.
 
@@ -37,7 +37,8 @@ O indicador P9-H3 exige IC de 95% com limite superior menor que 1 para a razão 
 ## 2. Respostas
 
 - **Primária:** `kernel_time_per_sim_s` (s, mediana dos tempos de kernel por repetição interna da região medida; `docs/09` §2). Direção: razão `R = T(s)/T(ref)`, menor é melhor. A Etapa 1 fala em speedup, que é `1/R`.
-- **Secundárias:** `time_total_s` (definição própria de cada aplicação; reportar separado por aplicação), `energy_region_mj` (descritiva até a validação M1 fixar a duração mínima, `docs/09` §6), fidelidade (`relative_l2_error`, `max_abs_error`, `max_abs_error_rel_running_plane_max_interior`).
+- **Secundárias:** `time_total_s` (definição própria de cada aplicação; reportar separado por aplicação), energia por simulação (`energy_region_mj` dividida pelas repetições) e fidelidade (`relative_l2_error`, `max_abs_error`, `max_abs_error_rel_running_plane_max_interior`). As razões de energia são exploratórias, com IC por bootstrap e correção BH (`docs/09` §5). Elas usam só ensaios elegíveis: região de pelo menos 30 s, com o contador NVML a até 2% da integral da potência instantânea (DEC-084, DEC-085 e DEC-090).
+- **Desfechos registrados descritivos (DEC-081):** clock SM alcançado (`nvml_sm_clock_mean_mhz`) e potência média pelo contador em cada ensaio, por célula e alocação.
 - **SESOI:** 5% em tempo e energia (`analysis-plan.json`).
 
 ## 3. Critério de adequação numérica
@@ -48,8 +49,8 @@ O indicador P9-H3 exige IC de 95% com limite superior menor que 1 para a razão 
 
 - **Hierarquia:** nó (GPU) > sessão (alocação) > bloco (réplica completa dos 18 tratamentos, atômico) > ensaio. Cada bloco cabe numa sessão (`design.blocks: atomic`, DEC-065), e uma sessão contém vários blocos. A unidade dos contrastes entre estratégias é o bloco dentro da sessão. A variação entre sessões entra pelo modelo com interação sessão × célula (**[DECIDIDO] D3:** emenda da DEC-073 (`docs/09-emenda-blocos-atomicos.md`), aprovada em 25/11/2026).
 - **Inferência entre nós:** um nó por família (tupi e grace), então diferenças entre GPUs são estudo de caso, sem replicação de nós.
-- **Desenho:** CSV gerado por `design/generate.R` (semente 20261201, sementes pareadas por bloco), reproduzido por `reprohpc experiment design`.
-- **Réplicas:** a Etapa 1 declara 20 execuções independentes por configuração; a DEC-037 reduziu para 15. **[DECIDIDO] D4 (DEC-089, 04/12/2026).** O piloto R5 rodou sob o orçamento de potência nos dois nós, com três alocações de dois blocos cada, e estimou σ²(sessão × célula) e σ²(resíduo) no tempo e na energia (`grace2`: snapshot `a4523691…`; `tupi2`: `9dad772c…`). Cada nó usa J = 7 alocações com K = 2 blocos cada, 14 blocos, e a semente de ordem 20261204. O par leva a meia-largura do IC de 95% a no máximo 0,40% nos 8 cruzamentos de nó, aplicação e desfecho, e a no máximo 0,48% em cada ajuste que omite uma alocação. Justificativa frente às 20 execuções da Etapa 1: com blocos atômicos dentro de sessões, a precisão depende das variâncias de sessão × célula e de resíduo medidas no piloto, e 14 blocos por nó atingem a meta de 0,5% com folga na sensibilidade. O número de blocos e a semente entram em `design/generate.R` e no CSV na emenda da definição, e `reprohpc experiment plan --estimate --from-run` converte o desenho em horas de GPU antes do registro.
+- **Desenho:** CSV gerado por `design/generate.R` (semente 20261204, DEC-089; sementes pareadas por bloco), reproduzido por `reprohpc experiment design`.
+- **Réplicas:** a Etapa 1 declara 20 execuções independentes por configuração; a DEC-037 reduziu para 15. **[DECIDIDO] D4 (DEC-089, 04/12/2026).** O piloto R5 rodou sob o orçamento de potência nos dois nós, com três alocações de dois blocos cada, e estimou σ²(sessão × célula) e σ²(resíduo) no tempo e na energia (`grace2`: snapshot `a4523691…`; `tupi2`: `9dad772c…`). Cada nó usa J = 7 alocações com K = 2 blocos cada, 14 blocos, e a semente de ordem 20261204. O par leva a meia-largura do IC de 95% a no máximo 0,40% nos 8 cruzamentos de nó, aplicação e desfecho, e a no máximo 0,48% em cada ajuste que omite uma alocação. Justificativa frente às 20 execuções da Etapa 1: com blocos atômicos dentro de sessões, a precisão depende das variâncias de sessão × célula e de resíduo medidas no piloto, e 14 blocos por nó atingem a meta de 0,5% com folga na sensibilidade. O `experiment.json` fixa as 14 réplicas, a semente e 36 linhas por sessão (`rows_per_session`), e cada nó roda uma cadeia de 7 alocações. Pelo `reprohpc experiment plan --estimate --from-run` com as execuções do R5, os ensaios somam 2,65 h no `tupi2` e 2,29 h no `grace2`. Com o preparo, a calibração e a publicação medidos no R5, a coleta ocupa cerca de 3,8 h e 3,1 h de alocação. O custo foi aprovado em 05/12/2026.
 
 ## 5. Fatores e cargas (P1.8)
 
@@ -57,8 +58,8 @@ O indicador P9-H3 exige IC de 95% com limite superior menor que 1 para a razão 
 |---|---|---|
 | Fatores primários | `strategy_id` conforme a aplicação, com FP64, FP32 e as formas reduzidas declaradas; `workload_id`, duas cargas por aplicação | `experiment.json` (níveis provisórios) |
 | Bloqueio | bloco (réplica), sessão, nó | desenho |
-| Constantes | `--protocol=full`, região medida de 30 s (DEC-085), até 3 tentativas nativas, 4 CPUs, uma GPU exclusiva, imagem e intérprete fixados (`experiments/_config/targets/`), trava de clock calibrada uma vez por experimento | `experiment.json`, DEC-072 |
-| Covariáveis observadas | temperatura inicial, trava da sessão (`gpu_lock_mhz`), amostras a ≥98% do limite de potência, eventos de clock | tabelas do ReproHPC e `runs_all` |
+| Constantes | `--protocol=full`, região medida de 30 s (DEC-085), até 3 tentativas nativas, 4 CPUs, uma GPU exclusiva, imagem e intérprete fixados (`experiments/_config/targets/`). Orçamento de potência (DEC-081): memória travada, teto gráfico calibrado uma vez por experimento nas cargas âncora que o limite de potência não limita e limite de potência padrão da placa (450 W na RTX 4090, 350 W na L40S). Forma de bloco ajustada por GPU e estratégia, congelada pelo V11b (`--block-policy=tuned`, DEC-083) | `experiment.json`, DEC-072, DEC-081, DEC-083 |
+| Covariáveis observadas | temperatura inicial, teto da sessão (`gpu_lock_mhz`), clock SM alcançado e potência média (desfechos registrados da DEC-081), amostras a ≥98% do limite de potência, eventos de clock | tabelas do ReproHPC e `runs_all` |
 | Resultados declarados | `domain_unsupported`, `resource_unavailable` (desfechos tipados, não falhas) | `experiment.json`, DEC-041 |
 
 Cargas (**[DECIDIDO] D5:** confirmadas):
@@ -83,7 +84,7 @@ No HotSpot3D, o armazenamento compacto tira a carga grande da DRAM, e o par de c
 
 ## 6. Validade, tentativas e atípicos
 
-- **Validade:** regra única do executor (`docs/09` §3; motivos `status`, `contaminated`, `concurrency_unknown`, `no_samples`, `sm_clock`, `mem_clock`, `power_limit`, `region_short`), com o motivo de cada valor ausente nas tabelas (`reason`).
+- **Validade:** regra única do executor (`docs/09` §3; motivos `status`, `contaminated`, `concurrency_unknown`, `no_samples`, `sm_clock`, `mem_clock`, `power_limit`, `region_short`), com o motivo de cada valor ausente nas tabelas (`reason`). Sob o orçamento, uma amostra com carga abaixo do teto só é aceita com o limite de potência por software: o evento de limite, consumo de pelo menos 98% do limite aplicado ou uma amostra com carga limitada a até duas leituras dela (DEC-081 e DEC-087). Desaceleração por hardware, limites térmicos, freio de potência e clock acima do teto invalidam a linha.
 - **Tentativas:** primeira tentativa válida na análise primária; todas as válidas como sensibilidade (`docs/09` §4). As tentativas nativas de cada linha aparecem em `selecao_linhas_desenho`.
 - **[DECIDIDO] D6. Atípicos:** a regra da análise é a do `analysis-plan.json`: |log T − mediana da célula| > 3,5 MAD e desvio relativo ≥ 1%. Ela marca e não exclui (`flag_outliers`). Os limites de Tukey (`Q1 − 1,5·IQR`/`Q3 + 1,5·IQR`, Etapa 1 e `docs/05`) são reportados como descritivos. A sensibilidade sem os atípicos marcados é a `primaria_sem_atipicos` de `sensibilidade_razoes`.
 - **Exclusões:** nenhuma exclusão de linha além da regra de validade; toda linha do plano aparece em `reconciliation.csv`.
@@ -92,7 +93,7 @@ No HotSpot3D, o armazenamento compacto tira a carga grande da DRAM, e o par de c
 
 | Controle | Exigido ou observado | Observação |
 |---|---|---|
-| Trava de clock da GPU (graphics e memória) | exigido, uma por experimento (`calibration_scope: experiment`) | Sem trava verificável, a sessão não mede |
+| Orçamento de potência da GPU (teto gráfico, memória travada, limite padrão) | exigido, uma calibração por experimento (`calibration_scope: experiment`, regime `power_budget`), reverificada sob carga em cada alocação | Sem teto verificado, a sessão não mede |
 | Exclusividade da GPU, temperatura máxima | exigidos | Violação invalida a linha |
 | Afinidade e NUMA da CPU, boost | exigidos (perfil `pcad`) | Lidos sob carga |
 | Frequência efetiva da CPU | observada | **[DECIDIDO] D7:** observada e registrada, sem invalidar linhas, e declarada como limitação. A métrica primária é tempo de kernel na GPU, e uma tolerância invalidaria linhas por variação do host sem ganho na resposta. Reavaliar com os dados da validação de campo |
@@ -106,11 +107,14 @@ No HotSpot3D, o armazenamento compacto tira a carga grande da DRAM, e o par de c
 - Pausas de checkpoint esfriam a GPU antes do ensaio seguinte; a análise usa `report.checkpoints`.
 - **[DECIDIDO] D8 = (b), que já é o comportamento do código.** O despacho define `accuracy = (bloco 1) ou SR` ao materializar o desenho nativo (`dispatch.materialize_design`, coberto por `test_materialization_preserves_cli_order_and_seeds`). Só as 18 linhas do bloco 1 medem acurácia, porque nenhuma das estratégias é SR. A afirmação anterior deste rascunho, de que todas as 270 linhas calculavam a referência, estava errada (DEC-075). Como cada linha tem diretório de saída próprio, cada linha do bloco 1 executa a referência FP64 da sua carga, sem medi-la, antes da região medida. Isso pré-aquece só o bloco 1, igualmente entre os tratamentos da mesma carga. **Sensibilidade:** as razões de Q1 sem o bloco 1.
 - Um nó por família: diferenças entre GPUs são estudo de caso.
+- Sob o orçamento, as estratégias limitadas por potência rodam abaixo do teto: as razões comparam implementações sob a mesma potência, não sob o mesmo clock. A análise secundária com trava fixa (§9) mede o efeito do regime.
 - Cargas sintéticas do HotSpot3D e modelo TTI do Fletcher limitam a generalização a outras entradas.
 
 ## 9. Análise e critérios de conclusão
 
 O plano `docs/09-plano-de-analise.md` incorpora a emenda `docs/09-emenda-blocos-atomicos.md`, aprovada (DEC-073). Os critérios de conclusão do `docs/09` §10 valem. Tabelas e figuras saem por código, a partir dos brutos com recibo.
+
+**Análise secundária com trava fixa (DEC-081 e DEC-091).** A definição `experiments/precision-tradeoff-fixed-lock` repete as 18 células, as formas ajustadas, as regiões de 30 s e os controles. O orçamento de potência dá lugar à trava fixa calibrada uma vez por experimento: regime `fixed_clock`, com o maior par gráfico e de memória que as cargas âncora sustentam sem limite de potência. Cada nó tem 3 alocações de 2 blocos (6 blocos), com semente de ordem 20261205. A análise é descritiva. Ela estima as razões de Q1 sob a trava fixa, pelo mesmo modelo, e o contraste entre regimes por nó, aplicação, carga, estratégia e referência. O contraste é o log da razão sob o orçamento menos o log da razão sob a trava fixa, com IC de 95% pelo erro-padrão combinado dos dois ajustes. Não há teste confirmatório. A coleta só começa depois que o código desse contraste estiver verificado com dados artificiais.
 
 ## 10. Da Etapa 1 ao desenho atual
 
@@ -119,6 +123,8 @@ O plano `docs/09-plano-de-analise.md` incorpora a emenda `docs/09-emenda-blocos-
 | GPUs | L40S, RTX 4090, H200 (condicional) | L40S (grace), RTX 4090 (tupi) | H200 só no Grid'5000, não validado |
 | Estratégias | FP64, FP32, BF16, FP16, FP8, FP4 condicional | FP64, FP32, FP16, BF16, E4M3 | FP4 só como armazenamento em software (DEC-005, DEC-028) |
 | Repetições | 20 execuções independentes | 14 blocos por nó: 7 alocações × 2 blocos (DEC-089) | D4 |
+| Regime de clock | não especificado | orçamento de potência; trava fixa como análise secundária | DEC-081, DEC-091 |
+| Forma de bloco | a do código original | ajustada por GPU e estratégia | DEC-083 |
 | Outliers | Tukey (IQR) | 3,5 MAD para marcar; Tukey descritivo | D6 |
 | IC | 95% com t de Student | 95% do modelo misto; 90% para equivalência | `docs/09` §5 |
 
@@ -126,5 +132,6 @@ O plano `docs/09-plano-de-analise.md` incorpora a emenda `docs/09-emenda-blocos-
 
 1. ~~Decidir D1 a D8~~ (feito em 25/11/2026, DEC-075).
 2. ~~Rodar o piloto R5 após o aceite de campo (P0.2), conforme a DEC-079, e fixar J, K e a semente~~ (feito em 04/12/2026, DEC-089). [Piloto R5](../../validations/precision-replication-pilot/index.qmd) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
-3. Emendar a definição com o orçamento de potência (DEC-081), as formas de bloco ajustadas (DEC-083), as regiões de 30 s (DEC-085), 14 blocos em 7 alocações e a semente 20261204 (DEC-089). Estimar as horas de GPU com `reprohpc experiment plan --estimate --from-run` e aprovar o custo.
-4. Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.
+3. ~~Emendar a definição com o orçamento de potência (DEC-081), as formas de bloco ajustadas (DEC-083), as regiões de 30 s (DEC-085), 14 blocos em 7 alocações e a semente 20261204 (DEC-089). Estimar as horas de GPU com `reprohpc experiment plan --estimate --from-run` e aprovar o custo~~ (feito em 05/12/2026, com a DEC-090 e a secundária da DEC-091).
+4. Verificar os critérios G1–G7 de prontidão (`docs/11`, DEC-080) e registrar a evidência de cada um.
+5. Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.

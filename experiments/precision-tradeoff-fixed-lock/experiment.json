@@ -1,0 +1,149 @@
+{
+  "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "precision-tradeoff-fixed-lock",
+  "title": "Performance and fidelity of reduced-precision strategies under a fixed clock lock (secondary analysis)",
+  "protocol": {
+    "status": "draft",
+    "measurement_use": "scientific",
+    "notes": "Análise secundária pré-registrada do X6 (DEC-081, DEC-091): as mesmas 18 células, formas de bloco ajustadas e regiões de 30 s, com a trava fixa calibrada uma vez por experimento, em 6 blocos por nó e 3 alocações de 2 blocos. Coleta só depois do código do contraste entre regimes verificado.",
+    "preregistration": "lab-notebook/precision-tradeoff/preregistration.qmd"
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-c184-a16-t0.5",
+          "fl-tti-c376-a16-t0.5"
+        ],
+        "strategy_id": [
+          "fp64",
+          "fp32",
+          "bf16-difference",
+          "e4m3-state"
+        ]
+      }
+    },
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-512x512x8-s5000",
+          "hs3d-1024x1024x8-s5000"
+        ],
+        "strategy_id": [
+          "fp64",
+          "fp32",
+          "fp16",
+          "bf16",
+          "e4m3-state"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "csv",
+    "csv": "design/design.csv",
+    "generator": [
+      "Rscript",
+      "../precision-tradeoff/design/generate.R"
+    ],
+    "replicates": 6,
+    "seed": 20261205,
+    "seeds": "paired",
+    "blocks": "atomic"
+  },
+  "metrics": {
+    "catalog": "applications/integration/metrics/catalog.json",
+    "select": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj",
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ],
+    "diagnostics": [
+      "kernel_time_per_sim_s",
+      "time_total_s",
+      "energy_region_mj"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=full",
+      "--region-seconds=30",
+      "--max-attempts=3",
+      "--require-memory-clock",
+      "--block-policy=tuned"
+    ],
+    "timeout_s": 1800,
+    "prepare_timeout_s": 1800,
+    "placement": "pinned",
+    "rows_per_session": 36
+  },
+  "outcomes": {
+    "accept_terminal": [
+      "invalid_terminal",
+      "censored"
+    ],
+    "operational_retries": 1
+  },
+  "controls": {
+    "policy": "pcad",
+    "calibrate_clock": true,
+    "calibration_filter": {
+      "workload_id": [
+        "fl-tti-c376-a16-t0.5",
+        "hs3d-1024x1024x8-s5000"
+      ]
+    },
+    "calibration_scope": "experiment",
+    "calibration_group": "fixed-lock",
+    "calibration_require_memory": true,
+    "calibration_regime": "fixed_clock"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "publication": {
+    "io_profile": "experiments/_config/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "extends": "experiments/_config/targets/stencil-x86_64.json"
+    },
+    "grace": {
+      "site": "pcad/grace",
+      "extends": "experiments/_config/targets/stencil-aarch64.json"
+    }
+  },
+  "analyses": [
+    {
+      "id": "diagnostics",
+      "builtin": "ingest"
+    },
+    {
+      "id": "factorial-input",
+      "command": [
+        "python3",
+        "analysis/factorial/consolidate.py",
+        "{run}",
+        "--into",
+        "{output}"
+      ],
+      "environment": [
+        "python3",
+        "-c",
+        "import platform; print('Python', platform.python_version(), platform.python_implementation())"
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@
   "protocol": {
     "status": "draft",
     "measurement_use": "scientific",
-    "notes": "D1–D8 definidas; o dimensionamento R5 antecede o pré-registro da coleta.",
+    "notes": "Estudo integrado X6 sob o orçamento de potência (DEC-081), com as formas de bloco ajustadas de cada GPU (DEC-083), regiões de 30 s (DEC-085) e 14 blocos por nó em 7 alocações de 2 blocos (DEC-089).",
     "preregistration": "lab-notebook/precision-tradeoff/preregistration.qmd"
   },
   "applications": {
@@ -49,8 +49,8 @@
       "Rscript",
       "design/generate.R"
     ],
-    "replicates": 15,
-    "seed": 20261201,
+    "replicates": 14,
+    "seed": 20261204,
     "seeds": "paired",
     "blocks": "atomic"
   },
@@ -75,10 +75,13 @@
       "--protocol=full",
       "--region-seconds=30",
       "--max-attempts=3",
-      "--require-memory-clock"
+      "--require-memory-clock",
+      "--block-policy=tuned"
     ],
     "timeout_s": 1800,
-    "prepare_timeout_s": 1800
+    "prepare_timeout_s": 1800,
+    "placement": "pinned",
+    "rows_per_session": 36
   },
   "outcomes": {
     "accept_terminal": [
@@ -96,7 +99,10 @@
         "hs3d-1024x1024x8-s5000"
       ]
     },
-    "calibration_scope": "experiment"
+    "calibration_scope": "experiment",
+    "calibration_group": "power-budget",
+    "calibration_require_memory": true,
+    "calibration_regime": "power_budget"
   },
   "resources": {
     "qos": "short",
