@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 04/12/2026, 01h51 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 04/12/2026, 02h01 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -22,6 +22,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M1 | Ferramentas | Executor de encadeamentos no nó alocado, sem VS Code | concluído e validado | `3dc81e5`, `0795690`, `008e4ca` (`--after`); filas V06→V07 e V12→V11 em `841694` | — |
 | M1 | Infraestrutura | Regime de orçamento de potência (DEC-081, em vigor) | concluído e validado | ReproHPC `d878050`, `3362fd7` e `b8df9c5`; estudo `f434bc6` e `20f852a`; duas emendas ao critério 4 registradas antes das novas coletas. Smokes aprovados nos cinco critérios: `tupi2` `842925` (18/18, 2.775/10.251 MHz a 450 W, recibos `63943e46…`) e `grace2` `842924` (18/18, 2.490/9.001 MHz a 350 W, 14 linhas no limite de potência, recibos `22ec8eb9…`) | R5 e X sob o orçamento |
 | M1 | Infraestrutura | Janela de ~1 s para quedas de clock sob o orçamento (DEC-087) | concluído e validado | ReproHPC `dfdc23a` com testes (518); estudo `9d8438f`; emenda no README do R5; R5 do `tupi2` completo sob a regra (108/108), sem acionar a janela de duas leituras | — |
+| M1 | Infraestrutura | Base do bundle de código para os clusters | concluído e validado | `4825b23`, `e77165a`: `paper1-bundle-base` em `8f82c54` no PCAD e em Lille; bundle de ~2 KB aplicado nos dois; 199 testes | Avançar a base quando o bundle se aproximar de 1 MB |
 | M1 | Estratégias novas | A1, A2, B1, C1, C2, C4 | pendente | — | Priorizar pelo experimento que habilitam |
 | M1 | Tensor Cores | Auditoria do estado da arte e ablação `tc16faces` | em andamento | [Auditoria](precision-implementation.md#auditoria-de-tensorização-do-paper-1); `tc16faces` mais lento | V10: coalescência, mapeamento, 2:4 |
 | M2 Ambiente | Tupi (RTX 4090) | V02 smoke nativo completo | concluído e validado | `841694.31`: 18/18, recibos idênticos em duas cópias, trava gráfica 2.490 MHz | — |
