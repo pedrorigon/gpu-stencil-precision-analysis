@@ -286,7 +286,9 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertEqual(complete.returncode, 0, complete.stderr)
         eligibility = self.table("energia_elegibilidade", "pilot-energy")
         self.assertTrue(eligibility and all(r["elegiveis"] == r["linhas"] for r in eligibility))
-        self.assertTrue(all(float(r["discordancia_max_abs"]) <= 0.004 + 1e-9 for r in eligibility))
+        # DEC-090: a conferência usa a integral instantânea (até 0,2% na fixture), não a da média de 1 s (até 0,4%).
+        self.assertTrue(all(float(r["discordancia_max_abs"]) <= 0.002 + 1e-9 for r in eligibility))
+        self.assertTrue(all(r["conferidas_instantanea"] == r["linhas"] for r in eligibility))
         self.assertTrue(self.table("regra_sessoes", "pilot-energy"))
         rules = self.table("regra_sessoes_energia", "pilot-energy")
         self.assertEqual({r["application"] for r in rules}, {"fletcher", "hotspot3d"})
@@ -314,7 +316,7 @@ class FactorialAnalysis(unittest.TestCase):
         # bloco incompleto na energia continua no ajuste com as linhas elegíveis, e a aplicação mantém a regra.
         runs = read_csv(data / "runs_all.csv")
         first = next(row for row in runs if row["valid"] == "True")
-        first["nvml_energy_integrated_region_mj"] = str(float(first["energy_region_mj"]) / 1.03)
+        first["nvml_energy_integrated_instant_region_mj"] = str(float(first["energy_region_mj"]) / 1.03)
         write_csv(data / "runs_all.csv", runs, list(runs[0]))
         gap = self.analyse(data, "pilot-energy-gap", "--no-figures", "--replicate-rule-only")
         self.assertEqual(gap.returncode, 0, gap.stderr)
@@ -328,6 +330,31 @@ class FactorialAnalysis(unittest.TestCase):
         after = {r["application"]: int(r["n_obs"]) for r in self.table("modelo_ajustes_energia", "pilot-energy-gap")}
         self.assertEqual(after, {app: n - (app == first["application"]) for app, n in before.items()})
         self.assertEqual(len(self.table("sensibilidade_sessoes_piloto_energia", "pilot-energy-gap")), 6)
+
+    def test_energy_check_uses_the_instant_power_integral(self):
+        # DEC-090: a média de 1 s da NVML atrasa e subestima a integral; a conferência dos 2% usa a instantânea e, sem
+        # ela, volta à integral do executor.
+        data = Path(self.tmp.name) / "energy-instant"
+        generated = rscript(SIMULATE, "--output", data, "--blocks", "6", "--blocks-per-session", "2",
+                            "--nodes", "tupi5", "--clean", "--region-s", "30")
+        self.assertEqual(generated.returncode, 0, generated.stderr)
+        runs = read_csv(data / "runs_all.csv")
+        valid = [row for row in runs if row["valid"] == "True"]
+        lagged, fallback = valid[0], valid[1]
+        lagged["nvml_energy_integrated_region_mj"] = str(float(lagged["energy_region_mj"]) / 1.03)
+        fallback["nvml_energy_integrated_region_mj"] = str(float(fallback["energy_region_mj"]) / 1.03)
+        fallback["nvml_energy_integrated_instant_region_mj"] = ""
+        write_csv(data / "runs_all.csv", runs, list(runs[0]))
+        result = self.analyse(data, "energy-instant", "--no-figures", "--replicate-rule-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        eligibility = {(r["application"], r["precision"], r["workload_id"]): r
+                       for r in self.table("energia_elegibilidade", "energy-instant")}
+        cell = lambda row: eligibility[(row["application"], row["precision"], row["workload_id"])]
+        self.assertEqual(sum(int(r["discordancia_integral"]) for r in eligibility.values()), 1)
+        self.assertEqual(int(cell(fallback)["discordancia_integral"]), 1)
+        self.assertEqual(int(cell(fallback)["conferidas_instantanea"]), int(cell(fallback)["linhas"]) - 1)
+        if cell(lagged) is not cell(fallback):
+            self.assertEqual(cell(lagged)["elegiveis"], cell(lagged)["linhas"])
 
     def test_missing_required_column_is_an_error(self):
         rows = read_csv(self.data / "runs_all.csv")

@@ -77,6 +77,16 @@ continua no ajuste com as linhas elegíveis. No R5 do `tupi2`, o contador ficou 
 (mediana de +1,19%), e cinco ensaios passaram de 2%. A cobertura anterior exigia blocos completos de energia elegível.
 Com ela, nenhuma alocação desse nó tinha dois blocos, e a energia ficava sem regra.
 
+**Emenda de 05/12/2026 (DEC-090).** A conferência da DEC-084 passa a usar a integral da potência instantânea
+(`NVML_FI_DEV_POWER_INSTANT`), amostrada junto com a média. O executor integra `power_mw`, que nas GPUs Ampere e
+posteriores é a média de 1 s da NVML. Ela atrasa no início da região e subestima a energia em cerca de meio segundo da
+potência da região. No R5, o contador ficou acima dessa integral em +1,19% no `tupi2` e +0,47% no `grace2` (medianas).
+Com a potência instantânea, as medianas ficaram em +0,02% e 0,00%, e os 216 ensaios, entre −0,92% e +0,92%. A
+consolidação recalcula as duas integrais a partir de `nvml_samples.csv` e exige que a da média reproduza a do executor.
+Em seguida, grava a instantânea em `nvml_energy_integrated_instant_region_mj`. Sem leitura instantânea em todas as
+amostras da região, a linha é conferida com a integral do executor, e `integral_fonte` registra a origem. O plano
+guarda a escolha em `energy.integral`. O R5 mantém a regra com que foi registrado.
+
 ## 7. Réplicas
 
 A meta é uma meia-largura relativa de 0,5% no IC de 95%. O piloto R5 usa pelo menos três sessões com dois blocos válidos cada, sob a mesma trava no mesmo nó. A tabela `regra_sessoes` usa as variâncias da interação sessão × célula e do resíduo para avaliar \(J\) e \(K\). Os 15 blocos atuais são uma prévia. Fixe \(J\), \(K\) e a semente no pré-registro antes de examinar efeitos confirmatórios.

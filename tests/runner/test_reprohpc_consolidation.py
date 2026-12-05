@@ -40,7 +40,7 @@ def block_record(row, source, wrong_shape):
 
 
 def fixture(tmp_path, execution="first", *, use="scientific", complete=False, samples_in_region=2, block_source="original",
-            wrong_shape=None, factor_shape=None):
+            wrong_shape=None, factor_shape=None, recorded_integral=305000.0, instant=True):
     run = tmp_path / "sample/tupi1" / execution
     scratch = tmp_path / f"scratch-{execution}"
     preparation = scratch / "preparation"
@@ -81,12 +81,16 @@ def fixture(tmp_path, execution="first", *, use="scientific", complete=False, sa
     samples = scratch / "trials" / ids[0] / "stencil/runs/a2/evolution.csv"
     samples.parent.mkdir(parents=True)
     samples.write_text("step,field\n1,p\n")
-    # NVML samples of that run: two inside the measured region [1, 2], one before and one after it.
-    (samples.parent / "nvml_samples.csv").write_text(
-        "t_s,sm_clock_mhz,power_mw\n0.5,2520,100000\n1.0,2400,300000\n2.0,2200,310000\n3.5,2500,90000\n")
+    # NVML samples of that run: two inside the measured region [1, 2], one before and one after it. The runner
+    # integrates the one-second average (power_mw: 305 J in the region); the instant power gives 325 J (DEC-090).
+    instant_column = ",power_instant_mw" if instant else ""
+    readings = [(0.5, 2520, 100000, 110000), (1.0, 2400, 300000, 320000), (2.0, 2200, 310000, 330000),
+                (3.5, 2500, 90000, 95000)]
+    (samples.parent / "nvml_samples.csv").write_text(f"t_s,sm_clock_mhz,power_mw{instant_column}\n" + "".join(
+        f"{t},{clock},{power}" + (f",{fast}" if instant else "") + "\n" for t, clock, power, fast in readings))
     write_json(samples.parent / "result.json", {"nvml": {
         "available": True, "region_start_s": 1.0, "region_end_s": 2.0, "n_samples_in_region": samples_in_region,
-        "sm_clock_min_mhz": 2200, "sm_clock_max_mhz": 2400}})
+        "sm_clock_min_mhz": 2200, "sm_clock_max_mhz": 2400, "energy_integrated_region_mj": recorded_integral}})
     write_json(scratch / "report.json", {"state": "completed" if complete else "incomplete", "run_id": execution,
                "session_id": "0001", "allocation": {"job_id": "100", "host": "tupi1"},
                "config_sha256": "config", "plan_sha256": digest(plan), "plan_csv_sha256": sha256(scratch / "plan.csv"),
@@ -117,6 +121,7 @@ def test_acceptance_is_distinct_from_native_validity_and_preserves_unattempted_r
     assert all(row["session"] == "0001" and row["job"] == "100" for row in rows)
     assert table(output, "evolution_all")[0]["run_dir"] == rows[1]["run_dir"]
     assert [row["nvml_sm_clock_mean_mhz"] for row in rows] == ["", "2300.0", "", ""]
+    assert [row["nvml_energy_integrated_instant_region_mj"] for row in rows] == ["", "325000.0", "", ""]
 
 
 def test_each_measured_shape_must_match_its_source_at_the_trial_revision(tmp_path):
@@ -141,6 +146,14 @@ def test_the_achieved_clock_must_recount_the_region_summary(tmp_path):
     run = fixture(tmp_path, samples_in_region=3)
     with pytest.raises(ReproError, match="NVML samples differ from the region summary"):
         consolidate([run], tmp_path / "analysis")
+
+
+def test_the_instant_energy_integral_needs_the_runner_integral_and_every_instant_reading(tmp_path):
+    with pytest.raises(ReproError, match="NVML samples differ from the region energy integral"):
+        consolidate([fixture(tmp_path / "differs", recorded_integral=300000.0)], tmp_path / "differs/analysis")
+    output = tmp_path / "without/analysis"
+    consolidate([fixture(tmp_path / "without", instant=False)], output)
+    assert [row["nvml_energy_integrated_instant_region_mj"] for row in table(output, "runs_all")] == ["", "", "", ""]
 
 
 def test_typed_terminal_rows_are_not_pending(tmp_path):

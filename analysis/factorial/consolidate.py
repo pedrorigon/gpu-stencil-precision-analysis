@@ -8,6 +8,7 @@ from functools import lru_cache
 from hashlib import sha256 as hash_bytes
 from io import TextIOWrapper
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -170,6 +171,36 @@ def achieved_sm_clock(archive, run_dir, members):
     return sum(clocks) / len(clocks) if clocks else ""
 
 
+def trapezoids(points):
+    return sum(0.5 * (low + high) * (t1 - t0) for (t0, low), (t1, high) in zip(points, points[1:]))
+
+
+def instant_energy_integral(archive, run_dir, members):
+    """Integral of the instant NVML power over the measured region, for the counter check of DEC-084 (DEC-090).
+
+    The runner integrates power_mw, NVML's one-second average on Ampere and later GPUs. It lags the region start and
+    biases the integral low by about half a second of the region's power (applications/common/nvml_summary.hpp). The
+    recount of that integral over the same samples must reproduce the runner's value before the instant power sampled
+    with it is integrated the same way. Without an instant reading in every sample, the row keeps the runner's integral.
+    """
+    samples, result = f"{run_dir}/nvml_samples.csv", f"{run_dir}/result.json"
+    if samples not in members or result not in members:
+        return ""
+    nvml = json_member(archive, result).get("nvml") or {}
+    start, end = nvml.get("region_start_s"), nvml.get("region_end_s")
+    recorded = nvml.get("energy_integrated_region_mj")
+    if nvml.get("available") is not True or start is None or end is None or recorded is None:
+        return ""
+    inside = [row for row in csv_rows(archive, samples) if start <= float(row["t_s"]) <= end]
+    powered = [row for row in inside if float(row["power_mw"]) >= 0]
+    require(math.isclose(trapezoids([(float(row["t_s"]), float(row["power_mw"])) for row in powered]), recorded,
+                         rel_tol=1e-9, abs_tol=1e-6), f"NVML samples differ from the region energy integral: {run_dir}")
+    instant = [(float(row["t_s"]), float(row.get("power_instant_mw") or -1)) for row in powered]
+    if len(instant) < 2 or any(power < 0 for _, power in instant):
+        return ""
+    return trapezoids(instant)
+
+
 def native_rows(archive, location, design, trial, result, members, tables):
     trial_meta = json_member(archive, f"{location}/campaign.json")
     require(trial_meta["schema"] == "stencil-native-trial/1" and trial_meta["design_sha256"] == design and
@@ -191,7 +222,8 @@ def native_rows(archive, location, design, trial, result, members, tables):
     for index, row in enumerate(attempts, 1):
         run_dir = f"{location}/{row['run_dir']}"
         row.update(result, run_dir=run_dir, final_attempt=index == len(attempts),
-                   nvml_sm_clock_mean_mhz=achieved_sm_clock(archive, run_dir, members))
+                   nvml_sm_clock_mean_mhz=achieved_sm_clock(archive, run_dir, members),
+                   nvml_energy_integrated_instant_region_mj=instant_energy_integral(archive, run_dir, members))
         tables["runs_all.csv"].append(row)
         sample_file = f"{run_dir}/evolution.csv"
         if result["reprohpc_accepted"] and sample_file in members:

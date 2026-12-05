@@ -196,16 +196,29 @@ validity_accounting <- function(runs, plan) {
 # A energia por simulação só entra em inferência e no dimensionamento quando a região durou pelo menos min_region_s e o
 # contador NVML concordou com a integral da potência amostrada dentro de max_counter_integral_gap (fração da integral).
 # Sem duração mínima no plano, toda energia fica descritiva. O motivo de cada exclusão fica na linha.
+# DEC-090: com energy.integral = power_instant, a conferência usa a integral da potência instantânea recontada na
+# consolidação; a média de 1 s da NVML atrasa no início da região e subestima a energia. Sem a instantânea, a linha é
+# conferida com a integral do executor, e integral_fonte registra qual foi usada.
 energy_rows <- function(primary, plan) {
   emin <- plan$energy$min_region_s
   gap_max <- plan$energy$max_counter_integral_gap
+  source <- plan$energy$integral %||% "power_average"
   if (!is.null(emin) && is.null(gap_max)) {
     stop("analysis-plan.json: a duração mínima da energia exige max_counter_integral_gap (DEC-084)")
   }
+  if (!identical(source, "power_average") && !identical(source, "power_instant")) {
+    stop("analysis-plan.json: energy.integral deve ser power_average ou power_instant (DEC-090)")
+  }
+  instant <- if (identical(source, "power_instant")) primary$nvml_energy_integrated_instant_region_mj else NA_real_
   d <- primary %>% mutate(
     energia_por_simulacao_mj = energy_region_mj / repetitions,
     potencia_media_w = energy_region_mj / energy_region_s / 1000,
-    discordancia_integral = (energy_region_mj - nvml_energy_integrated_region_mj) / nvml_energy_integrated_region_mj)
+    integral_instantanea = is.finite(instant) & instant > 0,
+    integral_fonte = case_when(integral_instantanea ~ "instantanea",
+                               is.finite(nvml_energy_integrated_region_mj) ~ "media_1s",
+                               TRUE ~ NA_character_),
+    integral_conferida = ifelse(integral_instantanea, instant, nvml_energy_integrated_region_mj),
+    discordancia_integral = (energy_region_mj - integral_conferida) / integral_conferida)
   if (is.null(emin)) return(d %>% mutate(energia_motivo = "sem_duracao_minima", energia_elegivel = FALSE))
   d %>% mutate(
     energia_motivo = case_when(
@@ -236,6 +249,7 @@ energy_eligibility_table <- function(energy) {
               sem_integral = sum(energia_motivo == "sem_integral"),
               discordancia_integral = sum(energia_motivo == "discordancia_integral"),
               nao_finita = sum(energia_motivo == "nao_finita"),
+              conferidas_instantanea = sum(integral_fonte %in% "instantanea"),
               discordancia_max_abs = if (any(is.finite(discordancia_integral)))
                 max(abs(discordancia_integral[is.finite(discordancia_integral)])) else NA_real_,
               .groups = "drop") %>%
