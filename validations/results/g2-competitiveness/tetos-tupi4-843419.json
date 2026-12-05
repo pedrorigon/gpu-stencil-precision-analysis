@@ -1,0 +1,18 @@
+{
+  "schema": "gpu-ceilings/1",
+  "device": "NVIDIA GeForce RTX 4090",
+  "compute_capability": "8.9",
+  "multiprocessors": 128,
+  "l2_cache_bytes": 75497472,
+  "memory_bus_width_bits": 384,
+  "cuda_driver": 13010,
+  "cuda_runtime": 12090,
+  "results": [
+    {"name": "dram_copy", "rate": 9.011530e+11, "unit": "B/s", "seconds": 2.383040e-03, "quantity": 2.147484e+09, "grid": 2048, "block": 512, "working_set_bytes": 2147483648, "passes": 1},
+    {"name": "dram_triad", "rate": 9.168545e+11, "unit": "B/s", "seconds": 3.513344e-03, "quantity": 3.221225e+09, "grid": 2048, "block": 512, "working_set_bytes": 3221225472, "passes": 1},
+    {"name": "l2_copy", "rate": 4.242117e+12, "unit": "B/s", "seconds": 8.898560e-04, "quantity": 3.774874e+09, "grid": 1024, "block": 512, "working_set_bytes": 18874368, "passes": 200},
+    {"name": "l2_triad", "rate": 5.384226e+12, "unit": "B/s", "seconds": 1.051648e-03, "quantity": 5.662310e+09, "grid": 1024, "block": 512, "working_set_bytes": 28311552, "passes": 200},
+    {"name": "fp32_fma", "rate": 7.867393e+13, "unit": "FLOP/s", "seconds": 3.493888e-03, "quantity": 2.748779e+11, "grid": 2048, "block": 512, "working_set_bytes": 0, "passes": 8192},
+    {"name": "fp64_fma", "rate": 1.134607e+12, "unit": "FLOP/s", "seconds": 1.514170e-02, "quantity": 1.717987e+10, "grid": 2048, "block": 512, "working_set_bytes": 0, "passes": 512}
+  ]
+}

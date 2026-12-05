@@ -8,7 +8,7 @@ each ceiling is the larger of the copy and triad figures of gpu-ceilings.cu. Wit
 table adds the measured DRAM traffic rate and the busiest units, which name the mechanism of a cell below 70%.
 
     g2-competitiveness.py --ceilings tupi2=DIR --ceilings grace2=DIR --snapshot tupi2=DIR --snapshot grace2=DIR \\
-        [--profile tupi2=DIR] --out DIR
+        [--profile tupi2=DIR ...] --out DIR
 """
 
 import argparse
@@ -25,6 +25,8 @@ UNITS = {  # profile column -> label of the unit it measures, as a fraction of i
     "sm__inst_executed_pipe_lsu.avg.pct_of_peak_sustained_active": "LSU",
     "sm__pipe_fp64_cycles_active.avg.pct_of_peak_sustained_active": "pipeline FP64",
     "sm__pipe_fma_cycles_active.avg.pct_of_peak_sustained_active": "pipeline FMA",
+    "sm__pipe_alu_cycles_active.avg.pct_of_peak_sustained_active": "pipeline ALU",
+    "sm__inst_issued.avg.pct_of_peak_sustained_active": "emissão",
     "sm__throughput.avg.pct_of_peak_sustained_elapsed": "SM",
 }
 
@@ -63,26 +65,39 @@ def cells(snapshot):
 
 
 def duration_seconds(label_dir, value):
-    """Nsight's base unit for gpu__time_duration is the nanosecond; read it from the units row of the raw page."""
+    """Read the unit of gpu__time_duration from the units row of the raw page (Nsight prints ns)."""
     with (label_dir / "counters.csv").open() as stream:
         reader = csv.reader(stream)
         header = next(reader)
         units = next(reader)
     unit = dict(zip(header, units)).get("gpu__time_duration.sum", "nsecond")
-    return value * {"nsecond": 1e-9, "usecond": 1e-6, "msecond": 1e-3, "second": 1.0}[unit]
+    scale = {"ns": 1e-9, "nsecond": 1e-9, "us": 1e-6, "usecond": 1e-6, "ms": 1e-3, "msecond": 1e-3, "s": 1.0,
+             "second": 1.0}
+    return value * scale[unit]
+
+
+def number(row, column):
+    value = row.get(column)
+    return float(value) if value not in (None, "") else None
 
 
 def profiles(directory):
     out = {}
     for row in csv.DictReader((directory / "profile-summary.csv").open()):
         label_dir = directory / f"{row['workload_id']}-{row['precision']}"
+        application = "fletcher" if row["workload_id"].startswith("fl-") else "hotspot3d"
         seconds = duration_seconds(label_dir, float(row["gpu__time_duration.sum"]))
         traffic = float(row["dram__bytes_read.sum"]) + float(row["dram__bytes_write.sum"])
         busy = sorted(((float(row[column]), label) for column, label in UNITS.items() if row.get(column) not in (None, "")),
                       reverse=True)
-        out[("fletcher", row["precision"], row["workload_id"])] = {
-            "dram_measured_bandwidth": traffic / seconds, "busiest_unit": busy[0][1] if busy else "",
-            "busiest_pct": busy[0][0] if busy else "", "units": {label: value for value, label in busy}}
+        l2 = number(row, "lts__t_bytes.sum")
+        dfma, ffma = number(row, "smsp__sass_thread_inst_executed_op_dfma_pred_on.sum"), \
+            number(row, "smsp__sass_thread_inst_executed_op_ffma_pred_on.sum")
+        out[(application, row["precision"], row["workload_id"])] = {
+            "dram_measured_bandwidth": traffic / seconds, "l2_measured_bandwidth": l2 / seconds if l2 else None,
+            "fp64_fma_rate": 2 * dfma / seconds if dfma else None, "fp32_fma_rate": 2 * ffma / seconds if ffma else None,
+            "busiest_unit": busy[0][1] if busy else "", "busiest_pct": busy[0][0] if busy else "",
+            "units": {label: value for value, label in busy}}
     return out
 
 
@@ -95,7 +110,12 @@ def main():
     args = parser.parse_args()
     measured = {node: ceilings(path) for node, path in pairs(args.ceilings).items()}
     snapshots = pairs(args.snapshot)
-    profiled = {node: profiles(path) for node, path in pairs(args.profile).items()}
+    profiled = {}
+    for value in args.profile:  # several profiles of one node (one per application) merge
+        node, sep, path = value.partition("=")
+        if not sep:
+            raise SystemExit(f"expected NODE=PATH: {value}")
+        profiled.setdefault(node, {}).update(profiles(Path(path)))
     if set(snapshots) != set(measured):
         raise SystemExit("every snapshot node needs its measured ceilings")
     table = []
@@ -113,8 +133,16 @@ def main():
                    "fraction": round(fraction, 3), "meets_70pct": fraction >= THRESHOLD}
             if profile:
                 dram = profile["dram_measured_bandwidth"]
-                row.update(dram_measured_gbs=round(dram / 1e9, 1), dram_measured_fraction=round(dram / ceiling["dram"], 3),
-                           busiest_unit=profile["busiest_unit"], busiest_unit_pct=profile["busiest_pct"],
+                row.update(dram_measured_gbs=round(dram / 1e9, 1), dram_measured_fraction=round(dram / ceiling["dram"], 3))
+                if profile["l2_measured_bandwidth"]:
+                    l2 = profile["l2_measured_bandwidth"]
+                    row.update(l2_measured_gbs=round(l2 / 1e9, 1), l2_measured_fraction=round(l2 / ceiling["l2"], 3))
+                for kind in ("fp64", "fp32"):
+                    rate = profile[f"{kind}_fma_rate"]
+                    if rate:
+                        row.update({f"{kind}_fma_gflops": round(rate / 1e9, 1),
+                                    f"{kind}_fma_fraction": round(rate / ceiling[kind], 3)})
+                row.update(busiest_unit=profile["busiest_unit"], busiest_unit_pct=profile["busiest_pct"],
                            units_pct=json.dumps(profile["units"], ensure_ascii=False))
             table.append(row)
     args.out.mkdir(parents=True, exist_ok=True)
