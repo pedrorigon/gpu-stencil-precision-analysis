@@ -1,0 +1,18 @@
+{
+  "schema": "gpu-ceilings/1",
+  "device": "NVIDIA L40S",
+  "compute_capability": "8.9",
+  "multiprocessors": 142,
+  "l2_cache_bytes": 100663296,
+  "memory_bus_width_bits": 384,
+  "cuda_driver": 13010,
+  "cuda_runtime": 12090,
+  "results": [
+    {"name": "dram_copy", "rate": 6.395706e+11, "unit": "B/s", "seconds": 3.357696e-03, "quantity": 2.147484e+09, "grid": 284, "block": 128, "working_set_bytes": 2147483648, "passes": 1},
+    {"name": "dram_triad", "rate": 6.502125e+11, "unit": "B/s", "seconds": 4.954112e-03, "quantity": 3.221225e+09, "grid": 2272, "block": 512, "working_set_bytes": 3221225472, "passes": 1},
+    {"name": "l2_copy", "rate": 5.011036e+12, "unit": "B/s", "seconds": 1.004416e-03, "quantity": 5.033165e+09, "grid": 2272, "block": 512, "working_set_bytes": 25165824, "passes": 200},
+    {"name": "l2_triad", "rate": 6.323156e+12, "unit": "B/s", "seconds": 1.193984e-03, "quantity": 7.549747e+09, "grid": 2272, "block": 256, "working_set_bytes": 37748736, "passes": 200},
+    {"name": "fp32_fma", "rate": 7.520091e+13, "unit": "FLOP/s", "seconds": 1.013760e-03, "quantity": 7.623567e+10, "grid": 568, "block": 512, "working_set_bytes": 0, "passes": 8192},
+    {"name": "fp64_fma", "rate": 1.183988e+12, "unit": "FLOP/s", "seconds": 1.609722e-02, "quantity": 1.905892e+10, "grid": 2272, "block": 512, "working_set_bytes": 0, "passes": 512}
+  ]
+}
