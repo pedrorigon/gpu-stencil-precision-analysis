@@ -5,7 +5,7 @@
       "account": "ufrgs",
       "runtime": {
         "source": "~/gpu-stencil-precision-analysis",
-        "bundle_base": "fafd49f4b6aaa6a5b3d69b676ea364c5627e3a78",
+        "bundle_base": "8f82c54d0e9dcb8372d938658916be023d6e3d66",
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
         "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
       },
