@@ -1,11 +1,11 @@
 # Prontidão do X6 (critérios G1–G7)
 
-Pela DEC-080, um experimento científico só começa quando atende aos critérios G1–G7 do [plano](../../docs/11-plano-execucao-pesquisa.md). Este registro reúne a evidência de cada critério para o X6 e a sua análise secundária com trava fixa, antes do registro do protocolo. Checagem de 05/12/2026, na definição emendada (`65301a9`).
+Pela DEC-080, um experimento científico só começa quando atende aos critérios G1–G7 do [plano](../../docs/11-plano-execucao-pesquisa.md). Este registro reúne a evidência de cada critério para o X6 e a sua análise secundária com trava fixa, antes do registro do protocolo. Checagem de 05/12/2026, na definição emendada (`65301a9`); G2 fechado pela DEC-092.
 
 | Critério | Estado | Evidência |
 |---|---|---|
 | G1. Implementação | atendido | Contrato numérico e domínio de validade na DEC-046 e no V07. O preparo de toda execução `--protocol=full` compila os binários e roda os 31 testes CUDA na GPU alocada antes de medir, e uma falha impede a medição (`applications/integration/dispatch.py`). No R5, os 31 testes passaram nas duas GPUs-alvo: RTX 4090 (`843293`, 685 s) e L40S (`842994`, 392 s). O código de `applications/` não mudou entre as revisões do R5 (`9d8438f` no `tupi2`, `b733915` no `grace2`) e a revisão emendada. O ReproHPC mudou só na janela da DEC-087 (`dfdc23a`), já usada pelo R5 do `tupi2`. O X6 repete os testes na revisão registrada, no preparo da primeira alocação de cada nó. As formas ajustadas produziram estado final idêntico bit a bit às originais no V11b. |
-| G2. Competitividade | decisão pendente | Baselines ajustados por GPU com orçamento fixo (V11b, DEC-083). Os baselines FP32 e FP64 atingem o critério; das estratégias reduzidas, só o E4M3 do HotSpot3D em 1024² se aproxima da saturação. Resultado abaixo e em `validations/results/g2-competitiveness/`. |
+| G2. Competitividade | atendido pelo mecanismo (DEC-092) | Baselines ajustados por GPU com orçamento fixo (V11b, DEC-083). Os baselines FP32 e FP64 atingem o critério; das estratégias reduzidas, só o E4M3 do HotSpot3D em 1024² se aproxima da saturação. Resultado abaixo e em `validations/results/g2-competitiveness/`. |
 | G3. Ambiente | atendido | O R5 rodou as 18 células completas nos dois nós sob o orçamento, com o mesmo código de aplicação, e verificou a trava pareada sob carga em cada uma das três alocações (`843293`–`843295` e `842994`–`842996`). Na revisão registrada, cada alocação do X6 calibra ou reverifica o teto sob carga antes de medir e não mede se ele não se mantiver. |
 | G4. Referências | atendido | V05 (oráculo analítico), V06 e V06b (κ com modelo de dois termos, DEC-082), referências FP64 por hash e tolerâncias congeladas na DEC-046. |
 | G5. Desenho | atendido no X6 | Pré-registro completo com as emendas DEC-081 a DEC-091. Réplicas dimensionadas pelo R5 (DEC-089). Pipeline em R e figuras verificados com dados artificiais (201 testes). O contraste entre regimes da secundária ainda não tem código; a coleta dela espera por ele. |
@@ -47,3 +47,5 @@ instruções por atualização. No HotSpot3D, FP32 executa 45,2 instruções por
 ser limitados por emissão e latência, com ocupação de 63% a 85%. No L40S não há perfil, porque não existe imagem de perfil para ARM64.
 Pela banda mínima, os padrões repetem os da RTX 4090: Fletcher FP32 em 79–88% do teto de DRAM, BF16 em 56–61%, E4M3 em
 67–71% e FP64 em 15–22%.
+
+**Decisão (DEC-092).** O G2 está atendido: os baselines atingem o teto medido ou saturam o pipeline FP64, e a lacuna das estratégias reduzidas tem mecanismo demonstrado pelos contadores. O artigo declara que os ganhos dessas estratégias são os destas implementações nos códigos originais (DEC-003).
