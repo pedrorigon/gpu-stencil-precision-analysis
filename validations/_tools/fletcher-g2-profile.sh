@@ -53,7 +53,9 @@ trap finish EXIT
 printf '%s\n' automation_validation_only > "$out/measurement-use.txt"
 printf '%s\n' "$revision" > "$out/source-revision.txt"
 cp "$stage/fletcher-g2-profile.sh" "$out/diagnostic.sh"
-awk '$2 ~ /^fletcher(_[a-z0-9]+)?\/fletcher_CUDA$/' "$build/tested-binaries.sha256" > "$out/expected-binaries.sha256"
+# The four Fletcher binaries of X6, out of every variant the full build tests.
+awk '$2 ~ /^fletcher(_fp64|_bf16|_fp8e4m3s)?\/fletcher_CUDA$/' "$build/tested-binaries.sha256" \
+    > "$out/expected-binaries.sha256"
 test "$(wc -l < "$out/expected-binaries.sha256")" = 4
 (cd "$build" && sha256sum -c "$out/expected-binaries.sha256") > "$out/binary-check.log"
 test -f "$framework"
