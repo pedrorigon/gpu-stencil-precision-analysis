@@ -171,3 +171,61 @@ def test_finalization_verifies_the_registered_planner_definition(tmp_path, monke
     execution.provenance["definitions"].remove(experiment_path.name)
     with pytest.raises(ReproError, match="worker did not verify"):
         finalize.verify_definition(spec, execution, preregistration_path)
+
+
+@pytest.mark.skipif(shutil.which("quarto") is None, reason="requires Quarto")
+def test_quarto_renders_the_fixed_lock_secondary_with_its_regime_contrast(tmp_path, monkeypatch):
+    notebook = tmp_path / "lab-notebook"
+    shutil.copytree(ROOT / "lab-notebook", notebook, ignore=shutil.ignore_patterns("_site", ".quarto", "*_files"))
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    experiment = "precision-tradeoff-fixed-lock"
+    prereg = notebook / "precision-tradeoff" / "preregistration.qmd"  # the secondary shares the X6 preregistration
+    output = tmp_path / "experiments-results" / experiment / "analyses" / "evidence"
+    (output / "factorial/tables").mkdir(parents=True)
+    (output / "contrast/tables").mkdir(parents=True)
+    (output / "factorial/tables/selecao_linhas_desenho.csv").write_text("node,situacao\ntupi2,aceita\n")
+    (output / "factorial/tables/t1_razoes_tempo.csv").write_text(
+        "node,application,workload_id,precision,referencia,razao,ic95_inf,ic95_sup\n"
+        "tupi2,hotspot3d,hs3d-512x512x8-s5000,fp16,fp64,0.8123,0.8,0.82\n")
+    (output / "contrast/tables/contraste_regimes.csv").write_text(
+        "node,application,workload_id,precision,referencia,razao_orcamento,razao_trava,razao_regimes,ic_inf,ic_sup,motivo\n"
+        "tupi2,hotspot3d,hs3d-512x512x8-s5000,fp16,fp64,0.7411,0.8123,0.91235,0.9001,0.9247,\n")
+    budget = {"path": "experiments-results/precision-tradeoff/analyses/x6", "sha256": "b" * 64, "scope_complete": True}
+    write_json(output / "snapshot.json", {
+        "schema": "stencil-analysis-snapshot/1", "experiment": experiment, "scope_complete": True,
+        "expected_targets": ["tupi", "grace"], "sources": [], "budget_analysis": budget,
+        "preregistration": {"path": prereg.relative_to(tmp_path).as_posix(), "sha256": sha256(prereg)},
+        "outputs": finalize.files_sha(output)})
+    site = finalize.render(SimpleNamespace(id=experiment), output)
+    html = (site / experiment / "index.html").read_text()
+    assert "0.91235" in html and "0.8123" in html and "b" * 64 in html
+
+
+def x6_snapshot(root, name="x6", experiment="precision-tradeoff"):
+    directory = root / "experiments-results" / experiment / "analyses" / name
+    (directory / "factorial/tables").mkdir(parents=True)
+    (directory / "factorial/tables/t1_razoes_tempo.csv").write_text("node,razao\ntupi2,0.9\n")
+    write_json(directory / "snapshot.json", {"schema": "stencil-analysis-snapshot/1", "experiment": experiment,
+                                             "scope_complete": True, "outputs": finalize.files_sha(directory)})
+    return directory
+
+
+def test_the_secondary_contrasts_an_intact_x6_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    spec = SimpleNamespace(relative=lambda path: Path(path).relative_to(tmp_path).as_posix())
+    directory = x6_snapshot(tmp_path)
+    reference = finalize.budget_reference(spec, directory)
+    assert reference == {"path": "experiments-results/precision-tradeoff/analyses/x6",
+                         "sha256": sha256(directory / "snapshot.json"), "scope_complete": True}
+    other = x6_snapshot(tmp_path, experiment="precision-replication-pilot")
+    with pytest.raises(ReproError, match="snapshot of X6"):
+        finalize.budget_reference(spec, other)
+    (directory / "factorial/tables/t1_razoes_tempo.csv").write_text("node,razao\ntupi2,0.5\n")
+    with pytest.raises(ReproError, match="changed since its snapshot"):
+        finalize.budget_reference(spec, directory)
+    bare = tmp_path / "experiments-results/precision-tradeoff/analyses/bare"
+    bare.mkdir(parents=True)
+    write_json(bare / "snapshot.json", {"schema": "stencil-analysis-snapshot/1", "experiment": "precision-tradeoff",
+                                        "scope_complete": False, "outputs": {}})
+    with pytest.raises(ReproError, match="no time ratios"):
+        finalize.budget_reference(spec, bare)

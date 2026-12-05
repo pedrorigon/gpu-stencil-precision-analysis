@@ -73,7 +73,8 @@ main <- function() {
               trava = file.path(values[["--fixed"]], "tables", "t1_razoes_tempo.csv"), plano = values[["--plan"]])
   digests <- vapply(inputs, function(path) strsplit(system2("sha256sum", shQuote(path), stdout = TRUE), " ")[[1]][1],
                     character(1))
-  write_json(lapply(names(inputs), function(name) list(papel = name, caminho = normalizePath(inputs[[name]]),
+  # Só o papel, o nome e o SHA-256: caminhos absolutos mudariam a saída conforme o diretório de trabalho.
+  write_json(lapply(names(inputs), function(name) list(papel = name, arquivo = basename(inputs[[name]]),
                                                        sha256 = digests[[name]])),
              file.path(values[["--output"]], "contraste_regimes.inputs.json"), auto_unbox = TRUE, pretty = TRUE)
   cat(sprintf("Contraste entre regimes: %d pares, %d com contraste\n", nrow(result), sum(result$motivo == "")))

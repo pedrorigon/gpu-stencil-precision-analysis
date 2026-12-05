@@ -15,7 +15,8 @@ Um experimento só começa quando atende aos critérios G1–G7 de prontidão do
 | X3. Custo da representação e regime de memória | Q3 · H5 | V09, V11, V12 e piloto próprio | Pendente |
 | X4. Unidade matricial sob o mesmo contrato | Q3 · H7 | V10, V11 e ambiente qualificado | Pendente |
 | X5. Alta fidelidade emulada vs. FP64 nativo | Q4 · H6 | B1, caminho DMMA e ambiente qualificado | Pendente |
-| [X6. Desempenho e fidelidade integrados](precision-tradeoff/index.qmd) | P9-Q1 · P9-H2b, P9-H3 | V13 e congelamento das 18 células | Pendente |
+| [X6. Desempenho e fidelidade integrados](precision-tradeoff/index.qmd) | P9-Q1 · P9-H2b, P9-H3 | V13 e congelamento das 18 células | Registrado em 05/12/2026; coleta na fila |
+| [X6 sob trava fixa (secundária)](precision-tradeoff-fixed-lock/index.qmd) | Contraste de regime de clock (DEC-081, DEC-091) | X6 registrado | Registrado em 05/12/2026 |
 | X7. Transferência a condições retidas | Previsões de X1–X5 | Resultados de X1–X5 | Pendente |
 | X8. Energia | Fronteira de energia | V14 | Pendente |
 

@@ -1,0 +1,60 @@
+---
+title: "2b. Desempenho sob trava fixa (secundária do X6)"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+Análise secundária pré-registrada do [X6](../precision-tradeoff/index.qmd) (DEC-081, DEC-091). Repete as 18 células com a trava fixa calibrada uma vez por experimento no lugar do orçamento de potência. Estima as razões de tempo sob a trava e o contraste entre regimes por célula, de forma descritiva. [Pré-registro, §9](../precision-tradeoff/preregistration.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-tradeoff-fixed-lock")
+show_evidence(snapshot)
+if (!is.null(snapshot$budget_analysis)) {
+  cat(sprintf("Análise do X6 contrastada: `%s` · SHA-256 `%s` · coleta %s\n\n", snapshot$budget_analysis$path,
+              snapshot$budget_analysis$sha256,
+              if (isTRUE(snapshot$budget_analysis$scope_complete)) "encerrada para o escopo" else "parcial"))
+}
+```
+
+### Cobertura, desfechos e qualidade
+
+```{r}
+#| echo: false
+#| results: asis
+show_coverage(snapshot)
+show_table(snapshot, "criterios_conclusao")
+show_table(snapshot, "t3_falhas_resultados", 30)
+```
+
+### Razões de tempo sob a trava fixa
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "t1_razoes_tempo", 24, c("node", "application", "workload_id", "precision",
+                                             "referencia", "razao", "ic95_inf", "ic95_sup"))
+```
+
+### Contraste entre regimes
+
+Razão de tempo sob o orçamento de potência dividida pela razão sob a trava fixa, com IC de 95% pelo erro-padrão combinado dos dois ajustes e graus de liberdade de Welch–Satterthwaite. Abaixo de 1, a estratégia ganha mais em relação à referência sob o orçamento do que sob a trava fixa.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "contraste_regimes", 36, c("node", "application", "workload_id", "precision", "referencia",
+                                               "razao_orcamento", "razao_trava", "razao_regimes", "ic_inf", "ic_sup",
+                                               "motivo"), product = "contrast")
+```
+
+## Interpretação
+
+**Revisão científica pendente.** Registre a edição analisada, a edição do X6 contrastada, o responsável e a data. Separe o efeito do regime de clock do efeito da estratégia e anote as células em que o limite de potência atuou sob o orçamento.

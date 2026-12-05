@@ -21,6 +21,7 @@ from factorial.consolidate import consolidate, verify_execution
 
 ROOT = Path(__file__).resolve().parents[1]
 PILOT = "precision-replication-pilot"
+BUDGET, SECONDARY = "precision-tradeoff", "precision-tradeoff-fixed-lock"  # DEC-081 and DEC-091
 REVISION = re.compile(r"[0-9a-f]{40}")
 CLOSED = {"published", "closed", "evidence_published"}
 
@@ -222,6 +223,20 @@ def make_snapshot(spec, runs, plan_path, ledgers):
     return executions, current
 
 
+def budget_reference(spec, path):
+    """The X6 analysis whose time ratios the fixed-lock secondary contrasts (DEC-091): an intact snapshot with ratios."""
+    directory = Path(os.path.abspath(path))
+    manifest = directory / "snapshot.json"
+    require(directory.is_relative_to(ROOT) and manifest.is_file(), f"Not an analysis snapshot in the project: {path}")
+    snapshot = read_json(manifest)
+    require(snapshot.get("schema") == "stencil-analysis-snapshot/1" and snapshot.get("experiment") == BUDGET,
+            "The budget analysis must be a snapshot of X6 (precision-tradeoff)")
+    require(snapshot.get("outputs") == files_sha(directory, ("snapshot.json",)),
+            "The budget analysis changed since its snapshot")
+    require((directory / "factorial/tables/t1_razoes_tempo.csv").is_file(), "The budget analysis has no time ratios")
+    return {"path": spec.relative(directory), "sha256": sha256(manifest), "scope_complete": snapshot["scope_complete"]}
+
+
 def derive(spec, executions, snapshot, plan_path):
     derived = ROOT / spec.layout["results"] / spec.id / "analyses"
     derived.mkdir(parents=True, exist_ok=True)
@@ -247,6 +262,10 @@ def derive(spec, executions, snapshot, plan_path):
                             options.append("--scope-complete")
                         command("Rscript", "analysis/factorial/run.R", "--input", str(native), "--output", str(stage),
                                 "--id", "factorial", "--plan", str(plan_path), *options)
+                        if budget := snapshot.get("budget_analysis"):
+                            command("Rscript", "analysis/factorial/regime_contrast.R", "--budget",
+                                    str(ROOT / budget["path"] / "factorial"), "--fixed", str(stage / "factorial"),
+                                    "--plan", str(plan_path), "--output", str(stage / "contrast" / "tables"))
                 write_json(stage / "snapshot.json", {**snapshot, "outputs": files_sha(stage)})
                 stage.rename(output)
     return output
@@ -288,6 +307,8 @@ def main():
     parser.add_argument("--from", dest="host")
     parser.add_argument("--campaign", action="append", default=[], metavar="TARGET=DIRECTORY",
                         help="Record the closed execution in an existing ReproHPC ledger")
+    parser.add_argument("--budget-analysis", type=Path,
+                        help="X6 analysis snapshot whose time ratios the fixed-lock secondary contrasts (DEC-091)")
     args = parser.parse_args()
     try:
         spec = load_specification(args.experiment)
@@ -296,6 +317,8 @@ def main():
                 "Choose a registered definition in experiments/ or validations/")
         require(args.target is not None if args.execution or args.deployment or args.host else True,
                 "Fetching options require --target")
+        require((args.budget_analysis is not None) == (spec.id == SECONDARY),
+                "The fixed-lock secondary needs --budget-analysis, and only it accepts one (DEC-091)")
         runs = list(args.run)
         if args.target:
             require(args.execution and (args.deployment or args.host), "Fetching requires --execution and --from or --deployment")
@@ -321,6 +344,9 @@ def main():
         lock_dir.mkdir(parents=True, exist_ok=True)
         with locked(lock_dir / f"{spec.id}.lock"):
             executions, snapshot = make_snapshot(spec, runs, plan_path, ledgers)
+            if args.budget_analysis is not None:
+                # The X6 analysis enters the identity of this snapshot: another edition gives another contrast.
+                snapshot["budget_analysis"] = budget_reference(spec, args.budget_analysis)
             output = derive(spec, executions, snapshot, plan_path)
             site = render(spec, output)
         print(json.dumps({"analysis": spec.relative(output), "notebook": spec.relative(site / spec.id / "index.html"),
