@@ -2,7 +2,7 @@
 title: "2. Pré-registro de desempenho e fidelidade"
 ---
 
-**[PROPOSTA] Rascunho com o R5 concluído (DEC-089) e a definição emendada (DEC-081, DEC-083, DEC-085, DEC-090 e DEC-091); aguarda a verificação dos critérios G1–G7 e o registro.** Este documento reúne o que o pré-registro do `experiments/precision-tradeoff` (X6) e da sua análise secundária com trava fixa (`experiments/precision-tradeoff-fixed-lock`) fixa antes da primeira linha científica (P0.4 do roteiro da auditoria metodológica de 25/11/2026). **Decisões D1 a D8: aprovadas pelo usuário em 25/11/2026** (DEC-075). Onde o rascunho listava opções, vale a recomendada, indicada em cada seção. O piloto R5 fixou as réplicas (D4). Nenhuma medição do experimento existe.
+**[REGISTRADO em 05/12/2026]** Este documento fixa o pré-registro do `experiments/precision-tradeoff` (X6) e da sua análise secundária com trava fixa (`experiments/precision-tradeoff-fixed-lock`) antes da primeira linha científica (P0.4 do roteiro da auditoria metodológica de 25/11/2026). **Decisões D1 a D8: aprovadas pelo usuário em 25/11/2026** (DEC-075). O piloto R5 fixou as réplicas (D4, DEC-089). As emendas DEC-081 a DEC-092 entraram antes do registro, e os critérios G1–G7 foram verificados ([prontidão](../../experiments/precision-tradeoff/prontidao.md)). Onde o rascunho listava opções, vale a recomendada, indicada em cada seção. Nenhuma medição do experimento existe.
 
 **Registro.** Depois das decisões, este arquivo deixa de mudar. O commit dele vira a revisão registrada, e o `experiment.json` passa a ter `protocol.status: "registered"` e `protocol.preregistration` apontando para cá. O ReproHPC grava o SHA-256 deste arquivo em cada execução e recusa uma versão diferente da revisão. Emendas e resultados vão em registros posteriores que citam este.
 
@@ -134,5 +134,5 @@ O plano `docs/09-plano-de-analise.md` incorpora a emenda `docs/09-emenda-blocos-
 1. ~~Decidir D1 a D8~~ (feito em 25/11/2026, DEC-075).
 2. ~~Rodar o piloto R5 após o aceite de campo (P0.2), conforme a DEC-079, e fixar J, K e a semente~~ (feito em 04/12/2026, DEC-089). [Piloto R5](../../validations/precision-replication-pilot/index.qmd) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
 3. ~~Emendar a definição com o orçamento de potência (DEC-081), as formas de bloco ajustadas (DEC-083), as regiões de 30 s (DEC-085), 14 blocos em 7 alocações e a semente 20261204 (DEC-089). Estimar as horas de GPU com `reprohpc experiment plan --estimate --from-run` e aprovar o custo~~ (feito em 05/12/2026, com a DEC-090 e a secundária da DEC-091).
-4. Verificar os critérios G1–G7 de prontidão (`docs/11`, DEC-080) e registrar a evidência de cada um. [Prontidão](../../experiments/precision-tradeoff/prontidao.md)
-5. Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.
+4. ~~Verificar os critérios G1–G7 de prontidão (`docs/11`, DEC-080) e registrar a evidência de cada um~~ (feito em 05/12/2026; G2 pela DEC-092). [Prontidão](../../experiments/precision-tradeoff/prontidao.md)
+5. ~~Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.~~ (05/12/2026, tag local `x6-registrado`).

@@ -4,7 +4,7 @@
   "id": "precision-tradeoff-fixed-lock",
   "title": "Performance and fidelity of reduced-precision strategies under a fixed clock lock (secondary analysis)",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "scientific",
     "notes": "Análise secundária pré-registrada do X6 (DEC-081, DEC-091): as mesmas 18 células, formas de bloco ajustadas e regiões de 30 s, com a trava fixa calibrada uma vez por experimento, em 6 blocos por nó e 3 alocações de 2 blocos. Coleta só depois do código do contraste entre regimes verificado.",
     "preregistration": "lab-notebook/precision-tradeoff/preregistration.qmd"

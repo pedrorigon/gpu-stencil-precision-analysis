@@ -4,7 +4,7 @@
   "id": "precision-tradeoff",
   "title": "Performance and fidelity of reduced-precision strategies (scientific draft)",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "scientific",
     "notes": "Estudo integrado X6 sob o orçamento de potência (DEC-081), com as formas de bloco ajustadas de cada GPU (DEC-083), regiões de 30 s (DEC-085) e 14 blocos por nó em 7 alocações de 2 blocos (DEC-089).",
     "preregistration": "lab-notebook/precision-tradeoff/preregistration.qmd"

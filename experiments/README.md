@@ -2,7 +2,7 @@
 
 **[DEC-080]** Este diretório contém apenas experimentos científicos: perguntas registradas do Paper 1, com implementações validadas, baselines competitivos, ambiente qualificado e desenho definido antes da coleta. Um experimento só começa quando atende aos critérios G1–G7 de prontidão do [plano](../docs/11-plano-execucao-pesquisa.md). Desenvolvimento e validações ficam em [validations/](../validations/index.qmd), inclusive quando medem tempo, tráfego ou erro em GPU.
 
-- [X6. Desempenho e fidelidade](precision-tradeoff/README.md) é o estudo confirmatório integrado de 18 células, dimensionado pelo piloto de variância V13 (DEC-089). Aguarda a verificação dos critérios G1–G7 e o registro.
+- [X6. Desempenho e fidelidade](precision-tradeoff/README.md) é o estudo confirmatório integrado de 18 células, dimensionado pelo piloto de variância V13 (DEC-089). Registrado em 05/12/2026, depois da verificação dos critérios G1–G7.
 - [X6 sob trava fixa](precision-tradeoff-fixed-lock/README.md) é a análise secundária pré-registrada do X6 (DEC-081, DEC-091).
 - X1–X5, X7 e X8 estão definidos no [plano](../docs/11-plano-execucao-pesquisa.md) e entram aqui quando seus pré-requisitos forem atendidos.
 
