@@ -1,0 +1,9 @@
+node,application,modelo,componente,dp,ic95_inf,ic95_sup
+tupi2,fletcher,sessao_interacao,bloco,0.00168844609,,
+tupi2,fletcher,sessao_interacao,sessao,3.350560882e-06,,
+tupi2,fletcher,sessao_interacao,sessao_celula,0.0004317683184,,
+tupi2,fletcher,sessao_interacao,residuo,0.003705229902,,
+tupi2,hotspot3d,sessao_interacao,bloco,0.001595517713,0.0003511616234,0.007249302323
+tupi2,hotspot3d,sessao_interacao,sessao,0.003390632393,0.0009920536217,0.01158847443
+tupi2,hotspot3d,sessao_interacao,sessao_celula,0.00187175832,0.0003958849494,0.00884974085
+tupi2,hotspot3d,sessao_interacao,residuo,0.004588247,0.003474328799,0.00605930289

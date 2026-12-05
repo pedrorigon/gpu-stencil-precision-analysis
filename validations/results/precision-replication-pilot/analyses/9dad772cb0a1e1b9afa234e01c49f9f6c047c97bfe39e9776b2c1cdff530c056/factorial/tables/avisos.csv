@@ -1,0 +1,4 @@
+etapa,aviso
+modelo,tupi2/fletcher (sessao_interacao): blocos aninhados em 3 sessões: contrastes com 14 gl da interação sessão × célula
+modelo,tupi2/hotspot3d (sessao_interacao): blocos aninhados em 3 sessões: contrastes com 18 gl da interação sessão × célula
+execucao,"--replicate-rule-only: só controle de qualidade, ajuste e regra de réplicas (nenhuma estimativa de efeito gravada)"

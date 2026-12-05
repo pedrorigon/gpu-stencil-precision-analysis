@@ -1,0 +1,59 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 270,
+    "planned.csv": 108,
+    "runs_all.csv": 108
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261204T200833Z_dfdc23a36d3d_9d8438fcd2fa_fb90c22bf3b3483eb7083de954b7d412",
+      "node": "tupi2",
+      "plan_sha256": "b14f85ecaa0a22011593b63c178c44eeecdc64621b8664e6dfa9fefcb0a2d827",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843293",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "61e64a708928fcdaf620df4df4f4f62d75d6d255bbbae044338ccb26644d679f",
+          "session": "0001",
+          "started_utc": "2026-12-04T21:14:48.894670+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843294",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "7c0a6de193acb1cb34208b847b1010b076f2cbe8b4104b782e7e4c5f9ce50cd7",
+          "session": "0002",
+          "started_utc": "2026-12-04T22:16:19.582112+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843295",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "626bec97b56a9be2510ae87c7d754ce62424c33415b9e41a5ac7068cf576c8d1",
+          "session": "0003",
+          "started_utc": "2026-12-04T22:44:27.792635+00:00",
+          "state": "completed",
+          "trials": 36
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "9d8438fcd2fa2c1fb9e092208aea06bbb24be62d"
+}
