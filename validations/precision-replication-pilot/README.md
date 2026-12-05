@@ -26,6 +26,9 @@ ficou acima da integral em todos os ensaios, com mediana de +1,19%. Pela cobertu
 completos de energia elegível, a energia desse nó ficava sem regra. A análise do `tupi2` é refeita num snapshot novo,
 e o snapshot `23caeefb…` fica preservado. O `grace2` não muda, porque todos os seus blocos tinham energia elegível.
 
+**Decisão em 04/12/2026 (DEC-089).** O estudo confirmatório usa, em cada nó, 7 alocações com 2 blocos cada, e a
+semente de ordem 20261204. Os números e a justificativa estão no [pré-registro](../../lab-notebook/precision-tradeoff/preregistration.qmd).
+
 Conferir o desenho com `reprohpc experiment design validations/precision-replication-pilot`. Planejar duração com `reprohpc experiment plan`, `--target`, `--node`, o perfil PCAD e `--estimate`. Quando houver um smoke nativo verificado da mesma família, usar `--from-run` para estimar o tempo dos ensaios e as margens operacionais. A DEC-079 autoriza a coleta após o aceite de campo, inclusive a verificação dos clocks gráfico e de memória sob carga. [Perfil PCAD](../_config/pcad.json) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
 
 Depois da coleta, usar `analysis/finalize.py` com a execução exata. Comparar `modelo_ajustes.csv`, `modelo_componentes_variancia.csv` e `regra_sessoes.csv`. A decisão sobre \(J\), \(K\) e a semente confirmatória volta ao pré-registro do estudo e registra a diferença frente às 20 execuções da Etapa 1. [Protocolo do piloto](protocolo.qmd) · [Caderno](index.qmd)

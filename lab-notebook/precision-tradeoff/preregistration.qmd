@@ -2,7 +2,7 @@
 title: "2. Pré-registro de desempenho e fidelidade"
 ---
 
-**[PROPOSTA] Rascunho aguardando R5.** Este documento reúne o que o pré-registro do `experiments/precision-tradeoff` fixa antes da primeira linha científica (P0.4 do roteiro da auditoria metodológica de 25/11/2026). **Decisões D1 a D8: aprovadas pelo usuário em 25/11/2026** (DEC-075). Onde o rascunho listava opções, vale a recomendada, indicada em cada seção. O registro aguarda só o piloto R5, que fixa as réplicas (D4), depois da validação de campo. Nenhuma medição do experimento existe.
+**[PROPOSTA] Rascunho com o R5 concluído (DEC-089); aguarda a emenda da definição e o registro.** Este documento reúne o que o pré-registro do `experiments/precision-tradeoff` fixa antes da primeira linha científica (P0.4 do roteiro da auditoria metodológica de 25/11/2026). **Decisões D1 a D8: aprovadas pelo usuário em 25/11/2026** (DEC-075). Onde o rascunho listava opções, vale a recomendada, indicada em cada seção. O registro aguarda só o piloto R5, que fixa as réplicas (D4), depois da validação de campo. Nenhuma medição do experimento existe.
 
 **Registro.** Depois das decisões, este arquivo deixa de mudar. O commit dele vira a revisão registrada, e o `experiment.json` passa a ter `protocol.status: "registered"` e `protocol.preregistration` apontando para cá. O ReproHPC grava o SHA-256 deste arquivo em cada execução e recusa uma versão diferente da revisão. Emendas e resultados vão em registros posteriores que citam este.
 
@@ -49,7 +49,7 @@ O indicador P9-H3 exige IC de 95% com limite superior menor que 1 para a razão 
 - **Hierarquia:** nó (GPU) > sessão (alocação) > bloco (réplica completa dos 18 tratamentos, atômico) > ensaio. Cada bloco cabe numa sessão (`design.blocks: atomic`, DEC-065), e uma sessão contém vários blocos. A unidade dos contrastes entre estratégias é o bloco dentro da sessão. A variação entre sessões entra pelo modelo com interação sessão × célula (**[DECIDIDO] D3:** emenda da DEC-073 (`docs/09-emenda-blocos-atomicos.md`), aprovada em 25/11/2026).
 - **Inferência entre nós:** um nó por família (tupi e grace), então diferenças entre GPUs são estudo de caso, sem replicação de nós.
 - **Desenho:** CSV gerado por `design/generate.R` (semente 20261201, sementes pareadas por bloco), reproduzido por `reprohpc experiment design`.
-- **Réplicas:** a Etapa 1 declara 20 execuções independentes por configuração; a DEC-037 reduziu para 15; o rascunho tem 15 blocos. **[DECIDIDO o procedimento; números pendentes do piloto R5] D4.** O piloto estima σ²(sessão × célula) e σ²(resíduo) com ao menos três sessões, e a tabela `regra_sessoes` da análise dá o par (sessões J, blocos por sessão K) que leva a meia-largura do IC de 95% a 0,5%. `reprohpc experiment plan --estimate --from-run PILOTO` converte esse par em horas de GPU. O pré-registro fixa J e K, a semente e a justificativa da diferença em relação às 20 execuções da Etapa 1.
+- **Réplicas:** a Etapa 1 declara 20 execuções independentes por configuração; a DEC-037 reduziu para 15. **[DECIDIDO] D4 (DEC-089, 04/12/2026).** O piloto R5 rodou sob o orçamento de potência nos dois nós, com três alocações de dois blocos cada, e estimou σ²(sessão × célula) e σ²(resíduo) no tempo e na energia (`grace2`: snapshot `a4523691…`; `tupi2`: `9dad772c…`). Cada nó usa J = 7 alocações com K = 2 blocos cada, 14 blocos, e a semente de ordem 20261204. O par leva a meia-largura do IC de 95% a no máximo 0,40% nos 8 cruzamentos de nó, aplicação e desfecho, e a no máximo 0,48% em cada ajuste que omite uma alocação. Justificativa frente às 20 execuções da Etapa 1: com blocos atômicos dentro de sessões, a precisão depende das variâncias de sessão × célula e de resíduo medidas no piloto, e 14 blocos por nó atingem a meta de 0,5% com folga na sensibilidade. O número de blocos e a semente entram em `design/generate.R` e no CSV na emenda da definição, e `reprohpc experiment plan --estimate --from-run` converte o desenho em horas de GPU antes do registro.
 
 ## 5. Fatores e cargas (P1.8)
 
@@ -118,12 +118,13 @@ O plano `docs/09-plano-de-analise.md` incorpora a emenda `docs/09-emenda-blocos-
 |---|---|---|---|
 | GPUs | L40S, RTX 4090, H200 (condicional) | L40S (grace), RTX 4090 (tupi) | H200 só no Grid'5000, não validado |
 | Estratégias | FP64, FP32, BF16, FP16, FP8, FP4 condicional | FP64, FP32, FP16, BF16, E4M3 | FP4 só como armazenamento em software (DEC-005, DEC-028) |
-| Repetições | 20 execuções independentes | 15 blocos (DEC-037), a dimensionar pelo piloto | D4 |
+| Repetições | 20 execuções independentes | 14 blocos por nó: 7 alocações × 2 blocos (DEC-089) | D4 |
 | Outliers | Tukey (IQR) | 3,5 MAD para marcar; Tukey descritivo | D6 |
 | IC | 95% com t de Student | 95% do modelo misto; 90% para equivalência | `docs/09` §5 |
 
 ## 11. Antes de registrar
 
 1. ~~Decidir D1 a D8~~ (feito em 25/11/2026, DEC-075).
-2. Rodar o piloto R5 após o aceite de campo (P0.2), conforme a DEC-079, e fixar J, K e a semente. [Piloto R5](../../validations/precision-replication-pilot/index.qmd) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
-3. Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.
+2. ~~Rodar o piloto R5 após o aceite de campo (P0.2), conforme a DEC-079, e fixar J, K e a semente~~ (feito em 04/12/2026, DEC-089). [Piloto R5](../../validations/precision-replication-pilot/index.qmd) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
+3. Emendar a definição com o orçamento de potência (DEC-081), as formas de bloco ajustadas (DEC-083), as regiões de 30 s (DEC-085), 14 blocos em 7 alocações e a semente 20261204 (DEC-089). Estimar as horas de GPU com `reprohpc experiment plan --estimate --from-run` e aprovar o custo.
+4. Commit; `reprohpc experiment design experiments/precision-tradeoff` com status 0; `protocol.status: "registered"` e `protocol.preregistration` apontando para este arquivo; tag na revisão.
