@@ -71,6 +71,12 @@ amostras NVML da região medida (`nvml_sm_clock_mean_mhz`). A consolidação rec
 `nvml_samples.csv` e exige que a recontagem reproduza o número de amostras e a faixa de clock que o executor
 resumiu. A tabela atende ao protocolo do R5 e não entra na regra de dimensionamento.
 
+**Emenda de 04/12/2026 (DEC-088).** No piloto, a regra de sessões da energia exige a mesma cobertura do tempo: três
+alocações, cada uma com dois blocos completos medidos. Um bloco que perdeu linhas de energia pela regra da DEC-084
+continua no ajuste com as linhas elegíveis. No R5 do `tupi2`, o contador ficou acima da integral nos 108 ensaios
+(mediana de +1,19%), e cinco ensaios passaram de 2%. A cobertura anterior exigia blocos completos de energia elegível.
+Com ela, nenhuma alocação desse nó tinha dois blocos, e a energia ficava sem regra.
+
 ## 7. Réplicas
 
 A meta é uma meia-largura relativa de 0,5% no IC de 95%. O piloto R5 usa pelo menos três sessões com dois blocos válidos cada, sob a mesma trava no mesmo nó. A tabela `regra_sessoes` usa as variâncias da interação sessão × célula e do resíduo para avaliar \(J\) e \(K\). Os 15 blocos atuais são uma prévia. Fixe \(J\), \(K\) e a semente no pré-registro antes de examinar efeitos confirmatórios.

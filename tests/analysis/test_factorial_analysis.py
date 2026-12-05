@@ -310,7 +310,8 @@ class FactorialAnalysis(unittest.TestCase):
             self.assertAlmostEqual(float(r["potencia_media_mediana_w"]), statistics.median(
                 float(x["energy_region_mj"]) / float(x["energy_region_s"]) / 1000 for x in rows), places=6)
 
-        # Uma região com 3% entre contador e integral sai da energia; o bloco incompleto tira a regra dessa aplicação.
+        # Uma região com 3% entre contador e integral sai da energia. Pela DEC-088, a cobertura exigida é a do tempo: o
+        # bloco incompleto na energia continua no ajuste com as linhas elegíveis, e a aplicação mantém a regra.
         runs = read_csv(data / "runs_all.csv")
         first = next(row for row in runs if row["valid"] == "True")
         first["nvml_energy_integrated_region_mj"] = str(float(first["energy_region_mj"]) / 1.03)
@@ -321,7 +322,12 @@ class FactorialAnalysis(unittest.TestCase):
         self.assertEqual(sum(int(r["discordancia_integral"]) for r in eligibility), 1)
         self.assertTrue(self.table("regra_sessoes", "pilot-energy-gap"))
         rules = self.table("regra_sessoes_energia", "pilot-energy-gap")
-        self.assertEqual({r["application"] for r in rules}, {"fletcher", "hotspot3d"} - {first["application"]})
+        self.assertEqual({r["application"] for r in rules}, {"fletcher", "hotspot3d"})
+        self.assertTrue(all(math.isfinite(float(r["meia_largura"])) for r in rules))
+        before = {r["application"]: int(r["n_obs"]) for r in self.table("modelo_ajustes_energia", "pilot-energy")}
+        after = {r["application"]: int(r["n_obs"]) for r in self.table("modelo_ajustes_energia", "pilot-energy-gap")}
+        self.assertEqual(after, {app: n - (app == first["application"]) for app, n in before.items()})
+        self.assertEqual(len(self.table("sensibilidade_sessoes_piloto_energia", "pilot-energy-gap")), 6)
 
     def test_missing_required_column_is_an_error(self):
         rows = read_csv(self.data / "runs_all.csv")

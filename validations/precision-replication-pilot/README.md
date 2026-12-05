@@ -19,6 +19,13 @@ fica preservada no PCAD, com oito ensaios válidos num bloco incompleto, e não 
 roda numa execução nova da mesma definição, com o ReproHPC `dfdc23a` ou posterior. A execução do `grace2` não muda,
 porque a regra só amplia a aceitação.
 
+**Emenda 3 em 04/12/2026, depois da análise do `tupi2` (DEC-088).** A regra de sessões da energia passa a exigir a
+mesma cobertura do tempo, e um bloco que perdeu linhas de energia pela regra da DEC-084 continua no ajuste com as linhas
+elegíveis. No `tupi2`, cinco dos 108 ensaios passaram de 2% entre contador e integral. O viés é sistemático: o contador
+ficou acima da integral em todos os ensaios, com mediana de +1,19%. Pela cobertura anterior, que exigia blocos
+completos de energia elegível, a energia desse nó ficava sem regra. A análise do `tupi2` é refeita num snapshot novo,
+e o snapshot `23caeefb…` fica preservado. O `grace2` não muda, porque todos os seus blocos tinham energia elegível.
+
 Conferir o desenho com `reprohpc experiment design validations/precision-replication-pilot`. Planejar duração com `reprohpc experiment plan`, `--target`, `--node`, o perfil PCAD e `--estimate`. Quando houver um smoke nativo verificado da mesma família, usar `--from-run` para estimar o tempo dos ensaios e as margens operacionais. A DEC-079 autoriza a coleta após o aceite de campo, inclusive a verificação dos clocks gráfico e de memória sob carga. [Perfil PCAD](../_config/pcad.json) · [DEC-079](../../docs/06-decisoes-e-pendencias.md)
 
 Depois da coleta, usar `analysis/finalize.py` com a execução exata. Comparar `modelo_ajustes.csv`, `modelo_componentes_variancia.csv` e `regra_sessoes.csv`. A decisão sobre \(J\), \(K\) e a semente confirmatória volta ao pré-registro do estudo e registra a diferença frente às 20 execuções da Etapa 1. [Protocolo do piloto](protocolo.qmd) · [Caderno](index.qmd)

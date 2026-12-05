@@ -167,7 +167,9 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
                                  notas = paste(unique(me$notes), collapse = " | "), estrutura = me$structure)
       vce <- variance_components(me)
       energy_vcs[[i]] <- vce %>% mutate(node = g$node, application = g$application, modelo = me$kind, .before = 1)
-      if (identical(me$kind, "sessao_interacao") && pilot_sizing_ready(expected, de, plan)) {
+      # DEC-088: a cobertura exigida é a do tempo. Um bloco que perdeu linhas de energia pela regra da DEC-084
+      # continua no ajuste com as linhas elegíveis, e a tabela energia_elegibilidade conta as exclusões.
+      if (identical(me$kind, "sessao_interacao") && pilot_sizing_ready(expected, d, plan)) {
         energy_rules[[i]] <- session_rule(vce, length(me$beta), plan) %>%
           mutate(node = g$node, application = g$application, sessoes_observadas = nlevels(me$data$sessao), .before = 1)
         energy_diagnostics[[i]] <- pilot_stability(de, plan, metric = "energia_por_simulacao_mj") %>%
