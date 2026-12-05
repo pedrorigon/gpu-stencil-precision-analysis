@@ -6,7 +6,8 @@
 # activity, the executed FP64 and FP32 FMA instructions, occupancy limits and duration. Diagnostic only: it tells
 # which unit limits each cell for the G2 check. The binaries are the hash-checked tested build of the R5 execution
 # fb90c22b, the source is the cluster checkout at the bundle base (same applications/ code), and the image is the
-# pinned profiling image. Submit with sbatch from the stage directory that holds this script.
+# pinned profiling image. Submit with sbatch from the stage directory that holds this script; NODE selects another
+# RTX 4090 node of the tupi partition (default tupi2), with the matching --nodelist.
 #SBATCH --job-name=paper1-fletcher-g2
 #SBATCH --partition=tupi
 #SBATCH --nodelist=tupi2
@@ -20,7 +21,8 @@ set -euo pipefail
 umask 077
 export LC_ALL=C TZ=UTC
 test -n "${SLURM_JOB_ID:-}"
-test "$(hostname -s)" = tupi2
+node=${NODE:-tupi2}
+test "$(hostname -s)" = "$node"
 stage="$HOME/.reprohpc/validations/g2-ceilings"
 run="$HOME/gpu-stencil-precision-analysis/.reprohpc/validations/raw/precision-replication-pilot/tupi2/20261204T200833Z_dfdc23a36d3d_9d8438fcd2fa_fb90c22bf3b3483eb7083de954b7d412"
 build="$run/sessions/0001/attempt-0001/artifacts/prepared-artifacts/source/build/x86_64-sm89-nix-oci"
@@ -31,7 +33,7 @@ archive_sha256=f8d84cfe5207851ff41e8f66b3b07a756fc9e93b3ca1513a96b3dc373b93f0be
 revision=8f82c54d0e9dcb8372d938658916be023d6e3d66
 memory_mhz=10251
 graphics_mhz=2790
-out="$stage/fletcher-profile-$SLURM_JOB_ID"
+out="$stage/fletcher-profile-$node-$SLURM_JOB_ID"
 mkdir "$out"
 restore=0
 work=
