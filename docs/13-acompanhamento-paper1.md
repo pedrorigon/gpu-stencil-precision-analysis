@@ -4,7 +4,7 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 04/12/2026, 02h01 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
+**Situação em 05/12/2026, 19h42 UTC.** Nenhuma evidência científica foi produzida até aqui. Tudo o que existe é desenvolvimento e validação. A primeira frente científica possível é numérica (X1 e X2), porque não depende da trava de clocks.
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -42,4 +42,5 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M5 Método | Piloto | V13 R5 | concluído e validado | `grace2`: 108/108 válidos (`842994`–`842996`), 2.490/9.001 MHz a 350 W, recibos `5df9bf37…`, análise `a4523691…` (DEC-086). `tupi2`: 108/108 válidos sob a DEC-087 (`843293`–`843295`), 2.790/10.251 MHz a 450 W, recibos `1155ef9b…`, análise `9dad772c…` (DEC-088); a execução parada (`843004`) fica preservada, recibos `98850060…`. DEC-089: 7 alocações × 2 blocos por nó, semente 20261204; meta de 0,5% no ajuste completo (pior 0,40%) e nos 24 ajustes sem uma alocação (pior 0,48%) | Emendar a definição dos X e estimar as horas de GPU |
 | M5 | Energia | V14 M1 | concluído e validado | Piloto `841694.60` (trava fixa, `tupi2`): contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34%. DEC-084: regiões ≥ 30 s e concordância ≤ 2%. Piloto `842926` sob o orçamento (`grace2`): 18/18 regiões de 30 e 60 s dentro de 2% (máximo 1,27%); 5 s até 2,56% | DEC-085: R5 e X com regiões de 30 s; energia elegível entra no dimensionamento do R5 |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | pendente | Nenhuma evidência científica | Critérios G1–G7 |
+| M6 | X6 | Emenda da definição e prontidão G1–G7 | em andamento | Definição emendada (`65301a9`): orçamento, formas ajustadas, 30 s, 7 × 2 por nó, semente 20261204, energia pela potência instantânea (DEC-090); secundária com trava fixa, 3 × 2 por nó (DEC-091). Estimativa do ReproHPC: 2,65 h e 2,29 h de ensaios no X6, 1,13 h e 0,98 h na secundária. [Prontidão](../experiments/precision-tradeoff/prontidao.md): G1 e G3–G7 atendidos; G2 em avaliação | Medir tetos de DRAM, L2, FP32 e FP64 nas duas GPUs e perfilar o Fletcher no `tupi2`; depois registrar e submeter |
 | M7 Síntese | Artigo e artefato | — | pendente | — | — |
