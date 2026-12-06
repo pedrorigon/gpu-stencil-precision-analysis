@@ -50,4 +50,4 @@ Pela banda mínima, os padrões repetem os da RTX 4090: Fletcher FP32 em 79–88
 
 **Decisão (DEC-092).** O G2 está atendido: os baselines atingem o teto medido ou saturam o pipeline FP64, e a lacuna das estratégias reduzidas tem mecanismo demonstrado pelos contadores. O artigo declara que os ganhos dessas estratégias são os destas implementações nos códigos originais (DEC-003).
 
-**Confirmação no mesmo nó (05/12/2026).** Os tetos do `grace2` (`843410`) ficaram a até 0,5% dos do `grace1` em DRAM, L2 e FP64; a FMA FP32 ficou 5,8% abaixo, numa medida de rajada. Os do `tupi2` (`843409`) rodam antes do X6 nesse nó.
+**Confirmação no mesmo nó (05/12/2026).** Os tetos do `grace2` (`843410`) ficaram a até 0,5% dos do `grace1` em DRAM, L2 e FP64; a FMA FP32 ficou 5,8% abaixo, numa medida de rajada. Os do `tupi2` (`843409`, 06/12, logo antes do X6 nesse nó) sustentaram os 2.790 MHz pedidos, contra 2.655 MHz no `tupi4`: DRAM a até 0,2% e L2 e FMA na razão dos clocks observados, a até 0,5% por MHz. Com eles, nenhuma célula do R5 no `tupi2` muda de lado no critério de 70% ([detalhes](../../validations/results/g2-competitiveness/README.md)).
