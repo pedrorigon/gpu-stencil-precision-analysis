@@ -143,6 +143,59 @@ def test_derived_snapshot_is_idempotent_and_detects_edits(tmp_path, monkeypatch)
         finalize.derive(spec, [], snapshot, None)
 
 
+def test_scientific_fields_experiment_needs_its_registered_boundaries_plan(tmp_path, monkeypatch):
+    """X1 measures untimed fields but tests H3 and H4: scientific only with its boundaries plan (DEC-094)."""
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    experiment_path, preregistration_path = tmp_path / "experiment.json", tmp_path / "preregistration.qmd"
+    plan_path = tmp_path / "analysis-plan.json"
+    experiment_path.write_text('{"design":{"source":"planner"}}\n')
+    preregistration_path.write_text("# X1\n")
+    plan_path.write_text(json.dumps({"schema": finalize.BOUNDARIES}) + "\n")
+    hashes = {path.name: sha256(path) for path in (experiment_path, preregistration_path, plan_path)}
+    monkeypatch.setattr(finalize, "committed", lambda revision, path: hashes[path])
+    protocol = {"status": "registered", "measurement_use": "scientific", "preregistration": preregistration_path.name}
+    spec = SimpleNamespace(id="precision-boundaries", directory=tmp_path, document={
+        "protocol": protocol, "targets": {"tupi": {}}, "design": {"source": "planner"},
+        "execution": {"arguments": ["--operation=fields"]}})
+    revision = "b" * 40
+    execution = SimpleNamespace(experiment={
+        "id": spec.id, "target": "tupi", "project_revision": revision, "protocol": protocol,
+        "specification": {"path": experiment_path.name, "sha256": hashes[experiment_path.name]},
+        "preregistration": {"path": preregistration_path.name, "sha256": hashes[preregistration_path.name]},
+    }, provenance={"revision": revision, "definitions": [experiment_path.name, preregistration_path.name]})
+    assert finalize.boundaries_plan(spec) == plan_path
+    assert finalize.verify_definition(spec, execution, plan_path) == execution.experiment["preregistration"]
+    plan_path.write_text(json.dumps({"schema": "something-else"}) + "\n")
+    assert finalize.boundaries_plan(spec) is None
+    with pytest.raises(ReproError, match="Technical validation is outside the scientific notebook"):
+        finalize.verify_definition(spec, execution, plan_path)
+
+
+def test_derive_runs_the_boundaries_analysis_on_the_evidence_grid(tmp_path, monkeypatch):
+    monkeypatch.setattr(finalize, "ROOT", tmp_path)
+    plan_path = tmp_path / "analysis-plan.json"
+    plan_path.write_text(json.dumps({"schema": finalize.BOUNDARIES}) + "\n")
+    calls = []
+
+    def fake_command(*args, capture=False):
+        calls.append(args[:2])
+        if args[1] == "analysis/numerical/evidence.R":
+            tables = Path(args[3]) / "tables"
+            tables.mkdir(parents=True)
+            (tables / "grade_em.csv").write_text("strategy_id\n")
+        else:
+            assert args[2:] == (str(Path(args[4]).parent / "evidence/tables/grade_em.csv"), str(plan_path), args[4])
+            Path(args[4]).mkdir()
+
+    monkeypatch.setattr(finalize, "command", fake_command)
+    monkeypatch.setattr(finalize, "consolidate", lambda runs, output, executions: Path(output).mkdir())
+    spec = SimpleNamespace(id="precision-boundaries", layout={"results": "experiments-results"})
+    snapshot = {"experiment": spec.id, "scope_complete": True, "evidence_operation": "fields"}
+    output = finalize.derive(spec, [SimpleNamespace(receipts=["r"])], snapshot, plan_path)
+    assert calls == [("Rscript", "analysis/numerical/evidence.R"), ("Rscript", "analysis/numerical/boundaries.R")]
+    assert (output / "evidence/tables/grade_em.csv").is_file() and (output / "boundaries").is_dir()
+
+
 def test_finalization_verifies_the_registered_planner_definition(tmp_path, monkeypatch):
     monkeypatch.setattr(finalize, "ROOT", tmp_path)
     experiment_path = tmp_path / "experiment.json"

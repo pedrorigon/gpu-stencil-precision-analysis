@@ -1,0 +1,172 @@
+{
+ "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+ "schema": "reprohpc.experiment/2",
+ "id": "precision-boundaries",
+ "title": "X1: precision boundaries (H3 and H4)",
+ "protocol": {
+  "status": "draft",
+  "measurement_use": "scientific",
+  "notes": "Fronteiras de adequação (Q2): H4 no estado e no incremento, H3 no cruzamento estado × coeficientes do Fletcher; confirmação nas cargas retidas com sementes novas de SR, cargas âncora descritivas (DEC-094). Grade em volta das transições da V20.",
+  "preregistration": "lab-notebook/precision-boundaries/preregistration.qmd"
+ },
+ "applications": {
+  "fletcher": {
+   "manifest": "applications/fletcher/application.json",
+   "levels": {
+    "workload_id": [
+     "fl-tti-c184-a16-t0.5",
+     "fl-tti-c376-a16-t0.5"
+    ],
+    "strategy_id": [
+     "fp64",
+     "fp32",
+     "logical-state-e8m6",
+     "logical-state-e8m7",
+     "logical-state-e8m8",
+     "logical-state-e8m9",
+     "logical-state-e8m10",
+     "logical-state-e8m11",
+     "logical-state-e8m12",
+     "logical-state-e8m23",
+     "logical-coefficients-e8m4",
+     "logical-coefficients-e8m5",
+     "logical-coefficients-e8m6",
+     "logical-coefficients-e8m7",
+     "logical-coefficients-e8m8",
+     "logical-coefficients-e8m9",
+     "logical-coefficients-e8m10",
+     "logical-coefficients-e8m23",
+     "logical-state-e8m7-coefficients-e8m5",
+     "logical-state-e8m7-coefficients-e8m6",
+     "logical-state-e8m7-coefficients-e8m7",
+     "logical-state-e8m7-coefficients-e8m8",
+     "logical-state-e8m7-coefficients-e8m9",
+     "logical-state-e8m8-coefficients-e8m5",
+     "logical-state-e8m8-coefficients-e8m6",
+     "logical-state-e8m8-coefficients-e8m7",
+     "logical-state-e8m8-coefficients-e8m8",
+     "logical-state-e8m8-coefficients-e8m9",
+     "logical-state-e8m9-coefficients-e8m5",
+     "logical-state-e8m9-coefficients-e8m6",
+     "logical-state-e8m9-coefficients-e8m7",
+     "logical-state-e8m9-coefficients-e8m8",
+     "logical-state-e8m9-coefficients-e8m9",
+     "logical-state-e8m10-coefficients-e8m5",
+     "logical-state-e8m10-coefficients-e8m6",
+     "logical-state-e8m10-coefficients-e8m7",
+     "logical-state-e8m10-coefficients-e8m8",
+     "logical-state-e8m10-coefficients-e8m9",
+     "logical-state-e8m11-coefficients-e8m5",
+     "logical-state-e8m11-coefficients-e8m6",
+     "logical-state-e8m11-coefficients-e8m7",
+     "logical-state-e8m11-coefficients-e8m8",
+     "logical-state-e8m11-coefficients-e8m9"
+    ]
+   }
+  },
+  "hotspot3d": {
+   "manifest": "applications/hotspot3d/application.json",
+   "levels": {
+    "workload_id": [
+     "hs3d-512x512x8-s5000",
+     "hs3d-1024x1024x8-s5000"
+    ],
+    "strategy_id": [
+     "fp64",
+     "fp32",
+     "fp32-increment",
+     "logical-state-e8m23",
+     "logical-state-e2m1-finite-sr",
+     "logical-state-e2m2-finite-sr",
+     "logical-state-e3m2-finite-sr",
+     "logical-state-e5m1-sr",
+     "logical-state-e5m2-sr",
+     "logical-state-e5m3-sr",
+     "logical-state-e5m4-sr",
+     "logical-state-e5m5-sr",
+     "logical-state-e5m6-sr",
+     "logical-state-e5m7-sr",
+     "logical-state-e5m8-sr",
+     "logical-state-e5m9-sr",
+     "logical-state-e5m10-sr",
+     "logical-increment-e5m1-sr",
+     "logical-increment-e5m2-sr",
+     "logical-increment-e5m3-sr",
+     "logical-increment-e5m4-sr",
+     "logical-increment-e5m5-sr",
+     "logical-increment-e5m6-sr",
+     "logical-increment-e5m7-sr",
+     "logical-increment-e5m6",
+     "logical-increment-e5m7",
+     "logical-increment-e5m8",
+     "logical-increment-e5m9",
+     "logical-increment-e5m10"
+    ]
+   }
+  }
+ },
+ "design": {
+  "source": "csv",
+  "csv": "design/design.csv",
+  "generator": [
+   "Rscript",
+   "design/generate.R"
+  ],
+  "replicates": 5,
+  "seed": 20261207,
+  "seeds": "paired",
+  "blocks": "splittable"
+ },
+ "metrics": {
+  "catalog": "applications/integration/metrics/catalog.json",
+  "select": [
+   "relative_l2_error",
+   "max_abs_error",
+   "max_abs_error_rel_running_plane_max_interior"
+  ]
+ },
+ "execution": {
+  "arguments": [
+   "--protocol=full",
+   "--operation=fields",
+   "--fields-final-states=hash",
+   "--fields-samples=hash"
+  ],
+  "timeout_s": 3600,
+  "prepare_timeout_s": 1800,
+  "placement": "pinned"
+ },
+ "outcomes": {
+  "accept_terminal": [
+   "invalid_terminal",
+   "censored"
+  ],
+  "operational_retries": 1
+ },
+ "controls": {
+  "policy": "pcad"
+ },
+ "resources": {
+  "qos": "short",
+  "gpus": 1,
+  "cpus": 4,
+  "exclusive": true
+ },
+ "publication": {
+  "io_profile": "experiments/_config/io/pcad-home.json",
+  "signal_before_s": 300,
+  "flush_margin_s": 90
+ },
+ "targets": {
+  "tupi": {
+   "site": "pcad/tupi",
+   "extends": "experiments/_config/targets/stencil-x86_64.json"
+  }
+ },
+ "analyses": [
+  {
+   "id": "diagnostics",
+   "builtin": "ingest"
+  }
+ ]
+}

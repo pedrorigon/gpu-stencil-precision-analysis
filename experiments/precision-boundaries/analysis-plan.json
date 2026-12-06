@@ -1,0 +1,92 @@
+{
+ "schema": "stencil-boundaries-plan/1",
+ "experiment": "precision-boundaries",
+ "decision": "DEC-094",
+ "workloads": {
+  "confirmatory": {
+   "fletcher": "fl-tti-c376-a16-t0.5",
+   "hotspot3d": "hs3d-1024x1024x8-s5000"
+  },
+  "descriptive": {
+   "fletcher": "fl-tti-c184-a16-t0.5",
+   "hotspot3d": "hs3d-512x512x8-s5000"
+  }
+ },
+ "h4": {
+  "band": [
+   -1.2,
+   -0.8
+  ],
+  "confidence": 0.95,
+  "minimum_points": 4,
+  "minimum_seeds": 3,
+  "series": [
+   {
+    "application": "fletcher",
+    "component": "state",
+    "e": 8,
+    "rounding": "RN",
+    "m": [
+     6,
+     12
+    ]
+   },
+   {
+    "application": "hotspot3d",
+    "component": "state",
+    "e": 5,
+    "rounding": "SR",
+    "m": [
+     1,
+     10
+    ]
+   },
+   {
+    "application": "hotspot3d",
+    "component": "increment",
+    "e": 5,
+    "rounding": "SR",
+    "m": [
+     1,
+     7
+    ]
+   },
+   {
+    "application": "hotspot3d",
+    "component": "increment",
+    "e": 5,
+    "rounding": "RN",
+    "m": [
+     6,
+     10
+    ]
+   }
+  ],
+  "exclusions": {
+   "nonfinite": true,
+   "saturation": true,
+   "stagnation_rn_fraction": 0.5,
+   "floor_factor": 2
+  }
+ },
+ "h3": {
+  "application": "fletcher",
+  "e": 8,
+  "state_m": [
+   7,
+   11
+  ],
+  "coefficients_m": [
+   5,
+   9
+  ],
+  "fields": [
+   "l2_p",
+   "l2_q"
+  ],
+  "band_log2": 0.25,
+  "majority": 0.5,
+  "trend_span_log2": 0.5,
+  "minimum_cells": 20
+ }
+}

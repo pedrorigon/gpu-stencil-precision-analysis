@@ -22,6 +22,7 @@ from factorial.consolidate import consolidate, verify_execution
 ROOT = Path(__file__).resolve().parents[1]
 PILOT = "precision-replication-pilot"
 BUDGET, SECONDARY = "precision-tradeoff", "precision-tradeoff-fixed-lock"  # DEC-081 and DEC-091
+BOUNDARIES = "stencil-boundaries-plan/1"  # X1: registered H3 and H4 tests on untimed fields (DEC-094)
 REVISION = re.compile(r"[0-9a-f]{40}")
 CLOSED = {"published", "closed", "evidence_published"}
 
@@ -32,6 +33,15 @@ def evidence_operation(spec):
         if f"--operation={operation}" in arguments:
             return operation
     return None
+
+
+def boundaries_plan(spec):
+    """The registered H3 and H4 plan of a scientific fields experiment (X1), or None for a technical validation."""
+    directory = getattr(spec, "directory", None)
+    path = Path(directory) / "analysis-plan.json" if directory is not None else None
+    if evidence_operation(spec) != "fields" or path is None or not path.is_file():
+        return None
+    return path if read_json(path).get("schema") == BOUNDARIES else None
 
 
 def command(*args, capture=False):
@@ -79,7 +89,7 @@ def verify_definition(spec, execution, plan_path):
             moved.get(prereg["path"], prereg["path"]) == current.get("preregistration") and
             entry["target"] in spec.document["targets"],
             "The local protocol differs from the verified execution")
-    exploratory = spec.id == PILOT or evidence_operation(spec) is not None
+    exploratory = spec.id == PILOT or evidence_operation(spec) is not None and boundaries_plan(spec) is None
     require(current["measurement_use"] == ("exploratory" if exploratory else "scientific"),
             "Technical validation is outside the scientific notebook")
     if spec.id != PILOT:
@@ -256,6 +266,12 @@ def derive(spec, executions, snapshot, plan_path):
                     consolidate([], native, executions=executions)
                     if operation := snapshot.get("evidence_operation"):
                         command("Rscript", "analysis/numerical/evidence.R", str(native), str(stage / "evidence"), operation)
+                        if plan_path is not None and plan_path.suffix == ".json" and \
+                                read_json(plan_path).get("schema") == BOUNDARIES:
+                            grid = stage / "evidence" / "tables" / "grade_em.csv"
+                            require(grid.is_file(), "The boundaries analysis needs the E/M grid table")
+                            command("Rscript", "analysis/numerical/boundaries.R", str(grid), str(plan_path),
+                                    str(stage / "boundaries"))
                     else:
                         options = ["--replicate-rule-only"] if spec.id == PILOT else []
                         if snapshot["scope_complete"]:
@@ -336,7 +352,7 @@ def main():
             ledgers[target] = Path(path).resolve()
         if spec.id == PILOT:
             plan_path = ROOT / "experiments/precision-tradeoff/analysis-plan.json"
-        elif evidence_operation(spec):
+        elif evidence_operation(spec) and boundaries_plan(spec) is None:
             plan_path = ROOT / spec.document["protocol"]["preregistration"]
         else:
             plan_path = spec.directory / "analysis-plan.json"
