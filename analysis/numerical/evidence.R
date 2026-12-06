@@ -89,22 +89,33 @@ if (operation == "fields") {
                dt2 = dt2 %in% "-dt2", rounding = if_else(sr %in% "-sr", "SR", "RN"), bits = 1L + e + m,
                error = if_else(application == "fletcher", pmax(p_ratio, q_ratio), max_abs_k),
                limit = if_else(application == "fletcher", 0.1, 0.001))
-      # Diagnósticos das escritas do estado no candidato (probe_tables.py): a maior fração entre os campos de
-      # atualizações perdidas na escrita (estagnação) e de valores não nulos zerados, e as contagens de escritas fora
-      # da faixa e não finitas. Não cobrem o arredondamento do próprio incremento no HotSpot3D.
+      # Diagnósticos do candidato (probe_tables.py). Nas escritas do estado (p e q, ou a temperatura): a maior fração
+      # entre os campos de atualizações perdidas na escrita (estagnação) e de valores não nulos zerados, e as contagens
+      # de escritas fora da faixa e não finitas. No HotSpot3D com formato de incremento, a conversão do próprio
+      # incremento vem à parte: a fração de incrementos não nulos zerados e os incrementos fora da faixa do formato.
       diagnostics <- read_input("numerical_diagnostics.csv")
       if (nrow(diagnostics) && all(c("node", "trial_id") %in% names(grid))) {
         largest <- function(x) if (all(is.na(x))) NA_real_ else max(x, na.rm = TRUE)
-        per_trial <- diagnostics |>
+        total <- function(x) if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
+        diagnostics <- diagnostics |>
           mutate(across(any_of(c("stores", "nonzero_update_rounded_away", "nonzero_rounded_to_zero",
                                  "out_of_range_before_store", "nonfinite_before_store", "saturated_count")),
-                        as.numeric), node = as.character(node), trial_id = as.character(trial_id)) |>
+                        as.numeric), node = as.character(node), trial_id = as.character(trial_id),
+                 increment = field %in% "increment")
+        per_trial <- diagnostics |>
+          filter(!increment) |>
           group_by(node, trial_id) |>
           summarise(update_lost_fraction = largest(nonzero_update_rounded_away / stores),
                     rounded_to_zero_fraction = largest(nonzero_rounded_to_zero / stores),
-                    out_of_range_stores = sum(out_of_range_before_store),
-                    nonfinite_stores = sum(nonfinite_before_store),
-                    saturated_final = largest(saturated_count), .groups = "drop")
+                    out_of_range_stores = total(out_of_range_before_store),
+                    nonfinite_stores = total(nonfinite_before_store),
+                    saturated_final = largest(saturated_count), .groups = "drop") |>
+          full_join(diagnostics |>
+                      filter(increment) |>
+                      group_by(node, trial_id) |>
+                      summarise(increment_zeroed_fraction = largest(nonzero_rounded_to_zero / stores),
+                                increment_out_of_range = total(out_of_range_before_store), .groups = "drop"),
+                    by = c("node", "trial_id"))
         grid <- left_join(mutate(grid, node = as.character(node), trial_id = as.character(trial_id)), per_trial,
                           by = c("node", "trial_id"))
       }
@@ -112,7 +123,8 @@ if (operation == "fields") {
         select(any_of(c("node", "application", "workload_id", "strategy_id", "implementation_id", "trial_id",
                         "component", "e", "m", "specials", "dt2", "rounding", "bits", "rounding_seed", "error", "limit",
                         "adequacy", "adequacy_reason", "update_lost_fraction", "rounded_to_zero_fraction",
-                        "out_of_range_stores", "nonfinite_stores", "saturated_final"))) |>
+                        "out_of_range_stores", "nonfinite_stores", "saturated_final", "increment_zeroed_fraction",
+                        "increment_out_of_range"))) |>
         arrange(application, component, rounding, e, m)
       write_csv(grid, file.path(tables, "grade_em.csv"))
       components <- c(state = "Estado", coefficients = "Coeficientes", increment = "Incremento")

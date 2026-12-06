@@ -1105,7 +1105,11 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("exit_code", 0);
     w.kv("application", "hotspot3d");
     if(o.diagnostics) {
-        stencil::write_diagnostics(w,diagnostic_stats,false);
+        // [A1] Em exmyd com formato de incremento, field[1] conta a conversão do próprio incremento.
+        const char* increment_field = nullptr;
+        if constexpr (IsRuntimeCodec<Cod>::value)
+            if (hs3d_runtime_formats_host.increment_active) increment_field = "increment";
+        stencil::write_diagnostics(w,diagnostic_stats,false,increment_field);
         w.kv("diagnostics_available",!OZAKI);
     }
     w.kv("variant", "rodinia3.1-opt1-adapted");

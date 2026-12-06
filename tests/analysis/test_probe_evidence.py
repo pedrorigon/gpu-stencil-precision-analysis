@@ -135,13 +135,16 @@ def test_logical_format_grid_products(tmp_path):
             "fixture,t5,True,ok,False,hotspot3d,logical-increment-e5m3,exmyd-increment-e5m3,7,0,100,,,,0.2,,",
             "fixture,t6,True,ok,True,hotspot3d,fp64,fp64,7,0,100,,,,0,,"]
     (tmp_path / "runs_all.csv").write_text("\n".join([columns, *rows]) + "\n")
-    # Store diagnostics: the largest fraction over the fields of a trial, counts summed; t2, t3 and t5 have none.
+    # Store diagnostics: the largest fraction over the state fields of a trial, counts summed; the increment
+    # conversion of HotSpot3D (t5) has its own columns; t2 and t3 have no diagnostics.
     (tmp_path / "numerical_diagnostics.csv").write_text(
         "node,trial_id,field,stores,nonfinite_before_store,out_of_range_before_store,nonzero_rounded_to_zero,"
         "nonzero_update_rounded_away,max_binary_exponent_before_store,saturated_count\n"
         "fixture,t1,p,100,0,0,2,10,0,\n"
         "fixture,t1,q,100,0,1,4,5,1,\n"
-        "fixture,t4,temperature,200,0,3,0,150,11,0\n")
+        "fixture,t4,temperature,200,0,3,0,150,11,0\n"
+        "fixture,t5,temperature,400,0,0,0,0,9,0\n"
+        "fixture,t5,increment,400,0,2,100,100,3,0\n")
     out = tmp_path / "products"
     result = subprocess.run(["Rscript", "analysis/numerical/evidence.R", str(tmp_path), str(out), "fields"],
                             cwd=ROOT, capture_output=True, text=True)
@@ -164,7 +167,10 @@ def test_logical_format_grid_products(tmp_path):
         ("t1", 0.1, 0.04, "1", "0", "NA")
     assert (float(hotspot["update_lost_fraction"]), hotspot["out_of_range_stores"], hotspot["saturated_final"]) == \
         (0.75, "3", "0")
-    assert grid["logical-increment-e5m3"]["update_lost_fraction"] == "NA"
+    increment = grid["logical-increment-e5m3"]
+    assert (increment["update_lost_fraction"], float(increment["increment_zeroed_fraction"]),
+            increment["increment_out_of_range"]) == ("0", 0.25, "2")
+    assert (state["increment_zeroed_fraction"], grid["logical-state-e8m10"]["update_lost_fraction"]) == ("NA", "NA")
     for app in ("fletcher", "hotspot3d"):
         assert (out / f"figures/grade-em-{app}.png").stat().st_size > 100
 

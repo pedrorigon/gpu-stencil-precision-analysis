@@ -361,7 +361,20 @@ HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K:
     acc = acc + d.src_a * K::value(pw);
     acc = acc + d.src_b;
     acc = acc + d.ct * (d.amb - vm);
-    if constexpr (IsRuntimeCodec<K>::value) acc = K::increment(acc, r);
+    if constexpr (IsRuntimeCodec<K>::value) {
+        const float raw_increment = acc;
+        acc = K::increment(acc, r);
+#if defined(__CUDA_ARCH__)
+        // Conversão do próprio incremento (field[1]): incremento não nulo que vira 0 e incremento fora da faixa do
+        // formato. Só quando um formato arredonda o incremento; o estado continua em field[0].
+        if (diagnostics && runtime_formats().increment_active) {
+            const float hi = stencil::fp_format_max_finite(runtime_formats().increment);
+            stencil::observe_store(&diagnostics->field[1], raw_increment, acc, 0.0f, -hi, hi);
+        }
+#else
+        (void)raw_increment;
+#endif
+    }
     const auto stored=K::step(m,vm,acc,r);
 #if defined(__CUDA_ARCH__)
     if constexpr (IsRuntimeCodec<K>::value) {
