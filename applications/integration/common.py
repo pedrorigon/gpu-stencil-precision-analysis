@@ -23,6 +23,8 @@ from reprohpc.contrib.nvidia import (
 )
 from reprohpc.adapters.nvidia import gpu_query, gpu_temperature
 
+import strategy_registry as registry
+
 ROOT = str(Path(__file__).resolve().parents[2])
 APPLICATIONS = ("fletcher", "hotspot3d")
 REFERENCE = "fp64"
@@ -111,11 +113,13 @@ def load_workloads(paths):
 
 
 def executable(build_dir, application, precision):
-    """Binário de uma estratégia: o HotSpot3D escolhe a estratégia por opção; o Fletcher tem um binário por
-    política de precisão (FLETCHER_PRECISION; CMakeLists.txt), fp32 sendo o controle."""
+    """Binário de uma implementação: o HotSpot3D escolhe a estratégia por opção; o Fletcher tem um binário por
+    política de precisão (FLETCHER_PRECISION; CMakeLists.txt), fp32 sendo o controle. O catálogo pode apontar outro
+    binário para a implementação (esquema /3; strategy_registry.invocation)."""
     if application == "hotspot3d":
         return os.path.join(build_dir, "hotspot3d")
-    return os.path.join(build_dir, "fletcher" if precision == "fp32" else f"fletcher_{precision}", "fletcher_CUDA")
+    binary, _ = registry.invocation(application, precision)
+    return os.path.join(build_dir, "fletcher" if binary == "fp32" else f"fletcher_{binary}", "fletcher_CUDA")
 
 
 def workload_args(w):
@@ -182,17 +186,18 @@ def command(build_dir, w, precision, outdir, run_id, device, mode="benchmark", n
     """Linha de comando de uma execução instrumentada (mesmas opções nomeadas nas duas aplicações).
     host_memory (pinned|pageable; DEC-023) só existe no HotSpot3D; o Fletcher mantém a memória do original."""
     exe = executable(build_dir, w["application"], precision)
+    binary, arguments = registry.invocation(w["application"], precision)  # A1 e C2: formatos lógicos por opção
     opts = ["--output-dir", outdir, "--run-id", run_id, "--device", str(device), "--mode", mode,
             "--nvml-interval-ms", str(nvml_ms)]
     if w["application"] == "hotspot3d":
-        cmd = [exe, "--precision", precision, *workload_args(w), *opts]
+        cmd = [exe, "--precision", binary, *workload_args(w), *opts]
         if host_memory:
             cmd += ["--host-memory", host_memory]
     else:
         cmd = [exe, *fletcher_args(w), *opts]
     if mode == "benchmark" and warmup_ms > 0:  # DEC-020: região medida no regime de carga sustentada
         cmd += ["--warmup-ms", str(warmup_ms)]
-    return cmd + [str(a) for a in extra]
+    return cmd + list(arguments) + [str(a) for a in extra]
 
 
 def run_process(cmd, run_dir, timeout_s, env, cpus=None):

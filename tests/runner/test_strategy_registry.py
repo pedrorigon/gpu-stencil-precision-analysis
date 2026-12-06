@@ -1,10 +1,12 @@
 """The canonical catalogue preserves explicit scientific and binary identities."""
 
+import copy
 import json
 from pathlib import Path
 
 import pytest
 
+import common as C
 from dispatch import plan_treatments
 import strategy_registry as registry
 
@@ -52,3 +54,74 @@ def test_stochastic_replicates_always_collect_accuracy():
     row, = plan_treatments(ROOT, plan)
     assert row["rounding_seed"] == plan[0]["seed"]
     assert row["accuracy"] == 1 and row["stochastic"] == "TRUE"
+
+
+# Schema /3 (A1 and C2): an implementation can run another binary with options, as the logical E/M formats do.
+def _logical(base, strategy_id, implementation_id, binary, arguments):
+    entry = copy.deepcopy(base)
+    implementation = copy.deepcopy(base["implementations"][0])
+    implementation.update(id=implementation_id, binary=binary, arguments=arguments)
+    entry.update(id=strategy_id, default_implementation=implementation_id, implementations=[implementation])
+    return entry
+
+
+def _catalogue(tmp_path, schema, extra, name="catalog.json"):
+    data = json.loads(registry.CATALOG.read_text())
+    data["schema"] = schema
+    for application, entry in extra:
+        data["applications"][application].append(entry)
+    path = tmp_path / name
+    path.write_text(json.dumps(data))
+    return path
+
+
+def _base(application, strategy_id):
+    data = json.loads(registry.CATALOG.read_text())
+    return next(item for item in data["applications"][application] if item["id"] == strategy_id)
+
+
+def test_schema_3_runs_a_binary_with_arguments(tmp_path, monkeypatch):
+    fletcher = _logical(_base("fletcher", "fp32"), "e5m10-state-logical", "exmy-s-e5m10", "exmy",
+                        ["--state-format", "e5m10"])
+    hotspot = _logical(_base("hotspot3d", "fp32"), "e5m10-state-logical", "exmyd-s-e5m10-sr", "exmyd",
+                       ["--state-format", "e5m10", "--state-rounding", "stochastic"])
+    path = _catalogue(tmp_path, registry.SCHEMA_ARGUMENTS, [("fletcher", fletcher), ("hotspot3d", hotspot)])
+    assert registry.resolve("fletcher", "e5m10-state-logical", path=path)[1]["id"] == "exmy-s-e5m10"
+    assert registry.invocation("fletcher", "exmy-s-e5m10", path) == ("exmy", ("--state-format", "e5m10"))
+    monkeypatch.setattr(registry, "CATALOG", path)
+    workloads = C.load_workloads(C.workload_catalogs())
+    assert C.executable("/b", "fletcher", "exmy-s-e5m10") == "/b/fletcher_exmy/fletcher_CUDA"
+    command = C.command("/b", workloads["fl-tti-c184-a16-t0.5"], "exmy-s-e5m10", "/o", "r", 0, extra=["--x"])
+    assert command[0] == "/b/fletcher_exmy/fletcher_CUDA" and command[-3:] == ["--state-format", "e5m10", "--x"]
+    command = C.command("/b", workloads["hs3d-512x512x8-s5000"], "exmyd-s-e5m10-sr", "/o", "r", 0)
+    assert command[:3] == ["/b/hotspot3d", "--precision", "exmyd"]
+    assert command[-4:] == ["--state-format", "e5m10", "--state-rounding", "stochastic"]
+    # The registered implementations keep the historical rule: the id is the binary, without options.
+    assert C.executable("/b", "fletcher", "bf16") == "/b/fletcher_bf16/fletcher_CUDA"
+    assert C.command("/b", workloads["hs3d-512x512x8-s5000"], "fp16s", "/o", "r", 0)[:3] == ["/b/hotspot3d", "--precision", "fp16s"]
+
+
+def test_frozen_catalogue_maps_every_implementation_to_itself():
+    for (application, implementation), (binary, arguments) in registry.implementations().items():
+        assert binary == implementation and arguments == ()
+    assert registry.invocation("fletcher", "not-in-the-catalogue") == ("not-in-the-catalogue", ())
+
+
+@pytest.mark.parametrize("schema, binary, arguments, match", [
+    (registry.SCHEMA, "exmy", ["--state-format", "e5m10"], "need schema"),
+    (registry.SCHEMA_ARGUMENTS, "Exmy", [], "Invalid implementation binary"),
+    (registry.SCHEMA_ARGUMENTS, "exmy", "--state-format e5m10", "Invalid implementation arguments"),
+    (registry.SCHEMA_ARGUMENTS, "exmy", ["--state-format", ""], "Invalid implementation arguments"),
+    (registry.SCHEMA_ARGUMENTS, "exmy", ["--state-format", " e5m10"], "Invalid implementation arguments"),
+])
+def test_schema_3_fields_are_checked(tmp_path, schema, binary, arguments, match):
+    entry = _logical(_base("fletcher", "fp32"), "e5m10-state-logical", "exmy-s-e5m10", binary, arguments)
+    with pytest.raises(ValueError, match=match):
+        registry.strategies(_catalogue(tmp_path, schema, [("fletcher", entry)]))
+
+
+def test_schema_3_rejects_two_ids_for_the_same_run(tmp_path):
+    a = _logical(_base("fletcher", "fp32"), "e5m10-state-logical", "exmy-s-e5m10", "exmy", ["--state-format", "e5m10"])
+    b = _logical(_base("fletcher", "fp32"), "e5m10-state-copy", "exmy-s-e5m10-copy", "exmy", ["--state-format", "e5m10"])
+    with pytest.raises(ValueError, match="Repeated binary and arguments"):
+        registry.strategies(_catalogue(tmp_path, registry.SCHEMA_ARGUMENTS, [("fletcher", a), ("fletcher", b)]))
