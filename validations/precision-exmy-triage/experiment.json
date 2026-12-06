@@ -158,7 +158,8 @@
       "--protocol=full",
       "--operation=fields",
       "--measurement-use=exploratory",
-      "--fields-final-states=hash"
+      "--fields-final-states=hash",
+      "--fields-samples=hash"
     ],
     "timeout_s": 3600,
     "prepare_timeout_s": 1800,

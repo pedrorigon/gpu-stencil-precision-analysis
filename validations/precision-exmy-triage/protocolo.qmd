@@ -21,7 +21,7 @@ Em que ponto da grade de expoente e mantissa cada componente cruza a adequação
   - O FP32 na forma centrada (`logical-state-e8m23`), como controle do incremento.
 - As 108 linhas usam uma repetição com a semente pareada 20261206, em ordem embaralhada. As linhas com SR usam essa semente; a variação entre sementes fica para o X1.
 - O protocolo é completo: o preparo constrói todos os binários e roda os testes CUDA, inclusive os dos formatos lógicos. As entradas do catálogo vêm de `applications/integration/logical_formats.py`.
-- Os estados finais completos ficam só com o SHA-256 (`--fields-final-states=hash`, Emenda 1): as métricas e a evolução são calculadas no nó com os estados completos, e as amostras espaçadas da evolução são publicadas.
+- Os estados finais completos e as amostras espaçadas da evolução ficam só com o SHA-256 (`--fields-final-states=hash` e `--fields-samples=hash`, Emendas 1 e 2): as métricas e a evolução são calculadas no nó, e a evolução é publicada em `evolution.csv`.
 
 ## Critérios de aceitação, declarados antes da coleta
 
@@ -40,5 +40,9 @@ Se algum critério falhar, a validação não é aceita, e a falha é diagnostic
 ## Emenda 1 · 06/12/2026, antes da coleta efetiva
 
 A primeira execução (`e4660f58…`, jobs `843464` e `843465` no `tupi6`) parou pelo orçamento de publicação do ReproHPC com 2 linhas por sessão. Cada linha do Fletcher publicava cerca de 270 MB de estados finais completos: a referência FP64, idêntica em todas as linhas da carga, e o candidato. O perfil de E/S do PCAD limita cada publicação a cerca de 480 MiB. Pelo ritmo observado, as 108 linhas pediriam cerca de 40 sessões e 19 GB. A operação `fields` ganhou a opção `--fields-final-states=hash`, com padrão `keep`, que preserva a V07 e as demais definições. Com ela, as métricas e a evolução continuam calculadas no nó com os estados completos, e os estados finais publicados ficam só com o SHA-256. Como as execuções são determinísticas, inclusive as de SR com semente fixa, esses estados podem ser regenerados pelos mesmos binários. Os critérios de aceitação, a grade e a análise não mudam. A execução parada fica preservada e fora da análise.
+
+## Emenda 2 · 06/12/2026, antes da coleta efetiva
+
+A segunda execução (`0e3f6e9c…`, jobs `843466` e `843467` no `tupi6`) publicou de 32 a 48 MB por linha. Dessa vez o peso vinha das amostras espaçadas da evolução, 11 instantes da referência e do candidato. As sessões pararam no mesmo orçamento depois de 6 e 7 linhas. O ReproHPC fixa o número de sessões de uma cadeia com dependência na submissão, e a QoS `short` aceita 25 jobs por usuário, 15 deles ocupados pelo X6. A operação `fields` ganhou `--fields-samples=hash`, com padrão `keep`. A evolução continua calculada no nó a partir das amostras e publicada em `evolution.csv`; as amostras publicadas ficam só com o SHA-256 de cada arquivo. Os critérios, a grade e a análise não mudam. A execução parada fica preservada e fora da análise.
 
 [Edição de análise](index.qmd)

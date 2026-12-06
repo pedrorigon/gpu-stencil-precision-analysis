@@ -62,10 +62,14 @@ def field_evidence(args, build, row, workload, directory, cpus):
     values["acc_criterion_pass"] = all(S.acceptance(row["application"], metrics[field]) for field in fields)
     if getattr(args, "fields_final_states", "keep") == "hash":
         # Depois das métricas e da evolução, os estados finais completos da referência e do candidato ficam só com o
-        # SHA-256 (arquivo .sha256 ao lado); as amostras espaçadas da evolução continuam publicadas.
+        # SHA-256 (arquivo .sha256 ao lado).
         for name in ("reference", "candidate"):
             for field in fields:
                 E.drop_full_state(directory / name / E.state_name(field), 0)
+    if getattr(args, "fields_samples", "keep") == "hash":
+        # A evolução já está em evolution.csv: as amostras espaçadas ficam só com o SHA-256 de cada arquivo.
+        for name in ("reference", "candidate"):
+            E.drop_samples(directory / name)
     if any(m.get("error") for m in metrics.values()) or status != "ok":
         return {"status": "compare_missing", "reason": status}, values
     return {"status": "ok", "evolution_rows": len(samples)}, values

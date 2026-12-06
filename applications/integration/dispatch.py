@@ -202,6 +202,8 @@ def main():
     parser.add_argument("--retain-fields", action="store_true")
     # Operação fields: "hash" publica só o SHA-256 dos estados finais completos, depois das métricas (V20, DEC-093).
     parser.add_argument("--fields-final-states", choices=("keep", "hash"), default="keep")
+    # Operação fields: "hash" publica só o SHA-256 das amostras espaçadas, depois da evolução calculada no nó (V20).
+    parser.add_argument("--fields-samples", choices=("keep", "hash"), default="keep")
     parser.add_argument("--fixed-steps", type=int)
     parser.add_argument("--horizontal-refinement", action="store_true")
     parser.add_argument("--temporal-levels", type=int, choices=(3, 4), default=3)
@@ -227,8 +229,8 @@ def main():
                 "A fourth temporal level belongs to a refinement experiment without the horizontal pilot (DEC-082)")
         require(not args.increment_diagnostics or args.operation == "fields",
                 "Increment diagnostics require an untimed fields experiment")
-        require(args.fields_final_states == "keep" or args.operation == "fields",
-                "The final state policy belongs to an untimed fields experiment")
+        require(args.fields_final_states == "keep" and args.fields_samples == "keep" or args.operation == "fields",
+                "The final state and sample policies belong to an untimed fields experiment")
         require(not args.require_memory_clock or args.operation == "measurement",
                 "The paired memory clock rule applies to timed measurements")
         require(args.block_policy == "original" or args.operation == "measurement",
