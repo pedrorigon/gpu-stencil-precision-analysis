@@ -67,7 +67,45 @@ show_table(snapshot, "hipoteses")
 
 ## Interpretação e avaliação das hipóteses
 
-**Revisão científica pendente.** Registre a edição analisada, o responsável e a data. Distinga o efeito observado por carga e nó da interpretação física. Anote divergências de protocolo, campos ausentes, sensibilidade ao primeiro bloco e ameaças à generalização.
+**[RASCUNHO · revisão científica pendente]** Edição `b3f0d8506359de5d026fa9afb6c3fe2c65dc513e1fec46f1dbcba18f20944816`,
+finalizada em 06/12/2026 na worktree congelada `x6-secundaria-base` (análise `10791bd`, sem alterações locais; ReproHPC
+`dfdc23a`). Execuções `8575d62d…` no `tupi2` (`843431`–`843437`, das 07h05 às 11h01 UTC de 06/12) e `4bea352d…` no
+`grace2` (`843438`–`843444`, das 11h41 às 14h47 UTC), sob o orçamento de potência (450 W no `tupi2`, 350 W no `grace2`;
+teto calibrado de 2.790/10.251 e 2.490/9.001 MHz). Brutos verificados nas duas cópias: 477 MB no `tupi2` (recibos
+`0e8cc3fe…`) e 745 MB no `grace2` (`fc74996e…`), e o registro de calibração idêntico local × PCAD.
+
+**Critérios de conclusão.** Cobertura completa (504 de 504 ensaios com medida válida), validade (nenhum tratamento acima
+de 5% de tentativas inválidas), precisão (meia-largura dos ICs de 95% de Q1 dentro da meta de 0,5%), integridade e
+fidelidade atendidas. Estabilidade e reprodutibilidade em outro checkout ficam não avaliadas, como declarado. Os 504
+ensaios passaram nos invariantes de qualidade, e as 504 regiões de energia foram elegíveis, com a integral da potência
+instantânea concordando com o contador. Três ensaios do HotSpot3D em 1024² no `grace2` ficaram marcados como atípicos
+(2,6% a 2,7% acima da mediana da célula), sem exclusão. O modelo misto do Fletcher no `grace2` teve convergência
+singular (`nlminb`, código 1); os contrastes usam os 42 graus de liberdade da interação sessão × célula.
+
+**Q1. Tempo.** As razões de tempo de kernel por simulação têm ICs de 95% com meia-largura de até cerca de 0,4%.
+- Fletcher: BF16 contra FP32, 0,751 e 0,766 no `tupi2` (`c184` e `c376`) e 0,705 e 0,719 no `grace2`; E4M3 no estado,
+  0,907 e 0,935 no `tupi2` e 0,848 e 0,885 no `grace2`; FP64 contra FP32, de 8,0 a 10,8.
+- HotSpot3D: na malha 512², as estratégias reduzidas ficam de 0,80 a 0,84 do FP32 no `tupi2` e de 0,89 a 0,93 no
+  `grace2`; na 1024², de 0,20 a 0,22 no `tupi2` e de 0,56 a 0,58 no `grace2`. FP64 contra FP32: 4,76 na 512² nos dois
+  nós, 2,37 na 1024² no `tupi2` e 7,70 no `grace2`.
+
+**P9-H3.** A interação entre armazenamento e tamanho da malha se confirmou nas 12 combinações (IC 95% superior < 1): o
+ganho das estratégias reduzidas na 1024² é maior que na 512², com razão entre os ganhos de 0,25 a 0,26 no `tupi2` e de
+0,60 a 0,64 no `grace2`. O padrão é compatível com a residência em L2 medida no G2: na RTX 4090, os três buffers FP32 da
+1024² (96 MiB) passam dos 72 MB de L2, e os de 16 bits (48 MiB) cabem. No `grace2`, o FP32 na 1024² rodou a 970 MHz,
+limitado pelo orçamento de 350 W, enquanto no `tupi2` ficou em 2.790 MHz com 311 W.
+
+**P9-H2b. Adequação (DEC-046).** No Fletcher, só FP32 (razão por plano de 3,0 × 10⁻⁵ e 6,9 × 10⁻⁵) e FP64 atendem; BF16
+(0,30 e 0,27) e E4M3 (10,7) ficam fora. No HotSpot3D, só o FP64 atende: o FP32 erra 0,026 K na 512² e 0,096 K na 1024²,
+e FP16, BF16 e E4M3 no estado erram de 88 a 96 K na 512² e de 611 a 1.000 K na 1024². Os erros são iguais nos dois nós.
+Nestas implementações, as estratégias mais rápidas não são adequadas.
+
+**Concordância entre os nós.** A ordem das estratégias por tempo é a mesma nos dois nós no Fletcher (τ_b = 1 nas duas
+cargas) e no HotSpot3D 1024² (τ_b = 1, IC 0,8–1); na 512², τ_b = 0,6, com uma estratégia mudando duas posições.
+
+**[PENDENTE · revisão]** Falta a sua revisão científica: confirmar a leitura acima, a ressalva da convergência no
+Fletcher do `grace2` e a interpretação física da interação. A secundária de trava fixa contrasta estes tempos com os da
+trava (DEC-091) e será finalizada com `--budget-analysis` apontando para esta edição.
 
 ## Próxima investigação
 
