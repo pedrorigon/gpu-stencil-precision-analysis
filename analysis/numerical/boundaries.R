@@ -48,6 +48,24 @@ for (name in c("update_lost_fraction", "increment_zeroed_fraction", "out_of_rang
                "saturated_final", "increment_out_of_range", "l2_p", "l2_q", "coefficients_e", "coefficients_m")) {
   if (!name %in% names(grid)) grid[[name]] <- NA_real_
 }
+if (!"trial_id" %in% names(grid)) grid$trial_id <- NA_character_
+
+# Controle de determinismo: uma linha RN repetida em outro bloco tem de reproduzir os erros da primeira. A repetição é
+# um controle, não uma observação a mais: cada célula RN entra uma vez nos ajustes (a do primeiro ensaio), e as SR uma
+# vez por semente.
+same <- function(x) length(unique(x)) <= 1L
+repeats <- grid |>
+  filter(rounding == "RN") |>
+  group_by(application, workload_id, strategy_id) |>
+  filter(n() > 1L) |>
+  summarise(repetitions = n(), trials = paste(sort(trial_id), collapse = " "),
+            identical = same(error) & same(l2_p) & same(l2_q), .groups = "drop")
+write_csv(repeats, file.path(tables, "determinismo.csv"))
+grid <- grid |>
+  arrange(trial_id) |>
+  distinct(application, workload_id, strategy_id,
+           seed_key = if_else(rounding == "SR", as.character(rounding_seed), "RN"), .keep_all = TRUE) |>
+  select(-seed_key)
 
 APPLICATIONS <- c(fletcher = "Fletcher", hotspot3d = "HotSpot3D")
 COMPONENTS <- c(state = "estado", coefficients = "coeficientes", increment = "incremento")

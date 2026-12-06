@@ -165,8 +165,11 @@ def test_scientific_fields_experiment_needs_its_registered_boundaries_plan(tmp_p
     }, provenance={"revision": revision, "definitions": [experiment_path.name, preregistration_path.name]})
     assert finalize.boundaries_plan(spec) == plan_path
     assert finalize.verify_definition(spec, execution, plan_path) == execution.experiment["preregistration"]
+    assert finalize.analytical_use(spec, "fields", False) == "confirmatory"
+    assert finalize.analytical_use(spec, "fields", True) == "validation"
     plan_path.write_text(json.dumps({"schema": "something-else"}) + "\n")
     assert finalize.boundaries_plan(spec) is None
+    assert finalize.analytical_use(spec, "fields", False) == "exploratory"
     with pytest.raises(ReproError, match="Technical validation is outside the scientific notebook"):
         finalize.verify_definition(spec, execution, plan_path)
 

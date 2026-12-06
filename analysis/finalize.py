@@ -44,6 +44,16 @@ def boundaries_plan(spec):
     return path if read_json(path).get("schema") == BOUNDARIES else None
 
 
+def analytical_use(spec, operation, validation):
+    """How a snapshot may be read: fields experiments with a boundaries plan (X1) are confirmatory, other untimed
+    evidence is exploratory, and validations and the pilot keep their own uses."""
+    if spec.id == PILOT:
+        return "pilot_sizing"
+    if validation:
+        return "validation"
+    return "exploratory" if operation and boundaries_plan(spec) is None else "confirmatory"
+
+
 def command(*args, capture=False):
     return subprocess.run(args, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None).stdout
 
@@ -220,8 +230,7 @@ def make_snapshot(spec, runs, plan_path, ledgers):
     validation = spec.directory.parent == ROOT / "validations"
     current = {"schema": "stencil-analysis-snapshot/1", "experiment": spec.id, "expected_targets": expected,
                "scope_complete": complete,
-               "analytical_use": ("pilot_sizing" if spec.id == PILOT else "validation" if validation else
-                                  "exploratory" if operation else "confirmatory"),
+               "analytical_use": analytical_use(spec, operation, validation),
                "preregistration": {"path": spec.relative(prereg), "sha256": sha256(prereg)},
                "analysis_plan": {"path": spec.relative(plan_path), "sha256": sha256(plan_path)},
                "sources": source, "results_root": spec.layout["results"], "campaign_events": add_campaign_entries(selected, ledgers),

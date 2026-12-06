@@ -11,7 +11,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-COLUMNS = ("node", "application", "workload_id", "strategy_id", "component", "e", "m", "coefficients_e",
+COLUMNS = ("node", "trial_id", "application", "workload_id", "strategy_id", "component", "e", "m", "coefficients_e",
            "coefficients_m", "specials", "dt2", "rounding", "rounding_seed", "error", "l2_p", "l2_q",
            "update_lost_fraction", "increment_zeroed_fraction", "out_of_range_stores", "nonfinite_stores",
            "saturated_final", "increment_out_of_range")
@@ -79,6 +79,13 @@ def synthetic_grid():
                 observed = math.hypot(a, b) if workload == "fl-ret" else a + b
                 rows.append(row("fletcher", workload, "cross", 8, s, observed, coefficients_m=c, l2=observed))
     assert len({(r["workload_id"], r["strategy_id"], r["rounding_seed"]) for r in rows}) == len(rows)
+    for index, item in enumerate(rows, 1):
+        item["trial_id"] = f"b0001-c{index:04d}-r001"
+    # Determinism controls in block 2: an identical repeat of an RN cell (counted once) and a diverging one (flagged).
+    rows.append({**next(r for r in rows if r["workload_id"] == "fl-ret" and r["strategy_id"] == "logical-state-e8m9"),
+                 "trial_id": "b0002-c0001-r001", "rounding_seed": "2"})
+    diverging = next(r for r in rows if r["workload_id"] == "hs-ret" and r["strategy_id"] == "logical-increment-e5m8")
+    rows.append({**diverging, "trial_id": "b0002-c0002-r001", "rounding_seed": "2", "error": 2 * diverging["error"]})
     return rows
 
 
@@ -108,6 +115,13 @@ def test_h4_and_h3_verdicts_on_a_synthetic_grid(tmp_path):
     assert slopes["hotspot3d", "increment", "SR", "hs-ret"]["verdict"] == "inconclusiva"
     increment_rn = slopes["hotspot3d", "increment", "RN", "hs-ret"]
     assert (increment_rn["verdict"], increment_rn["points"]) == ("indeterminada", "3")
+
+    with (out / "tables/determinismo.csv").open(newline="") as stream:
+        repeats = {(r["workload_id"], r["strategy_id"]): r for r in csv.DictReader(stream)}
+    assert set(repeats) == {("fl-ret", "logical-state-e8m9"), ("hs-ret", "logical-increment-e5m8")}
+    assert (repeats["fl-ret", "logical-state-e8m9"]["identical"], repeats["fl-ret", "logical-state-e8m9"]["repetitions"]) == \
+        ("TRUE", "2")
+    assert repeats["hs-ret", "logical-increment-e5m8"]["identical"] == "FALSE"
 
     with (out / "tables/h4_pontos.csv").open(newline="") as stream:
         reasons = {(r["workload_id"], r["component"], r["rounding"], r["m"]): r["exclusion"] for r in csv.DictReader(stream)}
