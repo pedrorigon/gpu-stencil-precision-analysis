@@ -42,6 +42,7 @@ struct ConventionalPolicy {
     static constexpr bool block_scaled=false;
     static constexpr bool tensor_integer=false,integer_crt=false,integer_dp4a=false;
     static constexpr bool logical_runtime=false;  // formatos lógicos (E, M) escolhidos na execução (A1, C2)
+    static constexpr bool incremental=false;  // leapfrog na forma incremental, estado p e incremento u (C1)
     static constexpr bool tensor_v2=false;  // kernels de kernel_propagate_tensor_v2.hpp (DEC-048)
     static constexpr int tensor_float_version=2;  // com tensor_v2: o kernel de ponto flutuante (2 a 10; DEC-048)
     static constexpr int tensor_integer_version=2;  // com tensor_v2: o kernel inteiro (2 a 5; DEC-048)
@@ -197,6 +198,19 @@ struct Exmynd : Exmy {
     static constexpr const char* id = "exmynd";
     static constexpr const char* names[4] = {"fp32", "fp32", "fp32", "fp32-dt2"};
     static constexpr bool difference = true, nondimensional = true;
+};
+
+// [C1] Leapfrog na forma incremental (kernel_propagate_incremental.hpp): o estado p e o incremento de meio passo
+// u = p^n - p^{n-1} em buffers próprios, cada um com o seu formato lógico (--state-format e --increment-format, com
+// --state-rounding e --increment-rounding). Plano, cálculo e acumulação em FP32, como o Exmy; sem as opções, é o
+// leapfrog incremental em FP32. Fp64i é a mesma forma em FP64, para conferir a equivalência com o Fp64 original.
+struct Exmyi : Exmy {
+    static constexpr const char* id = "exmyi";
+    static constexpr bool incremental = true;
+};
+struct Fp64i : Fp64 {
+    static constexpr const char* id = "fp64i";
+    static constexpr bool incremental = true;
 };
 
 // FP64 emulado por pares de FP32, sem instrução FP64 no kernel (estado em 8 bytes, como o FP64 nativo).

@@ -46,3 +46,25 @@ INLINE auto computeRHS(const Terms6<Field2<C>>& t, const Coeffs<C>& c,
         return Field2<C>{C(2) * wc.x - wp_old.x + rhsp * dt * dt,
                          C(2) * wc.y - wp_old.y + rhsq * dt * dt};
 }
+
+// [C1] O termo dt² L(p^n) do leapfrog na forma incremental (kernel_propagate_incremental.hpp): as expressões e a ordem
+// de computeRHS até rhs·dt·dt, sem a soma com os níveis de tempo. computeRHS fica intocada, para não mudar o código
+// gerado das políticas existentes; uma mudança aqui tem de acompanhar a de lá.
+template<class C>
+INLINE Field2<C> computeIncrement(const Terms6<Field2<C>>& t, const Coeffs<C>& c, const C dt)
+{
+    const Field2<C> h1 = c.ch1dxx * t.xx + c.ch1dyy * t.yy + c.ch1dzz * t.zz
+                       + c.ch1dxy * t.xy + c.ch1dxz * t.xz + c.ch1dyz * t.yz;
+    const Field2<C> h2 = t.xx + t.yy + t.zz - h1;
+
+    const C h1p = h1.x, h1q = h1.y;
+    const C h2p = h2.x, h2q = h2.y;
+
+    const C h1pmq = h1p - h1q;
+    const C h2pmq = h2p - h2q;
+
+    const C rhsp = c.v2px * h2p + c.v2pz * h1q + c.v2sz * h1pmq;
+    const C rhsq = c.v2pn * h2p + c.v2pz * h1q - c.v2sz * h2pmq;
+
+    return Field2<C>{rhsp * dt * dt, rhsq * dt * dt};
+}

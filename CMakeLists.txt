@@ -168,6 +168,9 @@ endforeach()
 # e fp16ssr, que reproduz), Exmynd com as do Fp32nd.
 add_fletcher(fletcher_exmy ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Exmy)
 add_fletcher(fletcher_exmynd ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Exmynd NO_FMAD)
+# [C1] Leapfrog incremental: Exmyi com as opções de compilação do Exmy, Fp64i com as do Fp64 (equivalência com o original).
+add_fletcher(fletcher_exmyi ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Exmyi)
+add_fletcher(fletcher_fp64i ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Fp64i)
 # Aritmética de pares só é válida sem contração de FMA (lowbit_field.hpp; DEC-028).
 add_fletcher(fletcher_dw32 ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Dw32 NO_FMAD)
 foreach(policy Fp32diff Fp64diff Bf16diff Fp32nd I16q12 I32q24 I16q12sr Emue4m3 Emue5m2 Emufp6 Emufp4)
@@ -203,6 +206,7 @@ foreach(t
     tests/correctness/test_fletcher_physics.py
     tests/correctness/test_precision_v2.py
     tests/correctness/test_logical_formats.py
+    tests/correctness/test_incremental_leapfrog.py
     tests/correctness/test_precision_v2_sanitizer.py
     tests/correctness/test_precision_v2_isa.py
     tests/correctness/test_fletcher_modes.py

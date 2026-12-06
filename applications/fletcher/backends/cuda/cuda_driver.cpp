@@ -4,6 +4,7 @@
 #include "kernels/kernel_insert_source.hpp"
 #include "fp_format_text.hpp"
 #include "kernels/kernel_propagate.hpp"
+#include "kernels/kernel_propagate_incremental.hpp"
 #include "kernels/kernel_propagate_tensor.hpp"
 #include "kernels/kernel_propagate_integer_tensor.hpp"
 #include "kernels/kernel_propagate_tensor_v2.hpp"
@@ -116,6 +117,17 @@ template<class P> auto logicalKernel() {
     return kernel_propagate<typename P::Field,typename P::Tile,typename P::Compute,typename P::Model,false,
                             P::difference,P::nondimensional,P::wide_temporal,true>;
 }
+// [C1] Instâncias do leapfrog incremental: a de sempre e, na política com formatos lógicos, a que arredonda o estado e o
+// incremento aos formatos escolhidos na execução. Só as políticas incrementais as instanciam.
+template<class P> auto incrementalKernel() {
+    static_assert(!P::difference && !P::nondimensional && !P::wide_temporal && !P::tensor && !P::block_scaled,
+                  "o leapfrog incremental parte do kernel escalar dimensional");
+    return kernel_propagate_incremental<typename P::Field,typename P::Tile,typename P::Compute,typename P::Model,false>;
+}
+template<class P> auto incrementalLogicalKernel() {
+    static_assert(P::logical_runtime, "os formatos lógicos do incremento exigem a política Exmyi");
+    return kernel_propagate_incremental<typename P::Field,typename P::Tile,typename P::Compute,typename P::Model,true>;
+}
 
 // [C2] Arredonda os coeficientes do meio ao formato lógico do modelo, no lugar, e devolve o primeiro coeficiente não
 // nulo no domínio físico que virou 0 (DEC-046), na ordem de lostDomainCoefficient; nullptr se nenhum. `border` = halo +
@@ -219,7 +231,8 @@ void CudaDriverT<Policy>::initialize(
     }
 
     // [ADAPTAÇÃO, DEC-028] Recusa antes de construir o modelo, que levaria dezenas de segundos nas malhas maiores.
-    const double need = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + (double)n * sizeof(float);
+    const double need = 10.0 * n * sizeof(Model) + (Precision::incremental ? 3.0 : 2.0) * n * sizeof(Field2<Field>)
+                      + (double)n * sizeof(float);
     size_t mem_free = 0, mem_total = 0;
     CUDA_CALL(cudaMemGetInfo(&mem_free, &mem_total));
     if (need > (double)mem_free) {
@@ -269,6 +282,7 @@ void CudaDriverT<Policy>::initialize(
     for (Model** d : model_dev) CUDA_ALLOC(cudaMalloc(d, model_bytes));
     CUDA_ALLOC(cudaMalloc(&dev_wc, field_bytes));
     CUDA_ALLOC(cudaMalloc(&dev_wp, field_bytes));
+    if constexpr(Precision::incremental) CUDA_ALLOC(cudaMalloc(&dev_wu, field_bytes));  // [C1] u = p^n - p^{n-1}
     if constexpr(Precision::block_scaled) {
         const int ns=fletcher_bfp::count(sx,sy,sz,bord);
         CUDA_ALLOC(cudaMalloc(&scales_wc_,ns*sizeof(float2)));CUDA_ALLOC(cudaMalloc(&scales_wp_,ns*sizeof(float2)));
@@ -296,6 +310,7 @@ void CudaDriverT<Policy>::initialize(
 
     CUDA_CALL(cudaMemset(dev_wc, 0, field_bytes));
     CUDA_CALL(cudaMemset(dev_wp, 0, field_bytes));
+    if constexpr(Precision::incremental) CUDA_CALL(cudaMemset(dev_wu, 0, field_bytes));
     CUDA_CALL(cudaDeviceSynchronize());
 }
 
@@ -303,6 +318,10 @@ template<class Policy>
 void CudaDriverT<Policy>::insertSource(int index, float value)
 {
     if constexpr(Precision::block_scaled)fletcher_bfp::insert_source<<<1,128,0,executionStream()>>>(dev_wc,scales_wc_,index,value,sx,sy,sz,bord);
+    else if constexpr(Precision::incremental)  // [C1] a fonte entra em p e em u
+        kernel_insert_source_incremental<Field, Compute><<<1,1,0,executionStream()>>>(
+            static_cast<Compute>(value), index, dev_wc, dev_wu, logical_.state_format, logical_.increment_format,
+            logical_.state, logical_.increment);
     else if constexpr(Precision::logical_runtime) {
         if(logical_.state)kernel_insert_source_logical<Field><<<1,1,0,executionStream()>>>(value,index,dev_wc,logical_.state_format);
         else kernel_insert_source<Field, Compute><<<1,1,0,executionStream()>>>(static_cast<Compute>(value), index, dev_wc);
@@ -389,7 +408,25 @@ void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>
                 dev_v2px, dev_v2pz, dev_v2sz, dev_v2pn,
                 wc, wp, key, diagnostics_, format);
         };
-        if constexpr (Precision::logical_runtime) {
+        if constexpr (Precision::incremental) {
+            // [C1] wc = p^n, wp recebe p^{n+1} (a troca de propagate continua a mesma) e dev_wu, u, fica no lugar.
+            const auto incremental = [&](auto kernel) {
+                kernel<<<numBlocks,threadsPerBlock,tile_bytes,executionStream()>>>(
+                    bord, static_cast<Compute>(dt),
+                    sx, sy, sz,
+                    strideX, strideY, strideZ,
+                    dxxinv, dyyinv, dzzinv,
+                    dxyinv, dxzinv, dyzinv,
+                    dev_ch1dxx, dev_ch1dyy, dev_ch1dzz, dev_ch1dxy, dev_ch1dyz, dev_ch1dxz,
+                    dev_v2px, dev_v2pz, dev_v2sz, dev_v2pn,
+                    wc, wp, dev_wu, key, diagnostics_, logical_.state_format, logical_.increment_format,
+                    logical_.state, logical_.increment);
+            };
+            if constexpr (Precision::logical_runtime) {
+                if (logical_.state || logical_.increment) incremental(incrementalLogicalKernel<Precision>());
+                else incremental(incrementalKernel<Precision>());
+            } else incremental(incrementalKernel<Precision>());
+        } else if constexpr (Precision::logical_runtime) {
             if (logical_.state) launch(logicalKernel<Precision>(), logical_.state_format);
             else launch(plainKernel<Precision>(), stencil::FpFormat{});
         } else launch(plainKernel<Precision>(), stencil::FpFormat{});
@@ -400,12 +437,14 @@ template<class Policy>
 bool CudaDriverT<Policy>::setLogicalFormats(const LogicalFormats& f)
 {
     if constexpr (Precision::logical_runtime) {
-        if ((f.state && !stencil::fp_format_valid(f.state_format)) || (f.model && !stencil::fp_format_valid(f.model_format)))
+        if ((f.state && !stencil::fp_format_valid(f.state_format)) || (f.model && !stencil::fp_format_valid(f.model_format)) ||
+            (f.increment && !stencil::fp_format_valid(f.increment_format)))
             return false;
+        if (f.increment && !Precision::incremental) return false;  // [C1] só o leapfrog incremental tem o incremento
         logical_ = f;
         return true;
     } else {
-        return !f.state && !f.model;
+        return !f.state && !f.model && !f.increment;
     }
 }
 
@@ -446,6 +485,7 @@ void CudaDriverT<Policy>::finalize(){
     CUDA_CALL(cudaFree(dev_v2pn));
     CUDA_CALL(cudaFree(dev_wc));
     CUDA_CALL(cudaFree(dev_wp));
+    if(dev_wu)CUDA_CALL(cudaFree(dev_wu));
     if(scales_wc_) {CUDA_CALL(cudaFree(scales_wc_));CUDA_CALL(cudaFree(scales_wp_));}
     CUDA_CALL(cudaFree(dev_out));
     if(diagnostics_)CUDA_CALL(cudaFree(diagnostics_));
@@ -493,6 +533,7 @@ void CudaDriverT<Policy>::resetState()
     const size_t bytes = (size_t)sx * sy * sz * sizeof(Field2<Field>);
     CUDA_CALL(cudaMemset(dev_wc, 0, bytes));
     CUDA_CALL(cudaMemset(dev_wp, 0, bytes));
+    if constexpr(Precision::incremental) CUDA_CALL(cudaMemset(dev_wu, 0, bytes));
     if constexpr(Precision::block_scaled){const int ns=fletcher_bfp::count(sx,sy,sz,bord);fletcher_bfp::initialize<<<(ns+255)/256,256>>>(scales_wc_,scales_wp_,ns);}
     CUDA_CALL(cudaGetLastError());
     CUDA_CALL(cudaDeviceSynchronize());
@@ -536,6 +577,11 @@ double CudaDriverT<Policy>::saveFinalState(const std::string& path,int component
     if (component == 0) {  // bits de p e q (e das escalas por bloco), fora da janela de tempo da cópia
         std::uint64_t c = stencil::state_checksum(host.data(), n * sizeof(Field2<Field>));
         if constexpr(Precision::block_scaled) c = stencil::combine_checksums(c, stencil::state_checksum(scales.data(), scales.size() * sizeof(float2)));
+        if constexpr(Precision::incremental) {  // [C1] o incremento u também é estado da simulação
+            std::vector<Field2<Field>> u(n);
+            CUDA_CALL(cudaMemcpy(u.data(), dev_wu, n * sizeof(Field2<Field>), cudaMemcpyDeviceToHost));
+            c = stencil::combine_checksums(c, stencil::state_checksum(u.data(), n * sizeof(Field2<Field>)));
+        }
         final_checksum_ = stencil::checksum_hex(c);
     }
     if (!path.empty()) {
@@ -634,7 +680,8 @@ DriverInfo CudaDriverT<Policy>::info() const
     d.contract.backend="cuda_simd";
 #endif
     if constexpr(stencil::is_emulated<Compute>::value)d.contract.backend="logical_low_precision_emulation_on_fp32";
-    d.contract.kernel=Precision::difference?"kernel_propagate_difference":"kernel_propagate";
+    d.contract.kernel=Precision::incremental?"kernel_propagate_incremental":Precision::difference?"kernel_propagate_difference":"kernel_propagate";
+    d.incremental=Precision::incremental;
     d.contract.rounding=Precision::stochastic?"rn_arithmetic; stochastic_u32_state_store":"nearest";
     d.contract.model_transform=Precision::nondimensional?"velocity_squared_times_(dt/h_ref)_squared; inverse_spacing_times_h_ref_squared":"identity";
     if constexpr(Precision::nondimensional)d.contract.setup="host_fp32_model; fp64_nondimensionalization";
@@ -674,19 +721,33 @@ DriverInfo CudaDriverT<Policy>::info() const
             d.contract.model=d.model;
             d.contract.setup+="; host_nearest_rounding_to_"+stencil::fp_format_name(logical_.model_format);
         }
-        if (logical_.state || logical_.model) {
+        if (logical_.state || logical_.model || logical_.increment) {
+            // Pontos de quantização na ordem estado, incremento (C1) e modelo; sem o incremento, as cadeias do A1/C2.
+            std::string points;
+            const auto add = [&](const bool on, const char* name) { if (on) points += (points.empty() ? "" : "; ") + std::string(name); };
+            add(logical_.state, "state_store");
+            add(logical_.increment, "increment_store");
+            add(logical_.model, "model_setup");
             d.contract.backend="logical_format_emulation_on_fp32";d.contract.storage_only=true;
-            d.contract.quantization=logical_.state&&logical_.model?"state_store; model_setup":logical_.state?"state_store":"model_setup";
+            d.contract.quantization=points;
             d.contract.domain="satfinite_logical_formats";
         }
-        if (logical_.state && logical_.state_format.stochastic) d.contract.rounding="rn_arithmetic; stochastic_u32_state_store";
+        {
+            std::string stochastic;
+            if (logical_.state && logical_.state_format.stochastic) stochastic = "stochastic_u32_state_store";
+            if (logical_.increment && logical_.increment_format.stochastic)
+                stochastic += (stochastic.empty() ? "" : "; ") + std::string("stochastic_u32_increment_store");
+            if (!stochastic.empty()) d.contract.rounding = "rn_arithmetic; " + stochastic;
+        }
     }
     const double n = (double)sx * sy * sz;
-    d.device_bytes = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + n * sizeof(float);
+    d.device_bytes = 10.0 * n * sizeof(Model) + (Precision::incremental ? 3.0 : 2.0) * n * sizeof(Field2<Field>) + n * sizeof(float);
     d.host_pinned_bytes = n * sizeof(float);
     d.host_model_bytes = 10.0 * n * (sizeof(float) + (std::is_same<Model, float>::value ? 0 : sizeof(Model)));
     // kernel_propagate, por ponto atualizado: lê wc (p, q), os 10 coeficientes e wp (p, q); escreve wp (p, q).
     d.min_bytes_per_update = 3.0 * sizeof(Field2<Field>) + 10.0 * sizeof(Model);
+    // [C1] kernel_propagate_incremental: lê p^n e u, escreve p^{n+1} e u.
+    if constexpr(Precision::incremental) d.min_bytes_per_update = 4.0 * sizeof(Field2<Field>) + 10.0 * sizeof(Model);
     if constexpr(Precision::block_scaled) {
         d.scale_metadata_bytes=2.0*fletcher_bfp::count(sx,sy,sz,bord)*sizeof(float2);d.device_bytes+=d.scale_metadata_bytes;
         d.contract.storage="block_scaled_"+d.field;d.contract.quantization="block_8x8x8_power_of_two_state_scales; MMA_operands; fp32_epilogue";
@@ -695,6 +756,11 @@ DriverInfo CudaDriverT<Policy>::info() const
     cudaFuncAttributes attr{};
     const auto attr_error=[&](){
         if constexpr(Precision::tensor)return cudaFuncGetAttributes(&attr,tensorKernel<Precision>());
+        else if constexpr(Precision::incremental) {
+            if constexpr(Precision::logical_runtime)
+                if(logical_.state||logical_.increment)return cudaFuncGetAttributes(&attr,incrementalLogicalKernel<Precision>());
+            return cudaFuncGetAttributes(&attr,incrementalKernel<Precision>());
+        }
         else if constexpr(Precision::logical_runtime){if(logical_.state)return cudaFuncGetAttributes(&attr,logicalKernel<Precision>());}
         return cudaFuncGetAttributes(&attr,plainKernel<Precision>());}();
     if (attr_error == cudaSuccess) {

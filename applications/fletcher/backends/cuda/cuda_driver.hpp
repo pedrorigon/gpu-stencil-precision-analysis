@@ -67,6 +67,7 @@ template<class Policy> class CudaDriverT : public Driver {
 
         Field2<Field>* dev_wc = nullptr;   // (pc, qc)
         Field2<Field>* dev_wp = nullptr;   // (pp, qp)
+        Field2<Field>* dev_wu = nullptr;   // [C1] incremento de meio passo (up, uq), só nas políticas incrementais
 
         // p lane as float: device staging and the page-locked host copy that
         // the output writer reads.
@@ -80,7 +81,9 @@ template<class Policy> class CudaDriverT : public Driver {
         LogicalFormats logical_{};  // [A1, C2] só nas políticas com logical_runtime
         std::string lost_logical_coefficient_;  // coeficiente do domínio que o formato do modelo zerou
         bool stochasticStep() const {
-            return Precision::stochastic || (Precision::logical_runtime && logical_.state && logical_.state_format.stochastic);
+            return Precision::stochastic ||
+                   (Precision::logical_runtime && ((logical_.state && logical_.state_format.stochastic) ||
+                                                   (logical_.increment && logical_.increment_format.stochastic)));
         }
         stencil::NumericDiagnostics* diagnostics_=nullptr;
         float2 *scales_wc_=nullptr,*scales_wp_=nullptr;

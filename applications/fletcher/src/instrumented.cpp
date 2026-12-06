@@ -150,7 +150,7 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
         std::string v;if(!val(v)||v.empty()||v[0]=='-')return false;
         char* end=nullptr;errno=0;o.rounding_seed=std::strtoull(v.c_str(),&end,10);return !errno&&end!=v.c_str()&&!*end;
     }
-    if (k == "--state-format" || k == "--model-format") {
+    if (k == "--state-format" || k == "--model-format" || k == "--increment-format") {
         std::string v;
         stencil::FpFormat f{};
         if (!val(v) || !stencil::parse_fp_format(v, f)) {
@@ -158,13 +158,18 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
                          k.c_str());
             return false;
         }
-        (k == "--state-format" ? o.state_format : o.model_format) = v;
+        (k == "--state-format" ? o.state_format : k == "--model-format" ? o.model_format : o.increment_format) = v;
         return true;
     }
     if (k == "--state-rounding") {
         std::string v;
         o.state_rounding_given = true;
         return val(v) && stencil::parse_fp_rounding(v, o.state_stochastic);
+    }
+    if (k == "--increment-rounding") {
+        std::string v;
+        o.increment_rounding_given = true;
+        return val(v) && stencil::parse_fp_rounding(v, o.increment_stochastic);
     }
     if (k == "--boundary-seed") {if(!num(d)||d<0||d>4294967295.0||d!=std::floor(d))return false;o.boundary_seed=static_cast<unsigned>(d);return true;}
     if (k == "--device") { if (!num(d)) return false; o.device = static_cast<int>(d); return true; }
@@ -253,12 +258,17 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     LogicalFormats logical;
     logical.state = !o.state_format.empty();
     logical.model = !o.model_format.empty();
+    logical.increment = !o.increment_format.empty();
     if (logical.state) stencil::parse_fp_format(o.state_format, logical.state_format);
     if (logical.model) stencil::parse_fp_format(o.model_format, logical.model_format);
+    if (logical.increment) stencil::parse_fp_format(o.increment_format, logical.increment_format);
     logical.state_format.stochastic = o.state_stochastic;
-    if ((o.state_rounding_given && !logical.state) || !driver->setLogicalFormats(logical)) {
+    logical.increment_format.stochastic = o.increment_stochastic;
+    if ((o.state_rounding_given && !logical.state) || (o.increment_rounding_given && !logical.increment) ||
+        !driver->setLogicalFormats(logical)) {
         std::fprintf(stderr, "invalid_argument: --state-format, --state-rounding e --model-format exigem uma política "
-                             "com formatos lógicos (exmy, exmynd), e --state-rounding exige --state-format\n");
+                             "com formatos lógicos (exmy, exmynd, exmyi), --increment-format e --increment-rounding, "
+                             "a política exmyi, e cada --*-rounding exige o --*-format correspondente\n");
         std::exit(2);
     }
     driver->enableNumericalDiagnostics(o.diagnostics);
@@ -453,7 +463,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("status", "ok");
     w.kv("exit_code", 0);
     w.kv("application", "fletcher");
-    if(o.diagnostics)stencil::write_diagnostics(w,diagnostic_stats,true);
+    if(o.diagnostics)stencil::write_diagnostics(w,diagnostic_stats,true,nullptr,info.incremental);
     w.kv("variant", "fletcher-default-adapted");
     w.begin_array("argv");
     for (int i = 0; i < argc; ++i) w.value(std::string(argv[i]));
@@ -468,7 +478,7 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("precision_compute", info.compute);
     w.kv("precision_accumulation", info.contract.accumulation);
     w.kv("precision_model", info.model);
-    if (logical.state || logical.model) {
+    if (logical.state || logical.model || logical.increment) {
         // [A1, C2] Formatos lógicos; os bits físicos continuam os do FP32 (storage_bits_per_value).
         w.begin_object("logical_formats");
         if (logical.state) {
@@ -484,6 +494,15 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
             w.kv("model_rounding", "nearest");
         } else {
             w.kv_null("model");
+        }
+        if (info.incremental) {  // [C1] incremento de meio passo da política exmyi
+            if (logical.increment) {
+                w.kv("increment", stencil::fp_format_name(logical.increment_format));
+                w.kv("increment_bits", 1 + logical.increment_format.e + logical.increment_format.m);
+                w.kv("increment_rounding", logical.increment_format.stochastic ? "stochastic" : "nearest");
+            } else {
+                w.kv_null("increment");
+            }
         }
         w.end_object();
     }

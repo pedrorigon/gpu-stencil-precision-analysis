@@ -30,9 +30,11 @@ struct DriverTimes {
 
 // [A1, C2] Formatos lógicos (E, M) das políticas Exmy e Exmynd: o estado (p, q), arredondado em cada escrita e na
 // inserção da fonte, e os coeficientes do meio, arredondados no host antes do envio. Inativos, a política é o FP32.
+// [C1] Na política Exmyi, também o incremento de meio passo u = p^n - p^{n-1}, arredondado em cada escrita e na
+// inserção da fonte; as outras políticas recusam o incremento.
 struct LogicalFormats {
-    bool state = false, model = false;
-    stencil::FpFormat state_format{}, model_format{};
+    bool state = false, model = false, increment = false;
+    stencil::FpFormat state_format{}, model_format{}, increment_format{};
 };
 
 struct DriverInfo {
@@ -49,6 +51,7 @@ struct DriverInfo {
     int kernel_num_regs = -1;
     long long kernel_local_bytes = -1;                   // spill para memória local
     std::string cuda_compiler;
+    bool incremental = false;  // [C1] leapfrog incremental: diagnósticos também do incremento
 };
 
 // [ADAPTAÇÃO, DEC-029] Amostra do campo p para figuras e vídeos, só em --mode validate: planos completos pelo ponto
@@ -81,7 +84,7 @@ public:
     void setMedium(const Medium* m) { medium_ = m; }
     void setRoundingSeed(std::uint64_t seed) {rounding_seed_=seed;}
     // [A1, C2] Só as políticas com formatos lógicos aceitam formatos ativos; as demais recusam (devolvem false).
-    virtual bool setLogicalFormats(const LogicalFormats& f) {return !f.state && !f.model;}
+    virtual bool setLogicalFormats(const LogicalFormats& f) {return !f.state && !f.model && !f.increment;}
     void enableNumericalDiagnostics(bool enable){diagnostics_enabled_=enable;}
     void setStepSynchronization(bool enable){synchronize_steps_=enable;}
     void enableCudaGraph(bool enable){graph_enabled_=enable;}
