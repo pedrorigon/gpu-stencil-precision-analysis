@@ -1,0 +1,9 @@
+series,series_label,application,component,e,rounding,workload_id,role,points,seeds,slope,intercept,low,high,band_low,band_high,verdict
+1,Fletcher · estado · E8 · RN,fletcher,state,8,RN,fl-tti-c376-a16-t0.5,confirmatória,7,1,-1.0037030723749065,5.151928227842036,-1.0583605738228574,-0.9490455709269557,-1.2,-0.8,confirma
+1,Fletcher · estado · E8 · RN,fletcher,state,8,RN,fl-tti-c184-a16-t0.5,descritiva,7,1,-1.0023543585019967,5.051701665883156,-1.0444212078988417,-0.9602875091051517,-1.2,-0.8,confirma
+2,HotSpot3D · estado · E5 · SR,hotspot3d,state,5,SR,hs3d-1024x1024x8-s5000,confirmatória,50,5,-0.9798548875603914,7.647725504199647,-0.9937843152010423,-0.9659254599197405,-1.2,-0.8,confirma
+2,HotSpot3D · estado · E5 · SR,hotspot3d,state,5,SR,hs3d-512x512x8-s5000,descritiva,50,5,-0.9101062179771444,4.921727908822064,-0.9351034152967587,-0.8851090206575302,-1.2,-0.8,confirma
+3,HotSpot3D · incremento · E5 · SR,hotspot3d,increment,5,SR,hs3d-1024x1024x8-s5000,confirmatória,35,5,-0.9878988762316708,-3.173829361252244,-1.009498908592386,-0.9662988438709557,-1.2,-0.8,confirma
+3,HotSpot3D · incremento · E5 · SR,hotspot3d,increment,5,SR,hs3d-512x512x8-s5000,descritiva,35,5,-1.002302058830137,-6.265890991025221,-1.021713424607968,-0.9828906930523059,-1.2,-0.8,confirma
+4,HotSpot3D · incremento · E5 · RN,hotspot3d,increment,5,RN,hs3d-1024x1024x8-s5000,confirmatória,5,1,-0.5737900254377101,-3.825165710289922,-1.560489283862724,0.41290923298730375,-1.2,-0.8,inconclusiva
+4,HotSpot3D · incremento · E5 · RN,hotspot3d,increment,5,RN,hs3d-512x512x8-s5000,descritiva,5,1,-2.002136649366474,6.354368175235811,-3.175739393878593,-0.828533904854355,-1.2,-0.8,inconclusiva
