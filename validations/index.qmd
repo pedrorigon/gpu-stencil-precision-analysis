@@ -19,6 +19,7 @@ está no [acompanhamento](../docs/13-acompanhamento-paper1.md).
 | V08 | Instrumentação de incrementos (antigo E4a) | Sonda de perda na soma e na escrita | [Caderno](precision-e4a-increments/index.qmd) |
 | V09 | Harness de perfil (antigo E6a) | Contadores, replay e controle de organização | [Caderno](precision-e6a-profile/index.qmd) |
 | V13 | Piloto de variância (R5) | Dimensionar alocações e blocos do X6 | [Caderno](precision-replication-pilot/index.qmd) |
+| V20 | Triagem da grade E/M (A1 e C2) | Localizar as transições de adequação para o X1 | [Caderno](precision-exmy-triage/index.qmd) |
 
 As demais validações (V10–V12 e V14–V19) estão descritas no plano e no acompanhamento. Os brutos
 ficam em `raw-output/`, fora do Git e em duas cópias verificadas. Os derivados ficam em `results/`.

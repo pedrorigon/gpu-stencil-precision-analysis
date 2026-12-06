@@ -1,0 +1,70 @@
+"""Catalogue entries of the run-time logical E/M formats (A1 and C2; applications/integration/logical_formats.py)."""
+
+import json
+
+import pytest
+
+import common as C
+import logical_formats as L
+import strategy_registry as registry
+
+
+def logical_entries():
+    catalogue = json.loads(registry.CATALOG.read_text())
+    return [(application, entry) for application in catalogue["applications"]
+            for entry in L.logical(catalogue, application)]
+
+
+def test_catalogue_holds_exactly_the_generated_entries():
+    assert L.check()
+    assert {app: len(L.logical(json.loads(registry.CATALOG.read_text()), app)) for app in ("fletcher", "hotspot3d")} == \
+        {"fletcher": 45, "hotspot3d": 57}
+
+
+@pytest.mark.parametrize("fmt, bits, label", [("e5m10", 16, "E5M10"), ("e8m23", 32, "E8M23"),
+                                              ("e2m1-finite", 4, "E2M1 finito"), ("e4m12-fn", 17, "E4M12 FN")])
+def test_format_names_follow_the_binaries(fmt, bits, label):
+    assert L.bits(fmt) == bits and L.label(fmt) == label
+
+
+@pytest.mark.parametrize("fmt", ["e9m3", "e5m24", "e8m7-fn", "e8m7-finite", "e5m10-ieee", "e05m10", "E5M10", "e1m3"])
+def test_format_names_outside_the_binaries_are_refused(fmt):
+    with pytest.raises(ValueError):
+        L.parse(fmt)
+
+
+def test_every_entry_runs_its_format_with_the_declared_rounding():
+    for application, entry in logical_entries():
+        item, = entry["implementations"]
+        binary, arguments = registry.invocation(application, item["id"])
+        options = dict(zip(arguments[::2], arguments[1::2]))
+        assert len(arguments) == 2 * len(options)
+        numerical = entry["numerical"]
+        stochastic = "stochastic" in options.values()
+        assert (numerical["rounding"] == "SR") == stochastic, entry["id"]
+        assert registry.resolve(application, entry["id"])[1]["id"] == item["id"]
+        if application == "fletcher":
+            assert binary in ("exmy", "exmynd") and item["fmad"] == (binary == "exmy")
+            state, model = options.get("--state-format"), options.get("--model-format")
+            if state:
+                assert numerical["storage"] == f"logical-{state}" and numerical["state_bits_per_value"] == L.bits(state)
+            else:
+                assert numerical["coefficients"] == f"logical-{model}" + ("-dt2" if binary == "exmynd" else "")
+        else:
+            assert binary == "exmyd" and item["fmad"]
+            state, increment = options["--state-format"], options.get("--increment-format")
+            assert numerical["storage"] == f"logical-{state}" and numerical["state_bits_per_value"] == L.bits(state)
+            assert numerical["increment"] == (f"logical-{increment}" if increment else "fp32")
+        for value in (options.get(flag) for flag in ("--state-format", "--model-format", "--increment-format")):
+            if value:
+                L.parse(value)
+
+
+def test_commands_carry_the_format_options():
+    workloads = C.load_workloads(C.workload_catalogs())
+    command = C.command("/b", workloads["fl-tti-c184-a16-t0.5"], "exmy-coefficients-e8m7", "/o", "r", 0)
+    assert command[0] == "/b/fletcher_exmy/fletcher_CUDA" and command[-2:] == ["--model-format", "e8m7"]
+    command = C.command("/b", workloads["hs3d-512x512x8-s5000"], "exmyd-increment-e5m3-sr", "/o", "r", 0)
+    assert command[1:3] == ["--precision", "exmyd"]
+    assert command[-8:] == ["--state-format", "e8m23", "--state-rounding", "nearest", "--increment-format", "e5m3",
+                            "--increment-rounding", "stochastic"]

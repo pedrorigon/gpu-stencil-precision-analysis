@@ -1,5 +1,5 @@
 {
-  "schema": "stencil_strategy_registry/2",
+  "schema": "stencil_strategy_registry/3",
   "decision": "DEC-049",
   "applications": {
     "hotspot3d": [
@@ -1849,6 +1849,2284 @@
           }
         ],
         "equivalence_evidence": "cc3ece1"
+      },
+      {
+        "id": "logical-state-e2m1-finite",
+        "label": "Estado lógico E2M1 finito",
+        "active": true,
+        "default_implementation": "exmyd-state-e2m1-finite",
+        "numerical": {
+          "storage": "logical-e2m1-finite",
+          "state_bits_per_value": 4,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e2m1-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e2m1-finite",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e2m1-finite-sr",
+        "label": "Estado lógico E2M1 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e2m1-finite-sr",
+        "numerical": {
+          "storage": "logical-e2m1-finite",
+          "state_bits_per_value": 4,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e2m1-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e2m1-finite",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e2m2-finite",
+        "label": "Estado lógico E2M2 finito",
+        "active": true,
+        "default_implementation": "exmyd-state-e2m2-finite",
+        "numerical": {
+          "storage": "logical-e2m2-finite",
+          "state_bits_per_value": 5,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e2m2-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e2m2-finite",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e2m2-finite-sr",
+        "label": "Estado lógico E2M2 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e2m2-finite-sr",
+        "numerical": {
+          "storage": "logical-e2m2-finite",
+          "state_bits_per_value": 5,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e2m2-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e2m2-finite",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e3m2-finite",
+        "label": "Estado lógico E3M2 finito",
+        "active": true,
+        "default_implementation": "exmyd-state-e3m2-finite",
+        "numerical": {
+          "storage": "logical-e3m2-finite",
+          "state_bits_per_value": 6,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e3m2-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e3m2-finite",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e3m2-finite-sr",
+        "label": "Estado lógico E3M2 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e3m2-finite-sr",
+        "numerical": {
+          "storage": "logical-e3m2-finite",
+          "state_bits_per_value": 6,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e3m2-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e3m2-finite",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e3m3-finite",
+        "label": "Estado lógico E3M3 finito",
+        "active": true,
+        "default_implementation": "exmyd-state-e3m3-finite",
+        "numerical": {
+          "storage": "logical-e3m3-finite",
+          "state_bits_per_value": 7,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e3m3-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e3m3-finite",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e3m3-finite-sr",
+        "label": "Estado lógico E3M3 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e3m3-finite-sr",
+        "numerical": {
+          "storage": "logical-e3m3-finite",
+          "state_bits_per_value": 7,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e3m3-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e3m3-finite",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m1",
+        "label": "Estado lógico E5M1",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m1",
+        "numerical": {
+          "storage": "logical-e5m1",
+          "state_bits_per_value": 7,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m1",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m1",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m1-sr",
+        "label": "Estado lógico E5M1 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m1-sr",
+        "numerical": {
+          "storage": "logical-e5m1",
+          "state_bits_per_value": 7,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m1-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m1",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m2",
+        "label": "Estado lógico E5M2",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m2",
+        "numerical": {
+          "storage": "logical-e5m2",
+          "state_bits_per_value": 8,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m2",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m2",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m2-sr",
+        "label": "Estado lógico E5M2 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m2-sr",
+        "numerical": {
+          "storage": "logical-e5m2",
+          "state_bits_per_value": 8,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m2-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m2",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m3",
+        "label": "Estado lógico E5M3",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m3",
+        "numerical": {
+          "storage": "logical-e5m3",
+          "state_bits_per_value": 9,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m3",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m3",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m3-sr",
+        "label": "Estado lógico E5M3 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m3-sr",
+        "numerical": {
+          "storage": "logical-e5m3",
+          "state_bits_per_value": 9,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m3-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m3",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m4",
+        "label": "Estado lógico E5M4",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m4",
+        "numerical": {
+          "storage": "logical-e5m4",
+          "state_bits_per_value": 10,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m4",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m4",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m4-sr",
+        "label": "Estado lógico E5M4 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m4-sr",
+        "numerical": {
+          "storage": "logical-e5m4",
+          "state_bits_per_value": 10,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m4-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m4",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m5",
+        "label": "Estado lógico E5M5",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m5",
+        "numerical": {
+          "storage": "logical-e5m5",
+          "state_bits_per_value": 11,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m5",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m5",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m5-sr",
+        "label": "Estado lógico E5M5 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m5-sr",
+        "numerical": {
+          "storage": "logical-e5m5",
+          "state_bits_per_value": 11,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m5-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m5",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m6",
+        "label": "Estado lógico E5M6",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m6",
+        "numerical": {
+          "storage": "logical-e5m6",
+          "state_bits_per_value": 12,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m6",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m6",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m6-sr",
+        "label": "Estado lógico E5M6 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m6-sr",
+        "numerical": {
+          "storage": "logical-e5m6",
+          "state_bits_per_value": 12,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m6-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m6",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m7",
+        "label": "Estado lógico E5M7",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m7",
+        "numerical": {
+          "storage": "logical-e5m7",
+          "state_bits_per_value": 13,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m7",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m7",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m7-sr",
+        "label": "Estado lógico E5M7 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m7-sr",
+        "numerical": {
+          "storage": "logical-e5m7",
+          "state_bits_per_value": 13,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m7-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m7",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m8",
+        "label": "Estado lógico E5M8",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m8",
+        "numerical": {
+          "storage": "logical-e5m8",
+          "state_bits_per_value": 14,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m8",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m8",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m8-sr",
+        "label": "Estado lógico E5M8 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m8-sr",
+        "numerical": {
+          "storage": "logical-e5m8",
+          "state_bits_per_value": 14,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m8-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m8",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m9",
+        "label": "Estado lógico E5M9",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m9",
+        "numerical": {
+          "storage": "logical-e5m9",
+          "state_bits_per_value": 15,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m9",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m9",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m9-sr",
+        "label": "Estado lógico E5M9 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m9-sr",
+        "numerical": {
+          "storage": "logical-e5m9",
+          "state_bits_per_value": 15,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m9-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m9",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m10",
+        "label": "Estado lógico E5M10",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m10",
+        "numerical": {
+          "storage": "logical-e5m10",
+          "state_bits_per_value": 16,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m10",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m10",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m10-sr",
+        "label": "Estado lógico E5M10 com SR",
+        "active": true,
+        "default_implementation": "exmyd-state-e5m10-sr",
+        "numerical": {
+          "storage": "logical-e5m10",
+          "state_bits_per_value": 16,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e5m10-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e5m10",
+              "--state-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m23",
+        "label": "Estado lógico E8M23",
+        "active": true,
+        "default_implementation": "exmyd-state-e8m23",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "fp32",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-state-e8m23",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e2m1-finite",
+        "label": "Incremento lógico E2M1 finito",
+        "active": true,
+        "default_implementation": "exmyd-increment-e2m1-finite",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e2m1-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e2m1-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e2m1-finite",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e2m1-finite-sr",
+        "label": "Incremento lógico E2M1 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e2m1-finite-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e2m1-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e2m1-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e2m1-finite",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e2m2-finite",
+        "label": "Incremento lógico E2M2 finito",
+        "active": true,
+        "default_implementation": "exmyd-increment-e2m2-finite",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e2m2-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e2m2-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e2m2-finite",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e2m2-finite-sr",
+        "label": "Incremento lógico E2M2 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e2m2-finite-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e2m2-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e2m2-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e2m2-finite",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e3m2-finite",
+        "label": "Incremento lógico E3M2 finito",
+        "active": true,
+        "default_implementation": "exmyd-increment-e3m2-finite",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e3m2-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e3m2-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e3m2-finite",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e3m2-finite-sr",
+        "label": "Incremento lógico E3M2 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e3m2-finite-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e3m2-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e3m2-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e3m2-finite",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e3m3-finite",
+        "label": "Incremento lógico E3M3 finito",
+        "active": true,
+        "default_implementation": "exmyd-increment-e3m3-finite",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e3m3-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e3m3-finite",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e3m3-finite",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e3m3-finite-sr",
+        "label": "Incremento lógico E3M3 finito com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e3m3-finite-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e3m3-finite",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e3m3-finite-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e3m3-finite",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m1",
+        "label": "Incremento lógico E5M1",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m1",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m1",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m1",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m1",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m1-sr",
+        "label": "Incremento lógico E5M1 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m1-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m1",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m1-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m1",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m2",
+        "label": "Incremento lógico E5M2",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m2",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m2",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m2",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m2",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m2-sr",
+        "label": "Incremento lógico E5M2 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m2-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m2",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m2-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m2",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m3",
+        "label": "Incremento lógico E5M3",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m3",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m3",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m3",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m3",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m3-sr",
+        "label": "Incremento lógico E5M3 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m3-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m3",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m3-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m3",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m4",
+        "label": "Incremento lógico E5M4",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m4",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m4",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m4",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m4",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m4-sr",
+        "label": "Incremento lógico E5M4 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m4-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m4",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m4-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m4",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m5",
+        "label": "Incremento lógico E5M5",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m5",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m5",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m5",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m5",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m5-sr",
+        "label": "Incremento lógico E5M5 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m5-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m5",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m5-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m5",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m6",
+        "label": "Incremento lógico E5M6",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m6",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m6",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m6",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m6",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m6-sr",
+        "label": "Incremento lógico E5M6 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m6-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m6",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m6-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m6",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m7",
+        "label": "Incremento lógico E5M7",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m7",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m7",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m7",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m7",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m7-sr",
+        "label": "Incremento lógico E5M7 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m7-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m7",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m7-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m7",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m8",
+        "label": "Incremento lógico E5M8",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m8",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m8",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m8",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m8",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m8-sr",
+        "label": "Incremento lógico E5M8 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m8-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m8",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m8-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m8",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m9",
+        "label": "Incremento lógico E5M9",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m9",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m9",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m9",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m9",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m9-sr",
+        "label": "Incremento lógico E5M9 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m9-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m9",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m9-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m9",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m10",
+        "label": "Incremento lógico E5M10",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m10",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m10",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m10",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m10",
+              "--increment-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-increment-e5m10-sr",
+        "label": "Incremento lógico E5M10 com SR",
+        "active": true,
+        "default_implementation": "exmyd-increment-e5m10-sr",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "increment": "logical-e5m10",
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmyd-increment-e5m10-sr",
+            "binary": "exmyd",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest",
+              "--increment-format",
+              "e5m10",
+              "--increment-rounding",
+              "stochastic"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
       }
     ],
     "fletcher": [
@@ -3884,6 +6162,1627 @@
             "fmad": false,
             "minimum_compute_capability": 89,
             "calculation": "fp8-e4m3",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m3",
+        "label": "Estado lógico E8M3",
+        "active": true,
+        "default_implementation": "exmy-state-e8m3",
+        "numerical": {
+          "storage": "logical-e8m3",
+          "state_bits_per_value": 12,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m3",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m3",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m4",
+        "label": "Estado lógico E8M4",
+        "active": true,
+        "default_implementation": "exmy-state-e8m4",
+        "numerical": {
+          "storage": "logical-e8m4",
+          "state_bits_per_value": 13,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m4",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m4",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m5",
+        "label": "Estado lógico E8M5",
+        "active": true,
+        "default_implementation": "exmy-state-e8m5",
+        "numerical": {
+          "storage": "logical-e8m5",
+          "state_bits_per_value": 14,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m5",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m5",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m6",
+        "label": "Estado lógico E8M6",
+        "active": true,
+        "default_implementation": "exmy-state-e8m6",
+        "numerical": {
+          "storage": "logical-e8m6",
+          "state_bits_per_value": 15,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m6",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m6",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m7",
+        "label": "Estado lógico E8M7",
+        "active": true,
+        "default_implementation": "exmy-state-e8m7",
+        "numerical": {
+          "storage": "logical-e8m7",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m7",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m7",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m8",
+        "label": "Estado lógico E8M8",
+        "active": true,
+        "default_implementation": "exmy-state-e8m8",
+        "numerical": {
+          "storage": "logical-e8m8",
+          "state_bits_per_value": 17,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m8",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m8",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m9",
+        "label": "Estado lógico E8M9",
+        "active": true,
+        "default_implementation": "exmy-state-e8m9",
+        "numerical": {
+          "storage": "logical-e8m9",
+          "state_bits_per_value": 18,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m9",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m9",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m10",
+        "label": "Estado lógico E8M10",
+        "active": true,
+        "default_implementation": "exmy-state-e8m10",
+        "numerical": {
+          "storage": "logical-e8m10",
+          "state_bits_per_value": 19,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m10",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m10",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m11",
+        "label": "Estado lógico E8M11",
+        "active": true,
+        "default_implementation": "exmy-state-e8m11",
+        "numerical": {
+          "storage": "logical-e8m11",
+          "state_bits_per_value": 20,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m11",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m11",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m12",
+        "label": "Estado lógico E8M12",
+        "active": true,
+        "default_implementation": "exmy-state-e8m12",
+        "numerical": {
+          "storage": "logical-e8m12",
+          "state_bits_per_value": 21,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m12",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m12",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m13",
+        "label": "Estado lógico E8M13",
+        "active": true,
+        "default_implementation": "exmy-state-e8m13",
+        "numerical": {
+          "storage": "logical-e8m13",
+          "state_bits_per_value": 22,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m13",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m13",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m14",
+        "label": "Estado lógico E8M14",
+        "active": true,
+        "default_implementation": "exmy-state-e8m14",
+        "numerical": {
+          "storage": "logical-e8m14",
+          "state_bits_per_value": 23,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m14",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m14",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m15",
+        "label": "Estado lógico E8M15",
+        "active": true,
+        "default_implementation": "exmy-state-e8m15",
+        "numerical": {
+          "storage": "logical-e8m15",
+          "state_bits_per_value": 24,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m15",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m15",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m16",
+        "label": "Estado lógico E8M16",
+        "active": true,
+        "default_implementation": "exmy-state-e8m16",
+        "numerical": {
+          "storage": "logical-e8m16",
+          "state_bits_per_value": 25,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m16",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m16",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m17",
+        "label": "Estado lógico E8M17",
+        "active": true,
+        "default_implementation": "exmy-state-e8m17",
+        "numerical": {
+          "storage": "logical-e8m17",
+          "state_bits_per_value": 26,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m17",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m17",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m18",
+        "label": "Estado lógico E8M18",
+        "active": true,
+        "default_implementation": "exmy-state-e8m18",
+        "numerical": {
+          "storage": "logical-e8m18",
+          "state_bits_per_value": 27,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m18",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m18",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m19",
+        "label": "Estado lógico E8M19",
+        "active": true,
+        "default_implementation": "exmy-state-e8m19",
+        "numerical": {
+          "storage": "logical-e8m19",
+          "state_bits_per_value": 28,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m19",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m19",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m20",
+        "label": "Estado lógico E8M20",
+        "active": true,
+        "default_implementation": "exmy-state-e8m20",
+        "numerical": {
+          "storage": "logical-e8m20",
+          "state_bits_per_value": 29,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m20",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m20",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m21",
+        "label": "Estado lógico E8M21",
+        "active": true,
+        "default_implementation": "exmy-state-e8m21",
+        "numerical": {
+          "storage": "logical-e8m21",
+          "state_bits_per_value": 30,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m21",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m21",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m22",
+        "label": "Estado lógico E8M22",
+        "active": true,
+        "default_implementation": "exmy-state-e8m22",
+        "numerical": {
+          "storage": "logical-e8m22",
+          "state_bits_per_value": 31,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m22",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m22",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e8m23",
+        "label": "Estado lógico E8M23",
+        "active": true,
+        "default_implementation": "exmy-state-e8m23",
+        "numerical": {
+          "storage": "logical-e8m23",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e8m23",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e8m23",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e5m10",
+        "label": "Estado lógico E5M10",
+        "active": true,
+        "default_implementation": "exmy-state-e5m10",
+        "numerical": {
+          "storage": "logical-e5m10",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e5m10",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e5m10",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-state-e6m9",
+        "label": "Estado lógico E6M9",
+        "active": true,
+        "default_implementation": "exmy-state-e6m9",
+        "numerical": {
+          "storage": "logical-e6m9",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-state-e6m9",
+            "binary": "exmy",
+            "arguments": [
+              "--state-format",
+              "e6m9",
+              "--state-rounding",
+              "nearest"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m3",
+        "label": "Coeficientes lógicos E8M3",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m3",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m3",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m3",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m3"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m4",
+        "label": "Coeficientes lógicos E8M4",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m4",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m4",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m4",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m4"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m5",
+        "label": "Coeficientes lógicos E8M5",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m5",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m5",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m5",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m5"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m6",
+        "label": "Coeficientes lógicos E8M6",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m6",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m6",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m6",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m6"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m7",
+        "label": "Coeficientes lógicos E8M7",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m7",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m7",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m7",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m7"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m8",
+        "label": "Coeficientes lógicos E8M8",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m8",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m8",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m8",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m8"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m9",
+        "label": "Coeficientes lógicos E8M9",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m9",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m9",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m9",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m9"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m10",
+        "label": "Coeficientes lógicos E8M10",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m10",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m10",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m10",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m10"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m11",
+        "label": "Coeficientes lógicos E8M11",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m11",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m11",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m11",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m11"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m12",
+        "label": "Coeficientes lógicos E8M12",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m12",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m12",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m12",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m12"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m13",
+        "label": "Coeficientes lógicos E8M13",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m13",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m13",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m13",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m13"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m14",
+        "label": "Coeficientes lógicos E8M14",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m14",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m14",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m14",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m14"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m15",
+        "label": "Coeficientes lógicos E8M15",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m15",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m15",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m15",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m15"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m16",
+        "label": "Coeficientes lógicos E8M16",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m16",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m16",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m16",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m16"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m17",
+        "label": "Coeficientes lógicos E8M17",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m17",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m17",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m17",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m17"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m18",
+        "label": "Coeficientes lógicos E8M18",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m18",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m18",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m18",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m18"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m19",
+        "label": "Coeficientes lógicos E8M19",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m19",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m19",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m19",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m19"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m20",
+        "label": "Coeficientes lógicos E8M20",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m20",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m20",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m20",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m20"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m21",
+        "label": "Coeficientes lógicos E8M21",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m21",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m21",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m21",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m21"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m22",
+        "label": "Coeficientes lógicos E8M22",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m22",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m22",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m22",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m22"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e8m23",
+        "label": "Coeficientes lógicos E8M23",
+        "active": true,
+        "default_implementation": "exmy-coefficients-e8m23",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m23",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmy-coefficients-e8m23",
+            "binary": "exmy",
+            "arguments": [
+              "--model-format",
+              "e8m23"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "logical-coefficients-e5m10-dt2",
+        "label": "Coeficientes lógicos E5M10 em Δt²",
+        "active": true,
+        "default_implementation": "exmynd-coefficients-e5m10",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e5m10-dt2",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "logical-format"
+        },
+        "implementations": [
+          {
+            "id": "exmynd-coefficients-e5m10",
+            "binary": "exmynd",
+            "arguments": [
+              "--model-format",
+              "e5m10"
+            ],
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
             "accumulation": "fp32"
           }
         ]

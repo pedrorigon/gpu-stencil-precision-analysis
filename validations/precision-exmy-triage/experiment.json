@@ -1,0 +1,203 @@
+{
+  "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "precision-exmy-triage",
+  "title": "V20: A1 and C2 E/M grid triage at the anchor workloads",
+  "protocol": {
+    "status": "registered",
+    "measurement_use": "exploratory",
+    "preregistration": "validations/precision-exmy-triage/protocolo.qmd"
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-c184-a16-t0.5"
+        ],
+        "strategy_id": [
+          "fp64",
+          "fp32",
+          "fp32-dt2-difference",
+          "logical-state-e8m3",
+          "logical-state-e8m4",
+          "logical-state-e8m5",
+          "logical-state-e8m6",
+          "logical-state-e8m7",
+          "logical-state-e8m8",
+          "logical-state-e8m9",
+          "logical-state-e8m10",
+          "logical-state-e8m11",
+          "logical-state-e8m12",
+          "logical-state-e8m13",
+          "logical-state-e8m14",
+          "logical-state-e8m15",
+          "logical-state-e8m16",
+          "logical-state-e8m17",
+          "logical-state-e8m18",
+          "logical-state-e8m19",
+          "logical-state-e8m20",
+          "logical-state-e8m21",
+          "logical-state-e8m22",
+          "logical-state-e8m23",
+          "logical-state-e5m10",
+          "logical-state-e6m9",
+          "logical-coefficients-e8m3",
+          "logical-coefficients-e8m4",
+          "logical-coefficients-e8m5",
+          "logical-coefficients-e8m6",
+          "logical-coefficients-e8m7",
+          "logical-coefficients-e8m8",
+          "logical-coefficients-e8m9",
+          "logical-coefficients-e8m10",
+          "logical-coefficients-e8m11",
+          "logical-coefficients-e8m12",
+          "logical-coefficients-e8m13",
+          "logical-coefficients-e8m14",
+          "logical-coefficients-e8m15",
+          "logical-coefficients-e8m16",
+          "logical-coefficients-e8m17",
+          "logical-coefficients-e8m18",
+          "logical-coefficients-e8m19",
+          "logical-coefficients-e8m20",
+          "logical-coefficients-e8m21",
+          "logical-coefficients-e8m22",
+          "logical-coefficients-e8m23",
+          "logical-coefficients-e5m10-dt2"
+        ]
+      }
+    },
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-512x512x8-s5000"
+        ],
+        "strategy_id": [
+          "fp64",
+          "fp32",
+          "fp32-increment",
+          "logical-state-e2m1-finite",
+          "logical-state-e2m1-finite-sr",
+          "logical-state-e2m2-finite",
+          "logical-state-e2m2-finite-sr",
+          "logical-state-e3m2-finite",
+          "logical-state-e3m2-finite-sr",
+          "logical-state-e3m3-finite",
+          "logical-state-e3m3-finite-sr",
+          "logical-state-e5m1",
+          "logical-state-e5m1-sr",
+          "logical-state-e5m2",
+          "logical-state-e5m2-sr",
+          "logical-state-e5m3",
+          "logical-state-e5m3-sr",
+          "logical-state-e5m4",
+          "logical-state-e5m4-sr",
+          "logical-state-e5m5",
+          "logical-state-e5m5-sr",
+          "logical-state-e5m6",
+          "logical-state-e5m6-sr",
+          "logical-state-e5m7",
+          "logical-state-e5m7-sr",
+          "logical-state-e5m8",
+          "logical-state-e5m8-sr",
+          "logical-state-e5m9",
+          "logical-state-e5m9-sr",
+          "logical-state-e5m10",
+          "logical-state-e5m10-sr",
+          "logical-state-e8m23",
+          "logical-increment-e2m1-finite",
+          "logical-increment-e2m1-finite-sr",
+          "logical-increment-e2m2-finite",
+          "logical-increment-e2m2-finite-sr",
+          "logical-increment-e3m2-finite",
+          "logical-increment-e3m2-finite-sr",
+          "logical-increment-e3m3-finite",
+          "logical-increment-e3m3-finite-sr",
+          "logical-increment-e5m1",
+          "logical-increment-e5m1-sr",
+          "logical-increment-e5m2",
+          "logical-increment-e5m2-sr",
+          "logical-increment-e5m3",
+          "logical-increment-e5m3-sr",
+          "logical-increment-e5m4",
+          "logical-increment-e5m4-sr",
+          "logical-increment-e5m5",
+          "logical-increment-e5m5-sr",
+          "logical-increment-e5m6",
+          "logical-increment-e5m6-sr",
+          "logical-increment-e5m7",
+          "logical-increment-e5m7-sr",
+          "logical-increment-e5m8",
+          "logical-increment-e5m8-sr",
+          "logical-increment-e5m9",
+          "logical-increment-e5m9-sr",
+          "logical-increment-e5m10",
+          "logical-increment-e5m10-sr"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "planner",
+    "replicates": 1,
+    "seed": 20261206,
+    "seeds": "paired",
+    "order": "shuffle"
+  },
+  "metrics": {
+    "catalog": "applications/integration/metrics/catalog.json",
+    "select": [
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=full",
+      "--operation=fields",
+      "--measurement-use=exploratory"
+    ],
+    "timeout_s": 3600,
+    "prepare_timeout_s": 1800,
+    "placement": "pinned"
+  },
+  "controls": {
+    "policy": "pcad"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "publication": {
+    "io_profile": "experiments/_config/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "extends": "experiments/_config/targets/stencil-x86_64.json"
+    }
+  },
+  "outcomes": {
+    "accept_terminal": [
+      "invalid_terminal",
+      "censored"
+    ],
+    "operational_retries": 1
+  },
+  "analyses": [
+    {
+      "id": "diagnostics",
+      "builtin": "ingest"
+    }
+  ],
+  "layout": {
+    "raw": "validations/raw-output",
+    "results": "validations/results"
+  }
+}

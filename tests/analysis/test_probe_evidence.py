@@ -118,3 +118,38 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
         with (out / "tables/recursos.csv").open(newline="") as stream:
             registers = [r for r in csv.DictReader(stream) if r["metric"] == "launch__registers_per_thread"]
         assert [(r["value"], r["reason"]) for r in registers] == [("32", "NA"), ("NA", "counter_missing")]
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None, reason="requires the analysis environment")
+def test_logical_format_grid_products(tmp_path):
+    """V20 (A1 and C2): the final error of each logical format against its bits, parsed from the strategy id."""
+    columns = ("reprohpc_accepted,status,acc_criterion_pass,application,strategy_id,implementation_id,rounding_seed,"
+               "acc_nonfinite_reference,acc_n_compared,acc_n_compared_interior,acc_q_n_compared_interior,"
+               "acc_q_nonfinite_reference,acc_max_abs_error,acc_max_abs_error_rel_running_plane_max_interior,"
+               "acc_q_max_abs_error_rel_running_plane_max_interior")
+    rows = ["True,ok,False,fletcher,logical-state-e8m7,exmy-state-e8m7,1,0,130,100,100,0,,0.3,0.25",
+            "True,ok,True,fletcher,logical-state-e8m10,exmy-state-e8m10,1,0,130,100,100,0,,0.03,0.04",
+            "True,ok,True,fletcher,logical-coefficients-e5m10-dt2,exmynd-coefficients-e5m10,1,0,130,100,100,0,,0.001,0.002",
+            "True,ok,False,hotspot3d,logical-state-e3m2-finite-sr,exmyd-state-e3m2-finite-sr,7,0,100,,,,5.0,,",
+            "True,ok,False,hotspot3d,logical-increment-e5m3,exmyd-increment-e5m3,7,0,100,,,,0.2,,",
+            "True,ok,True,hotspot3d,fp64,fp64,7,0,100,,,,0,,"]
+    (tmp_path / "runs_all.csv").write_text("\n".join([columns, *rows]) + "\n")
+    out = tmp_path / "products"
+    result = subprocess.run(["Rscript", "analysis/numerical/evidence.R", str(tmp_path), str(out), "fields"],
+                            cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    with (out / "tables/grade_em.csv").open(newline="") as stream:
+        grid = {row["strategy_id"]: row for row in csv.DictReader(stream)}
+    assert set(grid) == {"logical-state-e8m7", "logical-state-e8m10", "logical-coefficients-e5m10-dt2",
+                         "logical-state-e3m2-finite-sr", "logical-increment-e5m3"}
+    state = grid["logical-state-e8m7"]
+    assert (state["component"], state["e"], state["m"], state["bits"], state["specials"], state["rounding"]) == \
+        ("state", "8", "7", "16", "IEEE", "RN")
+    assert float(state["error"]) == 0.3 and float(state["limit"]) == 0.1 and state["adequacy"] == "fora da DEC-046"
+    assert grid["logical-coefficients-e5m10-dt2"]["dt2"] == "TRUE"
+    assert float(grid["logical-coefficients-e5m10-dt2"]["error"]) == 0.002
+    hotspot = grid["logical-state-e3m2-finite-sr"]
+    assert (hotspot["specials"], hotspot["rounding"], hotspot["bits"], float(hotspot["limit"])) == ("finito", "SR", "6", 0.001)
+    assert float(hotspot["error"]) == 5.0 and grid["logical-increment-e5m3"]["component"] == "increment"
+    for app in ("fletcher", "hotspot3d"):
+        assert (out / f"figures/grade-em-{app}.png").stat().st_size > 100

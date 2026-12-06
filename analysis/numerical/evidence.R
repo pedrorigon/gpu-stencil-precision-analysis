@@ -73,11 +73,55 @@ if (operation == "fields") {
                       "acc_max_abs_error", "acc_max_abs_error_rel_running_plane_max_interior",
                       "acc_q_max_abs_error_rel_running_plane_max_interior", "adequacy", "adequacy_reason")))
     write_csv(summary, file.path(tables, "adequacao.csv"))
+    # V20 (A1 e C2): erro final contra os bits do formato lógico, por componente. O identificador da estratégia
+    # (applications/integration/logical_formats.py) traz componente, E, M, códigos especiais, Δt² e SR.
+    if ("strategy_id" %in% names(summary) && any(startsWith(summary$strategy_id, "logical-"))) {
+      column <- function(name) if (name %in% names(summary)) as.numeric(summary[[name]]) else rep(NA_real_, nrow(summary))
+      grid <- summary |>
+        mutate(p_ratio = column("acc_max_abs_error_rel_running_plane_max_interior"),
+               q_ratio = column("acc_q_max_abs_error_rel_running_plane_max_interior"),
+               max_abs_k = column("acc_max_abs_error")) |>
+        filter(startsWith(strategy_id, "logical-")) |>
+        extract(strategy_id, c("component", "e", "m", "specials", "dt2", "sr"),
+                "^logical-(state|coefficients|increment)-e([0-9]+)m([0-9]+)(-fn|-finite)?(-dt2)?(-sr)?$",
+                remove = FALSE, convert = TRUE) |>
+        mutate(specials = case_when(specials %in% "-fn" ~ "FN", specials %in% "-finite" ~ "finito", TRUE ~ "IEEE"),
+               dt2 = dt2 %in% "-dt2", rounding = if_else(sr %in% "-sr", "SR", "RN"), bits = 1L + e + m,
+               error = if_else(application == "fletcher", pmax(p_ratio, q_ratio), max_abs_k),
+               limit = if_else(application == "fletcher", 0.1, 0.001)) |>
+        select(any_of(c("node", "application", "workload_id", "strategy_id", "implementation_id", "component", "e",
+                        "m", "specials", "dt2", "rounding", "bits", "rounding_seed", "error", "limit", "adequacy",
+                        "adequacy_reason"))) |>
+        arrange(application, component, rounding, e, m)
+      write_csv(grid, file.path(tables, "grade_em.csv"))
+      components <- c(state = "Estado", coefficients = "Coeficientes", increment = "Incremento")
+      exponent_colours <- c("2" = "#009E73", "3" = "#E69F00", "4" = "#56B4E9", "5" = "#0072B2", "6" = "#CC79A7",
+                            "7" = "#F0E442", "8" = "#D55E00")
+      for (app in unique(grid$application)) {
+        data <- filter(grid, application == app, is.finite(error), error > 0) |>
+          mutate(component = factor(component, levels = names(components)), e = factor(e))
+        if (!nrow(data)) next
+        plot <- ggplot(data, aes(m, error, colour = e, shape = rounding)) +
+          geom_hline(aes(yintercept = limit), linetype = "dashed", linewidth = 0.3, colour = "grey40") +
+          geom_line(aes(group = interaction(e, specials, dt2, rounding), linetype = rounding), linewidth = 0.3) +
+          geom_point(size = 1.3) +
+          facet_wrap(vars(component), labeller = labeller(component = components)) +
+          scale_y_log10(labels = label_log()) + scale_x_continuous(breaks = seq(1, 23, 2)) +
+          scale_colour_manual(values = exponent_colours) +
+          labs(x = "Bits de mantissa (M)",
+               y = if (app == "hotspot3d") "Erro absoluto máximo (K)" else "Razão por plano (maior de p e q)",
+               colour = "Expoente (E)", shape = "Arredondamento", linetype = "Arredondamento") +
+          evidence_theme
+        save_figure(plot, paste0("grade-em-", app), FIG_W2, 3.0, dir = figures)
+      }
+    }
   }
   evolution <- read_input("evolution_all.csv")
   if (nrow(evolution)) {
     write_csv(evolution, file.path(tables, "trajetorias.csv"))
+    # As trajetórias dos formatos lógicos ficam na tabela; a grade E/M as resume numa figura própria.
     shown <- evolution |>
+      filter(!grepl("^exmy", implementation_id)) |>
       mutate(plotted_rmse = if_else(is.finite(rmse) & rmse > 0 &
                                     nonfinite_candidate == 0 & nonfinite_reference == 0, rmse, NA_real_))
     if (any(is.finite(shown$plotted_rmse))) {

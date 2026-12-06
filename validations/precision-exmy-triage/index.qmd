@@ -1,0 +1,32 @@
+---
+title: "V20. Triagem da grade E/M nas cargas âncora (A1 e C2)"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+[Protocolo de validação](protocolo.qmd) · [Índice das validações](../index.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-exmy-triage")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+show_table(snapshot, "recibos", product = "evidence")
+show_table(snapshot, "grade_em", product = "evidence")
+show_evidence_figure(snapshot, "grade-em-fletcher.png", "Erro final contra os bits de mantissa no Fletcher")
+show_evidence_figure(snapshot, "grade-em-hotspot3d.png", "Erro final contra os bits de mantissa no HotSpot3D")
+show_table(snapshot, "adequacao", product = "evidence")
+show_evidence_figure(snapshot, "trajetorias-fletcher.png", "RMSE de amplitude dos controles no Fletcher")
+show_evidence_figure(snapshot, "trajetorias-hotspot3d.png", "RMSE em kelvin dos controles no HotSpot3D")
+```
+
+## Interpretação e próxima investigação
+
+**[PENDENTE]** Coleta ainda não realizada. Os critérios de aceitação e a decisão estão no [protocolo](protocolo.qmd).

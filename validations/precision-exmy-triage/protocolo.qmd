@@ -1,0 +1,39 @@
+---
+title: "V20. Triagem da grade E/M nas cargas âncora (A1 e C2)"
+---
+
+**[REGISTRADO · 06/12/2026]** Validação exploratória da DEC-093, anterior ao pré-registro do X1. [Plano e cobertura](../../docs/11-plano-execucao-pesquisa.md) · [Implementação dos formatos](../../docs/precision-implementation.md)
+
+## Pergunta e finalidade
+
+Em que ponto da grade de expoente e mantissa cada componente cruza a adequação da DEC-046 nas cargas âncora? A triagem localiza as transições. Com elas, o X1 registra a grade refinada em torno de cada transição, o cruzamento entre estado e coeficientes da H3 e a carga retida. A triagem também confere os formatos lógicos (E, M) no pipeline integrado. Ela é descritiva: não estima efeitos nem testa a H3 ou a H4. [Croci et al.](https://doi.org/10.1098/rsos.211631) · [CPFloat](https://doi.org/10.1145/3585515)
+
+## Desenho
+
+- Cargas `fl-tti-c184-a16-t0.5` e `hs3d-512x512x8-s5000`, as mesmas da V07, num nó Tupi livre (RTX 4090). A operação `fields` roda a referência FP64 e o candidato na mesma linha e compara `p` e `q` no Fletcher e o estado no HotSpot3D.
+- **Fletcher**: 45 formatos lógicos e os controles `fp64`, `fp32` e `fp32-dt2-difference`.
+  - Estado de E8M3 a E8M23 e os contrastes de expoente E5M10 e E6M9, com arredondamento ao mais próximo.
+  - Coeficientes de E8M3 a E8M23, com o estado em FP32 (C2).
+  - Coeficientes em E5M10 na forma adimensional (`exmynd`), o FP16 com adimensionalização do C2.
+- **HotSpot3D**: 57 formatos lógicos e os controles `fp64`, `fp32` e `fp32-increment`.
+  - Estado de 4 a 16 bits na forma de incremento, com faixa centrada, ao mais próximo (RN) e com arredondamento estocástico (SR). Os formatos de 4 a 7 bits são os finitos da família d (E2M1, E2M2, E3M2 e E3M3); de 7 a 16 bits, a família E5 (E5M1 a E5M10).
+  - Incremento com os mesmos formatos e arredondamentos, com o estado em FP32 (E8M23), o componente "incremento" do X1.
+  - O FP32 na forma centrada (`logical-state-e8m23`), como controle do incremento.
+- As 108 linhas usam uma repetição com a semente pareada 20261206, em ordem embaralhada. As linhas com SR usam essa semente; a variação entre sementes fica para o X1.
+- O protocolo é completo: o preparo constrói todos os binários e roda os testes CUDA, inclusive os dos formatos lógicos. As entradas do catálogo vêm de `applications/integration/logical_formats.py`.
+
+## Critérios de aceitação, declarados antes da coleta
+
+1. As 108 linhas são aceitas pelo ReproHPC, com comparação disponível e referência finita.
+2. Os controles se confirmam: `logical-state-e8m23` e `logical-coefficients-e8m23` do Fletcher têm o mesmo estado final do `fp32`, bit a bit, como no teste do CTest, e o `fp64` tem erro zero contra a referência.
+3. O CTest do preparo passa nos 34 testes.
+
+Se algum critério falhar, a validação não é aceita, e a falha é diagnosticada antes do X1.
+
+## Análise e decisão
+
+- A análise de evidências (`analysis/numerical/evidence.R`) gera as tabelas `adequacao` e `grade_em` e uma figura do erro final contra M por componente e aplicação. A `grade_em` traz componente, E, M, bits, códigos especiais, arredondamento, erro final e limite da DEC-046. O erro do Fletcher é a maior razão por plano entre `p` e `q`; o do HotSpot3D, o erro absoluto máximo em kelvin. Valores não finitos, saturação e zeramento ficam com os diagnósticos gravados.
+- **Decisão**: para cada aplicação e componente, a transição observada define a grade do X1. No Fletcher, ela é o menor M que atende à DEC-046. Em volta dela, o X1 usa passos de um bit, o cruzamento entre estado e coeficientes e a carga retida. No HotSpot3D, a decisão usa a faixa de erro e a estagnação de 4 a 16 bits com SR, pelo escopo do A1 (DEC-093). A inclinação entre bits é só descritiva aqui; a H4 é testada no X1.
+- **Limitações**: uma carga por aplicação, uma semente e uma GPU. No HotSpot3D, nem o FP32 atende a 0,001 K (V07, 0,026 K), e os formatos lógicos guardam o estado em FP32: a triagem mede erro e estagnação, não a transição de adequação.
+
+[Edição de análise](index.qmd)

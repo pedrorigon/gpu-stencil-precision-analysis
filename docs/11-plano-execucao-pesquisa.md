@@ -231,6 +231,7 @@ Tupi e Grace são os alvos PCAD do desenho inicial. Qualquer extensão a A100 ou
 | R5 | Validação metodológica: piloto de variância sob a trava pareada | V13 |
 | Validação M1 de energia | Validação de instrumento | V14 |
 | Corretude por GPU, custódia e HPCAtlas | Validação | V15, V16, V17 |
+| Triagem da grade E/M do A1 e do C2 (DEC-093) | Validação | V20 |
 | E3, E4/E5, E6, E8 | Experimentos científicos | X1 (E3), X2 (E4/E5), X3 (E6), X4 e X5 (E8) |
 | E7a, E7b, E9 | Experimentos científicos | X6 (`precision-tradeoff`), X7, X8 |
 
@@ -238,7 +239,7 @@ Tupi e Grace são os alvos PCAD do desenho inicial. Qualquer extensão a A100 ou
 
 | Experimento | Pergunta e hipóteses | Desenho | Pré-requisitos |
 |---|---|---|---|
-| X1. Fronteiras de adequação | Q2 · H3, H4 | Componente (estado, coeficientes, incremento) × grade E/M nas transições × aplicação × duas cargas âncora e uma retida | V05–V07, A1 e C2. Dispensa a trava. |
+| X1. Fronteiras de adequação | Q2 · H3, H4 | Componente (estado, coeficientes, incremento) × grade E/M nas transições × aplicação × duas cargas âncora e uma retida | V05–V07, A1, C2 e a triagem V20 (DEC-093). Dispensa a trava. |
 | X2. Estagnação e colocação | Q1 · H1, H2 | RN/SR × posição (incremento, acumulação, escrita) × operador × horizonte, com sementes dimensionadas por piloto | V08, C1 e C4. Dispensa a trava. |
 | X3. Custo da representação | Q3 · H5 | Só armazenamento, com controle de mesma organização, em tamanhos do regime residente em L2 ao limitado por DRAM, nas quatro GPUs | V09, V11, V12 e piloto próprio |
 | X4. Unidade matricial | Q3 · H7 | Escalar ajustado vs. MMA no mesmo contrato, com previsão do modelo HORSE registrada antes da medição | V10, V11 e ambiente qualificado |

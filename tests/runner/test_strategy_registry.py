@@ -83,8 +83,8 @@ def _base(application, strategy_id):
 def test_schema_3_runs_a_binary_with_arguments(tmp_path, monkeypatch):
     fletcher = _logical(_base("fletcher", "fp32"), "e5m10-state-logical", "exmy-s-e5m10", "exmy",
                         ["--state-format", "e5m10"])
-    hotspot = _logical(_base("hotspot3d", "fp32"), "e5m10-state-logical", "exmyd-s-e5m10-sr", "exmyd",
-                       ["--state-format", "e5m10", "--state-rounding", "stochastic"])
+    hotspot = _logical(_base("hotspot3d", "fp32"), "e4m7-state-logical", "exmyd-s-e4m7-sr", "exmyd",
+                       ["--state-format", "e4m7", "--state-rounding", "stochastic"])
     path = _catalogue(tmp_path, registry.SCHEMA_ARGUMENTS, [("fletcher", fletcher), ("hotspot3d", hotspot)])
     assert registry.resolve("fletcher", "e5m10-state-logical", path=path)[1]["id"] == "exmy-s-e5m10"
     assert registry.invocation("fletcher", "exmy-s-e5m10", path) == ("exmy", ("--state-format", "e5m10"))
@@ -93,17 +93,23 @@ def test_schema_3_runs_a_binary_with_arguments(tmp_path, monkeypatch):
     assert C.executable("/b", "fletcher", "exmy-s-e5m10") == "/b/fletcher_exmy/fletcher_CUDA"
     command = C.command("/b", workloads["fl-tti-c184-a16-t0.5"], "exmy-s-e5m10", "/o", "r", 0, extra=["--x"])
     assert command[0] == "/b/fletcher_exmy/fletcher_CUDA" and command[-3:] == ["--state-format", "e5m10", "--x"]
-    command = C.command("/b", workloads["hs3d-512x512x8-s5000"], "exmyd-s-e5m10-sr", "/o", "r", 0)
+    command = C.command("/b", workloads["hs3d-512x512x8-s5000"], "exmyd-s-e4m7-sr", "/o", "r", 0)
     assert command[:3] == ["/b/hotspot3d", "--precision", "exmyd"]
-    assert command[-4:] == ["--state-format", "e5m10", "--state-rounding", "stochastic"]
+    assert command[-4:] == ["--state-format", "e4m7", "--state-rounding", "stochastic"]
     # The registered implementations keep the historical rule: the id is the binary, without options.
     assert C.executable("/b", "fletcher", "bf16") == "/b/fletcher_bf16/fletcher_CUDA"
     assert C.command("/b", workloads["hs3d-512x512x8-s5000"], "fp16s", "/o", "r", 0)[:3] == ["/b/hotspot3d", "--precision", "fp16s"]
 
 
-def test_frozen_catalogue_maps_every_implementation_to_itself():
-    for (application, implementation), (binary, arguments) in registry.implementations().items():
-        assert binary == implementation and arguments == ()
+def test_implementations_without_a_binary_map_to_themselves():
+    """Every implementation registered before schema 3, X6's included, still runs the binary named by its id."""
+    catalogue = json.loads(registry.CATALOG.read_text())
+    for application, entries in catalogue["applications"].items():
+        for item in (i for entry in entries for i in entry["implementations"]):
+            expected = (item.get("binary", item["id"]), tuple(item.get("arguments", ())))
+            assert registry.invocation(application, item["id"]) == expected
+            if "binary" not in item:
+                assert expected == (item["id"], ())
     assert registry.invocation("fletcher", "not-in-the-catalogue") == ("not-in-the-catalogue", ())
 
 
