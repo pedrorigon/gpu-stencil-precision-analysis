@@ -4,7 +4,7 @@ title: "X1. Fronteiras de adequação: pré-registro"
 
 **Estado** [PROPOSTA · rascunho de 06/12/2026] · **Data do pré-registro** a preencher · **Revisão do pré-registro** a preencher
 
-Rascunho do X1 (`precision-boundaries`) do [plano](../../docs/11-plano-execucao-pesquisa.md), pela DEC-093. As janelas de M de cada componente vêm da triagem V20 ([protocolo](../../validations/precision-exmy-triage/protocolo.qmd) · [caderno](../../validations/precision-exmy-triage/index.qmd)), concluída em 06/12, e estão marcadas como **[PROPOSTA · V20]**. As escolhas marcadas como **[A DECIDIR]** precisam de aprovação antes do registro. Nenhuma medição do X1 existe.
+Rascunho do X1 (`precision-boundaries`) do [plano](../../docs/11-plano-execucao-pesquisa.md), pela DEC-093. As janelas de M de cada componente vêm da triagem V20 ([protocolo](../../validations/precision-exmy-triage/protocolo.qmd) · [caderno](../../validations/precision-exmy-triage/index.qmd)), concluída em 06/12, e estão marcadas como **[PROPOSTA · V20]**. As escolhas de desenho foram aprovadas na DEC-094, depois da V20; falta o registro. Nenhuma medição do X1 existe.
 
 ## Antes da execução
 
@@ -18,12 +18,12 @@ O mecanismo a isolar é o erro de representação de cada componente (estado, co
 
 | Pergunta | Hipótese e previsão | Justificativa anterior à coleta | Observação que a contraria |
 |---|---|---|---|
-| Q2 | **H4.** Na faixa de transição, com a faixa do expoente acomodada, retirar um bit de mantissa multiplica o erro final por cerca de 2: a inclinação de log₂(erro) contra M fica perto de −1, por aplicação, carga e componente. | Erro de arredondamento proporcional a 2⁻ᴹ que se propaga linearmente nos dois operadores; V07 (fator de cerca de 11 entre 7 e 10 bits no Fletcher) | Inclinação fora da faixa pré-registrada **[A DECIDIR: −1 ± 0,2]**, depois de excluir os pontos marcados por saturação, zeramento, estagnação ou piso do FP32 |
-| Q2 | **H3.** No Fletcher, as contribuições do estado e dos coeficientes somam aproximadamente em quadratura: e(S, C)² ≈ e(S, FP32)² + e(FP32, C)². | Fontes de erro independentes e pequenas; a aproximação vale em primeira ordem | Razão entre o erro observado e o previsto pela quadratura fora da faixa **[A DECIDIR: 2^±0,25]** em mais da metade das células do cruzamento, ou com tendência sistemática na grade |
+| Q2 | **H4.** Na faixa de transição, com a faixa do expoente acomodada, retirar um bit de mantissa multiplica o erro final por cerca de 2: a inclinação de log₂(erro) contra M fica perto de −1, por aplicação, carga e componente arredondado a cada passo (estado e incremento). | Erro de arredondamento proporcional a 2⁻ᴹ que se propaga linearmente nos dois operadores; V07 (fator de cerca de 11 entre 7 e 10 bits no Fletcher) | Inclinação fora da faixa pré-registrada de −1 ± 0,2 (DEC-094), depois de excluir os pontos marcados por saturação, zeramento, estagnação ou piso do FP32 |
+| Q2 | **H3.** No Fletcher, as contribuições do estado e dos coeficientes somam aproximadamente em quadratura: e(S, C)² ≈ e(S, FP32)² + e(FP32, C)². | Fontes de erro independentes e pequenas; a aproximação vale em primeira ordem | Razão entre o erro observado e o previsto pela quadratura fora da faixa de 2^±0,25 (DEC-094) em mais da metade das células do cruzamento, ou com tendência sistemática na grade |
 
 O HotSpot3D entra na H4 com o estado e o incremento, de 4 a 16 bits, pelo escopo do A1. Com RN, o estado estagnou até 15 bits na V20, e esses pontos saem do ajuste pelos diagnósticos. Como o FP32 centrado atendeu ao limite na V20, o incremento tem uma transição de adequação observável; o estado, não.
 
-**[A DECIDIR] H4 nos coeficientes.** Na V20, o erro dos coeficientes do Fletcher não é monótono em M: o meio é homogêneo, cada array tem um único valor no interior, e o erro relativo realizado desses valores oscila com M abaixo de 2⁻⁽ᴹ⁺¹⁾. Proposta: a H4 vale para os componentes arredondados a cada passo (estado e incremento); a curva dos coeficientes, arredondados uma vez, é descritiva e entra na H3 pelo erro medido. Alternativa: registrar no binário o erro relativo realizado de cada array e testar a H4 dos coeficientes contra ele.
+**H4 nos coeficientes (DEC-094).** Na V20, o erro dos coeficientes do Fletcher não é monótono em M: o meio é homogêneo, cada array tem um único valor no interior, e o erro relativo realizado desses valores oscila com M abaixo de 2⁻⁽ᴹ⁺¹⁾. A H4 vale para os componentes arredondados a cada passo (estado e incremento). A curva dos coeficientes, arredondados uma vez, é descritiva e entra na H3 pelo erro medido.
 
 ### 3. Metodologia experimental
 
@@ -32,18 +32,18 @@ O HotSpot3D entra na H4 com o estado e o incremento, de 4 a 16 bits, pelo escopo
 | Unidade experimental e fatores | Aplicação × carga × componente × formato (E, M) × arredondamento × semente. Componentes: estado e coeficientes no Fletcher; estado e incremento no HotSpot3D. Expoente fixo por família: E8 no Fletcher; E5 no HotSpot3D, com os formatos finitos de 4 a 6 bits |
 | Grade de M | Passo de 1 bit, 3 bits abaixo a 3 acima da transição da V20, mais o E8M23 de cada componente **[PROPOSTA · V20]**: Fletcher, estado de E8M6 a E8M12 (transição em M = 9) e coeficientes de E8M4 a E8M10 (transição em M = 7); HotSpot3D, estado de 4 a 16 bits com SR (E5M1 a E5M10 e os finitos de 4 a 6 bits), incremento de E5M1 a E5M7 com SR (transição em M = 4) e de E5M6 a E5M10 com RN (transição em M = 9). Na V20, todos os formatos tiveram erro finito |
 | Cruzamento da H3 | Fletcher, estado de E8M7 a E8M11 × coeficientes de E8M5 a E8M9, 25 células em volta das duas transições **[PROPOSTA · V20]** |
-| Carga e referência | As cargas âncora da V07 (`fl-tti-c184-a16-t0.5` e `hs3d-512x512x8-s5000`) e uma carga retida por aplicação, **[A DECIDIR]**: proposta, as cargas maiores do X6 (`fl-tti-c376-a16-t0.5` e `hs3d-1024x1024x8-s5000`). Referência FP64 da mesma linha, pela operação `fields`. **[A DECIDIR]** A V20 já viu as cargas âncora, e as linhas RN são determinísticas: proposta, a confirmação da H3 e da H4 usa a carga retida e sementes novas, e as cargas âncora ficam descritivas |
+| Carga e referência | As cargas âncora da V07 (`fl-tti-c184-a16-t0.5` e `hs3d-512x512x8-s5000`) e uma carga retida por aplicação, as maiores do X6 (`fl-tti-c376-a16-t0.5` e `hs3d-1024x1024x8-s5000`, DEC-094). Referência FP64 da mesma linha, pela operação `fields`. A V20 já viu as cargas âncora, e as linhas RN são determinísticas: pela DEC-094, a confirmação da H3 e da H4 usa a carga retida e sementes novas, e as cargas âncora ficam descritivas |
 | Ambiente | Revisão congelada, imagem fixada, binários testados pelo CTest do preparo. Experimento puramente numérico: dispensa a trava (G3), com determinismo verificado e os mesmos binários |
 | Controles | `fp64` (erro zero), `fp32` e os E8M23 lógicos (iguais ao `fp32`); uma linha RN repetida por aplicação para conferir o determinismo |
-| Desenho | Planejador do ReproHPC, ordem embaralhada. RN: 1 réplica (determinístico). SR: **[A DECIDIR: 5 sementes]** independentes por formato |
+| Desenho | Planejador do ReproHPC, ordem embaralhada. RN: 1 réplica (determinístico). SR: 5 sementes independentes por formato, novas em relação à V20 (DEC-094) |
 | Métricas | Fletcher: razão por plano no domínio físico, em `p` e `q` (DEC-046), RMSE e L2. HotSpot3D: erro absoluto máximo em K, RMSE e estagnação. Diagnósticos de saturação, zeramento e estagnação por escrita |
 | Critérios | Linhas aceitas, referência finita, controles iguais ao `fp32`, determinismo das linhas repetidas. Linhas com valores não finitos entram como desfecho, não como falha |
 | Riscos | Pisos do FP32 no cálculo, saturação nos formatos de expoente curto, estagnação no HotSpot3D com RN, erro não monótono dos coeficientes num meio homogêneo, e uma carga só por aplicação além da retida |
 
 ## Plano de análise
 
-- **H4.** Para cada aplicação, carga, componente e arredondamento, ajustar log₂(erro final) contra M por mínimos quadrados, na janela registrada, sem os pontos marcados pelos diagnósticos. Reportar a inclinação com IC de 95%: dos resíduos nas linhas RN e das sementes nas linhas SR. A H4 vale onde o IC fica dentro da faixa registrada.
-- **H3.** Para cada célula do cruzamento, calcular a razão entre o erro observado e √(e_S² + e_C²), com e_S e e_C das linhas de componente único na mesma carga. Reportar a mediana e a dispersão de log₂ da razão e o padrão na grade.
+- **H4.** Para cada aplicação, carga retida, componente arredondado a cada passo e arredondamento, ajustar log₂(erro final) contra M por mínimos quadrados, na janela registrada, sem os pontos marcados pelos diagnósticos. Nas cargas âncora, o mesmo ajuste é descritivo. Reportar a inclinação com IC de 95%: dos resíduos nas linhas RN e das sementes nas linhas SR. A H4 vale onde o IC fica dentro da faixa registrada.
+- **H3.** Na carga retida do Fletcher (confirmatório) e na âncora (descritivo), para cada célula do cruzamento, calcular a razão entre o erro observado e √(e_S² + e_C²), com e_S e e_C das linhas de componente único na mesma carga. Reportar a mediana e a dispersão de log₂ da razão e o padrão na grade.
 - **Transições.** Para cada componente e carga, o menor M que atende à DEC-046 (Fletcher). A comparação entre a carga âncora e a retida é descritiva e declara o conhecimento prévio da V20.
 - Tabelas e figuras em R, verificadas com dados sintéticos antes da coleta (G5), a partir da tabela `grade_em` da análise de evidências.
 
@@ -51,6 +51,5 @@ O HotSpot3D entra na H4 com o estado e o incremento, de 4 a 16 bits, pelo escopo
 
 1. Confirmar as janelas de M e o cruzamento propostos pela V20.
 2. Contar os incrementos zerados no HotSpot3D: os diagnósticos das escritas não cobrem o arredondamento do próprio incremento.
-3. Decidir o teste da H4 nos coeficientes, o papel das cargas âncora, as faixas da H3 e da H4, as sementes de SR e as cargas retidas.
-4. Gerar as entradas do catálogo pela grade do X1 (`logical_formats.py`) e a definição em `experiments/precision-boundaries`.
-5. Verificar o pipeline de análise com dados sintéticos e os critérios G1–G7. A tabela `grade_em` já traz os diagnósticos das escritas usados nas exclusões da H4.
+3. Gerar as entradas do catálogo pela grade do X1 (`logical_formats.py`) e a definição em `experiments/precision-boundaries`.
+4. Verificar o pipeline de análise com dados sintéticos e os critérios G1–G7. A tabela `grade_em` já traz os diagnósticos das escritas usados nas exclusões da H4.
