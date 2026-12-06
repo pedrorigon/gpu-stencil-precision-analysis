@@ -48,6 +48,9 @@ add_executable(minifloat_check tests/numerical/minifloat_check.cu)
 target_include_directories(minifloat_check PRIVATE applications/common applications/hotspot3d)
 add_executable(precision_contract_check tests/numerical/precision_contract_check.cpp)
 target_include_directories(precision_contract_check PRIVATE applications/common)
+# Formato (E, M) escolhido na execução (A1 e C2): igual aos templates e ao oráculo independente, no host.
+add_executable(runtime_format_check tests/numerical/runtime_format_check.cpp)
+target_include_directories(runtime_format_check PRIVATE applications/common)
 add_executable(fixed_point_check tests/numerical/fixed_point_check.cpp)
 target_include_directories(fixed_point_check PRIVATE applications/common)
 add_executable(fletcher_model_check tests/numerical/fletcher_model_check.cpp)
@@ -158,6 +161,10 @@ foreach(policy Fp8e4m3s Fp8e5m2s Fp32mbf16 Fp16smbf16 Bf16smbf16 Fp16ssr Bf16ssr
   string(TOLOWER ${policy} policy_id)
   add_fletcher(fletcher_${policy_id} ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=${policy})
 endforeach()
+# [A1, C2] Formatos lógicos (E, M) escolhidos na execução: Exmy com as opções de compilação do Fp32 (e de fp16s, bf16s
+# e fp16ssr, que reproduz), Exmynd com as do Fp32nd.
+add_fletcher(fletcher_exmy ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Exmy)
+add_fletcher(fletcher_exmynd ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Exmynd NO_FMAD)
 # Aritmética de pares só é válida sem contração de FMA (lowbit_field.hpp; DEC-028).
 add_fletcher(fletcher_dw32 ${CMAKE_SOURCE_DIR}/applications/fletcher FLETCHER_PRECISION=Dw32 NO_FMAD)
 foreach(policy Fp32diff Fp64diff Bf16diff Fp32nd I16q12 I32q24 I16q12sr Emue4m3 Emue5m2 Emufp6 Emufp4)
@@ -192,6 +199,7 @@ foreach(t
     tests/regression/test_fletcher_fp32_pristine.py
     tests/correctness/test_fletcher_physics.py
     tests/correctness/test_precision_v2.py
+    tests/correctness/test_logical_formats.py
     tests/correctness/test_precision_v2_sanitizer.py
     tests/correctness/test_precision_v2_isa.py
     tests/correctness/test_fletcher_modes.py
@@ -204,6 +212,7 @@ endforeach()
 add_test(NAME third_party_pristine COMMAND ${CMAKE_SOURCE_DIR}/applications/third_party/verify_sources.sh)
 add_test(NAME test_minifloat COMMAND minifloat_check)
 add_test(NAME test_precision_contract COMMAND precision_contract_check)
+add_test(NAME test_runtime_format COMMAND runtime_format_check)
 add_test(NAME test_fixed_point COMMAND fixed_point_check)
 add_test(NAME test_fletcher_model COMMAND fletcher_model_check)
 add_test(NAME test_repetitions COMMAND repetitions_check)

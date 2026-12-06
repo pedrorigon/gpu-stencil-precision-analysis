@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <cstdint>
+#include "lowbit_float.hpp"
 #include "numeric_contract.hpp"
 #include "numeric_diagnostics.hpp"
 
@@ -25,6 +26,13 @@ struct DriverTimes {
     double h2d_s = NAN;          // envio do modelo (eventos)
     double h2d_bytes = NAN;
     double free_s = NAN;         // liberação (host)
+};
+
+// [A1, C2] Formatos lógicos (E, M) das políticas Exmy e Exmynd: o estado (p, q), arredondado em cada escrita e na
+// inserção da fonte, e os coeficientes do meio, arredondados no host antes do envio. Inativos, a política é o FP32.
+struct LogicalFormats {
+    bool state = false, model = false;
+    stencil::FpFormat state_format{}, model_format{};
 };
 
 struct DriverInfo {
@@ -72,6 +80,8 @@ public:
     // [ADAPTAÇÃO] Instrumentação do projeto. Valores padrão complementam a instrumentação do driver CUDA.
     void setMedium(const Medium* m) { medium_ = m; }
     void setRoundingSeed(std::uint64_t seed) {rounding_seed_=seed;}
+    // [A1, C2] Só as políticas com formatos lógicos aceitam formatos ativos; as demais recusam (devolvem false).
+    virtual bool setLogicalFormats(const LogicalFormats& f) {return !f.state && !f.model;}
     void enableNumericalDiagnostics(bool enable){diagnostics_enabled_=enable;}
     void setStepSynchronization(bool enable){synchronize_steps_=enable;}
     void enableCudaGraph(bool enable){graph_enabled_=enable;}

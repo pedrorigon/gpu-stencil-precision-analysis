@@ -198,6 +198,56 @@ struct HwFpCodec {
     static bool saturated(U u) { return (u & L::kMagMask) == L::kMaxCode; }
 };
 
+// [A1] Formatos (E, M) escolhidos na execução (lowbit_float.hpp; --state-format, --state-rounding, --increment-format e
+// --increment-rounding): estado e potência guardados em FP32 com os valores do formato do estado, na forma de incremento
+// e com a faixa centrada dos demais codecs de ponto flutuante (fp_range); o incremento, se ativo, arredonda ao seu
+// formato antes da soma, com sorteio próprio. Com E5M10, E8M7, E4M3 FN, E5M2 e os formatos finitos de 4 a 7 bits,
+// reproduz fp16d, bf16d, fp8e4m3d, fp8e5m2d e fp4–fp7 (d e dsr). Os formatos ficam em memória constante no dispositivo e
+// numa cópia no host (codificação da entrada e referência CPU); o programa principal define os dois antes da execução.
+struct RuntimeFormats {
+    stencil::FpFormat state{}, increment{};
+    bool increment_active = false;
+};
+#if defined(__CUDACC__)
+static __constant__ RuntimeFormats hs3d_runtime_formats_device;
+#endif
+inline RuntimeFormats hs3d_runtime_formats_host{};
+
+HS3D_HD const RuntimeFormats& runtime_formats() {
+#if defined(__CUDA_ARCH__)
+    return hs3d_runtime_formats_device;
+#else
+    return hs3d_runtime_formats_host;
+#endif
+}
+
+struct RtFpCodec {
+    using U = float;
+    // O sorteio é sempre calculado; um formato ao mais próximo o ignora.
+    static constexpr bool kStochastic = true, kOzaki = false, kRuntime = true;
+    static constexpr int kBits = 32;  // contêiner físico
+    HS3D_HD static float value(U u) { return u; }
+    HS3D_HD static float diff(U a, U, float vm) { return a - vm; }
+    HS3D_HD static float increment(float delta, std::uint32_t r) {
+        const RuntimeFormats& f = runtime_formats();
+        return f.increment_active ? stencil::fp_round_rt(delta, stencil::mix32(r ^ 0x68E31DA4u), f.increment) : delta;
+    }
+    HS3D_HD static U step(U, float vm, float delta, std::uint32_t r) {
+        return stencil::fp_round_rt(vm + delta, r, runtime_formats().state);
+    }
+    HS3D_HD static float max_units_rt() { return stencil::fp_format_max_finite(runtime_formats().state); }
+    static CodecRange make_range(double lo, double hi) {
+        return fp_range(lo, hi, stencil::fp_format_max_finite(hs3d_runtime_formats_host.state));
+    }
+    static U to_units(double v, std::uint32_t r) {
+        return stencil::fp_round_rt(static_cast<float>(v), r, hs3d_runtime_formats_host.state);
+    }
+    static double from_units(U u) { return u; }
+    static bool saturated(U u) { return std::fabs(u) == stencil::fp_format_max_finite(hs3d_runtime_formats_host.state); }
+};
+template<class K, class = void> struct IsRuntimeCodec : std::false_type {};
+template<class K> struct IsRuntimeCodec<K, std::void_t<decltype(K::kRuntime)>> : std::bool_constant<K::kRuntime> {};
+
 template<class K> struct IncrementLayout { using type = void; };
 template<bool SR> struct IncrementLayout<HwFpCodec<stencil::LayoutF16, SR>> { using type = stencil::LayoutF16; };
 template<bool SR> struct IncrementLayout<HwFpCodec<stencil::LayoutBF16, SR>> { using type = stencil::LayoutBF16; };
@@ -311,9 +361,14 @@ HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K:
     acc = acc + d.src_a * K::value(pw);
     acc = acc + d.src_b;
     acc = acc + d.ct * (d.amb - vm);
+    if constexpr (IsRuntimeCodec<K>::value) acc = K::increment(acc, r);
     const auto stored=K::step(m,vm,acc,r);
 #if defined(__CUDA_ARCH__)
+    if constexpr (IsRuntimeCodec<K>::value) {
+        if(diagnostics){const float hi=K::max_units_rt();stencil::observe_store(&diagnostics->field[0],vm+acc,K::value(stored),vm,-hi,hi);}
+    } else {
     if(diagnostics)stencil::observe_store(&diagnostics->field[0],vm+acc,K::value(stored),vm,CodecBounds<K>::lo,CodecBounds<K>::hi);
+    }
     if constexpr (ObserveIncrement) {
         using Layout = typename IncrementLayout<K>::type;
         if (sample) {

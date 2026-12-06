@@ -41,6 +41,7 @@ struct ConventionalPolicy {
     static constexpr bool tensor=false,tensor_scalar=false;
     static constexpr bool block_scaled=false;
     static constexpr bool tensor_integer=false,integer_crt=false,integer_dp4a=false;
+    static constexpr bool logical_runtime=false;  // formatos lógicos (E, M) escolhidos na execução (A1, C2)
     static constexpr bool tensor_v2=false;  // kernels de kernel_propagate_tensor_v2.hpp (DEC-048)
     static constexpr int tensor_float_version=2;  // com tensor_v2: o kernel de ponto flutuante (2 a 10; DEC-048)
     static constexpr int tensor_integer_version=2;  // com tensor_v2: o kernel inteiro (2 a 5; DEC-048)
@@ -178,6 +179,25 @@ FLETCHER_LOWBIT(Q6sr, "q6sr", "q6", true, fletcher_field::Fixed<6>)
 FLETCHER_LOWBIT(Q5sr, "q5sr", "q5", true, fletcher_field::Fixed<5>)
 FLETCHER_LOWBIT(Q4sr, "q4sr", "q4", true, fletcher_field::Fixed<4>)
 #undef FLETCHER_LOWBIT
+
+// [A1, C2] Formatos lógicos (E, M) escolhidos na execução (--state-format, --state-rounding, --model-format): o estado
+// fica guardado em FP32 e é arredondado ao formato em cada escrita e na inserção da fonte; os coeficientes do meio são
+// arredondados no host, antes do envio. Plano, cálculo e acumulação em FP32. Sem as opções, Exmy é o Fp32 e Exmynd é o
+// Fp32nd, bit a bit (mesmos kernels e mesmas opções de compilação).
+struct Exmy : ConventionalPolicy {
+    using Field   = float;
+    using Tile    = float;
+    using Compute = float;
+    using Model   = float;
+    static constexpr const char* id = "exmy";
+    static constexpr const char* names[4] = {"fp32", "fp32", "fp32", "fp32"};
+    static constexpr bool stochastic = false, logical_runtime = true;
+};
+struct Exmynd : Exmy {
+    static constexpr const char* id = "exmynd";
+    static constexpr const char* names[4] = {"fp32", "fp32", "fp32", "fp32-dt2"};
+    static constexpr bool difference = true, nondimensional = true;
+};
 
 // FP64 emulado por pares de FP32, sem instrução FP64 no kernel (estado em 8 bytes, como o FP64 nativo).
 struct Dw32 : ConventionalPolicy {

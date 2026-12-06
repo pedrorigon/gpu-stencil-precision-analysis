@@ -43,6 +43,9 @@ struct RunOptions {
     bool cuda_graph = false;
     std::uint64_t rounding_seed=0;
     unsigned boundary_seed=1;
+    // [A1, C2] Formatos lógicos (E, M) das políticas exmy e exmynd (fp_format_text.hpp); vazios, inativos.
+    std::string state_format, model_format;
+    bool state_stochastic = false, state_rounding_given = false;
     bool instrumented() const { return !output_dir.empty(); }
 };
 

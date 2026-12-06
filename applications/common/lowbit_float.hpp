@@ -151,4 +151,89 @@ LOWBIT_HD float fp_decode(std::uint32_t u) {
                          (m << (23 - L::kM)));
 }
 
+// Formato (E, M) escolhido na execução, para as varreduras E/M do A1 e do C2 (docs/11): as mesmas regras de fp_encode e
+// fp_decode, com E, M, códigos especiais e arredondamento como valores, de modo que um binário cubra a grade inteira.
+// Todo valor do formato é um float exato: 2 ≤ E ≤ 8, 1 ≤ M ≤ 23 e, com E = 8, o expoente todo em 1 reservado (IEEE),
+// como no próprio FP32. Com M = 23 e E = 8, o formato é o FP32 e o arredondamento é a identidade nos finitos. A
+// codificação é satfinite, como nos templates: estouro e entradas não finitas vão para o maior finito.
+struct FpFormat {
+    int e = 8, m = 23;
+    FpSpecials specials = FpSpecials::Ieee;
+    bool stochastic = false;
+};
+
+LOWBIT_HD bool fp_format_valid(const FpFormat& f) {
+    return f.e >= 2 && f.e <= 8 && f.m >= 1 && f.m <= 23 && (f.e < 8 || f.specials == FpSpecials::Ieee);
+}
+
+LOWBIT_HD int fp_format_bias(const FpFormat& f) { return (1 << (f.e - 1)) - 1; }
+
+LOWBIT_HD std::uint32_t fp_format_mag_mask(const FpFormat& f) { return (1u << (f.e + f.m)) - 1u; }
+
+LOWBIT_HD std::uint32_t fp_format_max_code(const FpFormat& f) {
+    const std::uint32_t mag = fp_format_mag_mask(f);
+    return f.specials == FpSpecials::None ? mag : f.specials == FpSpecials::Fn ? mag - 1u : (((1u << f.e) - 1u) << f.m) - 1u;
+}
+
+// float -> código do formato f. Com f.stochastic, `r` traz os bits uniformes do sorteio; sem, é ignorado.
+LOWBIT_HD std::uint32_t fp_encode_rt(float y, std::uint32_t r, const FpFormat& f) {
+    const std::uint32_t b = float_to_bits(y);
+    const std::uint32_t sign = (b >> 31) << (f.e + f.m);
+    const std::uint32_t mag = b & 0x7FFFFFFFu;
+    const std::uint32_t max_code = fp_format_max_code(f);
+    if (mag == 0) return sign;
+    if (mag >= 0x7F800000u) return sign | max_code;
+    const bool float_subnormal = mag < 0x00800000u;
+    const int bias = fp_format_bias(f);
+    const int ey = float_subnormal ? -126 : static_cast<int>(mag >> 23) - 127;
+    const int extra = (1 - bias) - ey;  // > 0: subnormal do formato
+    const int shift = (23 - f.m) + (extra > 0 ? extra : 0);
+    const std::uint32_t m24 = (mag & 0x7FFFFFu) | (float_subnormal ? 0u : 0x800000u);
+    if (shift >= 32) {
+        if (f.stochastic) {
+            const std::uint32_t threshold = shift < 56 ? m24 >> (shift - 32) : 0u;
+            return sign | (r < threshold ? 1u : 0u);
+        }
+        return sign;
+    }
+    std::uint32_t i = m24 >> shift;
+    if (shift > 0) {  // shift = 0 só com M = 23 fora dos subnormais do formato: o valor já é exato
+        const std::uint32_t rem = m24 & ((1u << shift) - 1u);
+        if (f.stochastic) {
+            i += rem > (r >> (32 - shift)) ? 1u : 0u;
+        } else {
+            const std::uint32_t half = 1u << (shift - 1);
+            i += (rem > half || (rem == half && (i & 1u))) ? 1u : 0u;
+        }
+    }
+    std::uint32_t code = extra > 0 || float_subnormal ? i
+                                                      : (static_cast<std::uint32_t>(ey + bias) << f.m) + (i - (1u << f.m));
+    if (code > max_code) code = max_code;
+    return sign | code;
+}
+
+// Código do formato f -> float, incluindo subnormais e os códigos especiais IEEE e FN.
+LOWBIT_HD float fp_decode_rt(std::uint32_t u, const FpFormat& f) {
+    const std::uint32_t mag = u & fp_format_mag_mask(f);
+    const std::uint32_t e = mag >> f.m, m = mag & ((1u << f.m) - 1u);
+    const std::uint32_t sign = ((u >> (f.e + f.m)) & 1u) << 31;
+    if (f.specials == FpSpecials::Ieee) {
+        if (e == (1u << f.e) - 1u) return bits_to_float(sign | 0x7F800000u | (m << (23 - f.m)));
+    } else if (f.specials == FpSpecials::Fn) {
+        if (mag == fp_format_mag_mask(f)) return bits_to_float(sign | 0x7FC00000u);
+    }
+    const int bias = fp_format_bias(f), emin = 1 - bias;
+    if (e == 0) {
+        if (emin - f.m < -126) return bits_to_float(sign | (m << (emin - f.m + 149)));
+        const float unit = bits_to_float(static_cast<std::uint32_t>(emin - f.m + 127) << 23);
+        return bits_to_float(float_to_bits(static_cast<float>(static_cast<int>(m)) * unit) | sign);
+    }
+    return bits_to_float(sign | (static_cast<std::uint32_t>(static_cast<int>(e) - bias + 127) << 23) | (m << (23 - f.m)));
+}
+
+// Valor de y no formato f: o float que o código representa.
+LOWBIT_HD float fp_round_rt(float y, std::uint32_t r, const FpFormat& f) { return fp_decode_rt(fp_encode_rt(y, r, f), f); }
+
+LOWBIT_HD float fp_format_max_finite(const FpFormat& f) { return fp_decode_rt(fp_format_max_code(f), f); }
+
 }  // namespace stencil

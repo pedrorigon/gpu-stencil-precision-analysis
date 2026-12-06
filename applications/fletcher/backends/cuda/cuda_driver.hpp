@@ -40,6 +40,7 @@ template<class Policy> class CudaDriverT : public Driver {
         void beginCapture() override;
         void endCapture() override;
         void launchCaptured() override;
+        bool setLogicalFormats(const LogicalFormats& f) override;
 
     private:
         using Field   = typename Precision::Field;
@@ -76,6 +77,11 @@ template<class Policy> class CudaDriverT : public Driver {
         DriverTimes times_;
         cudaEvent_t region_start_ = nullptr, region_stop_ = nullptr;
         std::uint32_t step_ = 0;  // sorteio do arredondamento estocástico (DEC-028)
+        LogicalFormats logical_{};  // [A1, C2] só nas políticas com logical_runtime
+        std::string lost_logical_coefficient_;  // coeficiente do domínio que o formato do modelo zerou
+        bool stochasticStep() const {
+            return Precision::stochastic || (Precision::logical_runtime && logical_.state && logical_.state_format.stochastic);
+        }
         stencil::NumericDiagnostics* diagnostics_=nullptr;
         float2 *scales_wc_=nullptr,*scales_wp_=nullptr;
         std::vector<float2> hostScales() const;

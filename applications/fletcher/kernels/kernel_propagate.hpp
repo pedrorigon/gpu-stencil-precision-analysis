@@ -73,6 +73,25 @@ __device__ __forceinline__ void observe_field(stencil::NumericDiagnostics* stats
     stencil::observe_store(&stats->field[1],O(raw.y),O(stored.y),O(current.y),O(FieldLimits<Field>::lo),O(FieldLimits<Field>::hi));
 }
 
+// [A1, C2] Estado num formato lógico (E, M) escolhido na execução, guardado em FP32: cada escrita arredonda p e q ao
+// formato, com os mesmos sorteios de storeField (p com r, q com mix32(r)). Com E5M10 e E8M7, reproduz as escritas de
+// fp16s/fp16ssr e de bf16s; com E8M23, as do FP32.
+__device__ __forceinline__ Field2<float> storeLogical(const Field2<float> v, const long long i, const std::uint32_t step_key,
+                                                      const stencil::FpFormat& f)
+{
+    const std::uint32_t r = f.stochastic ? stencil::rounding_bits(i, step_key) : 0u;
+    return Field2<float>{stencil::fp_round_rt(v.x, r, f), stencil::fp_round_rt(v.y, stencil::mix32(r), f)};
+}
+__device__ __forceinline__ void observe_logical(stencil::NumericDiagnostics* stats, const Field2<float>& raw,
+                                                const Field2<float>& stored, const Field2<float>& current,
+                                                const stencil::FpFormat& f)
+{
+    if (!stats) return;
+    const float hi = stencil::fp_format_max_finite(f);
+    stencil::observe_store(&stats->field[0], raw.x, stored.x, current.x, -hi, hi);
+    stencil::observe_store(&stats->field[1], raw.y, stored.y, current.y, -hi, hi);
+}
+
 // One time step of the fused TTI update with 2.5D blocking
 // (fletcher-baseline kernel_type 11).
 //
@@ -84,7 +103,7 @@ __device__ __forceinline__ void observe_field(stencil::NumericDiagnostics* stats
 //
 // The tile is stored as Tile and every read is converted to Compute; the
 // register window holds Compute values.
-template<class Field, class Tile, class Compute, class Model, bool SR = false, bool Difference=false, bool ScaledTime=false,bool WideTemporal=false>
+template<class Field, class Tile, class Compute, class Model, bool SR = false, bool Difference=false, bool ScaledTime=false,bool WideTemporal=false,bool Logical=false>
 __global__ void kernel_propagate(
     const int bord, const Compute dt,
     const int sx, const int sy, const int sz,
@@ -103,7 +122,8 @@ __global__ void kernel_propagate(
     const Model * const __restrict__ v2pn,
     const Field2<Field> * const __restrict__ wc,
     Field2<Field> * const __restrict__ wp,
-    const std::uint32_t step_key,stencil::NumericDiagnostics* diagnostics=nullptr)
+    const std::uint32_t step_key,stencil::NumericDiagnostics* diagnostics=nullptr,
+    const stencil::FpFormat state_format=stencil::FpFormat{})
 {
     constexpr int R = STENCIL_R;
     const int BX = blockDim.x;
@@ -172,8 +192,13 @@ __global__ void kernel_propagate(
                 static_cast<Compute>(v2px[i]),   static_cast<Compute>(v2pz[i]),
                 static_cast<Compute>(v2sz[i]),   static_cast<Compute>(v2pn[i])};
             const auto raw=computeRHS<Compute,ScaledTime,WideTemporal>(t,c,r_wc[R],convert<Compute>(wp[i]),dt);
-            const auto stored=storeField<Field,SR>(raw,i,step_key);
-            observe_field(diagnostics,raw,stored,r_wc[R]);wp[i]=stored;
+            if constexpr (Logical) {
+                const auto stored=storeLogical(raw,i,step_key,state_format);
+                observe_logical(diagnostics,raw,stored,r_wc[R],state_format);wp[i]=stored;
+            } else {
+                const auto stored=storeField<Field,SR>(raw,i,step_key);
+                observe_field(diagnostics,raw,stored,r_wc[R]);wp[i]=stored;
+            }
         }
         __syncthreads();
 

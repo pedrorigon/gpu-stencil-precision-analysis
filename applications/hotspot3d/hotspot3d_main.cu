@@ -58,6 +58,7 @@
 #include "hotspot3d_precision.cuh"
 #include "hotspot3d_tensor.cuh"
 #include "hotspot3d_temporal.cuh"
+#include "fp_format_text.hpp"
 #include "json_writer.hpp"
 #include "numeric_contract.hpp"
 #include "nvml_sampler.hpp"
@@ -79,6 +80,10 @@ struct Options {
     std::string input = "synthetic";
     std::uint64_t seed = 1;
     std::uint64_t rounding_seed = 0;
+    // [A1] Formatos lógicos (E, M) da estratégia exmyd (fp_format_text.hpp); o estado padrão é o E8M23 (FP32).
+    std::string state_format, increment_format;
+    bool state_stochastic = false, increment_stochastic = false;
+    bool state_rounding_given = false, increment_rounding_given = false;
     std::string temp_file, power_file;
     double t0_value = NAN, power_value = NAN;
     std::string mode = "benchmark";
@@ -161,6 +166,7 @@ constexpr Strategy STRATEGIES[] = {
     HS3D_EXT("tci8fp64", "fp64", "nearest"),HS3D_EXT("tci8crt", "fp64", "nearest"),HS3D_EXT("dp4afp64", "fp64", "nearest"),
     HS3D_EXT("fp16res", "fp16+fp16-residual", "nearest"),
     HS3D_EXT("fp32dt2", "fp32", "nearest"),HS3D_EXT("fp32dt4", "fp32", "nearest"),
+    HS3D_EXT("exmyd", "logical-exmy", "nearest"),  // [A1] formatos (E, M) e arredondamentos dados na execução
 #undef HS3D_EXT
     {"oz64", Fmt::F32, Fmt::F32, Fmt::F32, "FP64 emulado: esquema de Ozaki com fatias em FP32, sem instrução FP64 (DEC-028)",
      "fp64", "nearest", "absolute"},
@@ -179,6 +185,8 @@ void usage() {
         "  Estendidas (DEC-028): fp32d[sr]\n"
         "              fp16d[sr] bf16d[sr] fp8e4m3d[sr] fp8e5m2d[sr] fp7e3m3d[sr] fp6e2m3d[sr] fp6e3m2d[sr] fp5e2m2d[sr]\n"
         "              fp5e3m1d[sr] fp4e2m1d[sr] q32d q16d[sr] q12dsr q8d[sr] q6dsr q5dsr q4dsr oz64\n"
+        "  Formatos (E, M) na execução (A1): exmyd, com --state-format eXmY[-fn|-finite] (padrão e8m23),\n"
+        "              --state-rounding nearest|stochastic, --increment-format eXmY[-fn|-finite] e --increment-rounding\n"
         "  --input synthetic|rodinia|uniform   (padrão synthetic)\n"
         "  --seed S                            semente do gerador sintético (padrão 1)\n"
         "  --temp-file F --power-file F        arquivos texto do Rodinia (--input rodinia)\n"
@@ -245,6 +253,14 @@ bool parse_options(int argc, char** argv, Options& o) {
         else if (k == "--input") ok = val(o.input);
         else if (k == "--seed") ok=as_seed(o.seed);
         else if (k == "--rounding-seed") ok=as_seed(o.rounding_seed);
+        else if (k == "--state-format" || k == "--increment-format") {
+            stencil::FpFormat f{};
+            ok = val(v) && stencil::parse_fp_format(v, f);
+            if (ok) (k == "--state-format" ? o.state_format : o.increment_format) = v;
+            else std::fprintf(stderr, "formato lógico inválido em %s: use eXmY, eXmY-fn ou eXmY-finite (2 ≤ X ≤ 8, 1 ≤ Y ≤ 23)\n", k.c_str());
+        }
+        else if (k == "--state-rounding") { o.state_rounding_given = true; ok = val(v) && stencil::parse_fp_rounding(v, o.state_stochastic); }
+        else if (k == "--increment-rounding") { o.increment_rounding_given = true; ok = val(v) && stencil::parse_fp_rounding(v, o.increment_stochastic); }
         else if (k == "--temp-file") ok = val(o.temp_file);
         else if (k == "--power-file") ok = val(o.power_file);
         else if (k == "--t0") ok = as_double(o.t0_value);
@@ -282,7 +298,12 @@ bool parse_options(int argc, char** argv, Options& o) {
         if (!ok) return false;
     }
     std::string err;
+    const bool logical_options = !o.state_format.empty() || !o.increment_format.empty() || o.state_rounding_given ||
+                                 o.increment_rounding_given;
     if (!find_strategy(o.precision)) err = "--precision: estratégia desconhecida (ver --help)";
+    else if (logical_options && o.precision != "exmyd")
+        err = "--state-format, --state-rounding, --increment-format e --increment-rounding exigem --precision exmyd";
+    else if (o.increment_rounding_given && o.increment_format.empty()) err = "--increment-rounding exige --increment-format";
     else if (o.host_memory != "pinned" && o.host_memory != "pageable") err = "--host-memory deve ser pinned ou pageable";
     else if (!(o.storage_headroom > 0 && o.storage_headroom <= 1)) err = "--storage-headroom deve estar em (0, 1]";
     else if (!(o.dt_scale > 0 && o.dt_scale <= 1)) err = "--dt-scale deve estar em (0, 1] (passo menor que o do modelo)";
@@ -551,6 +572,8 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     const auto tc0 = HostClock::now();
     CUDA_CHECK(cudaSetDevice(o.device));
     CUDA_CHECK(cudaFree(nullptr));
+    if constexpr (IsRuntimeCodec<Cod>::value)  // [A1] formatos lógicos de exmyd
+        CUDA_CHECK(cudaMemcpyToSymbol(hs3d_runtime_formats_device, &hs3d_runtime_formats_host, sizeof(RuntimeFormats)));
     if constexpr(Temporal>1) {
         cudaDeviceProp prop{};CUDA_CHECK(cudaGetDeviceProperties(&prop,o.device));
         constexpr int bytes=2*TemporalTile<Temporal>::V*sizeof(DS);
@@ -1095,15 +1118,22 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
     w.kv("timing_comparable", !validate);  // validate copia checkpoints dentro do laço
     w.kv("precision", strat.id);
     w.kv("precision_description", strat.description);
-    w.kv("precision_storage", strat.storage ? strat.storage : stencil::fmt_info(S).name);
+    // [A1] Em exmyd, o nome do armazenamento e o arredondamento vêm dos formatos dados na execução.
+    std::string storage_name = strat.storage ? strat.storage : stencil::fmt_info(S).name;
+    std::string rounding_name = strat.rounding;
+    if constexpr (IsRuntimeCodec<Cod>::value) {
+        storage_name = "logical-" + stencil::fp_format_name(hs3d_runtime_formats_host.state);
+        rounding_name = hs3d_runtime_formats_host.state.stochastic ? "stochastic" : "nearest";
+    }
+    w.kv("precision_storage", storage_name);
     stencil::NumericContract nc;
-    nc.logical=strat.id;nc.storage=strat.storage?strat.storage:stencil::fmt_info(S).name;
+    nc.logical=strat.id;nc.storage=storage_name;
     nc.operands=OZAKI?"fp32_split":stencil::fmt_info(C).name;
     nc.product=nc.operands;nc.accumulation=OZAKI?"int64_exact_bounded":stencil::fmt_info(A).name;
     nc.model_input=std::is_same<PT,double>::value?"fp64":"fp32";nc.setup=nc.model_input+"_host";
     nc.model=OZAKI?"fp32_slices":CODEC?"fp32":stencil::fmt_info(C).name;
     nc.backend="cuda_scalar";nc.kernel=OZAKI?"hotspot_ozaki_kernel":CODEC?"hotspot_delta_kernel":UNIFORM?"hotspot_opt1_kernel":"hotspot_mixed_kernel";
-    nc.rounding=strat.rounding;nc.storage_bits=int(sizeof(DS)*8);
+    nc.rounding=rounding_name;nc.storage_bits=int(sizeof(DS)*8);
     nc.storage_only=!OZAKI && C==Fmt::F32 && (CODEC || S!=Fmt::F32);
     nc.quantization=nc.storage_only?"state_store":"each_arithmetic_operation_and_state_store";
     nc.model_transform=CODEC&&!OZAKI?"centered_invariant_range":"identity";
@@ -1135,12 +1165,35 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
             nc.quantization=TensorInfo<Cod>::crt?"Q56_normalized_input_residues":"8_balanced_radix128_input_slices";
         }
     }
+    if constexpr (IsRuntimeCodec<Cod>::value) {
+        // [A1] Valores do formato guardados em FP32 (storage_bits_per_value = 32); cálculo em FP32.
+        const RuntimeFormats& f = hs3d_runtime_formats_host;
+        nc.backend = "logical_format_emulation_on_fp32";
+        nc.domain = "satfinite_logical_formats";
+        if (f.increment_active) {
+            nc.quantization = "increment_before_sum; state_store";
+            nc.rounding = rounding_name + "; increment_" + (f.increment.stochastic ? "stochastic" : "nearest");
+        }
+        w.begin_object("logical_formats");
+        w.kv("state", stencil::fp_format_name(f.state));
+        w.kv("state_bits", 1 + f.state.e + f.state.m);
+        w.kv("state_rounding", f.state.stochastic ? "stochastic" : "nearest");
+        w.kv("power", stencil::fp_format_name(f.state));  // a potência usa o formato do estado, como na família d
+        if (f.increment_active) {
+            w.kv("increment", stencil::fp_format_name(f.increment));
+            w.kv("increment_bits", 1 + f.increment.e + f.increment.m);
+            w.kv("increment_rounding", f.increment.stochastic ? "stochastic" : "nearest");
+        } else {
+            w.kv_null("increment");
+        }
+        w.end_object();
+    }
     w.kv("precision_compute",nc.operands);w.kv("precision_accumulation",nc.accumulation);
     w.kv("precision_model",nc.model);
     w.kv("temporal_steps_per_tile",Temporal);
     stencil::write_numeric_contract(w,nc);
     w.kv("rounding_seed",static_cast<unsigned long long>(o.rounding_seed));
-    w.kv("rounding", strat.rounding);
+    w.kv("rounding", rounding_name);
     w.kv("update_form", strat.form);
     w.kv("fp64_kind", TensorInfo<Cod>::integer?"hybrid_native_reconstruction":OZAKI ? "emulated" : (!CODEC && (S == Fmt::F64 || C == Fmt::F64 || A == Fmt::F64)) ? "native" : "n/a");
     w.kv("coefficients_computed_in", std::is_same<PT, double>::value ? "fp64" : "fp32");
@@ -1363,9 +1416,19 @@ int main(int argc, char** argv) {
     using stencil::LayoutE4M3;
     using stencil::LayoutE5M2;
     using stencil::LayoutF16;
+    if (o.precision == "exmyd") {
+        // [A1] Formatos lógicos na cópia do host; run<> a envia ao dispositivo depois de criar o contexto.
+        RuntimeFormats& f = hs3d_runtime_formats_host;
+        if (!o.state_format.empty()) stencil::parse_fp_format(o.state_format, f.state);
+        f.state.stochastic = o.state_stochastic;
+        f.increment_active = !o.increment_format.empty();
+        if (f.increment_active) stencil::parse_fp_format(o.increment_format, f.increment);
+        f.increment.stochastic = o.increment_stochastic;
+    }
 #define HOTSPOT3D_EXT(ID, ...) \
     if (o.precision == ID) return run<Fmt::F32, Fmt::F32, Fmt::F32, __VA_ARGS__>(o, st, t_proc0);
     HOTSPOT3D_EXT("fp32d", F32DeltaCodec<false>)
+    HOTSPOT3D_EXT("exmyd", RtFpCodec)
     HOTSPOT3D_EXT("fp32dsr", F32DeltaCodec<true>)
     HOTSPOT3D_EXT("fp16d", HwFpCodec<LayoutF16, false>)
     HOTSPOT3D_EXT("fp16dsr", HwFpCodec<LayoutF16, true>)

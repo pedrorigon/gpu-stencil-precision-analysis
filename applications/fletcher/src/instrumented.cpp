@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "device_info.hpp"
+#include "fp_format_text.hpp"
 #include "driver.hpp"
 #include "host_memory.hpp"
 #include "json_writer.hpp"
@@ -149,6 +150,22 @@ bool parseOption(int argc, char** argv, int& i, RunOptions& o) {
         std::string v;if(!val(v)||v.empty()||v[0]=='-')return false;
         char* end=nullptr;errno=0;o.rounding_seed=std::strtoull(v.c_str(),&end,10);return !errno&&end!=v.c_str()&&!*end;
     }
+    if (k == "--state-format" || k == "--model-format") {
+        std::string v;
+        stencil::FpFormat f{};
+        if (!val(v) || !stencil::parse_fp_format(v, f)) {
+            std::fprintf(stderr, "formato lógico inválido em %s: use eXmY, eXmY-fn ou eXmY-finite (2 ≤ X ≤ 8, 1 ≤ Y ≤ 23)\n",
+                         k.c_str());
+            return false;
+        }
+        (k == "--state-format" ? o.state_format : o.model_format) = v;
+        return true;
+    }
+    if (k == "--state-rounding") {
+        std::string v;
+        o.state_rounding_given = true;
+        return val(v) && stencil::parse_fp_rounding(v, o.state_stochastic);
+    }
     if (k == "--boundary-seed") {if(!num(d)||d<0||d>4294967295.0||d!=std::floor(d))return false;o.boundary_seed=static_cast<unsigned>(d);return true;}
     if (k == "--device") { if (!num(d)) return false; o.device = static_cast<int>(d); return true; }
     if (k == "--nvml-interval-ms") return num(o.nvml_interval_ms) && o.nvml_interval_ms >= 0;
@@ -233,6 +250,17 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     std::unique_ptr<Driver> driver = createDriver(argc, argv);
     driver->setMedium(&medium);
     driver->setRoundingSeed(o.rounding_seed);
+    LogicalFormats logical;
+    logical.state = !o.state_format.empty();
+    logical.model = !o.model_format.empty();
+    if (logical.state) stencil::parse_fp_format(o.state_format, logical.state_format);
+    if (logical.model) stencil::parse_fp_format(o.model_format, logical.model_format);
+    logical.state_format.stochastic = o.state_stochastic;
+    if ((o.state_rounding_given && !logical.state) || !driver->setLogicalFormats(logical)) {
+        std::fprintf(stderr, "invalid_argument: --state-format, --state-rounding e --model-format exigem uma política "
+                             "com formatos lógicos (exmy, exmynd), e --state-rounding exige --state-format\n");
+        std::exit(2);
+    }
     driver->enableNumericalDiagnostics(o.diagnostics);
     driver->setStepSynchronization(!o.cuda_graph&&(validate || !receivers.empty() || write_data || o.snapshot_copies));
     driver->enableCudaGraph(o.cuda_graph);
@@ -440,6 +468,25 @@ void runInstrumented(const RunOptions& o, std::chrono::steady_clock::time_point 
     w.kv("precision_compute", info.compute);
     w.kv("precision_accumulation", info.contract.accumulation);
     w.kv("precision_model", info.model);
+    if (logical.state || logical.model) {
+        // [A1, C2] Formatos lógicos; os bits físicos continuam os do FP32 (storage_bits_per_value).
+        w.begin_object("logical_formats");
+        if (logical.state) {
+            w.kv("state", stencil::fp_format_name(logical.state_format));
+            w.kv("state_bits", 1 + logical.state_format.e + logical.state_format.m);
+            w.kv("state_rounding", logical.state_format.stochastic ? "stochastic" : "nearest");
+        } else {
+            w.kv_null("state");
+        }
+        if (logical.model) {
+            w.kv("model", stencil::fp_format_name(logical.model_format));
+            w.kv("model_bits", 1 + logical.model_format.e + logical.model_format.m);
+            w.kv("model_rounding", "nearest");
+        } else {
+            w.kv_null("model");
+        }
+        w.end_object();
+    }
     stencil::write_numeric_contract(w,info.contract);
     w.kv("rounding_seed",static_cast<unsigned long long>(o.rounding_seed));
     w.kv("boundary_seed",static_cast<unsigned long long>(o.boundary_seed));

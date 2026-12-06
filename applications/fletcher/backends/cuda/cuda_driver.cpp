@@ -2,6 +2,7 @@
 #include "model_setup.hpp"
 #include "kernels/kernel_extract_output.hpp"
 #include "kernels/kernel_insert_source.hpp"
+#include "fp_format_text.hpp"
 #include "kernels/kernel_propagate.hpp"
 #include "kernels/kernel_propagate_tensor.hpp"
 #include "kernels/kernel_propagate_integer_tensor.hpp"
@@ -105,6 +106,39 @@ const M* asModel(const std::vector<float>& host, std::vector<M>& converted)
     return converted.data();
 }
 
+// Instâncias escalares de kernel_propagate da política P: a de sempre e, nas políticas com formatos lógicos (A1), a que
+// arredonda o estado ao formato escolhido na execução (o sorteio vem do formato, não de P::stochastic).
+template<class P> auto plainKernel() {
+    return kernel_propagate<typename P::Field,typename P::Tile,typename P::Compute,typename P::Model,P::stochastic,
+                            P::difference,P::nondimensional,P::wide_temporal>;
+}
+template<class P> auto logicalKernel() {
+    return kernel_propagate<typename P::Field,typename P::Tile,typename P::Compute,typename P::Model,false,
+                            P::difference,P::nondimensional,P::wide_temporal,true>;
+}
+
+// [C2] Primeiro coeficiente do meio não nulo no domínio físico que o formato do modelo zerou (DEC-046); nullptr se
+// nenhum. `exact` é o modelo antes do arredondamento, `rounded` o que vai para a GPU.
+const char* lostLogicalCoefficient(const HostModel& exact, const HostModel& rounded, const int sx, const int sy,
+                                   const int sz, const int border)
+{
+    const std::pair<const char*, const std::vector<float> HostModel::*> arrays[] = {
+        {"ch1dxx", &HostModel::ch1dxx}, {"ch1dyy", &HostModel::ch1dyy}, {"ch1dzz", &HostModel::ch1dzz},
+        {"ch1dxy", &HostModel::ch1dxy}, {"ch1dyz", &HostModel::ch1dyz}, {"ch1dxz", &HostModel::ch1dxz},
+        {"v2px", &HostModel::v2px}, {"v2pz", &HostModel::v2pz}, {"v2sz", &HostModel::v2sz}, {"v2pn", &HostModel::v2pn}};
+    for (const auto& [name, member] : arrays) {
+        const std::vector<float>& a = exact.*member;
+        const std::vector<float>& b = rounded.*member;
+        for (int z = border; z < sz - border; ++z)
+            for (int y = border; y < sy - border; ++y)
+                for (int x = border; x < sx - border; ++x) {
+                    const size_t i = (static_cast<size_t>(z) * sy + y) * sx + x;
+                    if (a[i] != 0.0f && b[i] == 0.0f) return name;
+                }
+    }
+    return nullptr;
+}
+
 // Tipo do valor gravado no estado final.
 template<class T> struct StateFileT { using type = T; };
 template<class C> struct StateFileT<fletcher_field::ScaledField<C>> { using type = float; };
@@ -196,6 +230,16 @@ void CudaDriverT<Policy>::initialize(
     HostModel model = medium_ ? buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb, *medium_)
                                     : buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
     if constexpr (Precision::nondimensional) nondimensionalize(model, dx, dy, dz, dt);
+    // [C2] Coeficientes no formato lógico do modelo, ao mais próximo, depois da adimensionalização (quando houver).
+    if constexpr (Precision::logical_runtime) {
+        if (logical_.model) {
+            stencil::FpFormat nearest = logical_.model_format;
+            nearest.stochastic = false;
+            for (auto* a : {&model.ch1dxx, &model.ch1dyy, &model.ch1dzz, &model.ch1dxy, &model.ch1dyz, &model.ch1dxz,
+                            &model.v2px, &model.v2pz, &model.v2sz, &model.v2pn})
+                for (float& v : *a) v = stencil::fp_round_rt(v, 0u, nearest);
+        }
+    }
     Model** const model_dev[10] = {&dev_ch1dxx, &dev_ch1dyy, &dev_ch1dzz, &dev_ch1dxy, &dev_ch1dyz, &dev_ch1dxz,
                                    &dev_v2px, &dev_v2pz, &dev_v2sz, &dev_v2pn};
     const std::vector<float>* const model_host[10] = {&model.ch1dxx, &model.ch1dyy, &model.ch1dzz, &model.ch1dxy,
@@ -206,6 +250,18 @@ void CudaDriverT<Policy>::initialize(
     for (int k = 0; k < 10; ++k) model_src[k] = asModel(*model_host[k], converted[k]);
     times_.model_build_s = since(tm0);
     // [DEC-046] Recusa antes de alocar na GPU: com um coeficiente do meio zerado, o operador simulado não é o do modelo.
+    if constexpr (Precision::logical_runtime) {
+        if (logical_.model) {
+            HostModel exact = medium_ ? buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb, *medium_)
+                                      : buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
+            if constexpr (Precision::nondimensional) nondimensionalize(exact, dx, dy, dz, dt);
+            if (const char* lost = lostLogicalCoefficient(exact, model, sx, sy, sz, bord + absorb)) {
+                fprintf(stderr, "domain_unsupported: o coeficiente %s do meio, não nulo no domínio físico, vira 0 em %s\n",
+                        lost, stencil::fp_format_name(logical_.model_format).c_str());
+                exit(6);
+            }
+        }
+    }
     if (const char* lost = lostDomainCoefficient<Model>(model, sx, sy, sz, bord + absorb)) {
         fprintf(stderr, "domain_unsupported: o coeficiente %s do meio, não nulo no domínio físico, vira 0 em %s\n",
                 lost, Precision::names[3]);
@@ -252,6 +308,10 @@ template<class Policy>
 void CudaDriverT<Policy>::insertSource(int index, float value)
 {
     if constexpr(Precision::block_scaled)fletcher_bfp::insert_source<<<1,128,0,executionStream()>>>(dev_wc,scales_wc_,index,value,sx,sy,sz,bord);
+    else if constexpr(Precision::logical_runtime) {
+        if(logical_.state)kernel_insert_source_logical<Field><<<1,1,0,executionStream()>>>(value,index,dev_wc,logical_.state_format);
+        else kernel_insert_source<Field, Compute><<<1,1,0,executionStream()>>>(static_cast<Compute>(value), index, dev_wc);
+    }
     else kernel_insert_source<Field, Compute><<<1,1,0,executionStream()>>>(static_cast<Compute>(value), index, dev_wc);
     CUDA_CALL(cudaGetLastError());
     if(synchronize_steps_)CUDA_CALL(cudaDeviceSynchronize());
@@ -320,15 +380,38 @@ void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>
             bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
             dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
             wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_,scales_wc_,scales_wp_);
-    } else kernel_propagate<Field, Tile, Compute, Model, Precision::stochastic,Precision::difference,Precision::nondimensional,Precision::wide_temporal><<<numBlocks,threadsPerBlock,tile_bytes,executionStream()>>>(
-        bord, static_cast<Compute>(dt),
-        sx, sy, sz,
-        strideX, strideY, strideZ,
-        dxxinv, dyyinv, dzzinv,
-        dxyinv, dxzinv, dyzinv,
-        dev_ch1dxx, dev_ch1dyy, dev_ch1dzz, dev_ch1dxy, dev_ch1dyz, dev_ch1dxz,
-        dev_v2px, dev_v2pz, dev_v2sz, dev_v2pn,
-        wc, wp, Precision::stochastic ? stencil::rounding_step_key(step_++,rounding_seed_) : 0u,diagnostics_);
+    } else {
+        const std::uint32_t key = stochasticStep() ? stencil::rounding_step_key(step_++, rounding_seed_) : 0u;
+        // Pelo ponteiro do kernel não há argumentos padrão: o formato lógico vai sempre (ignorado sem Logical).
+        const auto launch = [&](auto kernel, const stencil::FpFormat format) {
+            kernel<<<numBlocks,threadsPerBlock,tile_bytes,executionStream()>>>(
+                bord, static_cast<Compute>(dt),
+                sx, sy, sz,
+                strideX, strideY, strideZ,
+                dxxinv, dyyinv, dzzinv,
+                dxyinv, dxzinv, dyzinv,
+                dev_ch1dxx, dev_ch1dyy, dev_ch1dzz, dev_ch1dxy, dev_ch1dyz, dev_ch1dxz,
+                dev_v2px, dev_v2pz, dev_v2sz, dev_v2pn,
+                wc, wp, key, diagnostics_, format);
+        };
+        if constexpr (Precision::logical_runtime) {
+            if (logical_.state) launch(logicalKernel<Precision>(), logical_.state_format);
+            else launch(plainKernel<Precision>(), stencil::FpFormat{});
+        } else launch(plainKernel<Precision>(), stencil::FpFormat{});
+    }
+}
+
+template<class Policy>
+bool CudaDriverT<Policy>::setLogicalFormats(const LogicalFormats& f)
+{
+    if constexpr (Precision::logical_runtime) {
+        if ((f.state && !stencil::fp_format_valid(f.state_format)) || (f.model && !stencil::fp_format_valid(f.model_format)))
+            return false;
+        logical_ = f;
+        return true;
+    } else {
+        return !f.state && !f.model;
+    }
 }
 
 template<class Policy>
@@ -585,6 +668,24 @@ DriverInfo CudaDriverT<Policy>::info() const
         if constexpr(Precision::tensor_v2)
             d.contract.kernel=tensorV2KernelName<Precision>();
     }
+    if constexpr(Precision::logical_runtime) {
+        // [A1, C2] Formatos lógicos guardados em FP32 (storage_bits_per_value continua 32): a redução é só de
+        // representação, no estado (cada escrita e a fonte) e nos coeficientes (no host); o cálculo continua FP32.
+        if (logical_.state) {
+            d.field="logical-"+stencil::fp_format_name(logical_.state_format);d.contract.storage=d.field;
+        }
+        if (logical_.model) {
+            d.model="logical-"+stencil::fp_format_name(logical_.model_format)+(Precision::nondimensional?"-dt2":"");
+            d.contract.model=d.model;
+            d.contract.setup+="; host_nearest_rounding_to_"+stencil::fp_format_name(logical_.model_format);
+        }
+        if (logical_.state || logical_.model) {
+            d.contract.backend="logical_format_emulation_on_fp32";d.contract.storage_only=true;
+            d.contract.quantization=logical_.state&&logical_.model?"state_store; model_setup":logical_.state?"state_store":"model_setup";
+            d.contract.domain="satfinite_logical_formats";
+        }
+        if (logical_.state && logical_.state_format.stochastic) d.contract.rounding="rn_arithmetic; stochastic_u32_state_store";
+    }
     const double n = (double)sx * sy * sz;
     d.device_bytes = 10.0 * n * sizeof(Model) + 2.0 * n * sizeof(Field2<Field>) + n * sizeof(float);
     d.host_pinned_bytes = n * sizeof(float);
@@ -597,7 +698,10 @@ DriverInfo CudaDriverT<Policy>::info() const
         d.min_bytes_per_update+=3.0*sizeof(float2)/512;
     }
     cudaFuncAttributes attr{};
-    const auto attr_error=[&](){if constexpr(Precision::tensor)return cudaFuncGetAttributes(&attr,tensorKernel<Precision>());else return cudaFuncGetAttributes(&attr,kernel_propagate<Field,Tile,Compute,Model,Precision::stochastic,Precision::difference,Precision::nondimensional,Precision::wide_temporal>);}();
+    const auto attr_error=[&](){
+        if constexpr(Precision::tensor)return cudaFuncGetAttributes(&attr,tensorKernel<Precision>());
+        else if constexpr(Precision::logical_runtime){if(logical_.state)return cudaFuncGetAttributes(&attr,logicalKernel<Precision>());}
+        return cudaFuncGetAttributes(&attr,plainKernel<Precision>());}();
     if (attr_error == cudaSuccess) {
         d.kernel_num_regs = attr.numRegs;
         d.kernel_local_bytes = (long long)attr.localSizeBytes;
