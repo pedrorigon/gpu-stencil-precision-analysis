@@ -70,4 +70,47 @@ show_table(snapshot, "recibos", product = "evidence")
 
 ## Interpretação
 
-**[PENDENTE]** Coleta ainda não realizada.
+**[RASCUNHO · revisão científica pendente]** Edição
+`83c9ae2a39a225fc20e991b0dcd6659d0ba3193f2bbdc08db2cdae7e735e9b25` (análise `79d84bc`, ReproHPC `dfdc23a`, escopo
+completo, confirmatória). Execução `17a71e93…` no `tupi6`: sessões `843516` e `843517`, das 17h37 às 19h12 UTC de
+06/12; as sessões extras da cadeia foram canceladas ou saíram sem trabalho. Brutos verificados nas duas cópias (247 MB,
+recibos `63e2f2d4…`).
+
+**Critérios da coleta.** As 306 linhas foram aceitas, com referência finita e uma referência FP64 por carga. Os
+controles se confirmaram: estado e coeficientes E8M23 do Fletcher com o SHA-256 final do `fp32` nas duas cargas, `fp64`
+com erro zero nas quatro, e as duas linhas RN repetidas no bloco 2 idênticas às do bloco 1. O CTest do preparo passou
+nos 34 testes.
+
+**Correção antes da leitura.** A primeira finalização (edição `ddd048f8…`, análise `6c005f2`) contou as duas linhas
+repetidas do controle de determinismo como observações e saiu marcada como exploratória. A análise foi corrigida
+(`79d84bc`) para conferir as repetições e contar cada célula RN uma vez, como o pré-registro descreve, e para marcar o
+X1 como confirmatório. Os vereditos não mudaram. A edição anterior fica guardada fora do repositório.
+
+**H4, cargas retidas (confirmatória).** Nenhum ponto foi excluído pelos diagnósticos.
+
+- Estado do Fletcher em E8 com RN (`c376`, M de 6 a 12): inclinação −1,004, IC 95% de −1,058 a −0,949. Confirma.
+- Estado do HotSpot3D em E5 com SR (1024², M de 1 a 10, 5 sementes): −0,980 (−0,994 a −0,966). Confirma.
+- Incremento do HotSpot3D em E5 com SR (1024², M de 1 a 7, 5 sementes): −0,988 (−1,009 a −0,966). Confirma.
+- Incremento do HotSpot3D em E5 com RN (1024², M de 6 a 10): −0,57 (−1,56 a 0,41). Inconclusiva. O E5M10 erra mais
+  que o E5M9 (2,7 × 10⁻³ contra 8,4 × 10⁻⁴ K), como na V20, e só cerca de 10⁻¹¹ dos incrementos foram zerados: o
+  padrão não vem de estagnação.
+
+Nas cargas âncora (descritivas), as inclinações ficam em −1,002 no estado do Fletcher, −0,910 no estado do HotSpot3D com
+SR, −1,002 no incremento com SR e −2,00 no incremento com RN (inconclusiva).
+
+**H3, carga retida do Fletcher (confirmatória).** Nas 25 células do cruzamento, a razão entre o erro L2 observado e a
+quadratura tem mediana de log₂ de −0,003 em `p` e −0,002 em `q`. Nenhuma célula sai de 2^±0,25, e a tendência na grade
+alcança no máximo 0,03 em log₂. Confirma nos dois campos. Na carga âncora, o padrão é o mesmo (−0,004 e −0,003).
+
+**Transições (descritivas).** Pelo menor M que atende à DEC-046 (mediana entre as sementes no SR): o estado do Fletcher
+em M = 9 nas duas cargas; os coeficientes em M = 7 na âncora e M = 8 na retida; o incremento do HotSpot3D com SR em
+M = 4 na 512² e M = 7 na 1024²; com RN, em M = 9 nas duas, mas na 1024² o M = 10 volta a falhar. O estado do HotSpot3D
+com SR não atende até E5M10 (0,071 K na 512² e 0,24 K na 1024²).
+
+**Leitura proposta.** Onde o arredondamento se renova a cada passo sem viés (SR) ou onde o erro vem da representação
+do estado (Fletcher com RN), o erro final cai um fator 2 por bit de mantissa, nas duas cargas. O incremento com RN foge
+do padrão, com um erro que não cai de forma regular. No Fletcher, as contribuições do estado e dos coeficientes somam em
+quadratura, e os bits de cada componente podem ser escolhidos separadamente. A malha maior do HotSpot3D pede 3 bits a
+mais no incremento com SR para a mesma adequação.
+
+**[PENDENTE · revisão]** Falta a sua revisão científica da leitura acima.
