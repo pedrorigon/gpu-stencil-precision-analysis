@@ -1,0 +1,94 @@
+{
+  "analysis_framework_revision": "dfdc23a36d3d18568f6cfaf917823536c4e0cd8e",
+  "attempts": 252,
+  "config_sha256": "29225b0f408bb9519a79eb3619a30f3c64799b46ea0aa0c880a3df3398b941a9",
+  "contract": {
+    "collect": "stencil-native.sh",
+    "extract": "stencil_runs.py",
+    "group_by": [
+      "node"
+    ],
+    "metrics": [
+      {
+        "diagnostics": true,
+        "name": "kernel_time_per_sim_s",
+        "type": "number",
+        "unit": "s"
+      },
+      {
+        "diagnostics": true,
+        "name": "time_total_s",
+        "type": "number",
+        "unit": "s"
+      },
+      {
+        "diagnostics": true,
+        "name": "energy_region_mj",
+        "type": "number",
+        "unit": "mJ"
+      },
+      {
+        "diagnostics": false,
+        "name": "relative_l2_error",
+        "type": "number",
+        "unit": "1"
+      },
+      {
+        "diagnostics": false,
+        "name": "max_abs_error",
+        "type": "number",
+        "unit": "field unit"
+      },
+      {
+        "diagnostics": false,
+        "name": "max_abs_error_rel_running_plane_max_interior",
+        "type": "number",
+        "unit": "1"
+      }
+    ],
+    "schema": "reprohpc.results/1"
+  },
+  "diagnostic_code_sha256": "8c9eabb03cce84002fe3d414b208580bcbf7b7263ccd8a8f43ac76b243772a66",
+  "extractor_sha256": "d7d5133df94f1aab1388395cb526fdb815605cc5d0550f4740c164cb9df3182a",
+  "groups": 54,
+  "observations": 1512,
+  "plan_sha256": "79568f33b3f39cf637aa57437360d92eca8d89a50a856d731da8009da182e111",
+  "planned": 252,
+  "reconciliation": {
+    "accepted": 252,
+    "attempted": 0,
+    "not_attempted": 0
+  },
+  "run_id": "8575d62defc040a7a64172b19ca8c748",
+  "sources": [
+    {
+      "path": "sessions/0001/attempt-0001",
+      "sha256": "51e5ce664721f9299489e475c08dcfcee776de28a4f47871d5f166a4b9242f9b"
+    },
+    {
+      "path": "sessions/0002/attempt-0002",
+      "sha256": "ffbf028dddb0e74b64348ddd82692da0e79f2a38383ab18ef26c6ce4fb48846a"
+    },
+    {
+      "path": "sessions/0003/attempt-0003",
+      "sha256": "b3a3214e8d90ed3f9bc08065abe576bbe7890885d75b42af0d544935e1a58b24"
+    },
+    {
+      "path": "sessions/0004/attempt-0004",
+      "sha256": "8c4a95c6358032255d2d453c5b82097b072f122a7e6eb2bca71e18774cb8274f"
+    },
+    {
+      "path": "sessions/0005/attempt-0005",
+      "sha256": "181a9ef9301f12f663af3a9f9611f642372493737be99a32f5a940e5b8aa9f68"
+    },
+    {
+      "path": "sessions/0006/attempt-0006",
+      "sha256": "d662bb553ef23dff56f86060dd14b5f00d32b6d84a862f4636e711629fb5acd8"
+    },
+    {
+      "path": "sessions/0007/attempt-0007",
+      "sha256": "f7b0199b0d84be9ae5bd2633c2e05592aff57720aa2e2e9fead71d1e39a48fa3"
+    }
+  ],
+  "trials_sha256": "002f0941d569a3d6123f9279634bc724238842bbd2cfa72e116138113f33eada"
+}

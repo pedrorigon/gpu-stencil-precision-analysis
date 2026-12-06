@@ -1,0 +1,210 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 540,
+    "planned.csv": 504,
+    "runs_all.csv": 504
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261205T215513Z_dfdc23a36d3d_d0c9f2c3f354_4bea352d2d1243f1853257c4afa2f94d",
+      "node": "grace2",
+      "plan_sha256": "79568f33b3f39cf637aa57437360d92eca8d89a50a856d731da8009da182e111",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843438",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "72393a75858a88f4f8aae62304fbcc00c22b9cc499bd61fa56499ac56bb099ed",
+          "session": "0001",
+          "started_utc": "2026-12-06T11:42:03.804616+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843439",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "4d385397d52b1257617429ff7cc795b5a1dd74d4afae224c2494b013493e0edf",
+          "session": "0002",
+          "started_utc": "2026-12-06T12:24:37.502549+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843440",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "17772166d4a775fe6b363c7ac1660f1fa93cad6b84e73fa95fc7c1a00a57bf65",
+          "session": "0003",
+          "started_utc": "2026-12-06T12:48:21.146080+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843441",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0004/attempt-0004",
+          "receipt_sha256": "d5ada30a3afd9a12388162ba1accfb12688d9c2ba5245f764e2652fec36e8f68",
+          "session": "0004",
+          "started_utc": "2026-12-06T13:12:05.475419+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843442",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0005/attempt-0005",
+          "receipt_sha256": "99caa2bcb461839aff2f133265071f5516a2869e340dceeee5df440d41e94f20",
+          "session": "0005",
+          "started_utc": "2026-12-06T13:36:01.052950+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843443",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0006/attempt-0006",
+          "receipt_sha256": "dfbefda593363a2601948b022cb8110a13888ab23529c5426c284539d7cf9764",
+          "session": "0006",
+          "started_utc": "2026-12-06T14:00:10.870219+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843444",
+          "node": "grace2",
+          "publication_state": "published",
+          "receipt": "sessions/0007/attempt-0007",
+          "receipt_sha256": "8524076abff0b35da76f1b40e54834c8a60888b1cbb632a5f33f9ee04323284f",
+          "session": "0007",
+          "started_utc": "2026-12-06T14:23:59.235281+00:00",
+          "state": "completed",
+          "trials": 36
+        }
+      ],
+      "target": "grace"
+    },
+    {
+      "execution": "20261205T215438Z_dfdc23a36d3d_d0c9f2c3f354_8575d62defc040a7a64172b19ca8c748",
+      "node": "tupi2",
+      "plan_sha256": "79568f33b3f39cf637aa57437360d92eca8d89a50a856d731da8009da182e111",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843431",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "51e5ce664721f9299489e475c08dcfcee776de28a4f47871d5f166a4b9242f9b",
+          "session": "0001",
+          "started_utc": "2026-12-06T07:05:44.833695+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843432",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "ffbf028dddb0e74b64348ddd82692da0e79f2a38383ab18ef26c6ce4fb48846a",
+          "session": "0002",
+          "started_utc": "2026-12-06T08:09:59.736687+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843433",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "b3a3214e8d90ed3f9bc08065abe576bbe7890885d75b42af0d544935e1a58b24",
+          "session": "0003",
+          "started_utc": "2026-12-06T08:38:11.521003+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843434",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0004/attempt-0004",
+          "receipt_sha256": "8c4a95c6358032255d2d453c5b82097b072f122a7e6eb2bca71e18774cb8274f",
+          "session": "0004",
+          "started_utc": "2026-12-06T09:07:03.048761+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843435",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0005/attempt-0005",
+          "receipt_sha256": "181a9ef9301f12f663af3a9f9611f642372493737be99a32f5a940e5b8aa9f68",
+          "session": "0005",
+          "started_utc": "2026-12-06T09:35:28.350930+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843436",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0006/attempt-0006",
+          "receipt_sha256": "d662bb553ef23dff56f86060dd14b5f00d32b6d84a862f4636e711629fb5acd8",
+          "session": "0006",
+          "started_utc": "2026-12-06T10:04:08.890256+00:00",
+          "state": "incomplete",
+          "trials": 36
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843437",
+          "node": "tupi2",
+          "publication_state": "published",
+          "receipt": "sessions/0007/attempt-0007",
+          "receipt_sha256": "f7b0199b0d84be9ae5bd2633c2e05592aff57720aa2e2e9fead71d1e39a48fa3",
+          "session": "0007",
+          "started_utc": "2026-12-06T10:32:50.749903+00:00",
+          "state": "completed",
+          "trials": 36
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "d0c9f2c3f3546122b3719d72781fcf06a010def4"
+}

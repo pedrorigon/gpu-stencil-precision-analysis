@@ -1,0 +1,8 @@
+session,job,node,started_utc,state,publication_state,receipt,receipt_sha256,trials,evidence_only,diagnostic
+0001,843438,grace2,2026-12-06T11:42:03.804616+00:00,incomplete,published,sessions/0001/attempt-0001,72393a75858a88f4f8aae62304fbcc00c22b9cc499bd61fa56499ac56bb099ed,36,False,
+0002,843439,grace2,2026-12-06T12:24:37.502549+00:00,incomplete,published,sessions/0002/attempt-0002,4d385397d52b1257617429ff7cc795b5a1dd74d4afae224c2494b013493e0edf,36,False,
+0003,843440,grace2,2026-12-06T12:48:21.146080+00:00,incomplete,published,sessions/0003/attempt-0003,17772166d4a775fe6b363c7ac1660f1fa93cad6b84e73fa95fc7c1a00a57bf65,36,False,
+0004,843441,grace2,2026-12-06T13:12:05.475419+00:00,incomplete,published,sessions/0004/attempt-0004,d5ada30a3afd9a12388162ba1accfb12688d9c2ba5245f764e2652fec36e8f68,36,False,
+0005,843442,grace2,2026-12-06T13:36:01.052950+00:00,incomplete,published,sessions/0005/attempt-0005,99caa2bcb461839aff2f133265071f5516a2869e340dceeee5df440d41e94f20,36,False,
+0006,843443,grace2,2026-12-06T14:00:10.870219+00:00,incomplete,published,sessions/0006/attempt-0006,dfbefda593363a2601948b022cb8110a13888ab23529c5426c284539d7cf9764,36,False,
+0007,843444,grace2,2026-12-06T14:23:59.235281+00:00,completed,published,sessions/0007/attempt-0007,8524076abff0b35da76f1b40e54834c8a60888b1cbb632a5f33f9ee04323284f,36,False,

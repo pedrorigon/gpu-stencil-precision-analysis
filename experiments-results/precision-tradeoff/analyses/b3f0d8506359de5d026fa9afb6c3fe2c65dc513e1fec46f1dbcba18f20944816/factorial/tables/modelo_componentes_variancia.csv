@@ -1,0 +1,17 @@
+node,application,modelo,componente,dp,ic95_inf,ic95_sup
+grace2,fletcher,sessao_interacao,bloco,0.0003349597359,,
+grace2,fletcher,sessao_interacao,sessao,2.718687746e-08,,
+grace2,fletcher,sessao_interacao,sessao_celula,0.0004248375732,,
+grace2,fletcher,sessao_interacao,residuo,0.001009485609,,
+grace2,hotspot3d,sessao_interacao,bloco,2.23556591e-07,1.483002613e-63,3.370024365e+49
+grace2,hotspot3d,sessao_interacao,sessao,3.000343803e-08,6.221803712e-60,1.446857431e+44
+grace2,hotspot3d,sessao_interacao,sessao_celula,0.001620296084,0.000568470187,0.004618288625
+grace2,hotspot3d,sessao_interacao,residuo,0.004395021287,0.003721369872,0.005190618718
+tupi2,fletcher,sessao_interacao,bloco,0.0003146234602,9.148137306e-05,0.001082055487
+tupi2,fletcher,sessao_interacao,sessao,0.0004569728491,0.0001620370978,0.001288743057
+tupi2,fletcher,sessao_interacao,sessao_celula,0.0005802843047,0.0003114331658,0.001081226765
+tupi2,fletcher,sessao_interacao,residuo,0.001017736631,0.0008349291652,0.001240569732
+tupi2,hotspot3d,sessao_interacao,bloco,0.0004501459666,0.000133972956,0.001512479811
+tupi2,hotspot3d,sessao_interacao,sessao,0.000259995616,1.055624188e-05,0.006403578196
+tupi2,hotspot3d,sessao_interacao,sessao_celula,0.0003757645874,3.108151977e-05,0.004542861036
+tupi2,hotspot3d,sessao_interacao,residuo,0.001606851605,0.001349307366,0.001913553683

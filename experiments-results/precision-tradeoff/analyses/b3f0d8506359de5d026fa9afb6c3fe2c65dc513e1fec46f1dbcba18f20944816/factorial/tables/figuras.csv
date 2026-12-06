@@ -1,0 +1,16 @@
+figura,arquivo,descricao
+F1,f1_razao_tempo_contra_fp32_fletcher,"Fletcher: razão contra fp32 por estratégia, carga e nó (IC 95% do modelo)"
+F1,f1_razao_tempo_contra_fp32_hotspot3d,"HotSpot3D: razão contra fp32 por estratégia, carga e nó (IC 95% do modelo)"
+F1,f1_razao_tempo_contra_fp64_fletcher,"Fletcher: razão contra fp64 por estratégia, carga e nó (IC 95% do modelo)"
+F1,f1_razao_tempo_contra_fp64_hotspot3d,"HotSpot3D: razão contra fp64 por estratégia, carga e nó (IC 95% do modelo)"
+F2,f2_distribuicao_tempo_celulas_fletcher,Fletcher: distribuição do tempo em células escolhidas (referências e maior CV)
+F2,f2_distribuicao_tempo_celulas_hotspot3d,HotSpot3D: distribuição do tempo em células escolhidas (referências e maior CV)
+F3,f3_fronteira_pareto_custo_erro_fletcher,Fletcher: fronteira de Pareto custo × erro por carga e nó
+F3,f3_fronteira_pareto_custo_erro_hotspot3d,HotSpot3D: fronteira de Pareto custo × erro por carga e nó
+F4,f4_evolucao_erro_l2_fletcher,Fletcher: evolução do erro E(t_k) por estratégia
+F4,f4_evolucao_erro_l2_hotspot3d,HotSpot3D: evolução do erro E(t_k) por estratégia
+F5,f5_interacao_razao_tamanho_armazenamento,"razão contra FP64 em função do tamanho da carga, por largura de armazenamento"
+F6,f6_concordancia_ordem_grace2_tupi2_fletcher,Fletcher: ordem por custo em grace2 contra tupi2
+F6,f6_concordancia_ordem_grace2_tupi2_hotspot3d,HotSpot3D: ordem por custo em grace2 contra tupi2
+F7,f7_contrastes_uma_dimensao_fletcher,Fletcher: efeito de cada dimensão em pares que diferem só nela
+diagnóstico,diagnostico_residuos_modelo_misto,resíduos do modelo misto por nó e aplicação

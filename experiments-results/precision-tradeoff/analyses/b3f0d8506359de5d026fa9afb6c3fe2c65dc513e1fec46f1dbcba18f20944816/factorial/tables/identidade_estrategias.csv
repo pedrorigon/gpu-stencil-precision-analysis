@@ -1,0 +1,10 @@
+application,precision,strategy_id,strategy_label,implementation_id,kernel_version,label
+fletcher,fp32,fp32,FP32 nativo,fp32,1,FP32 nativo
+fletcher,fp64,fp64,FP64 nativo,fp64,1,FP64 nativo
+hotspot3d,fp16,fp16,FP16,fp16,1,FP16
+hotspot3d,bf16,bf16,BF16,bf16,1,BF16
+hotspot3d,fp8e4m3s,e4m3-state,E4M3 · estado,fp8e4m3s,1,E4M3 · estado
+hotspot3d,fp64,fp64,FP64 nativo,fp64,1,FP64 nativo
+fletcher,bf16,bf16-difference,Diferenças em BF16,bf16,1,Diferenças em BF16
+hotspot3d,fp32,fp32,FP32 nativo,fp32,1,FP32 nativo
+fletcher,fp8e4m3s,e4m3-state,E4M3 · estado,fp8e4m3s,1,E4M3 · estado

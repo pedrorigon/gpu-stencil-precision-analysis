@@ -1,0 +1,5 @@
+papel,node,application,precision,workload_id,gatilhos,detalhe
+investigar,grace2,hotspot3d,bf16,hs3d-1024x1024x8-s5000,atipico;cv_alto,"2 tentativa(s) atípica(s), maior desvio relativo 0.0272 | CV 0.0107 com 14 execuções"
+investigar,grace2,hotspot3d,fp16,hs3d-1024x1024x8-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0269"
+controle,tupi2,hotspot3d,bf16,hs3d-1024x1024x8-s5000,,controle sorteado
+controle,tupi2,hotspot3d,fp8e4m3s,hs3d-512x512x8-s5000,,controle sorteado

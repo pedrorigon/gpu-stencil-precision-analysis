@@ -1,0 +1,6 @@
+node,application,modelo,n_obs,n_celulas,n_blocos,n_blocos_sessoes,notas,estrutura
+grace2,fletcher,sessao_interacao,112,8,14,14,"sessao_interacao: nlminb problem, convergence error code = 1
+  message = singular convergence (7) | blocos aninhados em 7 sessões: contrastes com 42 gl da interação sessão × célula",blocos_na_sessao
+grace2,hotspot3d,sessao_interacao,140,10,14,14,blocos aninhados em 7 sessões: contrastes com 54 gl da interação sessão × célula,blocos_na_sessao
+tupi2,fletcher,sessao_interacao,112,8,14,14,blocos aninhados em 7 sessões: contrastes com 42 gl da interação sessão × célula,blocos_na_sessao
+tupi2,hotspot3d,sessao_interacao,140,10,14,14,blocos aninhados em 7 sessões: contrastes com 54 gl da interação sessão × célula,blocos_na_sessao

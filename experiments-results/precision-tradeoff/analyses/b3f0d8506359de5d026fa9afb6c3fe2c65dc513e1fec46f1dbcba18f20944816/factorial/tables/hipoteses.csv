@@ -1,0 +1,49 @@
+hipotese,indicador,criterio,node,application,strategy_id,workload_id,n_previstos,n_avaliados,n_aprovados,referencia,ic95_sup,confirmatorio
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,bf16-difference,fl-tti-c184-a16-t0.5,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,bf16-difference,fl-tti-c376-a16-t0.5,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,e4m3-state,fl-tti-c184-a16-t0.5,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,e4m3-state,fl-tti-c376-a16-t0.5,1,1,0,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,fp32,fl-tti-c184-a16-t0.5,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,fp32,fl-tti-c376-a16-t0.5,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,fp64,fl-tti-c184-a16-t0.5,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",grace2,fletcher,fp64,fl-tti-c376-a16-t0.5,1,1,1,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,bf16,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,bf16,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,e4m3-state,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,e4m3-state,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,fp16,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,fp16,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,fp32,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,fp32,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,fp64,hs3d-1024x1024x8-s5000,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",grace2,hotspot3d,fp64,hs3d-512x512x8-s5000,1,1,1,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,bf16-difference,fl-tti-c184-a16-t0.5,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,bf16-difference,fl-tti-c376-a16-t0.5,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,e4m3-state,fl-tti-c184-a16-t0.5,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,e4m3-state,fl-tti-c376-a16-t0.5,1,1,0,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,fp32,fl-tti-c184-a16-t0.5,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,fp32,fl-tti-c376-a16-t0.5,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,fp64,fl-tti-c184-a16-t0.5,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",tupi2,fletcher,fp64,fl-tti-c376-a16-t0.5,1,1,1,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,bf16,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,bf16,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,e4m3-state,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,e4m3-state,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,fp16,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,fp16,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,fp32,hs3d-1024x1024x8-s5000,1,1,0,,,
+P9-H2b,critério não atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,fp32,hs3d-512x512x8-s5000,1,1,0,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,fp64,hs3d-1024x1024x8-s5000,1,1,1,,,
+P9-H2b,critério atendido,"DEC-046, campos e sementes previstos",tupi2,hotspot3d,fp64,hs3d-512x512x8-s5000,1,1,1,,,
+P9-H3,critério atendido,IC 95% superior < 1,grace2,hotspot3d,bf16,,,,,fp32,0.6355050625,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,grace2,hotspot3d,bf16,,,,,fp64,0.3926446248,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,grace2,hotspot3d,e4m3-state,,,,,fp32,0.6053048851,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,grace2,hotspot3d,e4m3-state,,,,,fp64,0.3739855487,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,grace2,hotspot3d,fp16,,,,,fp32,0.6449491927,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,grace2,hotspot3d,fp16,,,,,fp64,0.3984796483,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,tupi2,hotspot3d,bf16,,,,,fp32,0.2527265537,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,tupi2,hotspot3d,bf16,,,,,fp64,0.5084354074,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,tupi2,hotspot3d,e4m3-state,,,,,fp32,0.2550141859,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,tupi2,hotspot3d,e4m3-state,,,,,fp64,0.5130376669,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,tupi2,hotspot3d,fp16,,,,,fp32,0.2616500826,TRUE
+P9-H3,critério atendido,IC 95% superior < 1,tupi2,hotspot3d,fp16,,,,,fp64,0.5263877674,TRUE

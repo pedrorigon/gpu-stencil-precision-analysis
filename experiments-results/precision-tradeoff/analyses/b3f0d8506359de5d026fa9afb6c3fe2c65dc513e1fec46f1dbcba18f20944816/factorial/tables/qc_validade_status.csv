@@ -1,0 +1,5 @@
+node,application,status,situacao,n_tentativas
+grace2,fletcher,ok,valida,112
+grace2,hotspot3d,ok,valida,140
+tupi2,fletcher,ok,valida,112
+tupi2,hotspot3d,ok,valida,140

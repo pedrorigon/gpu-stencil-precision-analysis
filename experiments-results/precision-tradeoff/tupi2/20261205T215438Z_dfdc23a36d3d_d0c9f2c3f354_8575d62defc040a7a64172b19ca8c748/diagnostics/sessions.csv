@@ -1,0 +1,8 @@
+session,job,node,started_utc,state,publication_state,receipt,receipt_sha256,trials,evidence_only,diagnostic
+0001,843431,tupi2,2026-12-06T07:05:44.833695+00:00,incomplete,published,sessions/0001/attempt-0001,51e5ce664721f9299489e475c08dcfcee776de28a4f47871d5f166a4b9242f9b,36,False,
+0002,843432,tupi2,2026-12-06T08:09:59.736687+00:00,incomplete,published,sessions/0002/attempt-0002,ffbf028dddb0e74b64348ddd82692da0e79f2a38383ab18ef26c6ce4fb48846a,36,False,
+0003,843433,tupi2,2026-12-06T08:38:11.521003+00:00,incomplete,published,sessions/0003/attempt-0003,b3a3214e8d90ed3f9bc08065abe576bbe7890885d75b42af0d544935e1a58b24,36,False,
+0004,843434,tupi2,2026-12-06T09:07:03.048761+00:00,incomplete,published,sessions/0004/attempt-0004,8c4a95c6358032255d2d453c5b82097b072f122a7e6eb2bca71e18774cb8274f,36,False,
+0005,843435,tupi2,2026-12-06T09:35:28.350930+00:00,incomplete,published,sessions/0005/attempt-0005,181a9ef9301f12f663af3a9f9611f642372493737be99a32f5a940e5b8aa9f68,36,False,
+0006,843436,tupi2,2026-12-06T10:04:08.890256+00:00,incomplete,published,sessions/0006/attempt-0006,d662bb553ef23dff56f86060dd14b5f00d32b6d84a862f4636e711629fb5acd8,36,False,
+0007,843437,tupi2,2026-12-06T10:32:50.749903+00:00,completed,published,sessions/0007/attempt-0007,f7b0199b0d84be9ae5bd2633c2e05592aff57720aa2e2e9fead71d1e39a48fa3,36,False,
