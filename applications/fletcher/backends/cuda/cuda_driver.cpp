@@ -117,26 +117,30 @@ template<class P> auto logicalKernel() {
                             P::difference,P::nondimensional,P::wide_temporal,true>;
 }
 
-// [C2] Primeiro coeficiente do meio não nulo no domínio físico que o formato do modelo zerou (DEC-046); nullptr se
-// nenhum. `exact` é o modelo antes do arredondamento, `rounded` o que vai para a GPU.
-const char* lostLogicalCoefficient(const HostModel& exact, const HostModel& rounded, const int sx, const int sy,
-                                   const int sz, const int border)
+// [C2] Arredonda os coeficientes do meio ao formato lógico do modelo, no lugar, e devolve o primeiro coeficiente não
+// nulo no domínio físico que virou 0 (DEC-046), na ordem de lostDomainCoefficient; nullptr se nenhum. `border` = halo +
+// camada absorvente, cujas velocidades aleatórias ficam de fora da recusa, como lá.
+const char* roundLogicalModel(HostModel& m, const stencil::FpFormat& format, const int sx, const int sy, const int sz,
+                              const int border)
 {
-    const std::pair<const char*, const std::vector<float> HostModel::*> arrays[] = {
-        {"ch1dxx", &HostModel::ch1dxx}, {"ch1dyy", &HostModel::ch1dyy}, {"ch1dzz", &HostModel::ch1dzz},
-        {"ch1dxy", &HostModel::ch1dxy}, {"ch1dyz", &HostModel::ch1dyz}, {"ch1dxz", &HostModel::ch1dxz},
-        {"v2px", &HostModel::v2px}, {"v2pz", &HostModel::v2pz}, {"v2sz", &HostModel::v2sz}, {"v2pn", &HostModel::v2pn}};
-    for (const auto& [name, member] : arrays) {
-        const std::vector<float>& a = exact.*member;
-        const std::vector<float>& b = rounded.*member;
-        for (int z = border; z < sz - border; ++z)
-            for (int y = border; y < sy - border; ++y)
-                for (int x = border; x < sx - border; ++x) {
-                    const size_t i = (static_cast<size_t>(z) * sy + y) * sx + x;
-                    if (a[i] != 0.0f && b[i] == 0.0f) return name;
+    const std::pair<const char*, std::vector<float>*> arrays[] = {
+        {"ch1dxx", &m.ch1dxx}, {"ch1dyy", &m.ch1dyy}, {"ch1dzz", &m.ch1dzz}, {"ch1dxy", &m.ch1dxy},
+        {"ch1dyz", &m.ch1dyz}, {"ch1dxz", &m.ch1dxz}, {"v2px", &m.v2px}, {"v2pz", &m.v2pz},
+        {"v2sz", &m.v2sz}, {"v2pn", &m.v2pn}};
+    const char* lost = nullptr;
+    for (const auto& [name, values] : arrays) {
+        for (int z = 0; z < sz; ++z)
+            for (int y = 0; y < sy; ++y) {
+                const bool inside = z >= border && z < sz - border && y >= border && y < sy - border;
+                float* const row = values->data() + (static_cast<size_t>(z) * sy + y) * sx;
+                for (int x = 0; x < sx; ++x) {
+                    const float v = row[x], r = stencil::fp_round_rt(v, 0u, format);
+                    if (!lost && inside && x >= border && x < sx - border && v != 0.0f && r == 0.0f) lost = name;
+                    row[x] = r;
                 }
+            }
     }
-    return nullptr;
+    return lost;
 }
 
 // Tipo do valor gravado no estado final.
@@ -231,13 +235,16 @@ void CudaDriverT<Policy>::initialize(
                                     : buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
     if constexpr (Precision::nondimensional) nondimensionalize(model, dx, dy, dz, dt);
     // [C2] Coeficientes no formato lógico do modelo, ao mais próximo, depois da adimensionalização (quando houver).
+    // [DEC-046] Recusa antes de alocar na GPU se o formato zerar um coeficiente do meio no domínio físico.
     if constexpr (Precision::logical_runtime) {
         if (logical_.model) {
             stencil::FpFormat nearest = logical_.model_format;
             nearest.stochastic = false;
-            for (auto* a : {&model.ch1dxx, &model.ch1dyy, &model.ch1dzz, &model.ch1dxy, &model.ch1dyz, &model.ch1dxz,
-                            &model.v2px, &model.v2pz, &model.v2sz, &model.v2pn})
-                for (float& v : *a) v = stencil::fp_round_rt(v, 0u, nearest);
+            if (const char* lost = roundLogicalModel(model, nearest, sx, sy, sz, bord + absorb)) {
+                fprintf(stderr, "domain_unsupported: o coeficiente %s do meio, não nulo no domínio físico, vira 0 em %s\n",
+                        lost, stencil::fp_format_name(logical_.model_format).c_str());
+                exit(6);
+            }
         }
     }
     Model** const model_dev[10] = {&dev_ch1dxx, &dev_ch1dyy, &dev_ch1dzz, &dev_ch1dxy, &dev_ch1dyz, &dev_ch1dxz,
@@ -250,18 +257,6 @@ void CudaDriverT<Policy>::initialize(
     for (int k = 0; k < 10; ++k) model_src[k] = asModel(*model_host[k], converted[k]);
     times_.model_build_s = since(tm0);
     // [DEC-046] Recusa antes de alocar na GPU: com um coeficiente do meio zerado, o operador simulado não é o do modelo.
-    if constexpr (Precision::logical_runtime) {
-        if (logical_.model) {
-            HostModel exact = medium_ ? buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb, *medium_)
-                                      : buildHostModel(sx, sy, sz, nx, ny, nz, bord, absorb);
-            if constexpr (Precision::nondimensional) nondimensionalize(exact, dx, dy, dz, dt);
-            if (const char* lost = lostLogicalCoefficient(exact, model, sx, sy, sz, bord + absorb)) {
-                fprintf(stderr, "domain_unsupported: o coeficiente %s do meio, não nulo no domínio físico, vira 0 em %s\n",
-                        lost, stencil::fp_format_name(logical_.model_format).c_str());
-                exit(6);
-            }
-        }
-    }
     if (const char* lost = lostDomainCoefficient<Model>(model, sx, sy, sz, bord + absorb)) {
         fprintf(stderr, "domain_unsupported: o coeficiente %s do meio, não nulo no domínio físico, vira 0 em %s\n",
                 lost, Precision::names[3]);

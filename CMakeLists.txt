@@ -51,6 +51,9 @@ target_include_directories(precision_contract_check PRIVATE applications/common)
 # Formato (E, M) escolhido na execução (A1 e C2): igual aos templates e ao oráculo independente, no host.
 add_executable(runtime_format_check tests/numerical/runtime_format_check.cpp)
 target_include_directories(runtime_format_check PRIVATE applications/common)
+# O mesmo codec x conversões de host do CUDA (FP16 e BF16 em todos os floats, FP8 por amostragem e bordas).
+add_executable(runtime_format_cuda_check tests/numerical/runtime_format_cuda_check.cu)
+target_include_directories(runtime_format_cuda_check PRIVATE applications/common)
 add_executable(fixed_point_check tests/numerical/fixed_point_check.cpp)
 target_include_directories(fixed_point_check PRIVATE applications/common)
 add_executable(fletcher_model_check tests/numerical/fletcher_model_check.cpp)
@@ -213,6 +216,7 @@ add_test(NAME third_party_pristine COMMAND ${CMAKE_SOURCE_DIR}/applications/thir
 add_test(NAME test_minifloat COMMAND minifloat_check)
 add_test(NAME test_precision_contract COMMAND precision_contract_check)
 add_test(NAME test_runtime_format COMMAND runtime_format_check)
+add_test(NAME test_runtime_format_cuda COMMAND runtime_format_cuda_check)
 add_test(NAME test_fixed_point COMMAND fixed_point_check)
 add_test(NAME test_fletcher_model COMMAND fletcher_model_check)
 add_test(NAME test_repetitions COMMAND repetitions_check)
