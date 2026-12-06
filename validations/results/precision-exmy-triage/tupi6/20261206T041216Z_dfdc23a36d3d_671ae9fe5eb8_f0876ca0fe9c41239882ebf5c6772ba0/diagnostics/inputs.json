@@ -1,0 +1,60 @@
+{
+  "analysis_framework_revision": "dfdc23a36d3d18568f6cfaf917823536c4e0cd8e",
+  "attempts": 108,
+  "config_sha256": "790749e9a1c84f12396b223083a250cbcd63b43ceaccbd658a91a588a20a83fc",
+  "contract": {
+    "collect": "stencil-native.sh",
+    "extract": "stencil_runs.py",
+    "group_by": [
+      "node"
+    ],
+    "metrics": [
+      {
+        "diagnostics": true,
+        "name": "relative_l2_error",
+        "type": "number",
+        "unit": "1"
+      },
+      {
+        "diagnostics": true,
+        "name": "max_abs_error",
+        "type": "number",
+        "unit": "field unit"
+      },
+      {
+        "diagnostics": true,
+        "name": "max_abs_error_rel_running_plane_max_interior",
+        "type": "number",
+        "unit": "1"
+      }
+    ],
+    "schema": "reprohpc.results/1"
+  },
+  "diagnostic_code_sha256": "8c9eabb03cce84002fe3d414b208580bcbf7b7263ccd8a8f43ac76b243772a66",
+  "extractor_sha256": "d7d5133df94f1aab1388395cb526fdb815605cc5d0550f4740c164cb9df3182a",
+  "groups": 324,
+  "observations": 324,
+  "plan_sha256": "9ff1f6a55b97f3bebb270f7ec1988980486c634d948909a8bf4dbc0b2a93b5a8",
+  "planned": 108,
+  "reconciliation": {
+    "accepted": 108,
+    "attempted": 0,
+    "not_attempted": 0
+  },
+  "run_id": "f0876ca0fe9c41239882ebf5c6772ba0",
+  "sources": [
+    {
+      "path": "sessions/0001/attempt-0001",
+      "sha256": "e38edd5d520afd057d6c7b010c0bed4cd6734ce87bb1656ea3321987ecaca7b4"
+    },
+    {
+      "path": "sessions/0002/attempt-0002",
+      "sha256": "bf44b089d7de7ea3722532f6fa0a5aac5391a7319bcec5c7bd324954401e4df9"
+    },
+    {
+      "path": "sessions/0003/attempt-0003",
+      "sha256": "b85aa9b39d9e975992125a3cf846ef6e2c21289d994801a54bb2bc1d4ce1e291"
+    }
+  ],
+  "trials_sha256": "b9bae2cf3ac1bc698c6d5b9eb91029eb3528421beed2d4459ade9369adc2253c"
+}

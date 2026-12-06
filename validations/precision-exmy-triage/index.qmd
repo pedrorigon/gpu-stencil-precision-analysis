@@ -29,4 +29,68 @@ show_evidence_figure(snapshot, "trajetorias-hotspot3d.png", "RMSE em kelvin dos 
 
 ## Interpretação e próxima investigação
 
-**[PENDENTE]** Coleta ainda não realizada. Os critérios de aceitação e a decisão estão no [protocolo](protocolo.qmd).
+**[VALIDADO · exploratório]** A execução `f0876ca0…` rodou no `tupi6` em três sessões (`843472` a `843474`,
+com 70, 30 e 8 linhas, das 04h59 às 05h29 UTC de 06/12). A quarta sessão, sem trabalho, foi cancelada pelo Slurm.
+Os três critérios de aceitação foram atendidos:
+
+1. As 108 linhas foram aceitas, com comparação disponível e referência finita. A referência FP64 teve o mesmo SHA-256
+   em todas as linhas de cada carga, igual ao da V07 no `tupi2`.
+2. No Fletcher, o estado E8M23 e os coeficientes E8M23 deram `p` e `q` finais com o SHA-256 do `fp32`. O `fp64` teve
+   erro zero nas duas aplicações.
+3. O CTest do preparo passou nos 34 testes.
+
+Os formatos que reproduzem estratégias compiladas deram os mesmos erros da V07: o E5M10 no estado do Fletcher e o
+`fp16s` (0,0283), e o E5M10 com RN no HotSpot3D e o `fp16d` (6,92 K).
+
+**Fletcher, estado.** Com E8, o erro final cai cerca de 2 vezes por bit de mantissa, de 2,7 em M = 4 a
+6,7 × 10⁻⁵ em M = 19 (fator de 2^15,3 em 15 bits). A partir de M = 20, encosta no erro do FP32 (3,0 × 10⁻⁵). A
+transição da DEC-046 fica entre M = 8 (0,127) e M = 9 (0,069). O E5M10 e o E6M9 erram perto do E8 com a mesma
+mantissa (0,028 contra 0,031 e 0,061 contra 0,069): nesta carga, a faixa do expoente não limita o estado. As
+escritas que perdem a atualização ou zeram um valor não nulo vão de 6,5% (E8M3) a 0,05% (E8M22), sem saturação nem
+valores não finitos.
+
+**Fletcher, coeficientes.** Com o estado em FP32, o erro também cai com M, mas não de forma monótona. O M = 6 erra
+mais que o M = 5 (0,41 contra 0,18), o M = 10 mais que o M = 9 (0,016 contra 0,010) e o M = 15 mais que o M = 14. O
+menor M que atende à DEC-046 é 7 (0,090), com o M = 8 também perto do limite (0,076); M = 5 e M = 6 ficam fora. A
+partir de M = 17, o erro é o do FP32. Os coeficientes FP16 adimensionais (E5M10 com Δt²) erram 0,013, perto do E8M10
+(0,016). O meio da carga é homogêneo: no interior, cada um dos dez arrays de coeficientes tem um único valor, e só a
+borda de absorção varia. O padrão é compatível com o arredondamento desses poucos valores, cujo erro relativo realizado
+oscila com M abaixo do limite 2⁻⁽ᴹ⁺¹⁾ do arredondamento ao mais próximo. A V20 não mede esse erro realizado.
+
+**HotSpot3D, estado.** Na forma de incremento com faixa centrada, a potência usa o formato do estado. Com RN, o
+estado estagna de 4 a 15 bits: de 99,5% a 100% das escritas perdem a atualização, e a temperatura final fica, em
+média, de 59 a 65 K abaixo da referência. Com E5M10, 20% das escritas perdem a atualização, e o erro máximo cai para
+6,9 K. Com SR, o erro cai com M, de 24 K (E5M1) a 0,075 K (E5M10) no máximo e de 1,6 a 0,0066 K no RMSE, embora de
+95% a 23% das escritas ainda percam a atualização. Nenhum formato do estado atende a 0,001 K. Os finitos E2 com SR
+zeram de 20% a 37% das escritas.
+
+**HotSpot3D, incremento.** Com o estado em FP32 centrado, o incremento arredondado com SR erra cerca de 2 vezes menos
+por bit, de 6,6 × 10⁻³ K (E5M1) a 3,0 × 10⁻⁵ K (E5M9), um fator de 2^7,8 em 8 bits. Com E5M10, chega ao erro do
+controle (1,8 × 10⁻⁵ K). A transição de 0,001 K fica entre E5M3 (1,6 × 10⁻³ K) e E5M4 (8,0 × 10⁻⁴ K). Com RN, o erro é
+quase todo viés (o erro médio tem o tamanho do RMSE, negativo até E5M9 e positivo no E5M10), e a transição fica entre E5M8 (1,4 × 10⁻³ K) e E5M9 (9,8 × 10⁻⁵ K); o E5M10
+erra mais que o E5M9 (1,5 × 10⁻⁴ K). Com a mesma mantissa, os finitos E3 erram de 1,3 a 5,3 vezes mais que o E5. Os
+diagnósticos das escritas não cobrem o arredondamento do próprio incremento: não há contagem de incrementos zerados.
+
+**Controle centrado.** O FP32 na forma centrada (`logical-state-e8m23`) erra 1,8 × 10⁻⁵ K, abaixo de 0,001 K, contra
+0,0054 K do `fp32-increment` e 0,026 K do `fp32`. O codec guarda a diferença para o centro da faixa de temperaturas,
+escalada por uma potência de 2. Perto do centro, o espaçamento entre valores vizinhos fica menor que o do FP32 em
+kelvin absolutos. Com esse controle, o componente incremento tem uma transição de adequação observável, ao contrário do
+que o protocolo previa nas limitações.
+
+A triagem é descritiva, com uma carga por aplicação, uma semente e uma GPU. O E5M10 com SR (0,0748 K) e o `fp16dsr` da
+V07 (0,0732 K), iguais bit a bit no CTest com a mesma semente, diferem pela semente; a diferença dá a ordem da variação
+entre sementes.
+
+Os recibos `e38edd5d…`, `bf44b089…` e `b85aa9b3…` identificam as três sessões, com o estudo congelado em `671ae9f` e o
+ReproHPC `dfdc23a`. As tabelas e as figuras vieram da edição
+`c56433b2c78ad1b3e34f577d98ad55d27a8af1519bd4accf6adffae44805e702`, que acrescenta os diagnósticos das escritas à
+`grade_em`. A edição anterior, `b44dbe9bd7f15cacbb2a5fec2774e65aeeddd58fe30714b65808edb13e015f4e`, tem as mesmas
+tabelas sem essas colunas. Os 185 MB de brutos verificados estão na publicação PCAD e no controlador. As duas listas de
+recibos canônicas tiveram SHA-256 `177a329e1db9356f9bc575801e00b4c4e71ad98ed60322ab728365ae3a81edc7`.
+
+**[PENDENTE]** Pela decisão do protocolo, as transições observadas definem a grade do X1. No Fletcher, o estado fica em
+M = 9 e os coeficientes em M = 7, com passos de um bit em volta. No HotSpot3D, o estado vai de 4 a 16 bits com SR, e o
+incremento fica em volta de E5M4 com SR e de E5M9 com RN. Antes do registro, ficam para decidir: o teste da H4 nos
+coeficientes, cujo erro não é monótono em M; o papel das cargas âncora, já vistas aqui; as faixas da H3 e da H4; as
+sementes de SR; e as cargas retidas. O controle centrado sugere uma estratégia FP32 centrada para o HotSpot3D, fora do
+X6 registrado.

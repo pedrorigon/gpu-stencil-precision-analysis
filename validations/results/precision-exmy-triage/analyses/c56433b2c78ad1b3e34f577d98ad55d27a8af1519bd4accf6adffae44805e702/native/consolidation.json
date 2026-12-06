@@ -1,0 +1,61 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 1620,
+    "numerical_diagnostics.csv": 156,
+    "planned.csv": 108,
+    "probe_receipts.csv": 108,
+    "runs_all.csv": 108
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261206T041216Z_dfdc23a36d3d_671ae9fe5eb8_f0876ca0fe9c41239882ebf5c6772ba0",
+      "node": "tupi6",
+      "plan_sha256": "9ff1f6a55b97f3bebb270f7ec1988980486c634d948909a8bf4dbc0b2a93b5a8",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843472",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "e38edd5d520afd057d6c7b010c0bed4cd6734ce87bb1656ea3321987ecaca7b4",
+          "session": "0001",
+          "started_utc": "2026-12-06T04:59:21.274851+00:00",
+          "state": "incomplete",
+          "trials": 70
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843473",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "bf44b089d7de7ea3722532f6fa0a5aac5391a7319bcec5c7bd324954401e4df9",
+          "session": "0002",
+          "started_utc": "2026-12-06T05:23:50.536437+00:00",
+          "state": "incomplete",
+          "trials": 30
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843474",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "b85aa9b39d9e975992125a3cf846ef6e2c21289d994801a54bb2bc1d4ce1e291",
+          "session": "0003",
+          "started_utc": "2026-12-06T05:27:30.107989+00:00",
+          "state": "completed",
+          "trials": 8
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "671ae9fe5eb8cdd886f29d483fe80936e5c85a0c"
+}
