@@ -2,7 +2,9 @@
 title: "X1. Fronteiras de adequação: pré-registro"
 ---
 
-**Estado** [PROPOSTA · versão para registro, 06/12/2026] · **Data do pré-registro** a preencher · **Revisão do pré-registro** a preencher
+**[REGISTRADO em 06/12/2026]** · **Data do pré-registro** 06/12/2026 · **Revisão do pré-registro** o commit que traz esta linha (tag local `x1-registrado`)
+
+**Registro.** Depois das decisões da DEC-094, da verificação G1–G7 e da aprovação do responsável (G7), este arquivo deixa de mudar. O commit dele vira a revisão registrada, e o `experiment.json` passa a ter `protocol.status: "registered"`. O ReproHPC grava o SHA-256 deste arquivo em cada execução e recusa uma versão diferente da revisão. Emendas e resultados vão em registros posteriores que citam este.
 
 X1 (`precision-boundaries`) do [plano](../../docs/11-plano-execucao-pesquisa.md), pela DEC-093. As janelas de M de cada componente vêm da triagem V20 ([protocolo](../../validations/precision-exmy-triage/protocolo.qmd) · [caderno](../../validations/precision-exmy-triage/index.qmd)), concluída em 06/12. As escolhas de desenho foram aprovadas na DEC-094, depois da V20. A definição está em [`experiments/precision-boundaries`](../../experiments/precision-boundaries/README.md), com o plano de análise registrado em `analysis-plan.json`. Nenhuma medição do X1 existe.
 
@@ -47,10 +49,10 @@ O HotSpot3D entra na H4 com o estado e o incremento, de 4 a 16 bits, pelo escopo
 - **Transições.** Para cada componente e carga, o menor M que atende à DEC-046 (Fletcher). A comparação entre a carga âncora e a retida é descritiva e declara o conhecimento prévio da V20.
 - Código: `analysis/numerical/evidence.R` (tabela `grade_em`) e `analysis/numerical/boundaries.R` (tabelas `h4_pontos`, `h4_inclinacoes`, `h3_celulas` e `h3_resumo` e as figuras), com os parâmetros de `experiments/precision-boundaries/analysis-plan.json`. Verificados com dados sintéticos de resposta conhecida antes da coleta (G5, `tests/analysis/test_boundaries.py`), que exercitam os quatro vereditos e as exclusões.
 
-## Antes de registrar
+## Verificação antes do registro
 
 1. Janelas de M e cruzamento pela regra da V20: no plano registrado.
-2. Incrementos zerados no HotSpot3D: contados na conversão do incremento (`6f34b7a`); falta o CTest na GPU.
+2. Incrementos zerados no HotSpot3D: contados na conversão do incremento (`6f34b7a`); o CTest completo passou em 34 de 34 testes na GPU (`843514`, `tupi6`).
 3. Catálogo com o cruzamento (`5544b64`) e definição em `experiments/precision-boundaries` (`5fca6e0`).
 4. Pipeline de análise verificado com dados sintéticos (`72f1ea0`); critérios G1–G7 em [`prontidao.md`](../../experiments/precision-boundaries/prontidao.md).
-5. Aprovação do registro e da submissão pelo responsável.
+5. Registro e submissão aprovados pelo responsável em 06/12/2026 (G7).

@@ -4,7 +4,7 @@
  "id": "precision-boundaries",
  "title": "X1: precision boundaries (H3 and H4)",
  "protocol": {
-  "status": "draft",
+  "status": "registered",
   "measurement_use": "scientific",
   "notes": "Fronteiras de adequação (Q2): H4 no estado e no incremento, H3 no cruzamento estado × coeficientes do Fletcher; confirmação nas cargas retidas com sementes novas de SR, cargas âncora descritivas (DEC-094). Grade em volta das transições da V20.",
   "preregistration": "lab-notebook/precision-boundaries/preregistration.qmd"
