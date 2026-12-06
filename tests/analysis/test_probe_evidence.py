@@ -123,17 +123,25 @@ def test_evidence_notebook_products(tmp_path, operation, figure):
 @pytest.mark.skipif(shutil.which("Rscript") is None, reason="requires the analysis environment")
 def test_logical_format_grid_products(tmp_path):
     """V20 (A1 and C2): the final error of each logical format against its bits, parsed from the strategy id."""
-    columns = ("reprohpc_accepted,status,acc_criterion_pass,application,strategy_id,implementation_id,rounding_seed,"
-               "acc_nonfinite_reference,acc_n_compared,acc_n_compared_interior,acc_q_n_compared_interior,"
+    columns = ("node,trial_id,reprohpc_accepted,status,acc_criterion_pass,application,strategy_id,implementation_id,"
+               "rounding_seed,acc_nonfinite_reference,acc_n_compared,acc_n_compared_interior,acc_q_n_compared_interior,"
                "acc_q_nonfinite_reference,acc_max_abs_error,acc_max_abs_error_rel_running_plane_max_interior,"
                "acc_q_max_abs_error_rel_running_plane_max_interior")
-    rows = ["True,ok,False,fletcher,logical-state-e8m7,exmy-state-e8m7,1,0,130,100,100,0,,0.3,0.25",
-            "True,ok,True,fletcher,logical-state-e8m10,exmy-state-e8m10,1,0,130,100,100,0,,0.03,0.04",
-            "True,ok,True,fletcher,logical-coefficients-e5m10-dt2,exmynd-coefficients-e5m10,1,0,130,100,100,0,,0.001,0.002",
-            "True,ok,False,hotspot3d,logical-state-e3m2-finite-sr,exmyd-state-e3m2-finite-sr,7,0,100,,,,5.0,,",
-            "True,ok,False,hotspot3d,logical-increment-e5m3,exmyd-increment-e5m3,7,0,100,,,,0.2,,",
-            "True,ok,True,hotspot3d,fp64,fp64,7,0,100,,,,0,,"]
+    rows = ["fixture,t1,True,ok,False,fletcher,logical-state-e8m7,exmy-state-e8m7,1,0,130,100,100,0,,0.3,0.25",
+            "fixture,t2,True,ok,True,fletcher,logical-state-e8m10,exmy-state-e8m10,1,0,130,100,100,0,,0.03,0.04",
+            "fixture,t3,True,ok,True,fletcher,logical-coefficients-e5m10-dt2,exmynd-coefficients-e5m10,1,0,130,100,100,0,,"
+            "0.001,0.002",
+            "fixture,t4,True,ok,False,hotspot3d,logical-state-e3m2-finite-sr,exmyd-state-e3m2-finite-sr,7,0,100,,,,5.0,,",
+            "fixture,t5,True,ok,False,hotspot3d,logical-increment-e5m3,exmyd-increment-e5m3,7,0,100,,,,0.2,,",
+            "fixture,t6,True,ok,True,hotspot3d,fp64,fp64,7,0,100,,,,0,,"]
     (tmp_path / "runs_all.csv").write_text("\n".join([columns, *rows]) + "\n")
+    # Store diagnostics: the largest fraction over the fields of a trial, counts summed; t2, t3 and t5 have none.
+    (tmp_path / "numerical_diagnostics.csv").write_text(
+        "node,trial_id,field,stores,nonfinite_before_store,out_of_range_before_store,nonzero_rounded_to_zero,"
+        "nonzero_update_rounded_away,max_binary_exponent_before_store,saturated_count\n"
+        "fixture,t1,p,100,0,0,2,10,0,\n"
+        "fixture,t1,q,100,0,1,4,5,1,\n"
+        "fixture,t4,temperature,200,0,3,0,150,11,0\n")
     out = tmp_path / "products"
     result = subprocess.run(["Rscript", "analysis/numerical/evidence.R", str(tmp_path), str(out), "fields"],
                             cwd=ROOT, capture_output=True, text=True)
@@ -151,5 +159,39 @@ def test_logical_format_grid_products(tmp_path):
     hotspot = grid["logical-state-e3m2-finite-sr"]
     assert (hotspot["specials"], hotspot["rounding"], hotspot["bits"], float(hotspot["limit"])) == ("finito", "SR", "6", 0.001)
     assert float(hotspot["error"]) == 5.0 and grid["logical-increment-e5m3"]["component"] == "increment"
+    assert (state["trial_id"], float(state["update_lost_fraction"]), float(state["rounded_to_zero_fraction"]),
+            state["out_of_range_stores"], state["nonfinite_stores"], state["saturated_final"]) == \
+        ("t1", 0.1, 0.04, "1", "0", "NA")
+    assert (float(hotspot["update_lost_fraction"]), hotspot["out_of_range_stores"], hotspot["saturated_final"]) == \
+        (0.75, "3", "0")
+    assert grid["logical-increment-e5m3"]["update_lost_fraction"] == "NA"
     for app in ("fletcher", "hotspot3d"):
         assert (out / f"figures/grade-em-{app}.png").stat().st_size > 100
+
+
+def test_fields_rows_export_the_candidate_store_diagnostics():
+    """Each field of the candidate's numerical diagnostics becomes one row, with the final saturation count."""
+    row = {"node": "fixture", "workload_id": "w", "application": "fletcher", "strategy_id": "logical-state-e8m8",
+           "implementation_id": "exmy-state-e8m8", "trial_id": "t1", "attempt": 1, "session": "0001",
+           "reprohpc_accepted": True, "phase": "fields", "status": "ok", "rounding_seed": "1"}
+    receipt = {"phase": "fields", "status": "ok", "timing_comparable": False}
+    counts = {"stores": 100, "nonfinite_before_store": 0, "out_of_range_before_store": 0, "nonzero_rounded_to_zero": 2,
+              "nonzero_update_rounded_away": 3, "max_binary_exponent_before_store": 0}
+    result = {"numerical_diagnostics": {"scope": "time_step_state_conversion", "p": counts,
+                                        "q": {**counts, "nonzero_update_rounded_away": 7}},
+              "output": {"saturated_count": 0}}
+    tables = defaultdict(list)
+    with BytesIO() as data:
+        with tarfile.open(fileobj=data, mode="w") as archive:
+            for name, contents in (("run/receipt.json", receipt), ("run/candidate/result.json", result)):
+                source = BytesIO(json.dumps(contents).encode())
+                info = tarfile.TarInfo(name)
+                info.size = len(source.getbuffer())
+                archive.addfile(info, source)
+        data.seek(0)
+        with tarfile.open(fileobj=data, mode="r") as archive:
+            append_probe_tables(archive, "run", row, set(archive.getnames()), tables)
+    rows = tables["numerical_diagnostics.csv"]
+    assert [(r["field"], r["nonzero_update_rounded_away"], r["saturated_count"], r["trial_id"]) for r in rows] == [
+        ("p", 3, 0, "t1"), ("q", 7, 0, "t1")]
+    assert "seed" not in rows[0]

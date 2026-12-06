@@ -10,6 +10,9 @@ from reprohpc.api import require
 import kernel_profile
 from .adequacy import SCHEMA, estimate
 
+STORE_DIAGNOSTICS = ("stores", "nonfinite_before_store", "out_of_range_before_store", "nonzero_rounded_to_zero",
+                     "nonzero_update_rounded_away", "max_binary_exponent_before_store")
+
 
 def member_json(archive, name):
     with archive.extractfile(name) as stream:
@@ -30,6 +33,17 @@ def append_probe_tables(archive, run_dir, row, members, tables):
     if not row["reprohpc_accepted"] or receipt["status"] != "ok":
         return
     if phase == "fields":
+        # Diagnostics of the candidate's state stores (one row per field), so the analysis can flag stagnation,
+        # flushing to zero, saturation and non-finite values without reopening the raw results.
+        result_path = f"{run_dir}/candidate/result.json"
+        if result_path in members:
+            result = member_json(archive, result_path)
+            saturated = (result.get("output") or {}).get("saturated_count")
+            for field, counts in (result.get("numerical_diagnostics") or {}).items():
+                if isinstance(counts, dict):
+                    tables["numerical_diagnostics.csv"].append({
+                        **identity, "field": field, **{key: counts.get(key) for key in STORE_DIAGNOSTICS},
+                        "saturated_count": saturated})
         increment_path = f"{run_dir}/candidate/increment_samples.csv"
         if increment_path in members:
             with TextIOWrapper(archive.extractfile(increment_path), encoding="utf-8", newline="") as stream:
