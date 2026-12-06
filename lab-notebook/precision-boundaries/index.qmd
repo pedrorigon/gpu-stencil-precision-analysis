@@ -1,0 +1,73 @@
+---
+title: "1. Fronteiras de adequação"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+A [triagem V20](../../validations/precision-exmy-triage/index.qmd) localizou, nas cargas âncora, as transições que
+definem a grade deste experimento. Aqui testamos a H4 (o erro cai cerca de 2 vezes por bit de mantissa nos componentes
+arredondados a cada passo) e a H3 (no Fletcher, os erros do estado e dos coeficientes somam em quadratura). A
+confirmação usa as cargas retidas, com sementes novas de SR; as cargas âncora, já vistas na V20, são descritivas
+(DEC-094). [Pré-registro e critérios](preregistration.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-boundaries")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+```
+
+### H4. Erro contra os bits de mantissa
+
+Uma inclinação por série registrada e carga, sem os pontos marcados pelos diagnósticos. A H4 se confirma quando o
+intervalo de 95% fica dentro de −1 ± 0,2.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "h4_inclinacoes", product = "boundaries",
+           columns = c("series_label", "workload_id", "role", "points", "seeds", "slope", "low", "high", "verdict"))
+show_evidence_figure(snapshot, "h4-inclinacoes.png",
+                     "log2 do erro final contra os bits de mantissa, por série e carga, com a reta ajustada",
+                     product = "boundaries")
+```
+
+### H3. Quadratura entre estado e coeficientes
+
+Razão entre o erro L2 relativo observado com estado e coeficientes reduzidos e a quadratura dos erros de cada
+componente sozinho, por célula e campo. A H3 é contrariada quando mais da metade das células sai de 2^±0,25 ou quando
+a razão tem tendência sistemática na grade.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "h3_resumo", product = "boundaries",
+           columns = c("workload_id", "role", "field", "cells", "median_log2", "q1_log2", "q3_log2",
+                       "outside_fraction", "trend_span", "verdict"))
+show_evidence_figure(snapshot, "h3-quadratura.png",
+                     "log2 da razão entre o erro observado e a quadratura, por célula do cruzamento",
+                     product = "boundaries")
+```
+
+### Grade E/M e diagnósticos
+
+```{r}
+#| echo: false
+#| results: asis
+show_evidence_figure(snapshot, "grade-em-fletcher.png", "Erro final contra os bits de mantissa no Fletcher")
+show_evidence_figure(snapshot, "grade-em-hotspot3d.png", "Erro final contra os bits de mantissa no HotSpot3D")
+show_table(snapshot, "h4_pontos", product = "boundaries",
+           columns = c("series_label", "workload_id", "m", "rounding_seed", "error", "included", "exclusion"))
+show_table(snapshot, "recibos", product = "evidence")
+```
+
+## Interpretação
+
+**[PENDENTE]** Coleta ainda não realizada.
