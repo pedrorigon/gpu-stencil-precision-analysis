@@ -91,8 +91,8 @@ if (operation == "fields") {
       grid <- assessed |>
         mutate(p_ratio = column("acc_max_abs_error_rel_running_plane_max_interior"),
                q_ratio = column("acc_q_max_abs_error_rel_running_plane_max_interior"),
-               max_abs_k = column("acc_max_abs_error"), l2_p = column("acc_relative_l2_error"),
-               l2_q = column("acc_q_relative_l2_error"), rmse = column("acc_rmse"),
+               max_abs_k = column("acc_max_abs_error"), l2_p = column("acc_relative_l2_error_interior"),
+               l2_q = column("acc_q_relative_l2_error_interior"), rmse = column("acc_rmse"),
                component = coalesce(part(single, 1L), if_else(is.na(part(crossed, 1L)), NA_character_, "cross")),
                e = as.integer(coalesce(part(single, 2L), part(crossed, 1L))),
                m = as.integer(coalesce(part(single, 3L), part(crossed, 2L))),

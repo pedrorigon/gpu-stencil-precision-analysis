@@ -126,7 +126,8 @@ def test_logical_format_grid_products(tmp_path):
     columns = ("node,trial_id,reprohpc_accepted,status,acc_criterion_pass,application,strategy_id,implementation_id,"
                "rounding_seed,acc_nonfinite_reference,acc_n_compared,acc_n_compared_interior,acc_q_n_compared_interior,"
                "acc_q_nonfinite_reference,acc_max_abs_error,acc_max_abs_error_rel_running_plane_max_interior,"
-               "acc_q_max_abs_error_rel_running_plane_max_interior,acc_relative_l2_error,acc_q_relative_l2_error,acc_rmse")
+               "acc_q_max_abs_error_rel_running_plane_max_interior,acc_relative_l2_error_interior,acc_q_relative_l2_error_interior,"
+               "acc_rmse")
     rows = ["fixture,t1,True,ok,False,fletcher,logical-state-e8m7,exmy-state-e8m7,1,0,130,100,100,0,,0.3,0.25,0.02,0.03,",
             "fixture,t2,True,ok,True,fletcher,logical-state-e8m10,exmy-state-e8m10,1,0,130,100,100,0,,0.03,0.04,,,",
             "fixture,t3,True,ok,True,fletcher,logical-coefficients-e5m10-dt2,exmynd-coefficients-e5m10,1,0,130,100,100,0,,"
