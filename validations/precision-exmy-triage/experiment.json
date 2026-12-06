@@ -157,7 +157,8 @@
     "arguments": [
       "--protocol=full",
       "--operation=fields",
-      "--measurement-use=exploratory"
+      "--measurement-use=exploratory",
+      "--fields-final-states=hash"
     ],
     "timeout_s": 3600,
     "prepare_timeout_s": 1800,

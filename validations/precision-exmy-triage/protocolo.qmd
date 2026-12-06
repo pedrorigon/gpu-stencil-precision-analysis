@@ -21,6 +21,7 @@ Em que ponto da grade de expoente e mantissa cada componente cruza a adequação
   - O FP32 na forma centrada (`logical-state-e8m23`), como controle do incremento.
 - As 108 linhas usam uma repetição com a semente pareada 20261206, em ordem embaralhada. As linhas com SR usam essa semente; a variação entre sementes fica para o X1.
 - O protocolo é completo: o preparo constrói todos os binários e roda os testes CUDA, inclusive os dos formatos lógicos. As entradas do catálogo vêm de `applications/integration/logical_formats.py`.
+- Os estados finais completos ficam só com o SHA-256 (`--fields-final-states=hash`, Emenda 1): as métricas e a evolução são calculadas no nó com os estados completos, e as amostras espaçadas da evolução são publicadas.
 
 ## Critérios de aceitação, declarados antes da coleta
 
@@ -35,5 +36,9 @@ Se algum critério falhar, a validação não é aceita, e a falha é diagnostic
 - A análise de evidências (`analysis/numerical/evidence.R`) gera as tabelas `adequacao` e `grade_em` e uma figura do erro final contra M por componente e aplicação. A `grade_em` traz componente, E, M, bits, códigos especiais, arredondamento, erro final e limite da DEC-046. O erro do Fletcher é a maior razão por plano entre `p` e `q`; o do HotSpot3D, o erro absoluto máximo em kelvin. Valores não finitos, saturação e zeramento ficam com os diagnósticos gravados.
 - **Decisão**: para cada aplicação e componente, a transição observada define a grade do X1. No Fletcher, ela é o menor M que atende à DEC-046. Em volta dela, o X1 usa passos de um bit, o cruzamento entre estado e coeficientes e a carga retida. No HotSpot3D, a decisão usa a faixa de erro e a estagnação de 4 a 16 bits com SR, pelo escopo do A1 (DEC-093). A inclinação entre bits é só descritiva aqui; a H4 é testada no X1.
 - **Limitações**: uma carga por aplicação, uma semente e uma GPU. No HotSpot3D, nem o FP32 atende a 0,001 K (V07, 0,026 K), e os formatos lógicos guardam o estado em FP32: a triagem mede erro e estagnação, não a transição de adequação.
+
+## Emenda 1 · 06/12/2026, antes da coleta efetiva
+
+A primeira execução (`e4660f58…`, jobs `843464` e `843465` no `tupi6`) parou pelo orçamento de publicação do ReproHPC com 2 linhas por sessão. Cada linha do Fletcher publicava cerca de 270 MB de estados finais completos: a referência FP64, idêntica em todas as linhas da carga, e o candidato. O perfil de E/S do PCAD limita cada publicação a cerca de 480 MiB. Pelo ritmo observado, as 108 linhas pediriam cerca de 40 sessões e 19 GB. A operação `fields` ganhou a opção `--fields-final-states=hash`, com padrão `keep`, que preserva a V07 e as demais definições. Com ela, as métricas e a evolução continuam calculadas no nó com os estados completos, e os estados finais publicados ficam só com o SHA-256. Como as execuções são determinísticas, inclusive as de SR com semente fixa, esses estados podem ser regenerados pelos mesmos binários. Os critérios de aceitação, a grade e a análise não mudam. A execução parada fica preservada e fora da análise.
 
 [Edição de análise](index.qmd)
