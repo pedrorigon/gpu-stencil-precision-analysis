@@ -18,7 +18,21 @@ def logical_entries():
 def test_catalogue_holds_exactly_the_generated_entries():
     assert L.check()
     assert {app: len(L.logical(json.loads(registry.CATALOG.read_text()), app)) for app in ("fletcher", "hotspot3d")} == \
-        {"fletcher": 45, "hotspot3d": 57}
+        {"fletcher": 45 + 25, "hotspot3d": 57}  # V20 grid plus the X1 state x coefficients cross (DEC-094)
+
+
+def test_x1_cross_covers_both_transitions_with_both_formats():
+    """H3 of X1: state E8M7-E8M11 x coefficients E8M5-E8M9 around the V20 transitions, one run each."""
+    catalogue = json.loads(registry.CATALOG.read_text())
+    cells = {entry["id"]: entry for entry in L.logical(catalogue, "fletcher") if "-coefficients-" in entry["id"]
+             and entry["id"].startswith("logical-state-")}
+    assert sorted(cells) == sorted(f"logical-state-e8m{s}-coefficients-e8m{c}" for s in range(7, 12) for c in range(5, 10))
+    binary, arguments = registry.invocation("fletcher", "exmy-state-e8m9-coefficients-e8m7")
+    assert (binary, list(arguments)) == ("exmy", ["--state-format", "e8m9", "--state-rounding", "nearest",
+                                            "--model-format", "e8m7"])
+    numerical = cells["logical-state-e8m9-coefficients-e8m7"]["numerical"]
+    assert (numerical["storage"], numerical["coefficients"], numerical["state_bits_per_value"]) == \
+        ("logical-e8m9", "logical-e8m7", 18)
 
 
 @pytest.mark.parametrize("fmt, bits, label", [("e5m10", 16, "E5M10"), ("e8m23", 32, "E8M23"),
@@ -48,8 +62,9 @@ def test_every_entry_runs_its_format_with_the_declared_rounding():
             state, model = options.get("--state-format"), options.get("--model-format")
             if state:
                 assert numerical["storage"] == f"logical-{state}" and numerical["state_bits_per_value"] == L.bits(state)
-            else:
+            if model:
                 assert numerical["coefficients"] == f"logical-{model}" + ("-dt2" if binary == "exmynd" else "")
+            assert state or model
         else:
             assert binary == "exmyd" and item["fmad"]
             state, increment = options["--state-format"], options.get("--increment-format")

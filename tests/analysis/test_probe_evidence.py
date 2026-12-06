@@ -126,14 +126,16 @@ def test_logical_format_grid_products(tmp_path):
     columns = ("node,trial_id,reprohpc_accepted,status,acc_criterion_pass,application,strategy_id,implementation_id,"
                "rounding_seed,acc_nonfinite_reference,acc_n_compared,acc_n_compared_interior,acc_q_n_compared_interior,"
                "acc_q_nonfinite_reference,acc_max_abs_error,acc_max_abs_error_rel_running_plane_max_interior,"
-               "acc_q_max_abs_error_rel_running_plane_max_interior")
-    rows = ["fixture,t1,True,ok,False,fletcher,logical-state-e8m7,exmy-state-e8m7,1,0,130,100,100,0,,0.3,0.25",
-            "fixture,t2,True,ok,True,fletcher,logical-state-e8m10,exmy-state-e8m10,1,0,130,100,100,0,,0.03,0.04",
+               "acc_q_max_abs_error_rel_running_plane_max_interior,acc_relative_l2_error,acc_q_relative_l2_error,acc_rmse")
+    rows = ["fixture,t1,True,ok,False,fletcher,logical-state-e8m7,exmy-state-e8m7,1,0,130,100,100,0,,0.3,0.25,0.02,0.03,",
+            "fixture,t2,True,ok,True,fletcher,logical-state-e8m10,exmy-state-e8m10,1,0,130,100,100,0,,0.03,0.04,,,",
             "fixture,t3,True,ok,True,fletcher,logical-coefficients-e5m10-dt2,exmynd-coefficients-e5m10,1,0,130,100,100,0,,"
-            "0.001,0.002",
-            "fixture,t4,True,ok,False,hotspot3d,logical-state-e3m2-finite-sr,exmyd-state-e3m2-finite-sr,7,0,100,,,,5.0,,",
-            "fixture,t5,True,ok,False,hotspot3d,logical-increment-e5m3,exmyd-increment-e5m3,7,0,100,,,,0.2,,",
-            "fixture,t6,True,ok,True,hotspot3d,fp64,fp64,7,0,100,,,,0,,"]
+            "0.001,0.002,,,",
+            "fixture,t4,True,ok,False,hotspot3d,logical-state-e3m2-finite-sr,exmyd-state-e3m2-finite-sr,7,0,100,,,,5.0,,,,,0.9",
+            "fixture,t5,True,ok,False,hotspot3d,logical-increment-e5m3,exmyd-increment-e5m3,7,0,100,,,,0.2,,,,,",
+            "fixture,t6,True,ok,True,hotspot3d,fp64,fp64,7,0,100,,,,0,,,,,",
+            "fixture,t7,True,ok,True,fletcher,logical-state-e8m9-coefficients-e8m7,exmy-state-e8m9-coefficients-e8m7,1,0,"
+            "130,100,100,0,,0.06,0.07,0.004,0.005,"]
     (tmp_path / "runs_all.csv").write_text("\n".join([columns, *rows]) + "\n")
     # Store diagnostics: the largest fraction over the state fields of a trial, counts summed; the increment
     # conversion of HotSpot3D (t5) has its own columns; t2 and t3 have no diagnostics.
@@ -152,7 +154,12 @@ def test_logical_format_grid_products(tmp_path):
     with (out / "tables/grade_em.csv").open(newline="") as stream:
         grid = {row["strategy_id"]: row for row in csv.DictReader(stream)}
     assert set(grid) == {"logical-state-e8m7", "logical-state-e8m10", "logical-coefficients-e5m10-dt2",
-                         "logical-state-e3m2-finite-sr", "logical-increment-e5m3"}
+                         "logical-state-e3m2-finite-sr", "logical-increment-e5m3", "logical-state-e8m9-coefficients-e8m7"}
+    cell = grid["logical-state-e8m9-coefficients-e8m7"]
+    assert (cell["component"], cell["e"], cell["m"], cell["coefficients_e"], cell["coefficients_m"], cell["rounding"],
+            float(cell["error"]), float(cell["l2_p"]), float(cell["l2_q"])) == \
+        ("cross", "8", "9", "8", "7", "RN", 0.07, 0.004, 0.005)
+    assert float(grid["logical-state-e3m2-finite-sr"]["rmse"]) == 0.9 and grid["logical-state-e8m7"]["coefficients_m"] == "NA"
     state = grid["logical-state-e8m7"]
     assert (state["component"], state["e"], state["m"], state["bits"], state["specials"], state["rounding"]) == \
         ("state", "8", "7", "16", "IEEE", "RN")

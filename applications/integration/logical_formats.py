@@ -33,6 +33,9 @@ GRID = {
     "hotspot3d": [*(("state", fmt, sr) for fmt in HOTSPOT_BITS for sr in (False, True)), ("state", "e8m23", False),
                   *(("increment", fmt, sr) for fmt in HOTSPOT_BITS for sr in (False, True))],
 }
+# X1 (DEC-094): cruzamento da H3 no Fletcher, estado de E8M7 a E8M11 × coeficientes de E8M5 a E8M9, em volta das
+# transições da V20 (estado em M = 9, coeficientes em M = 7). As demais células do X1 já estão na grade da V20.
+CROSS = [(f"e8m{s}", f"e8m{c}") for s in range(7, 12) for c in range(5, 10)]
 
 
 def parse(fmt):
@@ -87,6 +90,18 @@ def fletcher(component, fmt):
                    "fmad": not nondimensional})
 
 
+def cross(state, coefficients):
+    """Estado e coeficientes lógicos na mesma execução (H3 do X1)."""
+    return _entry(f"logical-state-{state}-coefficients-{coefficients}",
+                  f"Estado lógico {label(state)} e coeficientes lógicos {label(coefficients)}",
+                  {"storage": f"logical-{state}", "state_bits_per_value": bits(state),
+                   "coefficients": f"logical-{coefficients}", "calculation": "fp32", "accumulation": "fp32",
+                   "rounding": "RN", "scaling": "none", "formulation": "leapfrog"},
+                  {"id": f"exmy-state-{state}-coefficients-{coefficients}", "binary": "exmy",
+                   "arguments": ["--state-format", state, "--state-rounding", "nearest", "--model-format", coefficients],
+                   "fmad": True})
+
+
 def hotspot(component, fmt, sr):
     tail = "-sr" if sr else ""
     with_sr = " com SR" if sr else ""
@@ -107,7 +122,7 @@ def hotspot(component, fmt, sr):
 
 
 def entries():
-    return {"fletcher": [fletcher(*item) for item in GRID["fletcher"]],
+    return {"fletcher": [*(fletcher(*item) for item in GRID["fletcher"]), *(cross(*item) for item in CROSS)],
             "hotspot3d": [hotspot(*item) for item in GRID["hotspot3d"]]}
 
 

@@ -57,7 +57,7 @@ if (operation == "fields") {
     nonfinite <- reference_nonfinite > 0 | (fletcher & reference_q_nonfinite > 0)
     supported <- reference_nonfinite == 0 & compared > 0 &
       (!fletcher | (reference_q_nonfinite == 0 & compared_q > 0))
-    summary <- runs |>
+    assessed <- runs |>
       mutate(adequacy_reason = case_when(
         !usable ~ "coleta indisponível",
         nonfinite ~ "referência não finita",
@@ -67,24 +67,38 @@ if (operation == "fields") {
         adequacy = case_when(
           adequacy_reason == "critério histórico" & passed %in% c("true", "1") ~ "atende DEC-046",
           adequacy_reason == "critério histórico" & passed %in% c("false", "0") ~ "fora da DEC-046",
-          TRUE ~ "indeterminada")) |>
+          TRUE ~ "indeterminada"))
+    summary <- assessed |>
       select(any_of(c("node", "application", "workload_id", "strategy_id", "implementation_id", "trial_id",
                       "rounding_seed", "status", "reprohpc_accepted", "reference_sha256", "reference_q_sha256",
                       "acc_max_abs_error", "acc_max_abs_error_rel_running_plane_max_interior",
                       "acc_q_max_abs_error_rel_running_plane_max_interior", "adequacy", "adequacy_reason")))
     write_csv(summary, file.path(tables, "adequacao.csv"))
     # V20 (A1 e C2): erro final contra os bits do formato lógico, por componente. O identificador da estratégia
-    # (applications/integration/logical_formats.py) traz componente, E, M, códigos especiais, Δt² e SR.
-    if ("strategy_id" %in% names(summary) && any(startsWith(summary$strategy_id, "logical-"))) {
-      column <- function(name) if (name %in% names(summary)) as.numeric(summary[[name]]) else rep(NA_real_, nrow(summary))
-      grid <- summary |>
+    # (applications/integration/logical_formats.py) traz componente, E, M, códigos especiais, Δt² e SR. No cruzamento
+    # da H3 do X1 (estado e coeficientes na mesma execução), E e M são os do estado, e coefficients_e e coefficients_m
+    # os dos coeficientes. Os erros L2 relativos de p e q e o RMSE servem à quadratura da H3.
+    if ("strategy_id" %in% names(assessed) && any(startsWith(assessed$strategy_id, "logical-"))) {
+      column <- function(name) {
+        if (name %in% names(assessed)) as.numeric(assessed[[name]]) else rep(NA_real_, nrow(assessed))
+      }
+      part <- function(pattern, index) {
+        found <- regmatches(assessed$strategy_id, regexec(pattern, assessed$strategy_id))
+        vapply(found, function(x) if (length(x)) x[[index + 1L]] else NA_character_, character(1))
+      }
+      single <- "^logical-(state|coefficients|increment)-e([0-9]+)m([0-9]+)(-fn|-finite)?(-dt2)?(-sr)?$"
+      crossed <- "^logical-state-e([0-9]+)m([0-9]+)-coefficients-e([0-9]+)m([0-9]+)$"
+      grid <- assessed |>
         mutate(p_ratio = column("acc_max_abs_error_rel_running_plane_max_interior"),
                q_ratio = column("acc_q_max_abs_error_rel_running_plane_max_interior"),
-               max_abs_k = column("acc_max_abs_error")) |>
-        filter(startsWith(strategy_id, "logical-")) |>
-        extract(strategy_id, c("component", "e", "m", "specials", "dt2", "sr"),
-                "^logical-(state|coefficients|increment)-e([0-9]+)m([0-9]+)(-fn|-finite)?(-dt2)?(-sr)?$",
-                remove = FALSE, convert = TRUE) |>
+               max_abs_k = column("acc_max_abs_error"), l2_p = column("acc_relative_l2_error"),
+               l2_q = column("acc_q_relative_l2_error"), rmse = column("acc_rmse"),
+               component = coalesce(part(single, 1L), if_else(is.na(part(crossed, 1L)), NA_character_, "cross")),
+               e = as.integer(coalesce(part(single, 2L), part(crossed, 1L))),
+               m = as.integer(coalesce(part(single, 3L), part(crossed, 2L))),
+               coefficients_e = as.integer(part(crossed, 3L)), coefficients_m = as.integer(part(crossed, 4L)),
+               specials = part(single, 4L), dt2 = part(single, 5L), sr = part(single, 6L)) |>
+        filter(startsWith(strategy_id, "logical-"), !is.na(component)) |>
         mutate(specials = case_when(specials %in% "-fn" ~ "FN", specials %in% "-finite" ~ "finito", TRUE ~ "IEEE"),
                dt2 = dt2 %in% "-dt2", rounding = if_else(sr %in% "-sr", "SR", "RN"), bits = 1L + e + m,
                error = if_else(application == "fletcher", pmax(p_ratio, q_ratio), max_abs_k),
@@ -121,17 +135,18 @@ if (operation == "fields") {
       }
       grid <- grid |>
         select(any_of(c("node", "application", "workload_id", "strategy_id", "implementation_id", "trial_id",
-                        "component", "e", "m", "specials", "dt2", "rounding", "bits", "rounding_seed", "error", "limit",
+                        "component", "e", "m", "coefficients_e", "coefficients_m", "specials", "dt2", "rounding", "bits",
+                        "rounding_seed", "error", "limit", "l2_p", "l2_q", "rmse",
                         "adequacy", "adequacy_reason", "update_lost_fraction", "rounded_to_zero_fraction",
                         "out_of_range_stores", "nonfinite_stores", "saturated_final", "increment_zeroed_fraction",
                         "increment_out_of_range"))) |>
-        arrange(application, component, rounding, e, m)
+        arrange(application, component, rounding, e, m, coefficients_m)
       write_csv(grid, file.path(tables, "grade_em.csv"))
       components <- c(state = "Estado", coefficients = "Coeficientes", increment = "Incremento")
       exponent_colours <- c("2" = "#009E73", "3" = "#E69F00", "4" = "#56B4E9", "5" = "#0072B2", "6" = "#CC79A7",
                             "7" = "#F0E442", "8" = "#D55E00")
       for (app in unique(grid$application)) {
-        data <- filter(grid, application == app, is.finite(error), error > 0) |>
+        data <- filter(grid, application == app, component != "cross", is.finite(error), error > 0) |>
           mutate(component = factor(component, levels = names(components)), e = factor(e))
         if (!nrow(data)) next
         plot <- ggplot(data, aes(m, error, colour = e, shape = rounding)) +
