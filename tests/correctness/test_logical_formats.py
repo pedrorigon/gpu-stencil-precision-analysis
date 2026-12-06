@@ -176,15 +176,24 @@ inc_identity = hotspot("h-exmyd-inc-e8m23", "exmyd", "--increment-format", "e8m2
 t.check(same_bytes(os.path.join(plain_h["_dir"], "final_state.bin"), os.path.join(inc_identity["_dir"], "final_state.bin")),
         "exmyd com incremento E8M23: igual sem incremento")
 
-# Diagnósticos (X1): a conversão do próprio incremento conta os incrementos não nulos que viram 0, à parte do estado.
+# Diagnósticos (X1): a conversão do próprio incremento, à parte do estado. Com o estado em FP32, a unidade do estado é
+# pequena, e os incrementos desta malha passam do maior E2M1 finito (6 unidades): saturam e contam como fora da faixa.
+# Com o estado também em E2M1, a unidade do estado é grande, e os incrementos ficam abaixo de meio subnormal (0,25):
+# viram 0 e contam como zerados.
 DIAG = ("--mode", "validate", "--diagnostics")
 coarse = hotspot("h-exmyd-inc-diag", "exmyd", "--increment-format", "e2m1-finite", *DIAG)
 nd = coarse["numerical_diagnostics"]
 t.check(set(nd) >= {"temperature", "increment"} and nd["increment"]["stores"] == nd["temperature"]["stores"] > 0 and
-        nd["increment"]["nonzero_rounded_to_zero"] > 0 and
+        nd["increment"]["out_of_range_before_store"] > 0 and
         nd["increment"]["nonzero_update_rounded_away"] == nd["increment"]["nonzero_rounded_to_zero"] and
         "increment_conversion" in nd["scope"] and coarse["cpu_check"]["bitwise_equal"],
-        "exmyd com incremento E2M1: diagnóstico conta os incrementos zerados, com a GPU igual à referência CPU")
+        "exmyd com incremento E2M1: diagnóstico conta os incrementos fora da faixa, com a GPU igual à referência CPU")
+flushed = hotspot("h-exmyd-inc-diag-flush", "exmyd", "--state-format", "e2m1-finite", "--increment-format",
+                  "e2m1-finite", *DIAG)
+nf = flushed["numerical_diagnostics"]["increment"]
+t.check(nf["stores"] > 0 and nf["nonzero_rounded_to_zero"] > 0 and
+        nf["nonzero_update_rounded_away"] == nf["nonzero_rounded_to_zero"] and flushed["cpu_check"]["bitwise_equal"],
+        "exmyd com estado e incremento E2M1: diagnóstico conta os incrementos zerados, com a GPU igual à referência CPU")
 fine = hotspot("h-exmyd-inc-diag-e8m23", "exmyd", "--increment-format", "e8m23", *DIAG)
 t.check(fine["numerical_diagnostics"]["increment"]["nonzero_rounded_to_zero"] == 0 and
         fine["numerical_diagnostics"]["increment"]["out_of_range_before_store"] == 0,
