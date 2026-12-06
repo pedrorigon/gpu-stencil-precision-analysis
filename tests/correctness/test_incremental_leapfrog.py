@@ -102,12 +102,12 @@ t.check(lf["increment"] == "e8m10" and lf["increment_bits"] == 19 and lf["increm
 t.check(nc(inc)["quantization_points"] == "increment_store" and nc(inc)["rounding"] == "nearest" and
         nc(inc)["backend"] == "logical_format_emulation_on_fp32", "exmyi incremento E8M10: contrato")
 d = inc["numerical_diagnostics"]
-cells = (GRID[1] - 8) * (GRID[2] - 8) * (GRID[3] - 8) * STEPS  # interior atualizado: borda de 4 pontos (STENCIL_R)
+# A malha inclui a borda (STENCIL_R = 4) e a camada absorvente dos dois lados; o kernel atualiza tudo menos a borda.
+sx, sy, sz = (GRID[k] + 2 * (4 + GRID[4]) for k in (1, 2, 3))
+updated = (sx - 8) * (sy - 8) * (sz - 8) * STEPS
 for field in ("p", "q", "increment_p", "increment_q"):
-    t.check(field in d and d[field]["stores"] > 0 and d[field]["nonfinite_before_store"] == 0,
-            f"exmyi incremento E8M10: diagnóstico das escritas de {field}")
-t.check(d["increment_p"]["stores"] == d["p"]["stores"], "exmyi: uma escrita do incremento por escrita do estado")
-print("escritas por campo", d["p"]["stores"], "interior x passos (com a camada absorvente)", cells)
+    t.check(field in d and d[field]["stores"] == updated and d[field]["nonfinite_before_store"] == 0,
+            f"exmyi incremento E8M10: {field} com uma escrita por ponto atualizado e passo ({updated})")
 
 both = ("--state-format", "e8m7", "--state-rounding", "stochastic", "--increment-format", "e8m10",
         "--increment-rounding", "stochastic")
