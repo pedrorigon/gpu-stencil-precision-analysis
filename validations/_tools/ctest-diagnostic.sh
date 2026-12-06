@@ -64,6 +64,8 @@ if [[ -n $CTEST_REGEX ]]; then
 else
     ctest --test-dir "$build" --output-on-failure > /field/ctest.log 2>&1 || status=$?
 fi
-# Metadados das execuções dos testes (result.json e afins), sem os estados binários.
+# Saída completa de todos os testes (o ctest.log só mostra a dos que falham) e metadados das execuções, sem os
+# estados binários.
+cp "$build/Testing/Temporary/LastTest.log" /field/ctest-last.log || true
 (cd "$build" && find test-output -type f ! -name "*.bin" -print0 | tar --null -czf /field/test-output.tar.gz -T -)
 exit "$status"' > "$out/run.stdout" 2> "$out/run.stderr"
