@@ -4,7 +4,8 @@
 # validação registrada, que repete o CTest no preparo de cada execução. A revisão chega num bundle git com a ref HEAD,
 # aplicado sobre um clone do checkout do cluster (base do bundle em paper1-bundle-base). Submeta com sbatch a partir do
 # diretório de estágio, que guarda este script e o bundle, com --partition e --nodelist do nó e, no ambiente, NODE,
-# REVISION, BUNDLE (nome do arquivo no estágio), IMAGE_ID, IMAGE_ARCHIVE e, opcionalmente, CTEST_REGEX.
+# REVISION, BUNDLE (nome do arquivo no estágio), IMAGE_ID, IMAGE_ARCHIVE e, opcionalmente, CTEST_REGEX. Sem --nodelist,
+# NODE vazio aceita o nó que o Slurm escolher na partição (o nome vai para parameters.txt e para o diretório de saída).
 #SBATCH --job-name=paper1-ctest
 #SBATCH --nodes=1
 #SBATCH --exclusive
@@ -15,6 +16,7 @@ set -euo pipefail
 umask 077
 export LC_ALL=C TZ=UTC
 test -n "${SLURM_JOB_ID:-}"
+NODE=${NODE:-$(hostname -s)}
 test "$(hostname -s)" = "$NODE"
 stage="$HOME/.reprohpc/validations/dev-ctest"
 out="$stage/ctest-$NODE-$SLURM_JOB_ID"
