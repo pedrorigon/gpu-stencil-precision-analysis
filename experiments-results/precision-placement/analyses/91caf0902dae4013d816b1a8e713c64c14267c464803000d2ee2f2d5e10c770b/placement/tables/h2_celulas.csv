@@ -1,0 +1,25 @@
+application,workload_id,role,position,position_label,e,m,field,seeds,log2_ratio,ratio_low,ratio_high,log2_ratio_second_half,sr_improves,verdict
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,5,p,10,0.36258657946080997,0.3457476418696386,0.37942551705198135,0.408982329176231,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,5,q,10,0.41950666503903106,0.402182623561793,0.4368307065162691,0.40952489488842425,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,7,p,10,0.5018542466749963,0.4878290028709604,0.5158794904790323,0.5040434853811124,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,7,q,10,0.4911741264681318,0.47891935009217323,0.5034289028440904,0.5022453270919278,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,9,p,10,0.5268821111868228,0.5064586126534447,0.5473056097202009,0.5319471180496769,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,9,q,10,0.5221783078170087,0.5029121531785531,0.5414444624554643,0.5264379693283331,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,11,p,10,0.5417681908164799,0.5319683467282997,0.55156803490466,0.5584209265704557,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-increment,Fletcher · incremento u (C1),8,11,q,10,0.5356065973385633,0.5208718710037157,0.5503413236734109,0.5567803250284398,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,5,p,10,0.5027051774165106,0.5004532766653722,0.5049570781676489,0.5018038296024638,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,5,q,10,0.5125157776770491,0.5098919435245923,0.515139611829506,0.50922647331881,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,7,p,10,0.4982477218862655,0.49727321552562304,0.49922222824690793,0.5068141441949897,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,7,q,10,0.5030223867589223,0.5017038745211576,0.504340898996687,0.5174902967903646,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,9,p,10,0.4952691554436162,0.49321764296545645,0.497320667921776,0.4973437718887754,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,9,q,10,0.49917864841975146,0.49584552966733303,0.5025117671721699,0.506020108116833,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,11,p,10,0.497142993042664,0.4954652302702648,0.49882075581506324,0.5024888934699596,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,c1-write,Fletcher · escrita de p (C1),8,11,q,10,0.49563201789253447,0.4930983320693832,0.49816570371568575,0.4972008791053065,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,5,p,10,0.30977292896141906,0.2878153887265936,0.3317304691962445,0.40066293000403463,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,5,q,10,0.47961704442652325,0.4569753651557787,0.5022587236972678,0.5009728230545425,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,7,p,10,0.40989534025769403,0.4003055576997888,0.41948512281559924,0.4747134193492503,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,7,q,10,0.4589075362841345,0.44626709851328683,0.47154797405498217,0.468763408340424,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,9,p,10,0.4542733893430154,0.44769228200300615,0.4608544966830247,0.4734678957713203,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,9,q,10,0.4898472891232768,0.48558289147923084,0.49411168676732276,0.4960416101139574,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,11,p,10,0.5014333230888447,0.4916036803890121,0.5112629657886772,0.5339814190519271,FALSE,confirma
+fletcher,fl-tti-c376-a16-t0.5,confirmatória,original-write,Fletcher · escrita (leapfrog original),8,11,q,10,0.5112628939580368,0.5001680292072227,0.5223577587088509,0.5277676046825535,FALSE,confirma

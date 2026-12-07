@@ -63,4 +63,48 @@ show_table(snapshot, "recibos", product = "evidence")
 
 ## Interpretação
 
-**[PENDENTE]** Coleta ainda não realizada.
+**[RESULTADOS REGISTRADOS · interpretação pendente da sua revisão]**
+
+Esta seção só relata os vereditos e os números produzidos pela análise registrada. A leitura científica fica para a sua revisão, com o cuidado que as [revisões independentes](../../docs/revisoes-independentes/README.md) do X6 e do X1 pediram.
+
+**Edição e execução.**
+- Edição `91caf0902dae4013d816b1a8e713c64c14267c464803000d2ee2f2d5e10c770b`, confirmatória, escopo completo.
+- Execução `01a0b5bc…` no `tupi4`, revisão registrada `e97a5ac`, ReproHPC `f74466e`.
+- Sessões:
+  - `843684`: de 14h22 a 18h17 UTC de 07/12; saiu com o código 75, o orçamento de publicação;
+  - `843685`: de 18h17 a 18h26 UTC; completou as 230 linhas;
+  - a sessão de reserva foi cancelada pelo Slurm, sem trabalho;
+  - as sessões 4 a 7, redundantes, foram canceladas antes.
+- Brutos de 400 MB, com recibos idênticos na cópia local e na do PCAD (`a09008f4…`).
+
+**Verificações registradas (todas passaram):**
+- o instrumento de perdas na RN perde tudo abaixo de 1/2 e nada a partir de 1 (26 linhas no Fletcher e 9 no HotSpot3D);
+- as perdas na SR ficam dentro da tolerância da esperança (240 e 80 linhas);
+- o C1 em FP64 é igual ao `fp64` (L2 relativo de 2,4 × 10⁻¹⁵ em `p` e 3,6 × 10⁻¹⁵ em `q`);
+- o `fp64` tem erro zero;
+- as repetições RN são idênticas nas duas aplicações.
+
+**H2 (Fletcher, `c376`): confirma nas três posições registradas** (incremento u do C1, escrita de p do C1 e escrita do leapfrog original), com as 8 células de cada uma confirmando.
+- Os valores de log₂(RMS_SR/RMS_RN) vão de 0,31 a 0,54. Todos os IC de 95% ficam dentro de [0,25; 0,75], e o SR não melhorou o erro em nenhuma célula.
+- Os valores mais distantes de 0,5 estão em E8M5:
+  - escrita original: 0,31 em `p` e 0,48 em `q`;
+  - incremento u do C1: 0,36 em `p` e 0,42 em `q`.
+- De M = 7 em diante, os valores ficam entre 0,41 e 0,54.
+
+**H1 (HotSpot3D, 1024²): confirma na posição de incremento e fica inconclusiva na escrita da temperatura**, pela regra registrada (confirma se mais da metade das células confirma e nenhuma contraria).
+- **Incremento, E5M2 a E5M8, 4 de 4 células confirmam.** Nenhuma atualização perdida com RN. O viés do RN fica entre 0,978 e 0,9999 do RMS. O IC do viés SR, dividido pelo RMS do RN, fica dentro de ±0,1 em todas as células.
+- **Escrita, E8M10 a E8M19, 3 células confirmam e 1 contraria.**
+  - E8M10 está em estagnação (12,1% das atualizações perdidas com RN). Ali só vale a parte do SR, que atende.
+  - E8M16 e E8M19 confirmam, com o viés do RN em 0,995 e 0,985 do RMS.
+  - **E8M13 contraria:** o viés do RN é 0,826 do RMS, abaixo do limiar de 0,9, com 3,6 × 10⁻⁵ das atualizações perdidas. A parte do SR atende.
+- Em todas as 8 células, o IC do viés SR fica dentro de ±0,1 do RMS do RN. A parte da H1 que diz que o SR remove o viés atendeu sem exceção.
+
+**Controles na carga retida.**
+- O FP32 do HotSpot3D erra 0,096 K de máximo e 0,090 K de RMS.
+- O FP32 com estado centrado (`logical-state-e8m23`) erra 1,1 × 10⁻⁴ K de máximo.
+- O FP32 do Fletcher tem L2 relativo de 3,9 × 10⁻⁵.
+
+**Ressalvas já conhecidas para a revisão.**
+- A faixa da H2 (±0,25 em log₂, isto é, um fator de 1,19 a 1,68 no RMS) é larga, a mesma crítica de folga que a revisão fez às faixas do X1.
+- Há uma carga retida por aplicação. Segundo a revisão do X1, a carga `c376` é a mesma simulação da `c184` numa caixa maior, e a 1024² do HotSpot3D tem física diferente da 512² (potência 4×, temperaturas de até 1.335 K).
+- O limiar de 0,9 da H1 cortou a célula E8M13 por 0,074 do RMS.

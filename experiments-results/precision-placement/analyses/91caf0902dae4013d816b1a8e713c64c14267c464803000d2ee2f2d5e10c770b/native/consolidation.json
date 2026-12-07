@@ -1,0 +1,49 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 3763,
+    "numerical_diagnostics.csv": 593,
+    "planned.csv": 230,
+    "probe_receipts.csv": 231,
+    "runs_all.csv": 231,
+    "update_gap.csv": 7236
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261207T142207Z_f74466ea9aba_e97a5ac0c8de_01a0b5bc634a443fb9e64f0e3182f015",
+      "node": "tupi4",
+      "plan_sha256": "fa6108bed71c04ad598591d25167ac69d204b03ce030a4ea77470f7349e77dd9",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843684",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "683024c653d6cbcdbbfc9e750097030ada66bbf01fabb699bafef1e3a2815155",
+          "session": "0001",
+          "started_utc": "2026-12-07T14:22:15.793922+00:00",
+          "state": "incomplete",
+          "trials": 222
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843685",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "6ed0fd972dc3689fb4fa5a0c53b0ad55825666c92821abc831c6f2a7f5d3ccff",
+          "session": "0002",
+          "started_utc": "2026-12-07T18:17:48.192989+00:00",
+          "state": "completed",
+          "trials": 9
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "e97a5ac0c8de816aaa7608fcc92fcb836743cbb8"
+}

@@ -1,0 +1,4 @@
+application,workload_id,position,position_label,cells,confirma,contraria,inconclusiva,indeterminada,verdict,role
+fletcher,fl-tti-c376-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,8,0,0,0,confirma,confirmatória
+fletcher,fl-tti-c376-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,8,0,0,0,confirma,confirmatória
+fletcher,fl-tti-c376-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,8,0,0,0,confirma,confirmatória
