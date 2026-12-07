@@ -4,7 +4,7 @@
   "id": "precision-x2-triage",
   "title": "V21: X2 triage of update losses, bias and SR/RN ratios by quantization position at the anchor workloads",
   "protocol": {
-    "status": "draft",
+    "status": "registered",
     "measurement_use": "exploratory",
     "preregistration": "validations/precision-x2-triage/protocolo.qmd"
   },

@@ -2,7 +2,7 @@
 title: "V21. Triagem do X2: perdas, viés e SR por posição da quantização"
 ---
 
-**[RASCUNHO]** Validação exploratória da DEC-095, anterior ao desenho do X2. [Plano e cobertura](../../docs/11-plano-execucao-pesquisa.md) · [C1 e diagnóstico da H1](../../docs/precision-implementation.md)
+**[REGISTRADO · 07/12/2026]** Validação exploratória da DEC-095, anterior ao desenho do X2. Registrada depois que o CTest de desenvolvimento passou em 36 de 36 testes (`843595`, `tupi4`, revisão `9c4f2d0`), incluindo o C1 e o histograma de |δ|/gap. Depois dele, só mudaram código de host e de análise: a razão de amplitude e a correlação do `stencil_compare` (31 de 31 verificações locais) e as tabelas da V21. O CTest do preparo da execução cobre a revisão registrada na GPU. [Plano e cobertura](../../docs/11-plano-execucao-pesquisa.md) · [C1 e diagnóstico da H1](../../docs/precision-implementation.md)
 
 ## Pergunta e finalidade
 
