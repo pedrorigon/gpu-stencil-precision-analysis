@@ -1,12 +1,21 @@
 # V21 (triagem do X2, DEC-095): perda das atualizações contra |δ|/gap, viés, RMS e razão SR/RN por posição da
-# quantização, ao longo do tempo, e o número de sementes que o X2 precisaria para resolver cada medida.
+# quantização, ao longo do tempo, e o número de sementes que o X2 precisaria para resolver cada medida. Com o plano
+# confirmatório do X2 (stencil-placement-plan/1, DEC-097), também os vereditos registrados da H1 e da H2.
 #
 #   Rscript analysis/numerical/placement.R NATIVE_DIRECTORY EVIDENCE_DIRECTORY ANALYSIS_PLAN.json OUTPUT_DIRECTORY
 #
 # NATIVE_DIRECTORY traz as tabelas da consolidação (runs_all.csv, update_gap.csv, evolution_all.csv), e
 # EVIDENCE_DIRECTORY, a saída do evidence.R (tables/grade_em.csv). As posições vêm do plano: no Fletcher, a escrita do
 # leapfrog original e, no C1, a escrita de p e o incremento de meio passo u; no HotSpot3D, a escrita da temperatura e
-# o incremento δ. A triagem é exploratória: descreve e dimensiona, sem veredito de hipótese.
+# o incremento δ. A triagem é exploratória: descreve e dimensiona, sem veredito de hipótese. O X2 testa, nas cargas
+# confirmatórias do plano:
+#   H1 (HotSpot3D): sob RN, o erro é dominado pelo viés (|viés| >= bias_dominance do RMS), salvo no regime de
+#   estagnação (fração de atualizações perdidas com RN >= stagnation_lost_fraction), o caso extremo; e o IC do viés
+#   SR, relativo ao RMS do RN, fica dentro de ±sr_bias_band.
+#   H2 (Fletcher): o IC de log2(RMS SR / RMS RN) fica dentro de band_log2, por posição, M e campo.
+# Veredito por célula: confirma, contraria (critério falho ou IC todo fora), inconclusiva (IC atravessa a faixa) ou
+# indeterminada (sementes insuficientes). Por posição: confirma quando mais da metade das células confirma e nenhuma
+# contraria; contraria quando mais da metade contraria; inconclusiva no resto.
 invisible(suppressWarnings(Sys.setlocale("LC_CTYPE", "C.UTF-8")))
 suppressPackageStartupMessages({
   library(dplyr)
@@ -22,7 +31,8 @@ stopifnot(length(args) == 4L)
 native <- args[[1L]]
 evidence <- args[[2L]]
 plan <- fromJSON(args[[3L]], simplifyVector = FALSE)
-stopifnot(identical(plan$schema, "stencil-placement-triage/1"))
+stopifnot(plan$schema %in% c("stencil-placement-triage/1", "stencil-placement-plan/1"))
+confirmatory <- identical(plan$schema, "stencil-placement-plan/1")
 output <- args[[4L]]
 tables <- file.path(output, "tables")
 figures <- file.path(output, "figures")
@@ -34,6 +44,7 @@ read_table <- function(path) {
   read_csv(path, col_types = cols(.default = col_character()), na = c("", "NA"), show_col_types = FALSE)
 }
 number <- function(x) suppressWarnings(as.numeric(x))
+`%||%` <- function(a, b) if (is.null(a)) b else a
 level <- plan$sizing$confidence
 t_half <- function(sd, n) if_else(n >= 2L, qt(1 - (1 - level) / 2, pmax(n - 1L, 1L)) * sd / sqrt(n), NA_real_)
 theme_v21 <- theme_article() + theme(legend.title = element_text())
@@ -253,6 +264,80 @@ if (nrow(evolution) && all(c("step", "rmse") %in% names(evolution))) {
   }
 }
 
+# ---- H1 e H2 (X2, plano confirmatório) ------------------------------------------------------------------------------
+position_verdict <- function(cells) {
+  cells |>
+    group_by(application, workload_id, position, position_label) |>
+    summarise(cells = n(), confirma = sum(verdict == "confirma"), contraria = sum(verdict == "contraria"),
+              inconclusiva = sum(verdict == "inconclusiva"), indeterminada = sum(verdict == "indeterminada"),
+              .groups = "drop") |>
+    mutate(verdict = case_when(contraria > cells / 2 ~ "contraria",
+                               confirma > cells / 2 & contraria == 0 ~ "confirma",
+                               TRUE ~ "inconclusiva"))
+}
+if (confirmatory) {
+  role <- function(application, workload) {
+    wanted <- vapply(application, function(a) plan$workloads$confirmatory[[a]] %||% NA_character_, character(1))
+    if_else(workload == wanted, "confirmatória", "descritiva")
+  }
+  h1 <- plan$h1
+  lost_rn <- if (exists("losses")) {
+    losses |>
+      filter(rounding == "RN", field %in% unlist(h1$fields)) |>
+      group_by(application, workload_id, position, e, m) |>
+      summarise(lost_fraction_rn = sum(lost) / sum(attempts), .groups = "drop")
+  } else tibble(application = character(), workload_id = character(), position = character(), e = numeric(),
+                m = numeric(), lost_fraction_rn = numeric())
+  band <- h1$sr_bias_band
+  h1_cells <- summary |>
+    filter(application == h1$application, position %in% unlist(h1$positions), field %in% unlist(h1$fields)) |>
+    left_join(lost_rn, by = c("application", "workload_id", "position", "e", "m")) |>
+    mutate(role = role(application, workload_id),
+           regime = if_else(coalesce(lost_fraction_rn, 0) >= h1$stagnation_lost_fraction, "estagnação", "viés"),
+           bias_fraction_rn = bias_rn / rms_rn, sr_low = bias_low / rms_rn, sr_high = bias_high / rms_rn,
+           rn_part = case_when(regime == "estagnação" ~ "não se aplica",
+                               abs(bias_fraction_rn) >= h1$bias_dominance ~ "atende", TRUE ~ "não atende"),
+           sr_part = case_when(is.na(sr_low) | is.na(sr_high) | seeds < h1$minimum_seeds ~ "indeterminada",
+                               sr_low >= -band & sr_high <= band ~ "atende",
+                               sr_high < -band | sr_low > band ~ "não atende",
+                               TRUE ~ "inconclusiva"),
+           verdict = case_when(sr_part == "indeterminada" | is.na(bias_fraction_rn) ~ "indeterminada",
+                               rn_part == "não atende" | sr_part == "não atende" ~ "contraria",
+                               sr_part == "inconclusiva" ~ "inconclusiva",
+                               TRUE ~ "confirma")) |>
+    select(application, workload_id, role, position, position_label, e, m, field, seeds, lost_fraction_rn, regime,
+           rms_rn, bias_rn, bias_fraction_rn, rn_part, bias_sr, sr_low, sr_high, sr_part, verdict) |>
+    arrange(workload_id, position, e, m)
+  write_csv(h1_cells, file.path(tables, "h1_celulas.csv"))
+  write_csv(position_verdict(h1_cells) |> mutate(role = role(application, workload_id)),
+            file.path(tables, "h1_resumo.csv"))
+
+  h2 <- plan$h2
+  limits <- unlist(h2$band_log2)
+  second_half <- if (exists("trend")) {
+    trend |>
+      filter(time_fraction >= 0.5) |>
+      group_by(application, workload_id, position, e, m, field) |>
+      summarise(log2_ratio_second_half = mean(log2_ratio[is.finite(log2_ratio)]), .groups = "drop")
+  } else tibble(application = character(), workload_id = character(), position = character(), e = numeric(),
+                m = numeric(), field = character(), log2_ratio_second_half = numeric())
+  h2_cells <- summary |>
+    filter(application == h2$application, position %in% unlist(h2$positions), field %in% unlist(h2$fields)) |>
+    left_join(second_half, by = c("application", "workload_id", "position", "e", "m", "field")) |>
+    mutate(role = role(application, workload_id),
+           verdict = case_when(is.na(ratio_low) | is.na(ratio_high) | seeds < h2$minimum_seeds ~ "indeterminada",
+                               ratio_low >= limits[[1L]] & ratio_high <= limits[[2L]] ~ "confirma",
+                               ratio_high < limits[[1L]] | ratio_low > limits[[2L]] ~ "contraria",
+                               TRUE ~ "inconclusiva"),
+           sr_improves = !is.na(ratio_high) & ratio_high < 0) |>
+    select(application, workload_id, role, position, position_label, e, m, field, seeds, log2_ratio, ratio_low,
+           ratio_high, log2_ratio_second_half, sr_improves, verdict) |>
+    arrange(workload_id, position, e, m, field)
+  write_csv(h2_cells, file.path(tables, "h2_celulas.csv"))
+  write_csv(position_verdict(h2_cells) |> mutate(role = role(application, workload_id)),
+            file.path(tables, "h2_resumo.csv"))
+}
+
 # ---- Figuras do resumo ----------------------------------------------------------------------------------------------
 points <- measures |> filter(is.finite(rms), rms > 0)
 if (nrow(points)) {
@@ -270,6 +355,8 @@ if (nrow(ratios)) {
   plot <- ggplot(ratios, aes(m, log2_ratio, colour = field)) +
     geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey40") +
     geom_hline(yintercept = plan$noise_ratio_log2, linetype = "dashed", linewidth = 0.3, colour = "grey40") +
+    { if (confirmatory) annotate("rect", xmin = -Inf, xmax = Inf, ymin = unlist(plan$h2$band_log2)[[1L]],
+                                 ymax = unlist(plan$h2$band_log2)[[2L]], alpha = 0.08, fill = "#009E73") } +
     geom_pointrange(aes(ymin = ratio_low, ymax = ratio_high), size = 0.15, linewidth = 0.35,
                     position = position_dodge(width = 0.6)) +
     facet_wrap(vars(factor(position_label, levels = position_levels)), ncol = 3) +
@@ -281,6 +368,8 @@ if (nrow(ratios)) {
   plot <- ggplot(summary |> filter(is.finite(bias_sr), is.finite(rms_rn), rms_rn > 0),
                  aes(m, bias_sr / rms_rn, colour = field)) +
     geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey40") +
+    { if (confirmatory) annotate("rect", xmin = -Inf, xmax = Inf, ymin = -plan$h1$sr_bias_band,
+                                 ymax = plan$h1$sr_bias_band, alpha = 0.08, fill = "#009E73") } +
     geom_point(aes(y = bias_rn / rms_rn), shape = 4, size = 1.4) +
     geom_pointrange(aes(ymin = bias_low / rms_rn, ymax = bias_high / rms_rn), size = 0.15, linewidth = 0.35,
                     position = position_dodge(width = 0.6)) +

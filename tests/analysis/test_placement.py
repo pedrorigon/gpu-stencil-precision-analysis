@@ -189,3 +189,60 @@ def test_placement_triage_on_synthetic_tables(tmp_path):
     assert trend and all(abs(float(r["log2_ratio"]) - 0.5) < 1e-9 for r in trend)
     for name in ("curva-perda", "rms-final", "razao-sr-rn", "vies", "amplitude", "evolucao-razao"):
         assert (out / f"figures/{name}.png").stat().st_size > 100
+
+
+PLAN_X2 = {**PLAN, "schema": "stencil-placement-plan/1",
+           "workloads": {"confirmatory": {"fletcher": "fl", "hotspot3d": "hs"}},
+           "h1": {"application": "hotspot3d", "positions": ["write", "increment"], "fields": ["temperature"],
+                  "bias_dominance": 0.9, "stagnation_lost_fraction": 0.01, "sr_bias_band": 0.1, "minimum_seeds": 3},
+           "h2": {"application": "fletcher", "positions": ["original-write", "c1-write", "c1-increment"],
+                  "fields": ["p", "q"], "band_log2": [0.25, 0.75], "minimum_seeds": 3}}
+
+
+@pytest.mark.skipif(shutil.which("Rscript") is None, reason="requires the analysis environment")
+def test_placement_hypotheses_on_synthetic_tables(tmp_path):
+    """X2 (DEC-097): H1 and H2 verdicts per cell and position on the triage fixture plus two HotSpot3D cells with
+    known outcomes: a bias-regime cell whose RN error is not bias-dominated (contradicts) and one whose SR bias
+    interval straddles the band (inconclusive)."""
+    native, evidence, _ = synthetic(tmp_path)
+    grid = evidence / "tables/grade_em.csv"
+    with grid.open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    trial = iter(range(500, 600))
+    tid = lambda: f"b0001-c{next(trial):04d}-r001"  # noqa: E731
+    rows.append(cell("hotspot3d", "original", "state", 8, 13, "RN", "1", 1.0, -0.5, tid()))
+    for seed, b in zip("12345", (0.01, -0.02, 0.0, 0.02, -0.01)):
+        rows.append(cell("hotspot3d", "original", "state", 8, 13, "SR", seed, 0.01, b, tid()))
+    rows.append(cell("hotspot3d", "original", "state", 8, 16, "RN", "1", 1.0, -0.95, tid()))
+    for seed, b in zip("12345", (0.05, 0.15, 0.1, 0.08, 0.12)):
+        rows.append(cell("hotspot3d", "original", "state", 8, 16, "SR", seed, 0.01, b, tid()))
+    with grid.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=GRID)
+        writer.writeheader()
+        writer.writerows(rows)
+    plan = tmp_path / "plan-x2.json"
+    plan.write_text(json.dumps(PLAN_X2))
+    out = tmp_path / "placement-x2"
+    result = subprocess.run(["Rscript", "analysis/numerical/placement.R", str(native), str(evidence), str(plan),
+                             str(out)], cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+    h2 = {(r["position"], r["m"], r["field"]): r for r in table(out / "tables/h2_celulas.csv")}
+    assert {h2["original-write", m, f]["verdict"] for m in ("7", "9") for f in ("p", "q")} == {"confirma"}
+    assert h2["original-write", "9", "p"]["role"] == "confirmatória"
+    assert (h2["c1-increment", "9", "p"]["verdict"], h2["c1-increment", "9", "p"]["sr_improves"]) == ("contraria", "TRUE")
+    assert abs(float(h2["original-write", "9", "p"]["log2_ratio_second_half"]) - 0.5) < 1e-9
+    summary2 = {r["position"]: r for r in table(out / "tables/h2_resumo.csv")}
+    assert (summary2["original-write"]["verdict"], summary2["original-write"]["cells"]) == ("confirma", "4")
+    assert summary2["c1-increment"]["verdict"] == "contraria"
+
+    h1 = {(r["position"], r["m"]): r for r in table(out / "tables/h1_celulas.csv")}
+    stagnation = h1["write", "10"]
+    assert (stagnation["regime"], stagnation["rn_part"], stagnation["sr_part"], stagnation["verdict"]) == \
+        ("estagnação", "não se aplica", "atende", "confirma")
+    weak = h1["write", "13"]
+    assert (weak["regime"], weak["rn_part"], weak["verdict"]) == ("viés", "não atende", "contraria")
+    straddle = h1["write", "16"]
+    assert (straddle["rn_part"], straddle["sr_part"], straddle["verdict"]) == ("atende", "inconclusiva", "inconclusiva")
+    summary1 = {r["position"]: r for r in table(out / "tables/h1_resumo.csv")}
+    assert (summary1["write"]["cells"], summary1["write"]["verdict"]) == ("3", "inconclusiva")

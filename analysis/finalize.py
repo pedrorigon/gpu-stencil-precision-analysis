@@ -24,6 +24,8 @@ PILOT = "precision-replication-pilot"
 BUDGET, SECONDARY = "precision-tradeoff", "precision-tradeoff-fixed-lock"  # DEC-081 and DEC-091
 BOUNDARIES = "stencil-boundaries-plan/1"  # X1: registered H3 and H4 tests on untimed fields (DEC-094)
 PLACEMENT = "stencil-placement-triage/1"  # V21: losses, bias and SR/RN ratios by quantization position (DEC-095)
+PLACEMENT_PLAN = "stencil-placement-plan/1"  # X2: the same tables plus the registered H1 and H2 tests (DEC-097)
+CONFIRMATORY = (BOUNDARIES, PLACEMENT_PLAN)
 REVISION = re.compile(r"[0-9a-f]{40}")
 CLOSED = {"published", "closed", "evidence_published"}
 
@@ -37,12 +39,13 @@ def evidence_operation(spec):
 
 
 def boundaries_plan(spec):
-    """The registered H3 and H4 plan of a scientific fields experiment (X1), or None for a technical validation."""
+    """The registered hypothesis plan of a scientific fields experiment (X1 boundaries, X2 placement), or None for a
+    technical validation."""
     directory = getattr(spec, "directory", None)
     path = Path(directory) / "analysis-plan.json" if directory is not None else None
     if evidence_operation(spec) != "fields" or path is None or not path.is_file():
         return None
-    return path if read_json(path).get("schema") == BOUNDARIES else None
+    return path if read_json(path).get("schema") in CONFIRMATORY else None
 
 
 def evidence_plan(spec):
@@ -52,7 +55,7 @@ def evidence_plan(spec):
     path = Path(directory) / "analysis-plan.json" if directory is not None else None
     if evidence_operation(spec) != "fields" or path is None or not path.is_file():
         return None
-    return path if read_json(path).get("schema") in (BOUNDARIES, PLACEMENT) else None
+    return path if read_json(path).get("schema") in (BOUNDARIES, PLACEMENT, PLACEMENT_PLAN) else None
 
 
 def analytical_use(spec, operation, validation):
@@ -293,7 +296,7 @@ def derive(spec, executions, snapshot, plan_path):
                             command("Rscript", "analysis/numerical/boundaries.R", str(grid), str(plan_path),
                                     str(stage / "boundaries"))
                         elif plan_path is not None and plan_path.suffix == ".json" and \
-                                read_json(plan_path).get("schema") == PLACEMENT:
+                                read_json(plan_path).get("schema") in (PLACEMENT, PLACEMENT_PLAN):
                             require((stage / "evidence" / "tables" / "grade_em.csv").is_file(),
                                     "The placement analysis needs the E/M grid table")
                             command("Rscript", "analysis/numerical/placement.R", str(native), str(stage / "evidence"),
