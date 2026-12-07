@@ -193,7 +193,7 @@ histórica estão no [plano de análise pré-registrado](09-plano-de-analise.md)
 
 ## Hardware e operação
 
-Tupi e Grace são os alvos PCAD do desenho inicial. Qualquer extensão a A100 ou H200 depende de seleção explícita, validação dos controles e comprovação do caminho de execução de cada estratégia. Sem replicação de nós, comparações entre GPUs são estudos de caso. A integração concentra a orquestração e a recuperação no ReproHPC.
+Tupi e Grace são os alvos PCAD do desenho inicial. Qualquer extensão a A100 ou H200 depende de seleção explícita, validação dos controles e comprovação do caminho de execução de cada estratégia. Sem replicação de nós, comparações entre GPUs são estudos de caso. Pela DEC-100, validações puramente numéricas podem rodar no `chuc` (A100, Grid'5000) quando o PCAD estiver congestionado ou inacessível, com a plataforma declarada e os resultados separados. A integração concentra a orquestração e a recuperação no ReproHPC.
 
 ## Desenvolvimento, validação e experimentação (DEC-080)
 
