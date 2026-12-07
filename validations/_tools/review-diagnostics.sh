@@ -96,11 +96,13 @@ git -C "$work/source" switch --quiet --detach "$revision"
 test "$(git -C "$work/source" rev-parse HEAD)" = "$revision"
 test -z "$(git -C "$work/source" status --porcelain)"
 mkdir "$work/scratch"
-container() {  # CPUSET, then the command run inside the pinned image
-    local cpuset=$1
+container() {  # CPUS, then the command run inside the pinned image
+    # Rootless podman has no cpuset controller on the PCAD nodes; as the ReproHPC does, taskset pins the launcher and
+    # the container inherits its affinity.
+    local cpus=$1
     shift
-    podman run --rm --pull=never --device "nvidia.com/gpu=$device" --env CUDA_DEVICE_ORDER=PCI_BUS_ID \
-        --env STENCIL_ENV_TAG=nix-oci --cpuset-cpus "$cpuset" --volume "$work/source:/study" --volume "$out:/field" \
+    taskset -c "$cpus" podman run --rm --pull=never --device "nvidia.com/gpu=$device" --env CUDA_DEVICE_ORDER=PCI_BUS_ID \
+        --env STENCIL_ENV_TAG=nix-oci --volume "$work/source:/study" --volume "$out:/field" \
         --volume "$work/scratch:/work-scratch" --workdir /study "$image" "$@"
 }
 

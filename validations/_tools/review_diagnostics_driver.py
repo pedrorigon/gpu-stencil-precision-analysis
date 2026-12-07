@@ -18,6 +18,7 @@ import csv
 import hashlib
 import itertools
 import json
+import os
 import random
 import shutil
 import subprocess
@@ -128,6 +129,7 @@ def timing(args):
         return 2
     fields = ("block", "arm", "order", "implementation", "grid", "graph", "run_dir", "exit_code",
               *(f"cpu{c}_khz_before" for c in CPUS), *(f"cpu{c}_khz_after" for c in CPUS))
+    (args.out / f"affinity-block-{args.block}.txt").write_text(" ".join(map(str, sorted(os.sched_getaffinity(0)))) + "\n")
     failures = 0
     for row in rows:
         name = f"b{int(row['block']):02d}-o{int(row['order']):02d}-{row['implementation']}-{row['grid']}-g{row['graph']}"
