@@ -88,16 +88,25 @@ if (operation == "fields") {
       }
       single <- "^logical-(state|coefficients|increment)-e([0-9]+)m([0-9]+)(-fn|-finite)?(-dt2)?(-sr)?$"
       crossed <- "^logical-state-e([0-9]+)m([0-9]+)-coefficients-e([0-9]+)m([0-9]+)$"
+      # V21 (DEC-095): o leapfrog incremental do C1 no Fletcher (exmyi), com o estado p ou o incremento de meio passo u
+      # num formato lógico; a coluna formulation separa o C1 da formulação original de cada aplicação.
+      incremental <- "^logical-c1-(state|increment)-e([0-9]+)m([0-9]+)(-sr)?$"
       grid <- assessed |>
         mutate(p_ratio = column("acc_max_abs_error_rel_running_plane_max_interior"),
                q_ratio = column("acc_q_max_abs_error_rel_running_plane_max_interior"),
                max_abs_k = column("acc_max_abs_error"), l2_p = column("acc_relative_l2_error_interior"),
                l2_q = column("acc_q_relative_l2_error_interior"), rmse = column("acc_rmse"),
-               component = coalesce(part(single, 1L), if_else(is.na(part(crossed, 1L)), NA_character_, "cross")),
-               e = as.integer(coalesce(part(single, 2L), part(crossed, 1L))),
-               m = as.integer(coalesce(part(single, 3L), part(crossed, 2L))),
+               component = coalesce(part(single, 1L), part(incremental, 1L),
+                                    if_else(is.na(part(crossed, 1L)), NA_character_, "cross")),
+               e = as.integer(coalesce(part(single, 2L), part(incremental, 2L), part(crossed, 1L))),
+               m = as.integer(coalesce(part(single, 3L), part(incremental, 3L), part(crossed, 2L))),
+               formulation = if_else(startsWith(strategy_id, "logical-c1-"), "c1", "original"),
+               rmse_interior = column("acc_rmse_interior"), rmse_q = column("acc_q_rmse_interior"),
+               bias = if_else(application == "fletcher", column("acc_mean_signed_error_interior"),
+                              column("acc_mean_signed_error")),
+               bias_q = column("acc_q_mean_signed_error_interior"),
                coefficients_e = as.integer(part(crossed, 3L)), coefficients_m = as.integer(part(crossed, 4L)),
-               specials = part(single, 4L), dt2 = part(single, 5L), sr = part(single, 6L)) |>
+               specials = part(single, 4L), dt2 = part(single, 5L), sr = coalesce(part(single, 6L), part(incremental, 4L))) |>
         filter(startsWith(strategy_id, "logical-"), !is.na(component)) |>
         mutate(specials = case_when(specials %in% "-fn" ~ "FN", specials %in% "-finite" ~ "finito", TRUE ~ "IEEE"),
                dt2 = dt2 %in% "-dt2", rounding = if_else(sr %in% "-sr", "SR", "RN"), bits = 1L + e + m,
@@ -135,18 +144,20 @@ if (operation == "fields") {
       }
       grid <- grid |>
         select(any_of(c("node", "application", "workload_id", "strategy_id", "implementation_id", "trial_id",
-                        "component", "e", "m", "coefficients_e", "coefficients_m", "specials", "dt2", "rounding", "bits",
-                        "rounding_seed", "error", "limit", "l2_p", "l2_q", "rmse",
+                        "formulation", "component", "e", "m", "coefficients_e", "coefficients_m", "specials", "dt2", "rounding", "bits",
+                        "rounding_seed", "error", "limit", "l2_p", "l2_q", "rmse", "rmse_interior", "rmse_q", "bias",
+                        "bias_q",
                         "adequacy", "adequacy_reason", "update_lost_fraction", "rounded_to_zero_fraction",
                         "out_of_range_stores", "nonfinite_stores", "saturated_final", "increment_zeroed_fraction",
                         "increment_out_of_range"))) |>
-        arrange(application, component, rounding, e, m, coefficients_m)
+        arrange(application, formulation, component, rounding, e, m, coefficients_m)
       write_csv(grid, file.path(tables, "grade_em.csv"))
       components <- c(state = "Estado", coefficients = "Coeficientes", increment = "Incremento")
       exponent_colours <- c("2" = "#009E73", "3" = "#E69F00", "4" = "#56B4E9", "5" = "#0072B2", "6" = "#CC79A7",
                             "7" = "#F0E442", "8" = "#D55E00")
       for (app in unique(grid$application)) {
-        data <- filter(grid, application == app, component != "cross", is.finite(error), error > 0) |>
+        data <- filter(grid, application == app, component != "cross", formulation == "original", is.finite(error),
+                       error > 0) |>
           mutate(component = factor(component, levels = names(components)), e = factor(e))
         if (!nrow(data)) next
         plot <- ggplot(data, aes(m, error, colour = e, shape = rounding)) +

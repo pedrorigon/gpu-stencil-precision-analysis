@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PILOT = "precision-replication-pilot"
 BUDGET, SECONDARY = "precision-tradeoff", "precision-tradeoff-fixed-lock"  # DEC-081 and DEC-091
 BOUNDARIES = "stencil-boundaries-plan/1"  # X1: registered H3 and H4 tests on untimed fields (DEC-094)
+PLACEMENT = "stencil-placement-triage/1"  # V21: losses, bias and SR/RN ratios by quantization position (DEC-095)
 REVISION = re.compile(r"[0-9a-f]{40}")
 CLOSED = {"published", "closed", "evidence_published"}
 
@@ -42,6 +43,16 @@ def boundaries_plan(spec):
     if evidence_operation(spec) != "fields" or path is None or not path.is_file():
         return None
     return path if read_json(path).get("schema") == BOUNDARIES else None
+
+
+def evidence_plan(spec):
+    """The analysis plan a fields experiment registers next to its definition (X1 boundaries, V21 placement), or None
+    when the preregistration itself is the plan (V20 and the other technical validations)."""
+    directory = getattr(spec, "directory", None)
+    path = Path(directory) / "analysis-plan.json" if directory is not None else None
+    if evidence_operation(spec) != "fields" or path is None or not path.is_file():
+        return None
+    return path if read_json(path).get("schema") in (BOUNDARIES, PLACEMENT) else None
 
 
 def analytical_use(spec, operation, validation):
@@ -281,6 +292,12 @@ def derive(spec, executions, snapshot, plan_path):
                             require(grid.is_file(), "The boundaries analysis needs the E/M grid table")
                             command("Rscript", "analysis/numerical/boundaries.R", str(grid), str(plan_path),
                                     str(stage / "boundaries"))
+                        elif plan_path is not None and plan_path.suffix == ".json" and \
+                                read_json(plan_path).get("schema") == PLACEMENT:
+                            require((stage / "evidence" / "tables" / "grade_em.csv").is_file(),
+                                    "The placement analysis needs the E/M grid table")
+                            command("Rscript", "analysis/numerical/placement.R", str(native), str(stage / "evidence"),
+                                    str(plan_path), str(stage / "placement"))
                     else:
                         options = ["--replicate-rule-only"] if spec.id == PILOT else []
                         if snapshot["scope_complete"]:
@@ -361,7 +378,7 @@ def main():
             ledgers[target] = Path(path).resolve()
         if spec.id == PILOT:
             plan_path = ROOT / "experiments/precision-tradeoff/analysis-plan.json"
-        elif evidence_operation(spec) and boundaries_plan(spec) is None:
+        elif evidence_operation(spec) and evidence_plan(spec) is None:
             plan_path = ROOT / spec.document["protocol"]["preregistration"]
         else:
             plan_path = spec.directory / "analysis-plan.json"
