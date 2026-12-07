@@ -1,0 +1,316 @@
+application,workload_id,position,position_label,e,m,field,target,halfwidth,sd,seeds_triage,seeds_needed
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,log2 RMS SR/RN,0.05,0.011876390799401632,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,log2 RMS SR/RN,0.05,0.007471967525710405,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,log2 RMS SR/RN,0.05,0.009370712311783465,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,log2 RMS SR/RN,0.05,0.013979728958767519,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,log2 RMS SR/RN,0.05,0.008720291744478111,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,log2 RMS SR/RN,0.05,0.016197326978179303,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,log2 RMS SR/RN,0.05,0.013988812900138653,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,log2 RMS SR/RN,0.05,0.02282264129528395,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,log2 RMS SR/RN,0.05,0.0026092586085799574,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,log2 RMS SR/RN,0.05,0.002773434221551523,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,log2 RMS SR/RN,0.05,0.002459524604075324,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,log2 RMS SR/RN,0.05,0.0035471501232866255,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,log2 RMS SR/RN,0.05,0.0020699278342782264,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,log2 RMS SR/RN,0.05,0.0038489627606092232,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,log2 RMS SR/RN,0.05,0.0013721645949873406,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,log2 RMS SR/RN,0.05,0.002378130234005442,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,log2 RMS SR/RN,0.05,0.033695275463314335,5,5
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,log2 RMS SR/RN,0.05,0.029427091712702916,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,log2 RMS SR/RN,0.05,0.031192219560231257,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,log2 RMS SR/RN,0.05,0.03348315647343182,5,5
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,log2 RMS SR/RN,0.05,0.014916392689679574,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,log2 RMS SR/RN,0.05,0.009662099816732862,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,log2 RMS SR/RN,0.05,0.015530097508922062,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,log2 RMS SR/RN,0.05,0.008604089537086447,5,3
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,log2 RMS SR/RN,0.05,0.0015657248259005325,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,log2 RMS SR/RN,0.05,0.0014672335683207222,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,log2 RMS SR/RN,0.05,0.006608380944381545,5,3
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,log2 RMS SR/RN,0.05,0.011837499695060412,5,3
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,log2 RMS SR/RN,0.05,0.006661465919278295,5,3
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,log2 RMS SR/RN,0.05,0.0018011798009027302,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,log2 RMS SR/RN,0.05,0.0018011798009030027,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,log2 RMS SR/RN,0.05,0.0021974426607655755,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,log2 RMS SR/RN,0.05,0.0026743384729431947,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,log2 RMS SR/RN,0.05,0.009225241059462569,5,3
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,log2 RMS SR/RN,0.05,0.0031131811021858705,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,log2 RMS SR/RN,0.1,0.011876390799401632,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,log2 RMS SR/RN,0.1,0.007471967525710405,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,log2 RMS SR/RN,0.1,0.009370712311783465,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,log2 RMS SR/RN,0.1,0.013979728958767519,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,log2 RMS SR/RN,0.1,0.008720291744478111,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,log2 RMS SR/RN,0.1,0.016197326978179303,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,log2 RMS SR/RN,0.1,0.013988812900138653,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,log2 RMS SR/RN,0.1,0.02282264129528395,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,log2 RMS SR/RN,0.1,0.0026092586085799574,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,log2 RMS SR/RN,0.1,0.002773434221551523,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,log2 RMS SR/RN,0.1,0.002459524604075324,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,log2 RMS SR/RN,0.1,0.0035471501232866255,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,log2 RMS SR/RN,0.1,0.0020699278342782264,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,log2 RMS SR/RN,0.1,0.0038489627606092232,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,log2 RMS SR/RN,0.1,0.0013721645949873406,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,log2 RMS SR/RN,0.1,0.002378130234005442,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,log2 RMS SR/RN,0.1,0.033695275463314335,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,log2 RMS SR/RN,0.1,0.029427091712702916,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,log2 RMS SR/RN,0.1,0.031192219560231257,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,log2 RMS SR/RN,0.1,0.03348315647343182,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,log2 RMS SR/RN,0.1,0.014916392689679574,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,log2 RMS SR/RN,0.1,0.009662099816732862,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,log2 RMS SR/RN,0.1,0.015530097508922062,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,log2 RMS SR/RN,0.1,0.008604089537086447,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,log2 RMS SR/RN,0.1,0.0015657248259005325,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,log2 RMS SR/RN,0.1,0.0014672335683207222,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,log2 RMS SR/RN,0.1,0.006608380944381545,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,log2 RMS SR/RN,0.1,0.011837499695060412,5,3
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,log2 RMS SR/RN,0.1,0.006661465919278295,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,log2 RMS SR/RN,0.1,0.0018011798009027302,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,log2 RMS SR/RN,0.1,0.0018011798009030027,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,log2 RMS SR/RN,0.1,0.0021974426607655755,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,log2 RMS SR/RN,0.1,0.0026743384729431947,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,log2 RMS SR/RN,0.1,0.009225241059462569,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,log2 RMS SR/RN,0.1,0.0031131811021858705,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,log2 RMS SR/RN,0.25,0.011876390799401632,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,log2 RMS SR/RN,0.25,0.007471967525710405,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,log2 RMS SR/RN,0.25,0.009370712311783465,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,log2 RMS SR/RN,0.25,0.013979728958767519,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,log2 RMS SR/RN,0.25,0.008720291744478111,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,log2 RMS SR/RN,0.25,0.016197326978179303,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,log2 RMS SR/RN,0.25,0.013988812900138653,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,log2 RMS SR/RN,0.25,0.02282264129528395,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,log2 RMS SR/RN,0.25,0.0026092586085799574,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,log2 RMS SR/RN,0.25,0.002773434221551523,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,log2 RMS SR/RN,0.25,0.002459524604075324,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,log2 RMS SR/RN,0.25,0.0035471501232866255,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,log2 RMS SR/RN,0.25,0.0020699278342782264,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,log2 RMS SR/RN,0.25,0.0038489627606092232,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,log2 RMS SR/RN,0.25,0.0013721645949873406,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,log2 RMS SR/RN,0.25,0.002378130234005442,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,log2 RMS SR/RN,0.25,0.033695275463314335,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,log2 RMS SR/RN,0.25,0.029427091712702916,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,log2 RMS SR/RN,0.25,0.031192219560231257,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,log2 RMS SR/RN,0.25,0.03348315647343182,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,log2 RMS SR/RN,0.25,0.014916392689679574,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,log2 RMS SR/RN,0.25,0.009662099816732862,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,log2 RMS SR/RN,0.25,0.015530097508922062,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,log2 RMS SR/RN,0.25,0.008604089537086447,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,log2 RMS SR/RN,0.25,0.0015657248259005325,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,log2 RMS SR/RN,0.25,0.0014672335683207222,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,log2 RMS SR/RN,0.25,0.006608380944381545,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,log2 RMS SR/RN,0.25,0.011837499695060412,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,log2 RMS SR/RN,0.25,0.006661465919278295,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,log2 RMS SR/RN,0.25,0.0018011798009027302,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,log2 RMS SR/RN,0.25,0.0018011798009030027,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,log2 RMS SR/RN,0.25,0.0021974426607655755,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,log2 RMS SR/RN,0.25,0.0026743384729431947,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,log2 RMS SR/RN,0.25,0.009225241059462569,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,log2 RMS SR/RN,0.25,0.0031131811021858705,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,viés SR / RMS RN,0.05,0.0493966568418648,5,7
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,viés SR / RMS RN,0.05,0.07147840216659644,5,11
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,viés SR / RMS RN,0.05,0.08185956481132836,5,13
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,viés SR / RMS RN,0.05,0.04216619412928854,5,6
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,viés SR / RMS RN,0.05,0.04360487286280546,5,6
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,viés SR / RMS RN,0.05,0.0520976705042872,5,7
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,viés SR / RMS RN,0.05,0.075156071392104,5,12
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,viés SR / RMS RN,0.05,0.04224556870942907,5,6
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,viés SR / RMS RN,0.05,8.041171255220995e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,viés SR / RMS RN,0.05,6.948488949891842e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,viés SR / RMS RN,0.05,4.769863680313018e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,viés SR / RMS RN,0.05,0.0012780077877565853,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,viés SR / RMS RN,0.05,7.816793138230601e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,viés SR / RMS RN,0.05,0.001156585806673518,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,viés SR / RMS RN,0.05,7.093329568298387e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,viés SR / RMS RN,0.05,9.615686250019646e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,viés SR / RMS RN,0.05,0.023709079599105932,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,viés SR / RMS RN,0.05,0.028335248797191574,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,viés SR / RMS RN,0.05,0.06609851886310118,5,10
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,viés SR / RMS RN,0.05,0.03762525311870701,5,5
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,viés SR / RMS RN,0.05,0.06479702073437063,5,9
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,viés SR / RMS RN,0.05,0.017605533971317047,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,viés SR / RMS RN,0.05,0.04471231080496541,5,6
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,viés SR / RMS RN,0.05,0.04063950477147466,5,6
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,viés SR / RMS RN,0.05,9.73270893978358e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,viés SR / RMS RN,0.05,4.123100783555192e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,viés SR / RMS RN,0.05,3.422431559471339e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,viés SR / RMS RN,0.05,1.6843160805210446e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,viés SR / RMS RN,0.05,2.8713657932337265e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,viés SR / RMS RN,0.05,6.284317540132084e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,viés SR / RMS RN,0.05,6.28431754013208e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,viés SR / RMS RN,0.05,1.0396247959871612e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,viés SR / RMS RN,0.05,7.523339882426641e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,viés SR / RMS RN,0.05,2.3167992200824188e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,viés SR / RMS RN,0.05,1.9193172314640572e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,viés SR / RMS RN,0.1,0.0493966568418648,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,viés SR / RMS RN,0.1,0.07147840216659644,5,5
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,viés SR / RMS RN,0.1,0.08185956481132836,5,6
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,viés SR / RMS RN,0.1,0.04216619412928854,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,viés SR / RMS RN,0.1,0.04360487286280546,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,viés SR / RMS RN,0.1,0.0520976705042872,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,viés SR / RMS RN,0.1,0.075156071392104,5,5
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,viés SR / RMS RN,0.1,0.04224556870942907,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,viés SR / RMS RN,0.1,8.041171255220995e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,viés SR / RMS RN,0.1,6.948488949891842e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,viés SR / RMS RN,0.1,4.769863680313018e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,viés SR / RMS RN,0.1,0.0012780077877565853,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,viés SR / RMS RN,0.1,7.816793138230601e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,viés SR / RMS RN,0.1,0.001156585806673518,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,viés SR / RMS RN,0.1,7.093329568298387e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,viés SR / RMS RN,0.1,9.615686250019646e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,viés SR / RMS RN,0.1,0.023709079599105932,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,viés SR / RMS RN,0.1,0.028335248797191574,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,viés SR / RMS RN,0.1,0.06609851886310118,5,5
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,viés SR / RMS RN,0.1,0.03762525311870701,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,viés SR / RMS RN,0.1,0.06479702073437063,5,5
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,viés SR / RMS RN,0.1,0.017605533971317047,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,viés SR / RMS RN,0.1,0.04471231080496541,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,viés SR / RMS RN,0.1,0.04063950477147466,5,4
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,viés SR / RMS RN,0.1,9.73270893978358e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,viés SR / RMS RN,0.1,4.123100783555192e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,viés SR / RMS RN,0.1,3.422431559471339e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,viés SR / RMS RN,0.1,1.6843160805210446e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,viés SR / RMS RN,0.1,2.8713657932337265e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,viés SR / RMS RN,0.1,6.284317540132084e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,viés SR / RMS RN,0.1,6.28431754013208e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,viés SR / RMS RN,0.1,1.0396247959871612e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,viés SR / RMS RN,0.1,7.523339882426641e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,viés SR / RMS RN,0.1,2.3167992200824188e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,viés SR / RMS RN,0.1,1.9193172314640572e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,viés SR / RMS RN,0.25,0.0493966568418648,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,viés SR / RMS RN,0.25,0.07147840216659644,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,viés SR / RMS RN,0.25,0.08185956481132836,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,viés SR / RMS RN,0.25,0.04216619412928854,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,viés SR / RMS RN,0.25,0.04360487286280546,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,viés SR / RMS RN,0.25,0.0520976705042872,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,viés SR / RMS RN,0.25,0.075156071392104,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,viés SR / RMS RN,0.25,0.04224556870942907,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,viés SR / RMS RN,0.25,8.041171255220995e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,viés SR / RMS RN,0.25,6.948488949891842e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,viés SR / RMS RN,0.25,4.769863680313018e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,viés SR / RMS RN,0.25,0.0012780077877565853,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,viés SR / RMS RN,0.25,7.816793138230601e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,viés SR / RMS RN,0.25,0.001156585806673518,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,viés SR / RMS RN,0.25,7.093329568298387e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,viés SR / RMS RN,0.25,9.615686250019646e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,viés SR / RMS RN,0.25,0.023709079599105932,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,viés SR / RMS RN,0.25,0.028335248797191574,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,viés SR / RMS RN,0.25,0.06609851886310118,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,viés SR / RMS RN,0.25,0.03762525311870701,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,viés SR / RMS RN,0.25,0.06479702073437063,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,viés SR / RMS RN,0.25,0.017605533971317047,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,viés SR / RMS RN,0.25,0.04471231080496541,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,viés SR / RMS RN,0.25,0.04063950477147466,5,3
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,viés SR / RMS RN,0.25,9.73270893978358e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,viés SR / RMS RN,0.25,4.123100783555192e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,viés SR / RMS RN,0.25,3.422431559471339e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,viés SR / RMS RN,0.25,1.6843160805210446e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,viés SR / RMS RN,0.25,2.8713657932337265e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,viés SR / RMS RN,0.25,6.284317540132084e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,viés SR / RMS RN,0.25,6.28431754013208e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,viés SR / RMS RN,0.25,1.0396247959871612e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,viés SR / RMS RN,0.25,7.523339882426641e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,viés SR / RMS RN,0.25,2.3167992200824188e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,viés SR / RMS RN,0.25,1.9193172314640572e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,amplitude SR / L2 RN,0.05,0.05019569526895942,5,7
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,amplitude SR / L2 RN,0.05,0.04445550434545643,5,6
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,amplitude SR / L2 RN,0.05,0.05168518151526314,5,7
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,amplitude SR / L2 RN,0.05,0.10604649850577025,5,20
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,amplitude SR / L2 RN,0.05,0.036859139819305074,5,5
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,amplitude SR / L2 RN,0.05,0.06201191285719783,5,9
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,amplitude SR / L2 RN,0.05,0.04346868468722614,5,6
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,amplitude SR / L2 RN,0.05,0.10536623336253974,5,20
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,amplitude SR / L2 RN,0.05,0.005411190527723045,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,amplitude SR / L2 RN,0.05,0.009096527104768165,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,amplitude SR / L2 RN,0.05,0.0032984067152633284,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,amplitude SR / L2 RN,0.05,0.012837115910659698,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,amplitude SR / L2 RN,0.05,0.006026370328818524,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,amplitude SR / L2 RN,0.05,0.00924585964847052,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,amplitude SR / L2 RN,0.05,0.003086591960689518,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,amplitude SR / L2 RN,0.05,0.016187039345645533,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,amplitude SR / L2 RN,0.05,0.025660489839755288,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,amplitude SR / L2 RN,0.05,0.060841649149132176,5,9
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,amplitude SR / L2 RN,0.05,0.011865020342900021,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,amplitude SR / L2 RN,0.05,0.03273123200041245,5,5
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,amplitude SR / L2 RN,0.05,0.025375655243349345,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,amplitude SR / L2 RN,0.05,0.061225596538724045,5,9
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,amplitude SR / L2 RN,0.05,0.02140007319684274,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,amplitude SR / L2 RN,0.05,0.03751648516142307,5,5
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,amplitude SR / L2 RN,0.05,9.71807267325396e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,amplitude SR / L2 RN,0.05,4.133322185746472e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,amplitude SR / L2 RN,0.05,3.434907318342014e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,amplitude SR / L2 RN,0.05,1.6835004443973558e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,amplitude SR / L2 RN,0.05,2.872003536117422e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,amplitude SR / L2 RN,0.05,6.240307963987032e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,amplitude SR / L2 RN,0.05,6.240307963987e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,amplitude SR / L2 RN,0.05,1.0378446521792477e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,amplitude SR / L2 RN,0.05,7.515731712888316e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,amplitude SR / L2 RN,0.05,2.3126414010990847e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,amplitude SR / L2 RN,0.05,1.904689640842292e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,amplitude SR / L2 RN,0.1,0.05019569526895942,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,amplitude SR / L2 RN,0.1,0.04445550434545643,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,amplitude SR / L2 RN,0.1,0.05168518151526314,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,amplitude SR / L2 RN,0.1,0.10604649850577025,5,7
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,amplitude SR / L2 RN,0.1,0.036859139819305074,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,amplitude SR / L2 RN,0.1,0.06201191285719783,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,amplitude SR / L2 RN,0.1,0.04346868468722614,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,amplitude SR / L2 RN,0.1,0.10536623336253974,5,7
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,amplitude SR / L2 RN,0.1,0.005411190527723045,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,amplitude SR / L2 RN,0.1,0.009096527104768165,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,amplitude SR / L2 RN,0.1,0.0032984067152633284,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,amplitude SR / L2 RN,0.1,0.012837115910659698,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,amplitude SR / L2 RN,0.1,0.006026370328818524,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,amplitude SR / L2 RN,0.1,0.00924585964847052,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,amplitude SR / L2 RN,0.1,0.003086591960689518,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,amplitude SR / L2 RN,0.1,0.016187039345645533,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,amplitude SR / L2 RN,0.1,0.025660489839755288,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,amplitude SR / L2 RN,0.1,0.060841649149132176,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,amplitude SR / L2 RN,0.1,0.011865020342900021,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,amplitude SR / L2 RN,0.1,0.03273123200041245,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,amplitude SR / L2 RN,0.1,0.025375655243349345,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,amplitude SR / L2 RN,0.1,0.061225596538724045,5,4
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,amplitude SR / L2 RN,0.1,0.02140007319684274,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,amplitude SR / L2 RN,0.1,0.03751648516142307,5,3
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,amplitude SR / L2 RN,0.1,9.71807267325396e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,amplitude SR / L2 RN,0.1,4.133322185746472e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,amplitude SR / L2 RN,0.1,3.434907318342014e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,amplitude SR / L2 RN,0.1,1.6835004443973558e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,amplitude SR / L2 RN,0.1,2.872003536117422e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,amplitude SR / L2 RN,0.1,6.240307963987032e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,amplitude SR / L2 RN,0.1,6.240307963987e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,amplitude SR / L2 RN,0.1,1.0378446521792477e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,amplitude SR / L2 RN,0.1,7.515731712888316e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,amplitude SR / L2 RN,0.1,2.3126414010990847e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,amplitude SR / L2 RN,0.1,1.904689640842292e-4,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,p,amplitude SR / L2 RN,0.25,0.05019569526895942,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,5,q,amplitude SR / L2 RN,0.25,0.04445550434545643,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,p,amplitude SR / L2 RN,0.25,0.05168518151526314,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,7,q,amplitude SR / L2 RN,0.25,0.10604649850577025,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,p,amplitude SR / L2 RN,0.25,0.036859139819305074,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,9,q,amplitude SR / L2 RN,0.25,0.06201191285719783,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,p,amplitude SR / L2 RN,0.25,0.04346868468722614,5,3
+fletcher,fl-tti-c184-a16-t0.5,c1-increment,Fletcher · incremento u (C1),8,11,q,amplitude SR / L2 RN,0.25,0.10536623336253974,5,4
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,p,amplitude SR / L2 RN,0.25,0.005411190527723045,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,5,q,amplitude SR / L2 RN,0.25,0.009096527104768165,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,p,amplitude SR / L2 RN,0.25,0.0032984067152633284,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,7,q,amplitude SR / L2 RN,0.25,0.012837115910659698,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,p,amplitude SR / L2 RN,0.25,0.006026370328818524,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,9,q,amplitude SR / L2 RN,0.25,0.00924585964847052,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,p,amplitude SR / L2 RN,0.25,0.003086591960689518,5,2
+fletcher,fl-tti-c184-a16-t0.5,c1-write,Fletcher · escrita de p (C1),8,11,q,amplitude SR / L2 RN,0.25,0.016187039345645533,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,p,amplitude SR / L2 RN,0.25,0.025660489839755288,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,5,q,amplitude SR / L2 RN,0.25,0.060841649149132176,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,p,amplitude SR / L2 RN,0.25,0.011865020342900021,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,7,q,amplitude SR / L2 RN,0.25,0.03273123200041245,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,p,amplitude SR / L2 RN,0.25,0.025375655243349345,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,9,q,amplitude SR / L2 RN,0.25,0.061225596538724045,5,3
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,p,amplitude SR / L2 RN,0.25,0.02140007319684274,5,2
+fletcher,fl-tti-c184-a16-t0.5,original-write,Fletcher · escrita (leapfrog original),8,11,q,amplitude SR / L2 RN,0.25,0.03751648516142307,5,3
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,2,temperature,amplitude SR / L2 RN,0.25,9.71807267325396e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,4,temperature,amplitude SR / L2 RN,0.25,4.133322185746472e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,6,temperature,amplitude SR / L2 RN,0.25,3.434907318342014e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,8,temperature,amplitude SR / L2 RN,0.25,1.6835004443973558e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,increment,HotSpot3D · incremento δ,5,10,temperature,amplitude SR / L2 RN,0.25,2.872003536117422e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,5,10,temperature,amplitude SR / L2 RN,0.25,6.240307963987032e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,10,temperature,amplitude SR / L2 RN,0.25,6.240307963987e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,13,temperature,amplitude SR / L2 RN,0.25,1.0378446521792477e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,16,temperature,amplitude SR / L2 RN,0.25,7.515731712888316e-5,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,19,temperature,amplitude SR / L2 RN,0.25,2.3126414010990847e-4,5,2
+hotspot3d,hs3d-512x512x8-s5000,write,HotSpot3D · escrita da temperatura,8,22,temperature,amplitude SR / L2 RN,0.25,1.904689640842292e-4,5,2

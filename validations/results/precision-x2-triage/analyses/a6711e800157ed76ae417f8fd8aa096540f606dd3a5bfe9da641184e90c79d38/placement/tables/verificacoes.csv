@@ -1,0 +1,10 @@
+application,check,rows,passed
+fletcher,RN: perde tudo abaixo de 1/2 e nada a partir de 1,26,26
+fletcher,SR: perdas dentro da tolerância da esperança,120,120
+hotspot3d,RN: perde tudo abaixo de 1/2 e nada a partir de 1,12,12
+hotspot3d,SR: perdas dentro da tolerância da esperança,55,55
+fletcher,C1 em FP64 igual ao fp64 (L2 relativo até 1e-12),1,1
+fletcher,fp64 contra a referência: erro zero,1,1
+hotspot3d,fp64 contra a referência: erro zero,1,1
+fletcher,repetição RN idêntica,1,1
+hotspot3d,repetição RN idêntica,1,1

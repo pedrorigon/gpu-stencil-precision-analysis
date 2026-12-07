@@ -1,0 +1,865 @@
+application,position,position_label,e,m,rounding,band,log2_low,log2_high,attempts,lost,log2_mid,lost_fraction
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,0,NA,-12,63030098,63030098,-12.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,1,-12,-11,15118567,15118567,-11.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,2,-11,-10,15844339,15844339,-10.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,3,-10,-9,16914065,16914065,-9.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,4,-9,-8,17510413,17510413,-8.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,5,-8,-7,19033864,19033864,-7.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,6,-7,-6,20436596,20436596,-6.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,7,-6,-5,22001470,22001470,-5.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,8,-5,-4,25898762,25898762,-4.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,9,-4,-3,32620109,32620109,-3.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,10,-3,-2,46155837,46155837,-2.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,11,-2,-1,73163577,73163577,-1.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,12,-1,0,127476718,615,-0.5,4.824410368017162e-6
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,13,0,1,237350704,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,14,1,2,461158998,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,15,2,3,773117196,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,16,3,4,1079926143,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,RN,17,4,NA,3913394625,0,4.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,0,NA,-12,164866276,164852404,-12.5,0.9999158590808468
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,1,-12,-11,48618299,48601335,-11.5,0.9996510778791335
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,2,-11,-10,59508448,59465985,-10.5,0.9992864374483434
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,3,-10,-9,76215774,76108137,-9.5,0.99858773329521
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,4,-9,-8,90303926,90045627,-8.5,0.9971396703173238
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,5,-8,-7,123775867,123066244,-7.5,0.9942668711017795
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,6,-7,-6,170722047,168759065,-6.5,0.98850188341521
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,7,-6,-5,252366010,246541613,-5.5,0.9769208341487825
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,8,-5,-4,390891338,372802983,-4.5,0.9537253624177264
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,9,-4,-3,631971035,573372247,-3.5,0.9072761491355376
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,10,-3,-2,1038754086,846025782,-2.5,0.8144620496828544
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,11,-2,-1,1691454922,1065139136,-1.5,0.6297177194297112
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,12,-1,0,2527861145,670431926,-0.5,0.2652170699035765
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,13,0,1,3076369946,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,14,1,2,3156182792,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,15,2,3,4012684937,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,16,3,4,5368700464,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,5,SR,17,4,NA,19726511317,0,4.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,0,NA,-12,39561496,39561496,-12.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,1,-12,-11,16238574,16238574,-11.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,2,-11,-10,16006766,16006766,-10.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,3,-10,-9,16764762,16764762,-9.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,4,-9,-8,17107414,17107414,-8.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,5,-8,-7,18255460,18255460,-7.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,6,-7,-6,19046589,19046589,-6.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,7,-6,-5,19412628,19412628,-5.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,8,-5,-4,20898371,20898371,-4.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,9,-4,-3,22847010,22847010,-3.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,10,-3,-2,26867682,26867682,-2.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,11,-2,-1,34876456,34876456,-1.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,12,-1,0,50511392,1153,-0.5,2.2826533863885595e-5
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,13,0,1,80951688,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,14,1,2,140891720,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,15,2,3,255459065,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,16,3,4,478239729,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,RN,17,4,NA,5715331565,0,4.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,0,NA,-12,115410040,115397163,-12.5,0.9998884239187509
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,1,-12,-11,50232248,50214807,-11.5,0.9996527927637242
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,2,-11,-10,59415065,59373127,-10.5,0.9992941520807896
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,3,-10,-9,75487380,75381145,-9.5,0.9985926786702625
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,4,-9,-8,89059337,88804860,-8.5,0.9971426129076169
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,5,-8,-7,120214259,119526011,-7.5,0.99427482225715
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,6,-7,-6,163317946,161442993,-6.5,0.9885196143723238
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,7,-6,-5,237916105,232432565,-5.5,0.9769517914728807
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,8,-5,-4,362385125,345636998,-4.5,0.9537836245348095
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,9,-4,-3,575439537,522136047,-3.5,0.907369086458861
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,10,-3,-2,926624612,754924081,-2.5,0.8147032479210686
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,11,-2,-1,1469996375,926606950,-1.5,0.6303464183712698
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,12,-1,0,2095700587,561740945,-0.5,0.268044466124874
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,13,0,1,2257319555,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,14,1,2,1640465132,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,15,2,3,1404101343,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,16,3,4,2351235288,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,7,SR,17,4,NA,28626880297,0,4.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,0,NA,-12,12962910,12962910,-12.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,1,-12,-11,13443528,13443528,-11.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,2,-11,-10,18591210,18591210,-10.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,3,-10,-9,17976664,17976664,-9.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,4,-9,-8,17288857,17288857,-8.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,5,-8,-7,18027136,18027136,-7.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,6,-7,-6,18575929,18575929,-6.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,7,-6,-5,18565052,18565052,-5.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,8,-5,-4,19344981,19344981,-4.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,9,-4,-3,19916103,19916103,-3.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,10,-3,-2,21225496,21225496,-2.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,11,-2,-1,23732937,23732937,-1.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,12,-1,0,28311366,3118,-0.5,1.1013244645277801e-4
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,13,0,1,36841858,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,14,1,2,53120273,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,15,2,3,83598476,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,16,3,4,142298686,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,RN,17,4,NA,6450561352,0,4.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,0,NA,-12,32247827,32243990,-12.5,0.9998810152386391
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,1,-12,-11,50515462,50497690,-11.5,0.999648186925421
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,2,-11,-10,62837932,62794251,-10.5,0.9993048625470361
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,3,-10,-9,76936935,76829699,-9.5,0.998606183103083
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,4,-9,-8,89115889,88865163,-8.5,0.9971865174346182
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,5,-8,-7,118950278,118274077,-7.5,0.9943152633909775
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,6,-7,-6,160723704,158881189,-6.5,0.988536134035338
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,7,-6,-5,232108069,226763679,-5.5,0.9769745617934549
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,8,-5,-4,350865660,334658612,-4.5,0.9538083949281329
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,9,-4,-3,553120857,501924659,-3.5,0.9074412086398688
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,10,-3,-2,883049476,719526147,-2.5,0.8148197428973957
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,11,-2,-1,1385807153,873987416,-1.5,0.6306703022191718
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,12,-1,0,1936827318,521567513,-0.5,0.26928963059989225
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,13,0,1,1973394349,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,14,1,2,1156815810,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,15,2,3,542235731,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,16,3,4,714478927,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,9,SR,17,4,NA,32262637058,0,4.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,0,NA,-12,0,0,-12.5,NA
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,1,-12,-11,4590563,4590563,-11.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,2,-11,-10,9739285,9739285,-10.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,3,-10,-9,14573988,14573988,-9.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,4,-9,-8,20028942,20028942,-8.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,5,-8,-7,19425691,19425691,-7.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,6,-7,-6,18730518,18730518,-6.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,7,-6,-5,18420603,18420603,-5.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,8,-5,-4,18900236,18900236,-4.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,9,-4,-3,19111442,19111442,-3.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,10,-3,-2,19735893,19735893,-2.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,11,-2,-1,20878872,20878872,-1.5,1
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,12,-1,0,22675825,11213,-0.5,4.944913801372166e-4
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,13,0,1,25727018,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,14,1,2,31109315,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,15,2,3,39919776,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,16,3,4,55642708,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,RN,17,4,NA,6675807169,0,4.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,0,NA,-12,0,0,-12.5,NA
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,1,-12,-11,18572693,18568271,-11.5,0.9997619085180592
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,2,-11,-10,34198967,34178449,-10.5,0.9994000403579442
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,3,-10,-9,72089567,71987951,-9.5,0.9985904201644047
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,4,-9,-8,97286309,97016676,-8.5,0.9972284589396849
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,5,-8,-7,122300808,121616679,-7.5,0.9944061775945094
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,6,-7,-6,158973779,157168169,-6.5,0.988642089208938
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,7,-6,-5,228789031,223544408,-5.5,0.9770765976975531
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,8,-5,-4,344075256,328220005,-4.5,0.9539192350408365
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,9,-4,-3,539635339,489763908,-3.5,0.9075830891794134
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,10,-3,-2,857769485,699054192,-2.5,0.8149674291572636
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,11,-2,-1,1338479171,844447061,-1.5,0.6309004124203887
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,12,-1,0,1853574476,500360805,-0.5,0.2699437284439603
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,13,0,1,1846103971,0,0.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,14,1,2,996490999,0,1.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,15,2,3,314998224,0,2.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,16,3,4,283024494,0,3.5,0
+fletcher,c1-increment,Fletcher · incremento u (C1),8,11,SR,17,4,NA,33383832833,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,0,NA,-12,61421073,61421073,-12.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,1,-12,-11,15112255,15112255,-11.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,2,-11,-10,15812480,15812480,-10.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,3,-10,-9,16880953,16880953,-9.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,4,-9,-8,17487666,17487666,-8.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,5,-8,-7,19043720,19043720,-7.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,6,-7,-6,20524417,20524417,-6.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,7,-6,-5,22259716,22259716,-5.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,8,-5,-4,26445167,26445167,-4.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,9,-4,-3,33773051,33773051,-3.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,10,-3,-2,48535272,48535272,-2.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,11,-2,-1,77911067,77911067,-1.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,12,-1,0,137075981,613,-0.5,4.471972372752889e-6
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,13,0,1,256064057,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,14,1,2,459256294,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,15,2,3,752371838,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,16,3,4,1056666933,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,RN,17,4,NA,3929121126,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,0,NA,-12,159463450,159449691,-12.5,0.9999137169050337
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,1,-12,-11,48939577,48922695,-11.5,0.9996550440147858
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,2,-11,-10,59668077,59625497,-10.5,0.9992863855826961
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,3,-10,-9,76297451,76189534,-9.5,0.9985855752900579
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,4,-9,-8,90370972,90112483,-8.5,0.9971396899438019
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,5,-8,-7,123928473,123218214,-7.5,0.9942687989062853
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,6,-7,-6,171004520,169038395,-6.5,0.9885024968930646
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,7,-6,-5,252866603,247030063,-5.5,0.9769185019660347
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,8,-5,-4,391973487,373838312,-4.5,0.9537336692366645
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,9,-4,-3,634145378,575349513,-3.5,0.9072833027886549
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,10,-3,-2,1043225842,849664920,-2.5,0.8144592338424838
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,11,-2,-1,1701286896,1071246959,-1.5,0.6296686123420303
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,12,-1,0,2551264756,676091103,-0.5,0.26500232929960954
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,13,0,1,3133002000,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,14,1,2,3201563850,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,15,2,3,3930557547,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,16,3,4,5262262350,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,5,SR,17,4,NA,19776098598,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,0,NA,-12,37862582,37862582,-12.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,1,-12,-11,16578302,16578302,-11.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,2,-11,-10,16329344,16329344,-10.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,3,-10,-9,16880962,16880962,-9.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,4,-9,-8,17076870,17076870,-8.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,5,-8,-7,18199295,18199295,-7.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,6,-7,-6,19007216,19007216,-6.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,7,-6,-5,19415947,19415947,-5.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,8,-5,-4,20920508,20920508,-4.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,9,-4,-3,22899132,22899132,-3.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,10,-3,-2,27007700,27007700,-2.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,11,-2,-1,35105566,35105566,-1.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,12,-1,0,50851728,1192,-0.5,2.3440698023083896e-5
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,13,0,1,81873257,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,14,1,2,143834449,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,15,2,3,267115478,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,16,3,4,479842863,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,RN,17,4,NA,5703405259,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,0,NA,-12,106089894,106077817,-12.5,0.9998861625783131
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,1,-12,-11,49850752,49833376,-11.5,0.9996514395610321
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,2,-11,-10,59761282,59719154,-10.5,0.9992950619767494
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,3,-10,-9,75839940,75733394,-9.5,0.9985951201965614
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,4,-9,-8,89257915,89004334,-8.5,0.9971590082515371
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,5,-8,-7,120212085,119524580,-7.5,0.9942808994619801
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,6,-7,-6,163190580,161316827,-6.5,0.9885180075957816
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,7,-6,-5,237679492,232198541,-5.5,0.9769397395043238
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,8,-5,-4,361931571,345200939,-4.5,0.9537740464205041
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,9,-4,-3,574680716,521454846,-3.5,0.9073818408759691
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,10,-3,-2,925247242,753815120,-2.5,0.814717500125226
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,11,-2,-1,1467574496,925100458,-1.5,0.6303601353944488
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,12,-1,0,2092370357,560861437,-0.5,0.26805074690704006
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,13,0,1,2255273472,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,14,1,2,1652209334,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,15,2,3,1466789837,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,16,3,4,2367634449,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,7,SR,17,4,NA,28552632756,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,0,NA,-12,11952369,11952369,-12.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,1,-12,-11,12364669,12364669,-11.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,2,-11,-10,18384060,18384060,-10.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,3,-10,-9,18252701,18252701,-9.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,4,-9,-8,17512453,17512453,-8.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,5,-8,-7,17956186,17956186,-7.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,6,-7,-6,18475841,18475841,-6.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,7,-6,-5,18549442,18549442,-5.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,8,-5,-4,19370284,19370284,-4.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,9,-4,-3,19963632,19963632,-3.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,10,-3,-2,21332763,21332763,-2.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,11,-2,-1,23952830,23952830,-1.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,12,-1,0,28636580,3232,-0.5,1.1286263932355051e-4
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,13,0,1,37417827,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,14,1,2,54296752,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,15,2,3,86062043,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,16,3,4,148052981,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,RN,17,4,NA,6445795940,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,0,NA,-12,26646939,26643703,-12.5,0.9998785601603246
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,1,-12,-11,42071344,42056518,-11.5,0.9996475986124902
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,2,-11,-10,62819790,62776239,-10.5,0.9993067312068379
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,3,-10,-9,75940302,75833925,-9.5,0.9985992023049896
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,4,-9,-8,89362879,89110491,-8.5,0.9971756952906586
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,5,-8,-7,119204397,118525702,-7.5,0.9943064600209336
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,6,-7,-6,160703081,158863534,-6.5,0.9885531317224715
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,7,-6,-5,231649635,226315588,-5.5,0.9769736438393266
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,8,-5,-4,349855126,333700657,-4.5,0.9538252613740466
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,9,-4,-3,551353949,500315626,-3.5,0.9074309287299582
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,10,-3,-2,879860563,716957068,-2.5,0.8148530553016728
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,11,-2,-1,1380206669,870441985,-1.5,0.6306606137692847
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,12,-1,0,1928113254,519305654,-0.5,0.26933358448870454
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,13,0,1,1963334093,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,14,1,2,1152693514,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,15,2,3,550630150,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,16,3,4,739328119,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,9,SR,17,4,NA,32246711841,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,0,NA,-12,0,0,-12.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,1,-12,-11,4193747,4193747,-11.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,2,-11,-10,9101153,9101153,-10.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,3,-10,-9,13674180,13674180,-9.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,4,-9,-8,20098635,20098635,-8.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,5,-8,-7,19801436,19801436,-7.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,6,-7,-6,19294770,19294770,-6.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,7,-6,-5,18771815,18771815,-5.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,8,-5,-4,19032738,19032738,-4.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,9,-4,-3,19165643,19165643,-3.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,10,-3,-2,19803139,19803139,-2.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,11,-2,-1,21020385,21020385,-1.5,1
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,12,-1,0,22871744,11647,-0.5,5.09230953267053e-4
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,13,0,1,26037090,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,14,1,2,31665006,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,15,2,3,41074390,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,16,3,4,58035806,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,RN,17,4,NA,6676791048,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,0,NA,-12,0,0,-12.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,1,-12,-11,15038122,15034551,-11.5,0.9997625368380441
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,2,-11,-10,31603682,31585190,-10.5,0.9994148783043697
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,3,-10,-9,64876977,64786780,-9.5,0.9986097225214424
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,4,-9,-8,99305218,99030182,-8.5,0.9972303972989617
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,5,-8,-7,123223909,122533300,-7.5,0.9943954951145073
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,6,-7,-6,160202972,158386334,-6.5,0.9886603976360688
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,7,-6,-5,228352764,223118602,-5.5,0.9770786133335351
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,8,-5,-4,343431361,327605642,-4.5,0.9539188297949295
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,9,-4,-3,539094083,489257273,-3.5,0.90755452235227
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,10,-3,-2,856935971,698392396,-2.5,0.8149878399724686
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,11,-2,-1,1337434125,843779316,-1.5,0.6308941130091174
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,12,-1,0,1852320125,499989660,-0.5,0.26992616084652216
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,13,0,1,1845887170,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,14,1,2,998525580,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,15,2,3,320016598,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,16,3,4,293522245,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,11,SR,17,4,NA,33391747060,0,4.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,0,NA,-12,0,0,-12.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,1,-12,-11,0,0,-11.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,2,-11,-10,0,0,-10.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,3,-10,-9,0,0,-9.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,4,-9,-8,0,0,-8.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,5,-8,-7,0,0,-7.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,6,-7,-6,0,0,-6.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,7,-6,-5,0,0,-5.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,8,-5,-4,0,0,-4.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,9,-4,-3,0,0,-3.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,10,-3,-2,0,0,-2.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,11,-2,-1,0,0,-1.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,12,-1,0,0,0,-0.5,NA
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,13,0,1,4602557,0,0.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,14,1,2,9201388,0,1.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,15,2,3,13166938,0,2.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,16,3,4,21049432,0,3.5,0
+fletcher,c1-write,Fletcher · escrita de p (C1),8,23,RN,17,4,NA,7040296192,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,0,NA,-12,63011350,63011350,-12.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,1,-12,-11,15116726,15116726,-11.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,2,-11,-10,15854876,15854876,-10.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,3,-10,-9,16930453,16930453,-9.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,4,-9,-8,17551681,17551681,-8.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,5,-8,-7,19112967,19112967,-7.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,6,-7,-6,20611322,20611322,-6.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,7,-6,-5,22360852,22360852,-5.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,8,-5,-4,26634277,26634277,-4.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,9,-4,-3,34111203,34111203,-3.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,10,-3,-2,49331377,49331377,-2.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,11,-2,-1,80416893,80416893,-1.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,12,-1,0,141213619,670,-0.5,4.744584868970747e-6
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,13,0,1,258335164,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,14,1,2,463407237,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,15,2,3,806701182,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,16,3,4,1058388065,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,RN,17,4,NA,3852377655,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,0,NA,-12,164028475,164015074,-12.5,0.9999183007706436
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,1,-12,-11,47671220,47654584,-11.5,0.9996510263425186
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,2,-11,-10,57594157,57553055,-10.5,0.9992863512178848
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,3,-10,-9,72326927,72224663,-9.5,0.9985860867557667
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,4,-9,-8,82545125,82309813,-8.5,0.9971492925839048
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,5,-8,-7,108376835,107757462,-7.5,0.9942850056471939
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,6,-7,-6,140236895,138629564,-6.5,0.9885384584420527
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,7,-6,-5,192717400,188292498,-5.5,0.977039426642327
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,8,-5,-4,276221357,263494351,-4.5,0.953924612715591
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,9,-4,-3,417512325,378921091,-3.5,0.9075686352492708
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,10,-3,-2,658074852,536099050,-2.5,0.814647525841027
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,11,-2,-1,1104994604,693758909,-1.5,0.6278391826427416
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,12,-1,0,2044982056,512307985,-0.5,0.2505195502801028
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,13,0,1,3228491264,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,14,1,2,4249393818,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,15,2,3,4868931638,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,16,3,4,5433479159,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,5,SR,17,4,NA,19463816950,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,0,NA,-12,39555571,39555571,-12.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,1,-12,-11,16241608,16241608,-11.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,2,-11,-10,16002531,16002531,-10.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,3,-10,-9,16751054,16751054,-9.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,4,-9,-8,17100827,17100827,-8.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,5,-8,-7,18245512,18245512,-7.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,6,-7,-6,19003162,19003162,-6.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,7,-6,-5,19345113,19345113,-5.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,8,-5,-4,20759753,20759753,-4.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,9,-4,-3,22576220,22576220,-3.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,10,-3,-2,26340877,26340877,-2.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,11,-2,-1,34037276,34037276,-1.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,12,-1,0,49868506,1066,-0.5,2.1376216885262215e-5
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,13,0,1,84848531,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,14,1,2,150244873,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,15,2,3,273979100,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,16,3,4,486239912,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,RN,17,4,NA,5678114114,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,0,NA,-12,114512807,114500067,-12.5,0.9998887460683764
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,1,-12,-11,49263067,49246108,-11.5,0.999655746159694
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,2,-11,-10,57461677,57421140,-10.5,0.9992945385147739
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,3,-10,-9,71550575,71449909,-9.5,0.9985930790912582
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,4,-9,-8,81286382,81055525,-8.5,0.9971599547879988
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,5,-8,-7,104799233,104201360,-7.5,0.9942950632090981
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,6,-7,-6,132851656,131332858,-6.5,0.9885677149556946
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,7,-6,-5,178331698,174241039,-5.5,0.9770615148855926
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,8,-5,-4,247730577,236338466,-4.5,0.9540141102565631
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,9,-4,-3,361047167,327751555,-3.5,0.9077804368978749
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,10,-3,-2,545930079,444978036,-2.5,0.8150824677311835
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,11,-2,-1,881584836,554154333,-1.5,0.6285887759984111
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,12,-1,0,1599748580,400935136,-0.5,0.2506238424040358
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,13,0,1,2362465670,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,14,1,2,2654134181,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,15,2,3,2266573605,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,16,3,4,2514718689,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,7,SR,17,4,NA,28412610872,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,0,NA,-12,12958826,12958826,-12.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,1,-12,-11,13441120,13441120,-11.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,2,-11,-10,18590372,18590372,-10.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,3,-10,-9,17964777,17964777,-9.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,4,-9,-8,17271564,17271564,-8.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,5,-8,-7,17997927,17997927,-7.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,6,-7,-6,18507965,18507965,-6.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,7,-6,-5,18457776,18457776,-5.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,8,-5,-4,19111529,19111529,-4.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,9,-4,-3,19449007,19449007,-3.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,10,-3,-2,20296163,20296163,-2.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,11,-2,-1,22054190,22054190,-1.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,12,-1,0,26076380,3035,-0.5,1.1638885458794511e-4
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,13,0,1,37305993,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,14,1,2,55212907,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,15,2,3,87401265,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,16,3,4,150404704,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,RN,17,4,NA,6441894188,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,0,NA,-12,31543696,31540044,-12.5,0.9998842240934607
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,1,-12,-11,49559309,49541605,-11.5,0.999642771451878
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,2,-11,-10,60899595,60857569,-10.5,0.9993099133089473
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,3,-10,-9,73073596,72971702,-9.5,0.9986055975676905
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,4,-9,-8,81423406,81193974,-8.5,0.9971822352899362
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,5,-8,-7,103732480,103143735,-7.5,0.9943243909718538
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,6,-7,-6,130652934,129163893,-6.5,0.9886030802798504
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,7,-6,-5,173268382,169296962,-5.5,0.9770793727386454
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,8,-5,-4,237695415,226780683,-4.5,0.9540810158243902
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,9,-4,-3,341510527,310050424,-3.5,0.9078795512502605
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,10,-3,-2,507525208,413781429,-2.5,0.8152923686895962
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,11,-2,-1,805570584,506648879,-1.5,0.6289317026501554
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,12,-1,0,1449038608,363242059,-0.5,0.25067797158376337
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,13,0,1,2070423904,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,14,1,2,2107592006,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,15,2,3,1286689640,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,16,3,4,850250001,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,9,SR,17,4,NA,32224729055,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,0,NA,-12,0,0,-12.5,NA
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,1,-12,-11,4589346,4589346,-11.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,2,-11,-10,9731432,9731432,-10.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,3,-10,-9,14562875,14562875,-9.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,4,-9,-8,20015784,20015784,-8.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,5,-8,-7,19394880,19394880,-7.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,6,-7,-6,18673453,18673453,-6.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,7,-6,-5,18297421,18297421,-5.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,8,-5,-4,18650780,18650780,-4.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,9,-4,-3,18617934,18617934,-3.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,10,-3,-2,18755869,18755869,-2.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,11,-2,-1,19068583,19068583,-1.5,1
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,12,-1,0,20210906,10845,-0.5,5.365914818464843e-4
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,13,0,1,25665418,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,14,1,2,32064149,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,15,2,3,41320689,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,16,3,4,58165817,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,RN,17,4,NA,6677260471,0,4.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,0,NA,-12,0,0,-12.5,NA
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,1,-12,-11,17652037,17647703,-11.5,0.9997544759281889
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,2,-11,-10,32312248,32293007,-10.5,0.9994045292051484
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,3,-10,-9,68372531,68275859,-9.5,0.9985860988530614
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,4,-9,-8,89816251,89567011,-8.5,0.9972250010746941
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,5,-8,-7,107461449,106861247,-7.5,0.9944147226229938
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,6,-7,-6,129565132,128101412,-6.5,0.9887028247692442
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,7,-6,-5,171306405,167403025,-5.5,0.9772140452074749
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,8,-5,-4,233519002,222820452,-4.5,0.9541855270518842
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,9,-4,-3,332996905,302376298,-3.5,0.9080453705718377
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,10,-3,-2,491119080,400475326,-2.5,0.8154342649444611
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,11,-2,-1,773646619,486775725,-1.5,0.6291964742626246
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,12,-1,0,1386151449,347660544,-0.5,0.2508099271914407
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,13,0,1,1955244369,0,0.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,14,1,2,1918029021,0,1.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,15,2,3,1007993989,0,2.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,16,3,4,383040846,0,3.5,0
+fletcher,original-write,Fletcher · escrita (leapfrog original),8,11,SR,17,4,NA,33395253822,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,5,-8,-7,1,1,-7.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,6,-7,-6,3,3,-6.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,7,-6,-5,4,4,-5.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,8,-5,-4,15,15,-4.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,9,-4,-3,22,22,-3.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,10,-3,-2,71,71,-2.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,11,-2,-1,126,126,-1.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,12,-1,0,254,0,-0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,13,0,1,540,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,14,1,2,1120,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,15,2,3,2254,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,16,3,4,4442,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,RN,17,4,NA,10485751148,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,1,-12,-11,1,1,-11.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,2,-11,-10,1,1,-10.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,3,-10,-9,2,2,-9.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,4,-9,-8,5,5,-8.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,5,-8,-7,7,7,-7.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,6,-7,-6,20,19,-6.5,0.95
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,7,-6,-5,46,45,-5.5,0.9782608695652174
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,8,-5,-4,106,102,-4.5,0.9622641509433962
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,9,-4,-3,174,155,-3.5,0.8908045977011494
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,10,-3,-2,353,294,-2.5,0.8328611898016998
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,11,-2,-1,699,431,-1.5,0.6165951359084406
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,12,-1,0,1368,328,-0.5,0.23976608187134502
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,13,0,1,2798,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,14,1,2,5506,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,15,2,3,10868,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,16,3,4,22266,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,2,SR,17,4,NA,52428755780,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,6,-7,-6,2,2,-6.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,7,-6,-5,5,5,-5.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,8,-5,-4,3,3,-4.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,9,-4,-3,5,5,-3.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,10,-3,-2,18,18,-2.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,11,-2,-1,24,24,-1.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,12,-1,0,64,0,-0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,13,0,1,160,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,14,1,2,254,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,15,2,3,567,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,16,3,4,1128,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,RN,17,4,NA,10485757770,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,3,-10,-9,1,1,-9.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,4,-9,-8,1,1,-8.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,5,-8,-7,2,2,-7.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,6,-7,-6,5,5,-6.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,7,-6,-5,8,8,-5.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,8,-5,-4,22,21,-4.5,0.9545454545454546
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,9,-4,-3,47,46,-3.5,0.9787234042553191
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,10,-3,-2,73,63,-2.5,0.863013698630137
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,11,-2,-1,183,112,-1.5,0.6120218579234973
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,12,-1,0,310,85,-0.5,0.27419354838709675
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,13,0,1,681,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,14,1,2,1391,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,15,2,3,2781,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,16,3,4,5676,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,4,SR,17,4,NA,52428788819,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,6,-7,-6,1,1,-6.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,7,-6,-5,1,1,-5.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,8,-5,-4,2,2,-4.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,9,-4,-3,1,1,-3.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,10,-3,-2,7,7,-2.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,11,-2,-1,16,16,-1.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,12,-1,0,19,0,-0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,13,0,1,48,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,14,1,2,67,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,15,2,3,140,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,16,3,4,287,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,RN,17,4,NA,10485759411,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,4,-9,-8,0,0,-8.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,5,-8,-7,1,1,-7.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,6,-7,-6,2,2,-6.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,7,-6,-5,4,4,-5.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,8,-5,-4,5,4,-4.5,0.8
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,9,-4,-3,10,9,-3.5,0.9
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,10,-3,-2,23,20,-2.5,0.8695652173913043
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,11,-2,-1,42,23,-1.5,0.5476190476190477
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,12,-1,0,103,27,-0.5,0.2621359223300971
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,13,0,1,187,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,14,1,2,352,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,15,2,3,724,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,16,3,4,1382,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,6,SR,17,4,NA,52428797165,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,4,-9,-8,1,1,-8.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,6,-7,-6,1,1,-6.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,7,-6,-5,0,0,-5.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,8,-5,-4,0,0,-4.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,9,-4,-3,1,1,-3.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,10,-3,-2,1,1,-2.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,11,-2,-1,2,2,-1.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,12,-1,0,3,0,-0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,13,0,1,15,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,14,1,2,16,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,15,2,3,30,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,16,3,4,59,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,RN,17,4,NA,10485759871,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,4,-9,-8,0,0,-8.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,5,-8,-7,0,0,-7.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,6,-7,-6,0,0,-6.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,7,-6,-5,0,0,-5.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,8,-5,-4,0,0,-4.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,9,-4,-3,3,3,-3.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,10,-3,-2,6,6,-2.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,11,-2,-1,9,5,-1.5,0.5555555555555556
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,12,-1,0,25,5,-0.5,0.2
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,13,0,1,44,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,14,1,2,95,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,15,2,3,162,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,16,3,4,349,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,8,SR,17,4,NA,52428799307,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,6,-7,-6,0,0,-6.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,7,-6,-5,0,0,-5.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,8,-5,-4,0,0,-4.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,9,-4,-3,0,0,-3.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,10,-3,-2,1,1,-2.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,11,-2,-1,0,0,-1.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,12,-1,0,0,0,-0.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,13,0,1,2,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,14,1,2,6,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,15,2,3,7,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,16,3,4,16,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,RN,17,4,NA,10485759968,0,4.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,3,-10,-9,0,0,-9.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,4,-9,-8,0,0,-8.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,5,-8,-7,0,0,-7.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,6,-7,-6,0,0,-6.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,7,-6,-5,1,1,-5.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,8,-5,-4,0,0,-4.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,9,-4,-3,1,1,-3.5,1
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,10,-3,-2,0,0,-2.5,NA
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,11,-2,-1,2,1,-1.5,0.5
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,12,-1,0,6,1,-0.5,0.16666666666666666
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,13,0,1,21,0,0.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,14,1,2,12,0,1.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,15,2,3,36,0,2.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,16,3,4,89,0,3.5,0
+hotspot3d,increment,HotSpot3D · incremento δ,5,10,SR,17,4,NA,52428799832,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,0,NA,-12,3786,3786,-12.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,1,-12,-11,14758,14758,-11.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,2,-11,-10,27527,27527,-10.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,3,-10,-9,59034,59034,-9.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,4,-9,-8,106930,106930,-8.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,5,-8,-7,225881,225881,-7.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,6,-7,-6,437860,437860,-6.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,7,-6,-5,880148,880148,-5.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,8,-5,-4,1780535,1780535,-4.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,9,-4,-3,3570374,3570374,-3.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,10,-3,-2,7342621,7342621,-2.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,11,-2,-1,2066080199,2066080199,-1.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,12,-1,0,5126951643,2719151,-0.5,5.303640816882969e-4
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,13,0,1,2403188773,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,14,1,2,565144203,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,15,2,3,172322734,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,16,3,4,72828012,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,RN,17,4,NA,64789635,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,0,NA,-12,53058,53049,-12.5,0.9998303743073618
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,1,-12,-11,234694,234625,-11.5,0.9997060001533912
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,2,-11,-10,463196,462883,-10.5,0.9993242601404158
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,3,-10,-9,991755,990374,-9.5,0.9986075189941064
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,4,-9,-8,1788486,1783236,-8.5,0.997064556278327
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,5,-8,-7,3762740,3740639,-7.5,0.994126354730861
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,6,-7,-6,7444258,7356897,-6.5,0.9882646463892036
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,7,-6,-5,15759802,15390138,-5.5,0.9765438677465618
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,8,-5,-4,39106325,37244566,-4.5,0.9523923815393034
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,9,-4,-3,138806375,125226591,-3.5,0.9021674328718692
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,10,-3,-2,854341355,683133420,-2.5,0.7996024258945068
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,11,-2,-1,6831179698,4095452585,-1.5,0.5995234741371314
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,12,-1,0,30132093519,7291811888,-0.5,0.24199486449230942
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,13,0,1,11528811250,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,14,1,2,1650125921,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,15,2,3,638311395,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,16,3,4,300726775,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,5,10,SR,17,4,NA,284696873,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,0,NA,-12,3786,3786,-12.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,1,-12,-11,14758,14758,-11.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,2,-11,-10,27527,27527,-10.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,3,-10,-9,59034,59034,-9.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,4,-9,-8,106930,106930,-8.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,5,-8,-7,225881,225881,-7.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,6,-7,-6,437860,437860,-6.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,7,-6,-5,880148,880148,-5.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,8,-5,-4,1780535,1780535,-4.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,9,-4,-3,3570374,3570374,-3.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,10,-3,-2,7342621,7342621,-2.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,11,-2,-1,2066080199,2066080199,-1.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,12,-1,0,5126951643,2719151,-0.5,5.303640816882969e-4
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,13,0,1,2403188773,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,14,1,2,565144203,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,15,2,3,172322734,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,16,3,4,72828012,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,RN,17,4,NA,64789635,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,0,NA,-12,53058,53049,-12.5,0.9998303743073618
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,1,-12,-11,234694,234625,-11.5,0.9997060001533912
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,2,-11,-10,463196,462883,-10.5,0.9993242601404158
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,3,-10,-9,991755,990374,-9.5,0.9986075189941064
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,4,-9,-8,1788486,1783236,-8.5,0.997064556278327
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,5,-8,-7,3762740,3740639,-7.5,0.994126354730861
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,6,-7,-6,7444258,7356897,-6.5,0.9882646463892036
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,7,-6,-5,15759802,15390138,-5.5,0.9765438677465618
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,8,-5,-4,39106325,37244566,-4.5,0.9523923815393034
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,9,-4,-3,138806375,125226591,-3.5,0.9021674328718692
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,10,-3,-2,854341355,683133420,-2.5,0.7996024258945068
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,11,-2,-1,6831179698,4095452585,-1.5,0.5995234741371314
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,12,-1,0,30132093519,7291811888,-0.5,0.24199486449230942
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,13,0,1,11528811250,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,14,1,2,1650125921,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,15,2,3,638311395,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,16,3,4,300726775,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,10,SR,17,4,NA,284696873,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,3,-10,-9,8425,8425,-9.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,4,-9,-8,16110,16110,-8.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,5,-8,-7,32489,32489,-7.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,6,-7,-6,64960,64960,-6.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,7,-6,-5,130148,130148,-5.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,8,-5,-4,260591,260591,-4.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,9,-4,-3,517766,517766,-3.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,10,-3,-2,1056111,1056111,-2.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,11,-2,-1,2355105,2355105,-1.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,12,-1,0,5568719,4711,-0.5,8.459755286628756e-4
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,13,0,1,41795768,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,14,1,2,1209717824,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,15,2,3,6470018566,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,16,3,4,2208391660,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,RN,17,4,NA,545822114,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,3,-10,-9,45954,45900,-9.5,0.9988249118683902
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,4,-9,-8,87535,87318,-8.5,0.9975209916033586
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,5,-8,-7,178635,177646,-7.5,0.9944635709687352
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,6,-7,-6,352573,348537,-6.5,0.9885527252512246
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,7,-6,-5,709535,693404,-5.5,0.9772653921230101
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,8,-5,-4,1419050,1353398,-4.5,0.953735245410662
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,9,-4,-3,2845961,2581098,-3.5,0.9069337211578092
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,10,-3,-2,5726842,4654613,-2.5,0.8127713319138191
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,11,-2,-1,11573288,7233414,-1.5,0.6250094182396567
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,12,-1,0,24976739,6086712,-0.5,0.2436952237840176
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,13,0,1,260454578,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,14,1,2,6332523325,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,15,2,3,31978556168,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,16,3,4,10955437523,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,13,SR,17,4,NA,2853892540,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,6,-7,-6,8889,8889,-6.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,7,-6,-5,17845,17845,-5.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,8,-5,-4,35680,35680,-4.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,9,-4,-3,70655,70655,-3.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,10,-3,-2,140325,140325,-2.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,11,-2,-1,280769,280769,-1.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,12,-1,0,563868,4324,-0.5,0.0076684614129548054
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,13,0,1,1134022,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,14,1,2,2313869,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,15,2,3,5034457,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,16,3,4,50704158,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,RN,17,4,NA,10425451006,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,3,-10,-9,0,0,-9.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,4,-9,-8,0,0,-8.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,5,-8,-7,0,0,-7.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,6,-7,-6,43489,43175,-6.5,0.9927797833935018
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,7,-6,-5,88805,87046,-5.5,0.9801925567254096
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,8,-5,-4,176654,169107,-4.5,0.957278068993626
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,9,-4,-3,352331,320535,-3.5,0.9097553153142925
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,10,-3,-2,702861,573880,-2.5,0.8164914542135643
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,11,-2,-1,1408241,886377,-1.5,0.6294213845499457
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,12,-1,0,2817712,715799,-0.5,0.2540355437319357
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,13,0,1,5669113,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,14,1,2,11565406,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,15,2,3,25146208,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,16,3,4,258618713,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,16,SR,17,4,NA,52122188534,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,6,-7,-6,0,0,-6.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,7,-6,-5,0,0,-5.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,8,-5,-4,0,0,-4.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,9,-4,-3,8754,8754,-3.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,10,-3,-2,17517,17517,-2.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,11,-2,-1,35593,35593,-1.5,1
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,12,-1,0,70655,4720,-0.5,0.06680348170688558
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,13,0,1,140772,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,14,1,2,281198,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,15,2,3,563455,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,16,3,4,1133508,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,RN,17,4,NA,10483504195,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,3,-10,-9,0,0,-9.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,4,-9,-8,0,0,-8.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,5,-8,-7,0,0,-7.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,6,-7,-6,0,0,-6.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,7,-6,-5,0,0,-5.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,8,-5,-4,0,0,-4.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,9,-4,-3,43960,41209,-3.5,0.9374203821656051
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,10,-3,-2,87806,74024,-2.5,0.8430403389290025
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,11,-2,-1,176820,115779,-1.5,0.6547845266372583
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,12,-1,0,353677,99295,-0.5,0.28075051530068396
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,13,0,1,704077,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,14,1,2,1405931,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,15,2,3,2817325,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,16,3,4,5668441,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,19,SR,17,4,NA,52417519975,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,6,-7,-6,0,0,-6.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,7,-6,-5,0,0,-5.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,8,-5,-4,0,0,-4.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,9,-4,-3,0,0,-3.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,10,-3,-2,0,0,-2.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,11,-2,-1,0,0,-1.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,12,-1,0,8787,6536,-0.5,0.7438261067486059
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,13,0,1,17630,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,14,1,2,35307,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,15,2,3,70767,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,16,3,4,140776,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,RN,17,4,NA,10485482402,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,3,-10,-9,0,0,-9.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,4,-9,-8,0,0,-8.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,5,-8,-7,0,0,-7.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,6,-7,-6,0,0,-6.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,7,-6,-5,0,0,-5.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,8,-5,-4,0,0,-4.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,9,-4,-3,0,0,-3.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,10,-3,-2,0,0,-2.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,11,-2,-1,0,0,-1.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,12,-1,0,43934,21971,-0.5,0.5000910456593982
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,13,0,1,88203,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,14,1,2,176253,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,15,2,3,354320,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,16,3,4,703795,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,22,SR,17,4,NA,52427411761,0,4.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,0,NA,-12,0,0,-12.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,1,-12,-11,0,0,-11.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,2,-11,-10,0,0,-10.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,3,-10,-9,0,0,-9.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,4,-9,-8,0,0,-8.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,5,-8,-7,0,0,-7.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,6,-7,-6,0,0,-6.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,7,-6,-5,0,0,-5.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,8,-5,-4,0,0,-4.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,9,-4,-3,0,0,-3.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,10,-3,-2,0,0,-2.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,11,-2,-1,0,0,-1.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,12,-1,0,0,0,-0.5,NA
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,13,0,1,8775,0,0.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,14,1,2,17606,0,1.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,15,2,3,35291,0,2.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,16,3,4,70835,0,3.5,0
+hotspot3d,write,HotSpot3D · escrita da temperatura,8,23,RN,17,4,NA,10485623132,0,4.5,0

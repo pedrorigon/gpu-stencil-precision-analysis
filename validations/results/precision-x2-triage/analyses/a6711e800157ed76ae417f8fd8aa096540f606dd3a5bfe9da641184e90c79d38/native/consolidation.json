@@ -1,0 +1,62 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "evolution_all.csv": 2321,
+    "numerical_diagnostics.csv": 357,
+    "planned.csv": 148,
+    "probe_receipts.csv": 148,
+    "runs_all.csv": 148,
+    "update_gap.csv": 4428
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261207T020150Z_dfdc23a36d3d_5505cd813b91_ce98754908e041d0b0e7f102a1c9323a",
+      "node": "tupi4",
+      "plan_sha256": "ecffc557ccd470b9a3dd60876866fbdd1f5eb72fe05496b6dd175e9f3da6fe18",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843619",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "d9ba3cea0c57c2227b8a7c51c3973c55f3bf220bbf888133453bf504ca87a2e7",
+          "session": "0001",
+          "started_utc": "2026-12-07T02:01:59.138035+00:00",
+          "state": "incomplete",
+          "trials": 68
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843620",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "e3ee6ba7ba0d2a21c317d7de658ea99db65b56ba975ac38c05831b649ebadc71",
+          "session": "0002",
+          "started_utc": "2026-12-07T02:38:38.022339+00:00",
+          "state": "incomplete",
+          "trials": 69
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "843621",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "2f11f4188b651521ad533075fcd63a9263cdedb21f44cae5b7ef0ffcd677d2d4",
+          "session": "0003",
+          "started_utc": "2026-12-07T02:53:47.703443+00:00",
+          "state": "completed",
+          "trials": 11
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "5505cd813b91c0fc1e3c09e4bfcbd5b9ff6b9934"
+}

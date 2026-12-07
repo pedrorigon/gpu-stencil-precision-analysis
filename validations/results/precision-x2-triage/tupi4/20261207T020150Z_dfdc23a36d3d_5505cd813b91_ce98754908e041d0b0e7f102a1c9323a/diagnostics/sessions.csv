@@ -1,0 +1,4 @@
+session,job,node,started_utc,state,publication_state,receipt,receipt_sha256,trials,evidence_only,diagnostic
+0001,843619,tupi4,2026-12-07T02:01:59.138035+00:00,incomplete,published,sessions/0001/attempt-0001,d9ba3cea0c57c2227b8a7c51c3973c55f3bf220bbf888133453bf504ca87a2e7,68,False,
+0002,843620,tupi4,2026-12-07T02:38:38.022339+00:00,incomplete,published,sessions/0002/attempt-0002,e3ee6ba7ba0d2a21c317d7de658ea99db65b56ba975ac38c05831b649ebadc71,69,False,
+0003,843621,tupi4,2026-12-07T02:53:47.703443+00:00,completed,published,sessions/0003/attempt-0003,2f11f4188b651521ad533075fcd63a9263cdedb21f44cae5b7ef0ffcd677d2d4,11,False,
