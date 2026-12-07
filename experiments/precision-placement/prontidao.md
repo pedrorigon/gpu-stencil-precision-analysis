@@ -12,10 +12,10 @@ registro do protocolo. Checagem de 07/12/2026, na definição em rascunho.
 | G4. Referências | atendido | Referência FP64 da mesma linha, pela operação `fields`, reprodutível por hash (X1, V20, V21). O C1 em FP64 conferido contra o `fp64` na carga âncora da V21 (2,8 × 10⁻¹⁵) e repetido como controle no X2. A discretização não entra no estimando |
 | G5. Desenho | atendido | Pré-registro com hipóteses, regimes, faixas e regras de decisão; desenho por CSV com 10 sementes de SR (DEC-097), dimensionado pela V21. Não há estimando de tempo. Análise em R (`evidence.R` e `placement.R`) e figuras verificadas com dados sintéticos de resposta conhecida (`tests/analysis/test_placement.py`) |
 | G6. Custódia | atendido | Fetch e atestação em duas cópias verificados na V21 (recibos `ef81628e…`). Estados finais e amostras publicados só pelo SHA-256, com métricas, perdas e evolução calculadas no nó |
-| G7. Aprovação | pendente | O desenho foi aprovado na DEC-097. Falta a aprovação explícita do registro e da submissão |
+| G7. Aprovação | atendido | O desenho foi aprovado na DEC-097. O registro e a submissão (230 linhas, cerca de 4 a 6 h de GPU no `tupi`; o ReproHPC estima 5,4 h, com 189 dos 230 ensaios sem medição anterior) foram aprovados pelo responsável em 07/12/2026, em resposta à pergunta explícita, com o regime de estagnação da H1 como está no pré-registro |
 
 ## Antes da submissão
 
-1. Aprovação do registro e da submissão pelo responsável (G7).
+1. Registro e submissão aprovados pelo responsável em 07/12/2026 (G7).
 2. Registro: protocolo `registered`, data e revisão no pré-registro, tag local `x2-registrado`.
 3. Base do pacote (`40b7f87`) no PCAD e em Lille.

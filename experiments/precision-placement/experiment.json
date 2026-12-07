@@ -4,7 +4,7 @@
  "id": "precision-placement",
  "title": "X2: rounding bias, stagnation and SR placement (H1 and H2)",
  "protocol": {
-  "status": "draft",
+  "status": "registered",
   "measurement_use": "scientific",
   "notes": "Estagnação e colocação (Q1): H1 reformulada para o viés do RN no HotSpot3D e H2 (razão √2 do RMS sob SR) no Fletcher, nas posições de incremento e escrita, com o C1; confirmação nas cargas retidas do X1 com 10 sementes novas (DEC-097). Grade a partir da triagem V21.",
   "preregistration": "lab-notebook/precision-placement/preregistration.qmd"

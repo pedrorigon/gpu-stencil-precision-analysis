@@ -2,7 +2,9 @@
 title: "X2. Viés, estagnação e colocação do arredondamento: pré-registro"
 ---
 
-**Estado** [PROPOSTA · versão para registro, 07/12/2026] · **Data do pré-registro** a preencher · **Revisão do pré-registro** a preencher
+**[REGISTRADO em 07/12/2026]** · **Data do pré-registro** 07/12/2026 · **Revisão do pré-registro** o commit que traz esta linha (tag local `x2-registrado`)
+
+**Registro.** Depois das decisões da DEC-097, da verificação G1–G7 e da aprovação do responsável (G7), este arquivo deixa de mudar. O commit dele vira a revisão registrada, e o `experiment.json` passa a ter `protocol.status: "registered"`. O ReproHPC grava o SHA-256 deste arquivo em cada execução e recusa uma versão diferente da revisão. Emendas e resultados vão em registros posteriores que citam este.
 
 X2 (`precision-placement`) do [plano](../../docs/11-plano-execucao-pesquisa.md), pela DEC-095 e pela DEC-097. A grade,
 as posições e as sementes vêm da triagem V21 ([protocolo](../../validations/precision-x2-triage/protocolo.qmd) ·
@@ -71,9 +73,9 @@ for dominado pelo viés, a escolha entre RN e SR não se reduz a trocar viés po
   coleta (G5, `tests/analysis/test_placement.py`), que exercitam os quatro vereditos, o regime de estagnação e a regra
   por posição.
 
-## Antes de registrar
+## Verificação antes do registro
 
 1. Grade, cargas e sementes pela DEC-097: no plano registrado.
 2. C1 e instrumento de perdas validados na GPU (CTests `843586` e `843595`) e no pipeline integrado (V21, `a6711e80…`).
 3. Pipeline de análise verificado com dados sintéticos; critérios G1–G7 em [`prontidao.md`](../../experiments/precision-placement/prontidao.md).
-4. Aprovação do registro e da submissão pelo responsável.
+4. Registro e submissão aprovados pelo responsável em 07/12/2026 (G7), com o regime de estagnação da H1 como descrito.
