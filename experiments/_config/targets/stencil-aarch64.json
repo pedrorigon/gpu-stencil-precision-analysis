@@ -5,5 +5,9 @@
     "worker_python": "python/bin/python3.12",
     "worker_python_sha256": "46684b41bc16f54a2b8ccf5fe7d885081f9a3662520808dbed0912f697e171dc",
     "worker_python_archive_sha256": "2e6b3576f96d5b8861e4c265ea6db3d19eb24027bbd6c22f044544989444b20b"
+  },
+  "controls": {
+    "calibration_group": "fixed-lock-sustained",
+    "calibration_verify_s": 30
   }
 }
