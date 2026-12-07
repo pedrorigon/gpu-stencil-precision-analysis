@@ -56,4 +56,39 @@ show_table(snapshot, "dimensionamento", product = "placement")
 
 ## Interpretação e próxima investigação
 
-**[PENDENTE]** Coleta ainda não realizada.
+**[VALIDADO · exploratório]** Edição `a6711e800157ed76ae417f8fd8aa096540f606dd3a5bfe9da641184e90c79d38` (análise
+`b3fdc98`, ReproHPC `f74466e` na análise e `dfdc23a` na coleta). Execução `ce987549…` no `tupi4`, em três sessões
+(`843619` a `843621`, das 02h02 às 02h56 UTC de 07/12); as duas primeiras pararam no orçamento de publicação (código
+75), e a terceira fechou a coleta. Uma cadeia igual no `tupi5` (`b661ce04…`), submetida antes, foi cancelada sem ter
+começado, e a sessão 4 da execução do `tupi4`, interrompida por uma queda da rede, ficou registrada como ausente. Brutos
+verificados nas duas cópias (213 MB, recibos `ef81628e…`). Os quatro critérios de aceitação foram atendidos:
+
+1. As 148 linhas foram aceitas (77 do Fletcher e 71 do HotSpot3D), com comparação disponível e referência finita.
+2. O `fp64-c1` ficou a 2,8 × 10⁻¹⁵ (`p`) e 3,9 × 10⁻¹⁵ (`q`) do `fp64` em L2 relativo; o `fp64` teve erro zero nas
+   duas aplicações; as duas repetições RN reproduziram o bloco 1.
+3. Em todas as linhas RN (26 campos no Fletcher, 12 no HotSpot3D), toda tentativa com |δ|/gap < 1/2 se perdeu e nenhuma
+   a partir de 1; em todas as linhas SR (120 e 55), as perdas ficaram dentro da tolerância da esperança.
+4. O CTest do preparo passou nos 36 testes nas três sessões.
+
+Observações diagnósticas, que motivam o desenho do X2 e não o confirmam:
+
+- **Fletcher.** O SR aumenta o RMS final cerca de √2 em relação ao RN na mesma posição. Na escrita de p no C1, a razão
+  log₂(RMS SR / RMS RN) fica entre 0,49 e 0,51 de E8M5 a E8M11; na escrita do leapfrog original e no incremento u do
+  C1, vai de 0,39–0,42 em E8M5 até 0,49–0,54 em E8M11. Ao longo do tempo, a razão se estabiliza perto de 0,5 a partir
+  da metade do horizonte. Com M baixo, o RN tem desvios sistemáticos próprios: no incremento u em E8M5, ele amortece a
+  amplitude em 0,9% (`p`) e 1,4% (`q`), e o SR não amortece (IC da amplitude inclui zero). O erro com sinal médio é
+  pequeno nos dois arredondamentos, como se espera numa onda. As perdas de atualização ficam entre 2,6% e 5,5% com RN
+  e entre 5,6% e 10,6% com SR, nas três posições.
+- **HotSpot3D.** O SR reduz o RMS final de 16 a 300 vezes nas duas posições. Na escrita da temperatura, o RN erra
+  0,765 K em M = 10 (E5 e E8 iguais), 0,141 K em M = 13 e 0,020 K em M = 16, e o erro dele é quase todo viés (de −0,94 a
+  −0,99 do RMS a partir de M = 13); o SR erra 0,0066 K, 0,0008 K e 0,0001 K. No incremento δ, nenhuma atualização se
+  perde, e mesmo assim o RN erra por viés (−0,99 do RMS de E5M2 a E5M8). A perda total das atualizações só domina em
+  M = 10 (19,9% das tentativas); em M = 13, as perdas caem para 0,04%, e o viés do RN continua: o mecanismo dominante é
+  o arredondamento enviesado, de que a estagnação é o caso extremo. Perto de M = 22, o erro do SR também passa a ser
+  viés, no piso do FP32.
+- **Sementes.** Para a razão SR/RN com meia-largura de 0,05 em log₂, bastam até 5 sementes; para o viés SR com
+  meia-largura de 5% do RMS do RN, até 13; para a amplitude SR com 5% do L2 do RN, até 20 (no incremento u do C1). Com
+  meias-larguras de 10%, até 7 sementes em qualquer posição.
+
+**[PENDENTE · desenho do X2]** Pela DEC-095, o desenho do X2 volta para a sua decisão com estes regimes e esta
+dispersão.
