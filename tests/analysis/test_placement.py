@@ -31,11 +31,12 @@ PLAN = {
     "sizing": {"confidence": 0.95, "log2_ratio_halfwidths": [0.05, 0.1, 0.2], "bias_relative_halfwidths": [0.1]},
 }
 GRID = ("node", "application", "workload_id", "strategy_id", "trial_id", "formulation", "component", "e", "m",
-        "rounding", "rounding_seed", "error", "rmse", "rmse_interior", "rmse_q", "bias", "bias_q")
+        "rounding", "rounding_seed", "error", "rmse", "rmse_interior", "rmse_q", "bias", "bias_q", "l2_p", "l2_q", "l2",
+        "amplitude", "amplitude_q", "correlation", "correlation_q")
 DELTAS = (-0.1, -0.05, 0.0, 0.05, 0.1)  # log2(RMS SR / RMS RN) - 0.5 per seed: sd = 0.0790569
 
 
-def cell(application, formulation, component, e, m, rounding, seed, rms, bias, trial):
+def cell(application, formulation, component, e, m, rounding, seed, rms, bias, trial, amp=0.0):
     prefix = "logical-c1-" if formulation == "c1" else "logical-"
     strategy = f"{prefix}{component}-e{e}m{m}" + ("-sr" if rounding == "SR" else "")
     fletcher = application == "fletcher"
@@ -43,7 +44,9 @@ def cell(application, formulation, component, e, m, rounding, seed, rms, bias, t
             "strategy_id": strategy, "trial_id": trial, "formulation": formulation, "component": component, "e": e,
             "m": m, "rounding": rounding, "rounding_seed": seed, "error": rms * 10, "rmse": rms,
             "rmse_interior": rms if fletcher else "", "rmse_q": rms if fletcher else "", "bias": bias,
-            "bias_q": bias if fletcher else ""}
+            "bias_q": bias if fletcher else "", "l2_p": 4 * rms if fletcher else "", "l2_q": 4 * rms if fletcher else "",
+            "l2": "" if fletcher else 4 * rms, "amplitude": 1 + amp, "amplitude_q": 1 + amp if fletcher else "",
+            "correlation": 1 - 1e-4, "correlation_q": 1 - 1e-4 if fletcher else ""}
 
 
 def synthetic(tmp_path):
@@ -52,9 +55,11 @@ def synthetic(tmp_path):
     # Fletcher original write: SR costs sqrt(2) in RMS (seeds spread by DELTAS) and loses the RN bias.
     for m in (7, 9):
         rn = 2.0 ** -m
-        rows.append(cell("fletcher", "original", "state", 8, m, "RN", "1", rn, 0.2 * rn, tid()))
-        for seed, (d, b) in zip("12345", zip(DELTAS, (-0.01, 0.01, 0.0, 0.02, -0.02))):
-            rows.append(cell("fletcher", "original", "state", 8, m, "SR", seed, rn * 2 ** (0.5 + d), b * rn, tid()))
+        rows.append(cell("fletcher", "original", "state", 8, m, "RN", "1", rn, 0.2 * rn, tid(), amp=-0.01))
+        for seed, (d, b, a) in zip("12345", zip(DELTAS, (-0.01, 0.01, 0.0, 0.02, -0.02),
+                                                (0.002, -0.002, 0.0, 0.001, -0.001))):
+            rows.append(cell("fletcher", "original", "state", 8, m, "SR", seed, rn * 2 ** (0.5 + d), b * rn, tid(),
+                             amp=a))
     # Fletcher C1 increment: SR halves the RMS (sustained improvement).
     rn = 2.0 ** -9
     rows.append(cell("fletcher", "c1", "increment", 8, 9, "RN", "1", rn, 0.0, tid()))
@@ -147,6 +152,9 @@ def test_placement_triage_on_synthetic_tables(tmp_path):
     assert noise["seeds"] == "5" and abs(float(noise["log2_ratio"]) - 0.5) < 1e-9
     assert abs(float(noise["log2_ratio_sd"]) - math.sqrt(0.025 / 4)) < 1e-9
     assert noise["bias_includes_zero"] == "TRUE" and abs(float(noise["bias_rn"]) - 0.2 * 2 ** -9) < 1e-15
+    # RN damps the amplitude by 1%; SR leaves no amplitude bias. 1 - correlation is 1e-4 in every row.
+    assert abs(float(noise["amplitude_rn"]) + 0.01) < 1e-12 and noise["amplitude_includes_zero"] == "TRUE"
+    assert abs(float(noise["decorrelation_sr"]) - 1e-4) < 1e-12
     assert abs(float(summary["c1-increment", "9", "q"]["log2_ratio"]) + 1) < 1e-9
     write = summary["write", "10", "temperature"]
     assert float(write["bias_rn"]) == -0.5 and write["bias_includes_zero"] == "TRUE"
@@ -157,6 +165,7 @@ def test_placement_triage_on_synthetic_tables(tmp_path):
     # t(n-1) * 0.0790569 / sqrt(n) first falls below 0.2, 0.1 and 0.05 at n = 3, 5 and 13.
     assert [sizing["original-write", "9", "p", "log2 RMS SR/RN", h] for h in ("0.2", "0.1", "0.05")] == ["3", "5", "13"]
     assert sizing["c1-increment", "9", "p", "log2 RMS SR/RN", "0.1"] == "2"  # identical seeds: no spread
+    assert ("original-write", "9", "p", "amplitude SR / L2 RN", "0.1") in sizing
 
     losses = {(r["strategy_id"], r["rounding_seed"], r["field"]): r for r in table(out / "tables/perdas.csv")}
     assert losses["logical-state-e8m10", "1", "temperature"]["consistent"] == "TRUE"
@@ -178,5 +187,5 @@ def test_placement_triage_on_synthetic_tables(tmp_path):
 
     trend = table(out / "tables/evolucao.csv")
     assert trend and all(abs(float(r["log2_ratio"]) - 0.5) < 1e-9 for r in trend)
-    for name in ("curva-perda", "rms-final", "razao-sr-rn", "vies", "evolucao-razao"):
+    for name in ("curva-perda", "rms-final", "razao-sr-rn", "vies", "amplitude", "evolucao-razao"):
         assert (out / f"figures/{name}.png").stat().st_size > 100

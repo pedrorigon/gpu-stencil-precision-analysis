@@ -48,11 +48,12 @@ position_levels <- positions$position_label
 
 # ---- Grade: uma linha por ensaio, com a posição do plano ---------------------------------------------------------
 grid <- read_table(file.path(evidence, "tables", "grade_em.csv")) |>
-  mutate(across(any_of(c("e", "m", "error", "rmse", "rmse_interior", "rmse_q", "bias", "bias_q", "l2_p", "l2_q")),
-                number)) |>
+  mutate(across(any_of(c("e", "m", "error", "rmse", "rmse_interior", "rmse_q", "bias", "bias_q", "l2_p", "l2_q", "l2",
+                         "amplitude", "amplitude_q", "correlation", "correlation_q")), number)) |>
   inner_join(select(positions, -fields), by = c("application", "formulation", "component"))
 stopifnot(nrow(grid) > 0)
-for (name in c("rmse", "rmse_interior", "rmse_q", "bias", "bias_q")) if (!name %in% names(grid)) grid[[name]] <- NA_real_
+for (name in c("rmse", "rmse_interior", "rmse_q", "bias", "bias_q", "l2_p", "l2_q", "l2", "amplitude", "amplitude_q",
+                "correlation", "correlation_q")) if (!name %in% names(grid)) grid[[name]] <- NA_real_
 
 # Controle de determinismo: uma linha RN repetida em outro bloco tem de reproduzir erro, RMS e viés da primeira. A
 # repetição não entra como observação: cada célula RN conta uma vez, e cada célula SR uma vez por semente.
@@ -82,32 +83,43 @@ attach_trials <- function(data) {
     inner_join(trials, by = keys)
 }
 
-# ---- Medidas por campo: RMS e viés (erro com sinal médio) contra a referência FP64 --------------------------------
-# No Fletcher, no domínio físico (interior), em p e q; no HotSpot3D, na malha toda.
+# ---- Medidas por campo contra a referência FP64 ------------------------------------------------------------------
+# RMS, L2 relativo, viés (erro com sinal médio), erro de amplitude A - 1 (A = ‖c‖/‖r‖) e descorrelação 1 - ρ, com
+# L2² = (A - 1)² + 2 A (1 - ρ). Numa onda, o viés com sinal se anula por simetria, e a amplitude mede o amortecimento
+# ou o ganho. No Fletcher, no domínio físico (interior), em p e q; no HotSpot3D, na malha toda.
 measures <- bind_rows(
-  grid |> filter(application == "fletcher") |> mutate(field = "p", rms = rmse_interior),
-  grid |> filter(application == "fletcher") |> mutate(field = "q", rms = rmse_q, bias = bias_q),
-  grid |> filter(application == "hotspot3d") |> mutate(field = "temperature", rms = rmse)) |>
+  grid |> filter(application == "fletcher") |> mutate(field = "p", rms = rmse_interior, rel = l2_p),
+  grid |> filter(application == "fletcher") |>
+    mutate(field = "q", rms = rmse_q, rel = l2_q, bias = bias_q, amplitude = amplitude_q, correlation = correlation_q),
+  grid |> filter(application == "hotspot3d") |> mutate(field = "temperature", rms = rmse, rel = l2)) |>
+  mutate(amplitude_error = amplitude - 1, decorrelation = 1 - correlation) |>
   select(application, workload_id, position, position_label, e, m, rounding, rounding_seed, trial_id, strategy_id,
-         field, error, rms, bias)
+         field, error, rms, rel, bias, amplitude_error, decorrelation)
 write_csv(arrange(measures, application, position, e, m, rounding, field, rounding_seed),
           file.path(tables, "medidas.csv"))
 
 # ---- Resumo por célula: SR entre as sementes contra o RN da mesma posição e formato -----------------------------
 rn <- measures |>
   filter(rounding == "RN") |>
-  select(application, workload_id, position, e, m, field, rms_rn = rms, bias_rn = bias, error_rn = error)
+  select(application, workload_id, position, e, m, field, rms_rn = rms, bias_rn = bias, error_rn = error, rel_rn = rel,
+         amplitude_rn = amplitude_error, decorrelation_rn = decorrelation)
 summary <- measures |>
   filter(rounding == "SR") |>
   left_join(rn, by = c("application", "workload_id", "position", "e", "m", "field")) |>
   mutate(log2_ratio = log2(rms / rms_rn)) |>
   group_by(application, workload_id, position, position_label, e, m, field) |>
   summarise(seeds = n(), rms_rn = first(rms_rn), bias_rn = first(bias_rn), error_rn = first(error_rn),
+            rel_rn = first(rel_rn), amplitude_rn = first(amplitude_rn), decorrelation_rn = first(decorrelation_rn),
+            amplitude_sr = mean(amplitude_error), amplitude_sd = sd(amplitude_error),
+            decorrelation_sr = mean(decorrelation),
             rms_sr = mean(rms), rms_sd = sd(rms), bias_sr = mean(bias), bias_sd = sd(bias),
             error_sr = mean(error), log2_ratio_sd = sd(log2_ratio[is.finite(log2_ratio)]),
             log2_ratio = mean(log2_ratio[is.finite(log2_ratio)]), .groups = "drop") |>
   mutate(bias_half = t_half(bias_sd, seeds), bias_low = bias_sr - bias_half, bias_high = bias_sr + bias_half,
          bias_includes_zero = bias_low <= 0 & bias_high >= 0, bias_ratio = bias_sr / bias_rn,
+         amplitude_half = t_half(amplitude_sd, seeds), amplitude_low = amplitude_sr - amplitude_half,
+         amplitude_high = amplitude_sr + amplitude_half,
+         amplitude_includes_zero = amplitude_low <= 0 & amplitude_high >= 0,
          ratio_half = t_half(log2_ratio_sd, seeds), ratio_low = log2_ratio - ratio_half,
          ratio_high = log2_ratio + ratio_half) |>
   arrange(application, position, e, m, field)
@@ -134,6 +146,12 @@ sizing <- bind_rows(
     summary |> transmute(application, workload_id, position, position_label, e, m, field,
                          target = "viés SR / RMS RN", halfwidth = r, sd = bias_sd / rms_rn, seeds_triage = seeds,
                          seeds_needed = seeds_needed(bias_sd, r * rms_rn))
+  })),
+  # Amplitude: meias-larguras relativas ao L2 relativo do RN da mesma célula.
+  bind_rows(lapply(unlist(plan$sizing$bias_relative_halfwidths), function(r) {
+    summary |> transmute(application, workload_id, position, position_label, e, m, field,
+                         target = "amplitude SR / L2 RN", halfwidth = r, sd = amplitude_sd / rel_rn, seeds_triage = seeds,
+                         seeds_needed = seeds_needed(amplitude_sd, r * rel_rn))
   })))
 write_csv(sizing, file.path(tables, "dimensionamento.csv"))
 
@@ -272,6 +290,20 @@ if (nrow(ratios)) {
     labs(x = "Bits de mantissa (M)", y = "Viés / RMS do RN (x: RN; barra: SR)", colour = "Campo") +
     theme_v21
   save_figure(plot, "vies", FIG_W2, 3.6, dir = figures)
+  shown <- summary |> filter(is.finite(amplitude_sr))
+  if (nrow(shown)) {
+    plot <- ggplot(shown, aes(m, amplitude_sr, colour = field)) +
+      geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey40") +
+      geom_point(aes(y = amplitude_rn), shape = 4, size = 1.4) +
+      geom_pointrange(aes(ymin = amplitude_low, ymax = amplitude_high), size = 0.15, linewidth = 0.35,
+                      position = position_dodge(width = 0.6)) +
+      facet_wrap(vars(factor(position_label, levels = position_levels)), ncol = 3, scales = "free_y") +
+      scale_x_continuous(breaks = seq(1, 23, 2)) + scale_y_continuous(labels = num_br()) +
+      scale_colour_manual(values = FIELD_COLOURS, labels = FIELDS) +
+      labs(x = "Bits de mantissa (M)", y = "Erro de amplitude A - 1 (x: RN; barra: SR)", colour = "Campo") +
+      theme_v21
+    save_figure(plot, "amplitude", FIG_W2, 3.6, dir = figures)
+  }
 }
 
 # ---- Controles e verificações ---------------------------------------------------------------------------------------

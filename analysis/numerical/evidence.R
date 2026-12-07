@@ -105,6 +105,15 @@ if (operation == "fields") {
                bias = if_else(application == "fletcher", column("acc_mean_signed_error_interior"),
                               column("acc_mean_signed_error")),
                bias_q = column("acc_q_mean_signed_error_interior"),
+               # Razão de amplitude ‖c‖/‖r‖ e correlação com a referência: o L2 relativo se decompõe em
+               # (A - 1)² + 2 A (1 - ρ). No Fletcher, no domínio físico; no HotSpot3D, na malha toda (V21).
+               l2 = column("acc_relative_l2_error"),
+               amplitude = if_else(application == "fletcher", column("acc_amplitude_ratio_interior"),
+                                   column("acc_amplitude_ratio")),
+               amplitude_q = column("acc_q_amplitude_ratio_interior"),
+               correlation = if_else(application == "fletcher", column("acc_correlation_interior"),
+                                     column("acc_correlation")),
+               correlation_q = column("acc_q_correlation_interior"),
                coefficients_e = as.integer(part(crossed, 3L)), coefficients_m = as.integer(part(crossed, 4L)),
                specials = part(single, 4L), dt2 = part(single, 5L), sr = coalesce(part(single, 6L), part(incremental, 4L))) |>
         filter(startsWith(strategy_id, "logical-"), !is.na(component)) |>
@@ -146,7 +155,7 @@ if (operation == "fields") {
         select(any_of(c("node", "application", "workload_id", "strategy_id", "implementation_id", "trial_id",
                         "formulation", "component", "e", "m", "coefficients_e", "coefficients_m", "specials", "dt2", "rounding", "bits",
                         "rounding_seed", "error", "limit", "l2_p", "l2_q", "rmse", "rmse_interior", "rmse_q", "bias",
-                        "bias_q",
+                        "bias_q", "l2", "amplitude", "amplitude_q", "correlation", "correlation_q",
                         "adequacy", "adequacy_reason", "update_lost_fraction", "rounded_to_zero_fraction",
                         "out_of_range_stores", "nonfinite_stores", "saturated_final", "increment_zeroed_fraction",
                         "increment_out_of_range"))) |>

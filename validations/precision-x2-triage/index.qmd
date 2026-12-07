@@ -41,6 +41,7 @@ show_table(snapshot, "perdas", product = "placement")
 show_evidence_figure(snapshot, "rms-final.png", "RMS do erro final contra M, por posição", product = "placement")
 show_evidence_figure(snapshot, "razao-sr-rn.png", "log2(RMS SR / RMS RN) contra M, com IC de 95%", product = "placement")
 show_evidence_figure(snapshot, "vies.png", "Viés relativo ao RMS do RN, RN e SR", product = "placement")
+show_evidence_figure(snapshot, "amplitude.png", "Erro de amplitude A - 1, RN e SR", product = "placement")
 show_table(snapshot, "resumo_sementes", product = "placement")
 ```
 
