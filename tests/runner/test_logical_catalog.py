@@ -18,7 +18,29 @@ def logical_entries():
 def test_catalogue_holds_exactly_the_generated_entries():
     assert L.check()
     assert {app: len(L.logical(json.loads(registry.CATALOG.read_text()), app)) for app in ("fletcher", "hotspot3d")} == \
-        {"fletcher": 45 + 25, "hotspot3d": 57}  # V20 grid plus the X1 state x coefficients cross (DEC-094)
+        {"fletcher": 45 + 25 + 21, "hotspot3d": 57 + 10}  # V20, the X1 cross (DEC-094) and the V21 grid (DEC-095)
+
+
+def test_v21_covers_both_positions_with_both_roundings():
+    """V21 (DEC-095): Fletcher original write with SR, C1 state and half-step increment at E8M5-E8M11 with RN and SR,
+    the C1 FP32 control, and the HotSpot3D state at E8M10-E8M22 with RN and SR."""
+    catalogue = json.loads(registry.CATALOG.read_text())
+    fletcher = {entry["id"]: entry for entry in L.logical(catalogue, "fletcher")}
+    for m in (5, 7, 9, 11):
+        assert f"logical-state-e8m{m}-sr" in fletcher
+        for component in ("state", "increment"):
+            for tail in ("", "-sr"):
+                assert f"logical-c1-{component}-e8m{m}{tail}" in fletcher
+    assert "logical-c1-state-e8m23" in fletcher
+    binary, arguments = registry.invocation("fletcher", "exmyi-increment-e8m9-sr")
+    assert (binary, list(arguments)) == ("exmyi", ["--increment-format", "e8m9", "--increment-rounding", "stochastic"])
+    numerical = fletcher["logical-c1-increment-e8m9-sr"]["numerical"]
+    assert (numerical["storage"], numerical["increment"], numerical["state_bits_per_value"], numerical["formulation"]) == \
+        ("fp32", "logical-e8m9", 32, "leapfrog-incremental")
+    hotspot = {entry["id"] for entry in L.logical(catalogue, "hotspot3d")}
+    assert {f"logical-state-e8m{m}{tail}" for m in (10, 13, 16, 19, 22) for tail in ("", "-sr")} <= hotspot
+    control = registry.resolve("fletcher", "fp64-c1")[1]
+    assert registry.invocation("fletcher", control["id"]) == ("fp64i", ())
 
 
 def test_x1_cross_covers_both_transitions_with_both_formats():
@@ -58,13 +80,17 @@ def test_every_entry_runs_its_format_with_the_declared_rounding():
         assert (numerical["rounding"] == "SR") == stochastic, entry["id"]
         assert registry.resolve(application, entry["id"])[1]["id"] == item["id"]
         if application == "fletcher":
-            assert binary in ("exmy", "exmynd") and item["fmad"] == (binary == "exmy")
+            assert binary in ("exmy", "exmynd", "exmyi") and item["fmad"] == (binary in ("exmy", "exmyi"))
             state, model = options.get("--state-format"), options.get("--model-format")
+            increment = options.get("--increment-format")
+            assert (increment is not None or entry["id"].startswith("logical-c1-state-")) == (binary == "exmyi")
             if state:
                 assert numerical["storage"] == f"logical-{state}" and numerical["state_bits_per_value"] == L.bits(state)
             if model:
                 assert numerical["coefficients"] == f"logical-{model}" + ("-dt2" if binary == "exmynd" else "")
-            assert state or model
+            if increment:
+                assert numerical["storage"] == "fp32" and numerical["increment"] == f"logical-{increment}"
+            assert state or model or increment
         else:
             assert binary == "exmyd" and item["fmad"]
             state, increment = options["--state-format"], options.get("--increment-format")

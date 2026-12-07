@@ -36,6 +36,12 @@ GRID = {
 # X1 (DEC-094): cruzamento da H3 no Fletcher, estado de E8M7 a E8M11 × coeficientes de E8M5 a E8M9, em volta das
 # transições da V20 (estado em M = 9, coeficientes em M = 7). As demais células do X1 já estão na grade da V20.
 CROSS = [(f"e8m{s}", f"e8m{c}") for s in range(7, 12) for c in range(5, 10)]
+# V21 (triagem do X2, DEC-095; validations/precision-x2-triage): no Fletcher, a escrita do leapfrog original também com
+# SR e, no C1 (exmyi), o estado p ou o incremento de meio passo u num formato E8 de M = 5, 7, 9 e 11, RN e SR, com o C1
+# em FP32 (estado E8M23) como controle; no HotSpot3D, o estado em E8 de M = 10 a 22, RN e SR. O E5M10 e os incrementos
+# E5 do HotSpot3D já estão na grade da V20.
+X2_FLETCHER = [f"e8m{m}" for m in (5, 7, 9, 11)]
+X2_HOTSPOT_STATE = [f"e8m{m}" for m in (10, 13, 16, 19, 22)]
 
 
 def parse(fmt):
@@ -70,14 +76,15 @@ def _entry(strategy_id, text, numerical, implementation):
             "numerical": {**numerical, "compensation": "none", "emulation": EMULATION}, "implementations": [item]}
 
 
-def fletcher(component, fmt):
+def fletcher(component, fmt, sr=False):
     if component == "state":
-        return _entry(f"logical-state-{fmt}", f"Estado lógico {label(fmt)}",
+        tail = "-sr" if sr else ""
+        return _entry(f"logical-state-{fmt}{tail}", f"Estado lógico {label(fmt)}" + (" com SR" if sr else ""),
                       {"storage": f"logical-{fmt}", "state_bits_per_value": bits(fmt), "coefficients": "fp32",
-                       "calculation": "fp32", "accumulation": "fp32", "rounding": "RN", "scaling": "none",
-                       "formulation": "leapfrog"},
-                      {"id": f"exmy-state-{fmt}", "binary": "exmy",
-                       "arguments": ["--state-format", fmt, "--state-rounding", "nearest"], "fmad": True})
+                       "calculation": "fp32", "accumulation": "fp32", "rounding": "SR" if sr else "RN",
+                       "scaling": "none", "formulation": "leapfrog"},
+                      {"id": f"exmy-state-{fmt}{tail}", "binary": "exmy",
+                       "arguments": ["--state-format", fmt, "--state-rounding", rounding_flag(sr)], "fmad": True})
     nondimensional = component == "coefficients-dt2"
     suffix = "-dt2" if nondimensional else ""
     binary = "exmynd" if nondimensional else "exmy"
@@ -102,6 +109,21 @@ def cross(state, coefficients):
                    "fmad": True})
 
 
+def incremental(component, fmt, sr):
+    """C1 (leapfrog incremental, exmyi): o estado p ou o incremento de meio passo u num formato lógico (V21)."""
+    tail = "-sr" if sr else ""
+    state = component == "state"
+    noun = "estado lógico" if state else "incremento lógico"
+    flag = "--state" if state else "--increment"
+    return _entry(f"logical-c1-{component}-{fmt}{tail}", f"C1, {noun} {label(fmt)}" + (" com SR" if sr else ""),
+                  {"storage": f"logical-{fmt}" if state else "fp32", "state_bits_per_value": bits(fmt) if state else 32,
+                   "increment": "fp32" if state else f"logical-{fmt}", "coefficients": "fp32", "calculation": "fp32",
+                   "accumulation": "fp32", "rounding": "SR" if sr else "RN", "scaling": "none",
+                   "formulation": "leapfrog-incremental"},
+                  {"id": f"exmyi-{component}-{fmt}{tail}", "binary": "exmyi",
+                   "arguments": [f"{flag}-format", fmt, f"{flag}-rounding", rounding_flag(sr)], "fmad": True})
+
+
 def hotspot(component, fmt, sr):
     tail = "-sr" if sr else ""
     with_sr = " com SR" if sr else ""
@@ -122,8 +144,13 @@ def hotspot(component, fmt, sr):
 
 
 def entries():
-    return {"fletcher": [*(fletcher(*item) for item in GRID["fletcher"]), *(cross(*item) for item in CROSS)],
-            "hotspot3d": [hotspot(*item) for item in GRID["hotspot3d"]]}
+    return {"fletcher": [*(fletcher(*item) for item in GRID["fletcher"]), *(cross(*item) for item in CROSS),
+                         *(fletcher("state", fmt, True) for fmt in X2_FLETCHER),
+                         *(incremental(component, fmt, sr) for component in ("state", "increment")
+                           for fmt in X2_FLETCHER for sr in (False, True)),
+                         incremental("state", "e8m23", False)],
+            "hotspot3d": [*(hotspot(*item) for item in GRID["hotspot3d"]),
+                          *(hotspot("state", fmt, sr) for fmt in X2_HOTSPOT_STATE for sr in (False, True))]}
 
 
 def logical(catalogue, application):
