@@ -1,0 +1,34 @@
+{
+  "schema": "stencil-placement-triage/1",
+  "experiment": "precision-x2-triage",
+  "decision": "DEC-095",
+  "positions": [
+    {"application": "fletcher", "id": "original-write", "label": "Fletcher · escrita (leapfrog original)",
+     "formulation": "original", "component": "state", "fields": ["p", "q"]},
+    {"application": "fletcher", "id": "c1-write", "label": "Fletcher · escrita de p (C1)",
+     "formulation": "c1", "component": "state", "fields": ["p", "q"]},
+    {"application": "fletcher", "id": "c1-increment", "label": "Fletcher · incremento u (C1)",
+     "formulation": "c1", "component": "increment", "fields": ["increment_p", "increment_q"]},
+    {"application": "hotspot3d", "id": "write", "label": "HotSpot3D · escrita da temperatura",
+     "formulation": "original", "component": "state", "fields": ["temperature"]},
+    {"application": "hotspot3d", "id": "increment", "label": "HotSpot3D · incremento δ",
+     "formulation": "original", "component": "increment", "fields": ["increment"]}
+  ],
+  "controls": [
+    {"application": "fletcher", "strategy_id": "fp64-c1", "check": "C1 em FP64 igual ao fp64 (L2 relativo até 1e-12)",
+     "max_relative_l2": 1e-12},
+    {"application": "fletcher", "strategy_id": "fp64", "check": "fp64 contra a referência: erro zero",
+     "max_relative_l2": 0},
+    {"application": "hotspot3d", "strategy_id": "fp64", "check": "fp64 contra a referência: erro zero",
+     "max_relative_l2": 0},
+    {"application": "fletcher", "strategy_id": "fp32"},
+    {"application": "fletcher", "strategy_id": "logical-c1-state-e8m23"},
+    {"application": "hotspot3d", "strategy_id": "fp32"},
+    {"application": "hotspot3d", "strategy_id": "fp32-increment"},
+    {"application": "hotspot3d", "strategy_id": "logical-state-e8m23"}
+  ],
+  "sr_tolerance_sigmas": 6,
+  "noise_ratio_log2": 0.5,
+  "sizing": {"confidence": 0.95, "log2_ratio_halfwidths": [0.05, 0.1, 0.25],
+             "bias_relative_halfwidths": [0.05, 0.1, 0.25]}
+}

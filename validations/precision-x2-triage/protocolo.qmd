@@ -1,0 +1,48 @@
+---
+title: "V21. Triagem do X2: perdas, viés e SR por posição da quantização"
+---
+
+**[RASCUNHO]** Validação exploratória da DEC-095, anterior ao desenho do X2. [Plano e cobertura](../../docs/11-plano-execucao-pesquisa.md) · [C1 e diagnóstico da H1](../../docs/precision-implementation.md)
+
+## Pergunta e finalidade
+
+Em cada posição da quantização (incremento e escrita), em que razão |δ|/gap as atualizações se perdem, e o que o SR muda no erro final e no viés? A triagem localiza os regimes de perda nas duas aplicações e mede a dispersão entre sementes que dimensiona o X2. Ela é descritiva: não testa a H1 nem a H2. [Croci et al.](https://doi.org/10.1098/rsos.211631) · [Connolly, Higham e Mary](https://doi.org/10.1137/20M1334796)
+
+## Desenho
+
+- Cargas `fl-tti-c184-a16-t0.5` e `hs3d-512x512x8-s5000`, as âncoras da V07 e da V20, num nó Tupi livre (RTX 4090). A operação `fields` roda a referência FP64 e o candidato na mesma linha, com `--diagnostics`, e compara `p` e `q` no Fletcher e o estado no HotSpot3D.
+- **Fletcher**, formatos E8 com M = 5, 7, 9 e 11, cada um com arredondamento ao mais próximo (RN) e estocástico (SR), em três posições:
+  - escrita do estado no leapfrog original (`exmy`);
+  - escrita de p no leapfrog incremental do C1 (`exmyi`, incremento em FP32);
+  - incremento de meio passo u no C1 (`exmyi`, estado em FP32).
+  - Controles: `fp64`, `fp32`, `fp64-c1` (o C1 em FP64, para conferir a equivalência na carga âncora) e `logical-c1-state-e8m23` (o C1 em FP32).
+- **HotSpot3D**, na forma de incremento com faixa centrada (`exmyd`), RN e SR:
+  - escrita do estado em E5M10 e em E8 com M = 10, 13, 16, 19 e 22, para cobrir da estagnação da V20 até o regime sem perdas;
+  - incremento δ em E5 com M = 2, 4, 6, 8 e 10, com o estado em FP32 (E8M23), em volta das transições da V20 e do X1.
+  - Controles: `fp64`, `fp32`, `fp32-increment` e `logical-state-e8m23` (o FP32 na forma centrada).
+- **148 linhas em 5 blocos**, gerados por `design/generate.R` com a semente 20261208. O bloco 1 tem as 54 células uma vez. Os blocos 2 a 5 repetem só as 23 células com SR, cada bloco com a sua semente pareada, o que dá 5 sementes por célula SR. O bloco 2 repete ainda uma célula RN de cada aplicação (`logical-c1-increment-e8m9` e `logical-state-e8m16`), que tem de reproduzir o bloco 1 bit a bit. As linhas são embaralhadas dentro de cada bloco.
+- **Instrumento da H1**: cada escrita num formato lógico entra no histograma de log₂(|δ|/gap) (`update_gap` nos diagnósticos), com δ = valor antes da escrita − valor corrente e gap = distância do valor corrente ao vizinho representável no sentido de δ. O histograma conta tentativas e perdas por oitava, a previsão RN e a esperança SR.
+- **Horizonte** (DEC-095): a evolução do erro, do RMS e do viés (`mean_signed_error`) em 10 amostras ao longo da simulação, contra as amostras FP64 nos mesmos passos (`evolution.csv`).
+- O protocolo é completo: o preparo constrói todos os binários e roda os testes CUDA. As entradas do catálogo vêm de `applications/integration/logical_formats.py`. Estados finais e amostras ficam só com o SHA-256, como na V20 (Emendas 1 e 2 dela).
+
+## Critérios de aceitação, declarados antes da coleta
+
+1. As 148 linhas são aceitas pelo ReproHPC, com comparação disponível e referência finita.
+2. Os controles se confirmam: o `fp64-c1` fica a no máximo 10⁻¹² do `fp64` em L2 relativo, em `p` e em `q`; o `fp64` tem erro zero nas duas aplicações; as duas repetições RN do bloco 2 reproduzem o bloco 1.
+3. O instrumento se confirma: em toda linha RN, toda tentativa com |δ|/gap < 1/2 se perde e nenhuma com |δ|/gap ≥ 1; em toda linha SR, nenhuma perda com |δ|/gap ≥ 1 e o total de perdas a até 6 desvios-padrão da esperança.
+4. O CTest do preparo passa em todos os testes.
+
+Se algum critério falhar, a validação não é aceita, e a falha é diagnosticada antes do desenho do X2.
+
+## Análise e decisão
+
+- A análise de evidências (`analysis/numerical/evidence.R`) gera a `grade_em`, agora com a formulação (original ou C1), o RMS no domínio físico e o viés. O plano `analysis-plan.json` (`stencil-placement-triage/1`) leva a `analysis/numerical/placement.R`, que gera, por posição, formato, arredondamento e semente:
+  - `perdas` e `curva_perda`: tentativas e perdas por faixa de |δ|/gap, a fração perdida, a previsão RN, a esperança SR e a conferência do instrumento;
+  - `medidas` e `resumo_sementes`: RMS e viés finais; no SR, a média e o desvio entre as sementes, o IC de 95% do viés e a razão log₂(RMS SR / RMS RN) com o seu IC;
+  - `evolucao`: a razão SR/RN e o viés nas amostras ao longo da simulação;
+  - `dimensionamento`: o número de sementes para que o IC de 95% da razão log₂ tenha meia-largura de 0,05, 0,1 ou 0,25, e o do viés SR, de 5%, 10% ou 25% do RMS do RN;
+  - `controles`, `determinismo` e `verificacoes`.
+- **Decisão**: com os regimes e a dispersão observados, o desenho do X2 volta para a sua decisão (DEC-095): hipóteses operacionais da H1 e da H2, posições e formatos, sementes, cargas e critérios.
+- **Limitações**: uma carga por aplicação e uma GPU. O viés é o erro com sinal médio; no Fletcher, onde o campo oscila, ele pode se anular por simetria, e erros de fase e amplitude ficam para o X2. A evolução usa as amostras (três planos e o volume espaçado), não o campo inteiro. O espectro do erro fica para o X2.
+
+[Edição de análise](index.qmd)

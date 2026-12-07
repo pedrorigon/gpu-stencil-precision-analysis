@@ -1,0 +1,156 @@
+{
+  "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+  "schema": "reprohpc.experiment/2",
+  "id": "precision-x2-triage",
+  "title": "V21: X2 triage of update losses, bias and SR/RN ratios by quantization position at the anchor workloads",
+  "protocol": {
+    "status": "draft",
+    "measurement_use": "exploratory",
+    "preregistration": "validations/precision-x2-triage/protocolo.qmd"
+  },
+  "applications": {
+    "fletcher": {
+      "manifest": "applications/fletcher/application.json",
+      "levels": {
+        "workload_id": [
+          "fl-tti-c184-a16-t0.5"
+        ],
+        "strategy_id": [
+          "fp64",
+          "fp32",
+          "fp64-c1",
+          "logical-c1-state-e8m23",
+          "logical-state-e8m5",
+          "logical-state-e8m5-sr",
+          "logical-c1-state-e8m5",
+          "logical-c1-state-e8m5-sr",
+          "logical-c1-increment-e8m5",
+          "logical-c1-increment-e8m5-sr",
+          "logical-state-e8m7",
+          "logical-state-e8m7-sr",
+          "logical-c1-state-e8m7",
+          "logical-c1-state-e8m7-sr",
+          "logical-c1-increment-e8m7",
+          "logical-c1-increment-e8m7-sr",
+          "logical-state-e8m9",
+          "logical-state-e8m9-sr",
+          "logical-c1-state-e8m9",
+          "logical-c1-state-e8m9-sr",
+          "logical-c1-increment-e8m9",
+          "logical-c1-increment-e8m9-sr",
+          "logical-state-e8m11",
+          "logical-state-e8m11-sr",
+          "logical-c1-state-e8m11",
+          "logical-c1-state-e8m11-sr",
+          "logical-c1-increment-e8m11",
+          "logical-c1-increment-e8m11-sr"
+        ]
+      }
+    },
+    "hotspot3d": {
+      "manifest": "applications/hotspot3d/application.json",
+      "levels": {
+        "workload_id": [
+          "hs3d-512x512x8-s5000"
+        ],
+        "strategy_id": [
+          "fp64",
+          "fp32",
+          "fp32-increment",
+          "logical-state-e8m23",
+          "logical-state-e5m10",
+          "logical-state-e5m10-sr",
+          "logical-state-e8m10",
+          "logical-state-e8m10-sr",
+          "logical-state-e8m13",
+          "logical-state-e8m13-sr",
+          "logical-state-e8m16",
+          "logical-state-e8m16-sr",
+          "logical-state-e8m19",
+          "logical-state-e8m19-sr",
+          "logical-state-e8m22",
+          "logical-state-e8m22-sr",
+          "logical-increment-e5m2",
+          "logical-increment-e5m2-sr",
+          "logical-increment-e5m4",
+          "logical-increment-e5m4-sr",
+          "logical-increment-e5m6",
+          "logical-increment-e5m6-sr",
+          "logical-increment-e5m8",
+          "logical-increment-e5m8-sr",
+          "logical-increment-e5m10",
+          "logical-increment-e5m10-sr"
+        ]
+      }
+    }
+  },
+  "design": {
+    "source": "csv",
+    "csv": "design/design.csv",
+    "generator": [
+      "Rscript",
+      "design/generate.R"
+    ],
+    "replicates": 5,
+    "seed": 20261208,
+    "seeds": "paired",
+    "blocks": "splittable"
+  },
+  "metrics": {
+    "catalog": "applications/integration/metrics/catalog.json",
+    "select": [
+      "relative_l2_error",
+      "max_abs_error",
+      "max_abs_error_rel_running_plane_max_interior"
+    ]
+  },
+  "execution": {
+    "arguments": [
+      "--protocol=full",
+      "--operation=fields",
+      "--measurement-use=exploratory",
+      "--fields-final-states=hash",
+      "--fields-samples=hash"
+    ],
+    "timeout_s": 3600,
+    "prepare_timeout_s": 1800,
+    "placement": "pinned"
+  },
+  "controls": {
+    "policy": "pcad"
+  },
+  "resources": {
+    "qos": "short",
+    "gpus": 1,
+    "cpus": 4,
+    "exclusive": true
+  },
+  "publication": {
+    "io_profile": "experiments/_config/io/pcad-home.json",
+    "signal_before_s": 300,
+    "flush_margin_s": 90
+  },
+  "targets": {
+    "tupi": {
+      "site": "pcad/tupi",
+      "extends": "experiments/_config/targets/stencil-x86_64.json"
+    }
+  },
+  "outcomes": {
+    "accept_terminal": [
+      "invalid_terminal",
+      "censored"
+    ],
+    "operational_retries": 1
+  },
+  "analyses": [
+    {
+      "id": "diagnostics",
+      "builtin": "ingest"
+    }
+  ],
+  "layout": {
+    "raw": "validations/raw-output",
+    "results": "validations/results"
+  }
+}
