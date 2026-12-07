@@ -1,0 +1,79 @@
+---
+title: "X2. Viés, estagnação e colocação do arredondamento: pré-registro"
+---
+
+**Estado** [PROPOSTA · versão para registro, 07/12/2026] · **Data do pré-registro** a preencher · **Revisão do pré-registro** a preencher
+
+X2 (`precision-placement`) do [plano](../../docs/11-plano-execucao-pesquisa.md), pela DEC-095 e pela DEC-097. A grade,
+as posições e as sementes vêm da triagem V21 ([protocolo](../../validations/precision-x2-triage/protocolo.qmd) ·
+[caderno](../../validations/precision-x2-triage/index.qmd)), concluída em 07/12. A definição está em
+[`experiments/precision-placement`](../../experiments/precision-placement/README.md), com o plano de análise registrado
+em `analysis-plan.json`. Nenhuma medição do X2 existe.
+
+## Antes da execução
+
+### 1. Contexto e motivação
+
+O X2 responde à Q1 do plano: que erro domina em cada regime e quando o SR ajuda. A V08 mostrou que a perda das
+atualizações acontece na escrita do estado, não na soma. A V21 mediu, nas cargas âncora, as perdas contra |δ|/gap, o
+viés, o RMS e a razão SR/RN nas posições de incremento e de escrita, com o C1 no Fletcher (edição `a6711e80…`). No
+HotSpot3D, o SR reduziu o RMS de 16 a 300 vezes, e o erro do RN foi quase todo viés: de −0,94 a −0,99 do RMS a partir de
+M = 13 na escrita e −0,99 no incremento, quase sem atualizações perdidas. A perda total das atualizações dominou só em
+M = 10 (19,9% das tentativas). No Fletcher, o SR aumentou o RMS cerca de √2 em todas as posições (log₂ da razão de 0,39 a
+0,54). Pela DEC-097, a H1 foi reformulada para o viés, e as duas hipóteses são confirmadas nas cargas retidas do X1, ainda
+não vistas nesta comparação, com sementes novas.
+
+O mecanismo a isolar é o efeito do modo de arredondamento na mesma posição de quantização: o viés acumulado do RN, de que
+a estagnação é o caso extremo, contra o ruído sem viés do SR. Um resultado negativo também orienta o Paper 2: se o RN não
+for dominado pelo viés, a escolha entre RN e SR não se reduz a trocar viés por variância.
+
+### 2. Perguntas, hipóteses e expectativas
+
+| Pergunta | Hipótese e previsão | Justificativa anterior à coleta | Observação que a contraria |
+|---|---|---|---|
+| Q1 | **H1 (HotSpot3D).** Sob RN, o erro final é dominado pelo viés do arredondamento: \|viés\| ≥ 0,9 do RMS, nas posições de escrita e de incremento. Na estagnação (1% ou mais das atualizações perdidas com RN), o caso extremo, esse critério não se aplica. O SR remove o viés: o IC de 95% do viés SR fica dentro de ±10% do RMS do RN. | Num problema de difusão monótono, os incrementos têm sinal persistente, e o RN arredonda sempre para o mesmo lado; o SR arredonda sem viés (V08, V21) | \|viés\| < 0,9 do RMS fora da estagnação, ou IC do viés SR todo fora de ±10% do RMS do RN |
+| Q1 | **H2 (Fletcher).** Com o erro dominante propagando como ruído, o RMS sob SR fica perto de √2 vezes o RMS sob RN na mesma posição: o IC de 95% de log₂(RMS SR / RMS RN) fica dentro de 0,5 ± 0,25, na escrita do leapfrog original, na escrita de p do C1 e no incremento u do C1. | O SR adiciona a variância de um arredondamento sem viés, cerca de duas vezes a do RN em erros não correlacionados (V21) | IC todo fora de [0,25; 0,75]. Uma melhora com SR no incremento u (IC todo abaixo de zero) refuta a extensão da H2 ao C1 |
+
+### 3. Metodologia experimental
+
+| Item | Especificação fixada |
+|---|---|
+| Unidade experimental e fatores | Aplicação × posição × formato (E, M) × arredondamento × semente. Posições: no Fletcher, a escrita do leapfrog original (`exmy`), a escrita de p e o incremento u do C1 (`exmyi`); no HotSpot3D, a escrita da temperatura e o incremento δ (`exmyd`) |
+| Grade | A da V21 sem os níveis no piso do FP32: Fletcher em E8 com M = 5, 7, 9 e 11 nas três posições; HotSpot3D com a escrita em E8 com M = 10, 13, 16 e 19 e o incremento em E5 com M = 2, 4, 6 e 8. Cada célula com RN e SR |
+| Carga e referência | As cargas retidas do X1 (`fl-tti-c376-a16-t0.5` e `hs3d-1024x1024x8-s5000`), confirmatórias; a âncora fica com a V21, descritiva (DEC-097). Referência FP64 da mesma linha, pela operação `fields` |
+| Ambiente | Revisão congelada, imagem fixada, binários testados pelo CTest do preparo. Puramente numérico: dispensa a trava (G3), com determinismo verificado e os mesmos binários |
+| Controles | `fp64` (erro zero), `fp64-c1` (o C1 em FP64, a no máximo 10⁻¹² do `fp64` em L2 relativo), `fp32` e o C1 em FP32 (`logical-c1-state-e8m23`) no Fletcher; `fp32`, `fp32-increment` e o FP32 centrado (`logical-state-e8m23`) no HotSpot3D. Uma linha RN repetida por aplicação (`logical-c1-increment-e8m9` e `logical-state-e8m16`) tem de reproduzir a primeira |
+| Desenho | CSV gerado por `design/generate.R` a partir do `experiment.json`, semente 20261209, 230 linhas em 10 blocos. O bloco 1 tem cada uma das 48 células uma vez; os blocos 2 a 10 repetem só as 20 células SR, cada bloco com a sua semente pareada; o bloco 2 traz também as duas linhas RN repetidas. Ordem embaralhada dentro de cada bloco. RN: 1 réplica (determinístico). SR: 10 sementes por célula, novas em relação à V21 (DEC-097). Alocações no `tupi` (RTX 4090), sessões encadeadas até as 230 linhas |
+| Métricas | RMS do erro final (Fletcher: domínio físico, `p` e `q`; HotSpot3D: malha toda), viés (erro com sinal médio), razão de amplitude e correlação, perdas contra \|δ\|/gap nas escritas e a evolução em 10 amostras ao longo da simulação |
+| Critérios | A coleta é aceita com as 230 linhas aceitas pelo ReproHPC, referência finita, controles como descritos, determinismo das linhas repetidas e o instrumento de perdas conferido (com RN, tudo abaixo de \|δ\|/gap = 1/2 perdido e nada a partir de 1; com SR, perdas a até 6 desvios-padrão da esperança); o CTest do preparo de cada sessão passa em todos os testes |
+| Riscos | Piso do FP32 nos níveis altos de M; a fronteira de 0,9 do viés perto de M = 19 no HotSpot3D (−0,94 na V21); distorções próprias do RN com poucos bits no Fletcher (razão de 0,39–0,42 em E8M5 na V21); uma carga por aplicação |
+
+## Plano de análise
+
+- **H1.** Na carga retida do HotSpot3D, para cada posição e M: a fração de atualizações perdidas com RN (do instrumento,
+  campo `temperature`) define o regime, de estagnação com 1% ou mais, e de viés abaixo disso. No regime de viés, a parte
+  RN atende quando |viés RN| ≥ 0,9 do RMS RN. A parte SR atende quando o IC de 95% (t entre as sementes, pelo menos 5) do
+  viés SR, dividido pelo RMS RN, fica dentro de ±0,1; não atende quando fica todo fora; é inconclusiva quando atravessa a
+  fronteira. Veredito por célula: **confirma** com as duas partes atendidas (ou a parte RN fora de aplicação na
+  estagnação); **contraria** com alguma parte não atendida; **inconclusiva** com a parte SR inconclusiva; **indeterminada**
+  com sementes insuficientes.
+- **H2.** Na carga retida do Fletcher, para cada posição, M e campo (`p` e `q`): a média e o IC de 95% (t entre as
+  sementes, pelo menos 5) de log₂(RMS SR / RMS RN). Veredito por célula: **confirma** com o IC dentro de [0,25; 0,75];
+  **contraria** com o IC todo fora; **inconclusiva** no resto; **indeterminada** com sementes insuficientes. A tabela marca
+  as células com melhora pelo SR (IC todo abaixo de zero) e a razão média na segunda metade do horizonte.
+- **Por posição**, nas duas hipóteses: **confirma** quando mais da metade das células confirma e nenhuma contraria;
+  **contraria** quando mais da metade contraria; **inconclusiva** no resto.
+- **Descritivo**: perdas e curva de perda contra |δ|/gap, amplitude e descorrelação, a evolução no tempo e o
+  dimensionamento, como na V21.
+- Código: `analysis/numerical/evidence.R` (tabela `grade_em`) e `analysis/numerical/placement.R` (tabelas
+  `h1_celulas`, `h1_resumo`, `h2_celulas`, `h2_resumo` e as da V21, e as figuras), com os parâmetros de
+  `experiments/precision-placement/analysis-plan.json`. Verificados com dados sintéticos de resposta conhecida antes da
+  coleta (G5, `tests/analysis/test_placement.py`), que exercitam os quatro vereditos, o regime de estagnação e a regra
+  por posição.
+
+## Antes de registrar
+
+1. Grade, cargas e sementes pela DEC-097: no plano registrado.
+2. C1 e instrumento de perdas validados na GPU (CTests `843586` e `843595`) e no pipeline integrado (V21, `a6711e80…`).
+3. Pipeline de análise verificado com dados sintéticos; critérios G1–G7 em [`prontidao.md`](../../experiments/precision-placement/prontidao.md).
+4. Aprovação do registro e da submissão pelo responsável.

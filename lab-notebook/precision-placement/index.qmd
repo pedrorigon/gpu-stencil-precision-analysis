@@ -1,0 +1,66 @@
+---
+title: "2. Viés, estagnação e colocação do arredondamento"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+A [triagem V21](../../validations/precision-x2-triage/index.qmd) mediu, nas cargas âncora, as perdas contra |δ|/gap, o
+viés e a razão SR/RN por posição de quantização. Aqui testamos a H1, reformulada para o viés do RN no HotSpot3D, e a H2,
+a razão √2 do RMS sob SR no Fletcher, nas cargas retidas, com sementes novas (DEC-097).
+[Pré-registro e critérios](preregistration.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-placement")
+show_evidence(snapshot)
+show_table(snapshot, "cobertura", product = "evidence")
+show_table(snapshot, "verificacoes", product = "placement")
+show_table(snapshot, "controles", product = "placement")
+show_table(snapshot, "determinismo", product = "placement")
+```
+
+### H1. Viés do RN e do SR no HotSpot3D
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "h1_resumo", product = "placement")
+show_table(snapshot, "h1_celulas", product = "placement",
+           columns = c("position", "m", "seeds", "lost_fraction_rn", "regime", "bias_fraction_rn", "rn_part",
+                       "sr_low", "sr_high", "sr_part", "verdict"))
+show_evidence_figure(snapshot, "vies.png", "Viés relativo ao RMS do RN, com a faixa da H1", product = "placement")
+```
+
+### H2. Razão do RMS sob SR no Fletcher
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "h2_resumo", product = "placement")
+show_table(snapshot, "h2_celulas", product = "placement",
+           columns = c("position", "m", "field", "seeds", "log2_ratio", "ratio_low", "ratio_high",
+                       "log2_ratio_second_half", "sr_improves", "verdict"))
+show_evidence_figure(snapshot, "razao-sr-rn.png", "log2(RMS SR / RMS RN), com a faixa da H2", product = "placement")
+show_evidence_figure(snapshot, "evolucao-razao.png", "log2(RMS SR / RMS RN) ao longo da simulação", product = "placement")
+```
+
+### Perdas, amplitude e recibos
+
+```{r}
+#| echo: false
+#| results: asis
+show_evidence_figure(snapshot, "curva-perda.png", "Fração perdida contra log2(|δ|/gap), por posição", product = "placement")
+show_evidence_figure(snapshot, "amplitude.png", "Erro de amplitude A - 1, RN e SR", product = "placement")
+show_table(snapshot, "recibos", product = "evidence")
+```
+
+## Interpretação
+
+**[PENDENTE]** Coleta ainda não realizada.

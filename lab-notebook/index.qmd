@@ -11,7 +11,7 @@ Um experimento só começa quando atende aos critérios G1–G7 de prontidão do
 | Experimento | Pergunta e hipóteses | Validações que o habilitam | Estado |
 |---|---|---|---|
 | [X1. Fronteiras de adequação por componente e formato](precision-boundaries/index.qmd) | Q2 · H3, H4 | V05–V07, A1 e C2 implementados, triagem V20 (DEC-093) | Registrado em 06/12/2026 (DEC-094) |
-| X2. Estagnação e colocação do arredondamento | Q1 · H1, H2 | V08, C1 e C4 no Fletcher | Pendente |
+| [X2. Viés, estagnação e colocação do arredondamento](precision-placement/index.qmd) | Q1 · H1, H2 | V08, C1, C4 e a triagem V21 (DEC-095) | Em preparação (DEC-097) |
 | X3. Custo da representação e regime de memória | Q3 · H5 | V09, V11, V12 e piloto próprio | Pendente |
 | X4. Unidade matricial sob o mesmo contrato | Q3 · H7 | V10, V11 e ambiente qualificado | Pendente |
 | X5. Alta fidelidade emulada vs. FP64 nativo | Q4 · H6 | B1, caminho DMMA e ambiente qualificado | Pendente |
