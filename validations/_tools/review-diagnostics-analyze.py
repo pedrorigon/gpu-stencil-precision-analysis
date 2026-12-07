@@ -40,8 +40,11 @@ def read_csv(path):
         return list(csv.DictReader(stream))
 
 
+RATIO_FIELDS = ("estimand", "arm", "implementation", "grid", "graph", "n", "median", "min", "max", "reading")
+
+
 def write_csv(path, rows, fields=None):
-    fields = fields or list(rows[0])
+    fields = fields or (list(rows[0]) if rows else list(RATIO_FIELDS))
     with open(path, "w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n", extrasaction="ignore")
         writer.writeheader()
@@ -69,6 +72,8 @@ def trials(root):
                      "sm_clock_min_mhz": clock_min, "sm_clock_max_mhz": clock_max,
                      "power_mean_w": (nvml.get("power_mean_mw") or 0) / 1000 or None,
                      "temp_mean_c": nvml.get("temp_mean_c"), "clock_event_reasons_union": nvml.get("clock_event_reasons_union"),
+                     "power_capped": bool((nvml.get("clock_event_reasons_union") or 0) & 4),
+                     "mem_clock_min_mhz": nvml.get("mem_clock_min_mhz"), "mem_clock_max_mhz": nvml.get("mem_clock_max_mhz"),
                      "cpu_khz_min": min(freqs) if freqs else None, "cpu_khz_max": max(freqs) if freqs else None,
                      "valid_cpu": cpu_ok, "valid_clock": clock_ok,
                      "valid": row["exit_code"] == "0" and cpu_ok and clock_ok,
@@ -164,7 +169,11 @@ def horizon(root, grade):
 def markdown(path, lock, trial_rows, ratio_rows, repro, transitions, root):
     valid = sum(r["valid"] for r in trial_rows)
     lines = ["# V23: resumo gerado por código", "",
-             f"Evidência `{root.name}`; trava gráfica {lock} MHz; {valid} de {len(trial_rows)} ensaios válidos pelo protocolo.",
+             f"Evidência `{root.name}`; trava gráfica pedida {lock} MHz; clock SM alcançado de "
+             f"{min(r['sm_clock_min_mhz'] for r in trial_rows if r['sm_clock_min_mhz'])} a "
+             f"{max(r['sm_clock_max_mhz'] for r in trial_rows if r['sm_clock_max_mhz'])} MHz; "
+             f"{sum(r['power_capped'] for r in trial_rows)} ensaios com limite de potência; "
+             f"{valid} de {len(trial_rows)} ensaios válidos pelo protocolo.",
              "", "## Razões de tempo de kernel por simulação (todos os ensaios)", "",
              "| Estimando | Braço | Implementação | Malha | Grafo | n | Mediana | Mín. | Máx. | Leitura |", "|---|---|---|---|---|---|---|---|---|---|"]
     for r in ratio_rows:
