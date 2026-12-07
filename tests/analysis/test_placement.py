@@ -213,6 +213,12 @@ def test_placement_hypotheses_on_synthetic_tables(tmp_path):
     rows.append(cell("hotspot3d", "original", "state", 8, 13, "RN", "1", 1.0, -0.5, tid()))
     for seed, b in zip("12345", (0.01, -0.02, 0.0, 0.02, -0.01)):
         rows.append(cell("hotspot3d", "original", "state", 8, 13, "SR", seed, 0.01, b, tid()))
+    # Increment cell whose RN state (temperature) loses half its updates: the registered regime is stagnation, read
+    # from the temperature field even though the position's own field is the increment.
+    increment_rn = cell("hotspot3d", "original", "increment", 5, 4, "RN", "1", 1.0, -0.5, tid())
+    rows.append(increment_rn)
+    for seed, b in zip("12345", (0.01, -0.01, 0.0, 0.02, -0.02)):
+        rows.append(cell("hotspot3d", "original", "increment", 5, 4, "SR", seed, 0.01, b, tid()))
     rows.append(cell("hotspot3d", "original", "state", 8, 16, "RN", "1", 1.0, -0.95, tid()))
     for seed, b in zip("12345", (0.05, 0.15, 0.1, 0.08, 0.12)):
         rows.append(cell("hotspot3d", "original", "state", 8, 16, "SR", seed, 0.01, b, tid()))
@@ -220,6 +226,11 @@ def test_placement_hypotheses_on_synthetic_tables(tmp_path):
         writer = csv.DictWriter(stream, fieldnames=GRID)
         writer.writeheader()
         writer.writerows(rows)
+    with (native / "update_gap.csv").open("a", newline="") as stream:
+        writer = csv.writer(stream)
+        for field, lost in (("temperature", 50), ("increment", 0)):
+            writer.writerow(["fixture", increment_rn["trial_id"], "hotspot3d", "hs", increment_rn["strategy_id"], "1", field,
+                             3, -10, -9, 100, lost, 0, 100, 100.0])
     plan = tmp_path / "plan-x2.json"
     plan.write_text(json.dumps(PLAN_X2))
     out = tmp_path / "placement-x2"
@@ -244,5 +255,8 @@ def test_placement_hypotheses_on_synthetic_tables(tmp_path):
     assert (weak["regime"], weak["rn_part"], weak["verdict"]) == ("viés", "não atende", "contraria")
     straddle = h1["write", "16"]
     assert (straddle["rn_part"], straddle["sr_part"], straddle["verdict"]) == ("atende", "inconclusiva", "inconclusiva")
+    increment = h1["increment", "4"]
+    assert (increment["regime"], increment["rn_part"], increment["sr_part"], increment["verdict"]) == \
+        ("estagnação", "não se aplica", "atende", "confirma")
     summary1 = {r["position"]: r for r in table(out / "tables/h1_resumo.csv")}
     assert (summary1["write"]["cells"], summary1["write"]["verdict"]) == ("3", "inconclusiva")

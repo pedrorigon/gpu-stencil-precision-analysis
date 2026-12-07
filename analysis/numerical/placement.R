@@ -170,10 +170,13 @@ write_csv(sizing, file.path(tables, "dimensionamento.csv"))
 gap <- read_table(file.path(native, "update_gap.csv"))
 checks <- list()
 if (nrow(gap)) {
-  gap <- gap |>
+  # gap_all guarda todos os campos de cada ensaio (o regime da H1 lê a temperatura também na posição de incremento);
+  # gap fica com os campos da posição.
+  gap_all <- gap |>
     mutate(across(c(band, log2_low, log2_high, attempts, lost, saturated, predicted_lost_nearest,
                     expected_lost_stochastic), number)) |>
-    attach_trials() |>
+    attach_trials()
+  gap <- gap_all |>
     inner_join(select(positions, position, fields), by = "position") |>
     filter(mapply(function(f, allowed) f %in% allowed, field, fields)) |>
     select(-fields)
@@ -281,8 +284,9 @@ if (confirmatory) {
     if_else(workload == wanted, "confirmatória", "descritiva")
   }
   h1 <- plan$h1
-  lost_rn <- if (exists("losses")) {
-    losses |>
+  # Regime pelo campo registrado (temperatura) da linha RN da célula, em qualquer posição (pré-registro do X2).
+  lost_rn <- if (exists("gap_all")) {
+    gap_all |>
       filter(rounding == "RN", field %in% unlist(h1$fields)) |>
       group_by(application, workload_id, position, e, m) |>
       summarise(lost_fraction_rn = sum(lost) / sum(attempts), .groups = "drop")
