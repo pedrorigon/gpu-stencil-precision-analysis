@@ -57,4 +57,6 @@ show_table(snapshot, "contraste_regimes", 36, c("node", "application", "workload
 
 ## Interpretação
 
+**Emenda (DEC-096, 07/12/2026).** A primeira execução no `grace2` (`69fee071…`, sessão `843504`) parou no bloco 1: a trava de 960 MHz, verificada por 5 s por carga, passou do limite de 350 W em 0,9% na região de 30 s do HotSpot3D FP32 1024², e o freio de potência invalidou o ensaio. A nova execução no `grace2` calibra com 30 s por carga num grupo novo (`fixed-lock-sustained`), sem mudar a definição, o pré-registro nem o desenho; o `tupi2` fica como está. A execução parada fica preservada e fora da análise.
+
 **Revisão científica pendente.** Registre a edição analisada, a edição do X6 contrastada, o responsável e a data. Separe o efeito do regime de clock do efeito da estratégia e anote as células em que o limite de potência atuou sob o orçamento.
