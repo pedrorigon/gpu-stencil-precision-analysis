@@ -15,7 +15,9 @@ struct GapHistogram {
     static constexpr int kMinLog2 = -12, kMaxLog2 = 4, kBins = kMaxLog2 - kMinLog2 + 2;
     unsigned long long attempts[kBins] = {}, lost[kBins] = {};
     unsigned long long saturated = 0, predicted_lost_nearest = 0;
-    double expected_lost_stochastic = 0;  // soma de 1 - |δ|/gap nas tentativas com |δ|/gap < 1
+    // Soma de 1 - |δ|/gap nas tentativas com |δ|/gap < 1, em ponto fixo Q16 com arredondamento ao mais próximo: a soma
+    // inteira não depende da ordem das operações atômicas, e o resultado se repete bit a bit.
+    unsigned long long expected_lost_stochastic_q16 = 0;
 };
 // field[2] e field[3]: incremento de meio passo do leapfrog incremental do Fletcher (C1), p e q. gap[k] acompanha
 // field[k] quando a escrita é num formato lógico.
@@ -28,7 +30,7 @@ inline void write_gap_histogram(JsonWriter& w,const GapHistogram& g) {
     w.begin_array("attempts");for(unsigned long long v:g.attempts)w.value(static_cast<long long>(v));w.end_array();
     w.begin_array("lost");for(unsigned long long v:g.lost)w.value(static_cast<long long>(v));w.end_array();
     w.kv("saturated",g.saturated);w.kv("predicted_lost_nearest",g.predicted_lost_nearest);
-    w.kv("expected_lost_stochastic",g.expected_lost_stochastic);
+    w.kv("expected_lost_stochastic",static_cast<double>(g.expected_lost_stochastic_q16)/65536.0);
     w.end_object();
 }
 // O histograma só aparece quando a escrita foi observada nele (formatos lógicos).

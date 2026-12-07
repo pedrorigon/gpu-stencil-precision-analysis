@@ -31,6 +31,6 @@ __device__ __forceinline__ void observe_gap(GapHistogram* h,float raw,float stor
     atomicAdd(&h->attempts[b],1ULL);
     if(stored==current)atomicAdd(&h->lost[b],1ULL);
     if(ratio<0.5f)atomicAdd(&h->predicted_lost_nearest,1ULL);
-    if(ratio<1.0f)atomicAdd(&h->expected_lost_stochastic,static_cast<double>(1.0f-ratio));
+    if(ratio<1.0f)atomicAdd(&h->expected_lost_stochastic_q16,static_cast<unsigned long long>((1.0f-ratio)*65536.0f+0.5f));
 }
 } // namespace stencil
