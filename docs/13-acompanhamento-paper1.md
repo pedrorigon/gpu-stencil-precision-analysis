@@ -4,7 +4,137 @@ Fonte única do estado do Paper 1 (DEC-080). O [plano](11-plano-execucao-pesquis
 
 Status: **concluído e validado**, **aguardando validação**, **em andamento**, **pendente**, **bloqueado** ou **aguardando aprovação**.
 
-**Situação em 07/12/2026, 15h55 UTC.** O Paper 1 tem as duas primeiras evidências científicas: o X6 (edição `b3f0d850…`) e o X1 (edição `83c9ae2a…`), finalizados, com as interpretações em rascunho à espera da sua revisão científica. A secundária de trava fixa do X6 está completa no `tupi2`; no `grace2`, as 3 sessões esperam o nó, ocupado por um job de outro usuário com limite em cerca de 01h55 UTC de 08/12. Pela DEC-100, validações puramente numéricas podem rodar no `chuc` (A100, Grid'5000) quando o PCAD estiver congestionado. A próxima frente proposta é o X2 (estagnação e colocação), numérico como o X1, que depende do C1 e do C4; o C1 passou no CTest na GPU (`843586`, 35/35). Pela DEC-095, uma triagem curta (V21) veio antes do desenho do X2: ela rodou no `tupi4` e foi validada (edição `a6711e80…`). O X2 foi desenhado (DEC-097), registrado e está em coleta no `tupi4`. A publicação dos brutos em Git LFS (`archive_raw.py`) espera a sua autorização.
+**Situação em 07/12/2026, 18h UTC.**
+- **Evidências científicas:** o Paper 1 tem duas, o X6 (edição `b3f0d850…`) e o X1 (edição `83c9ae2a…`). As duas passaram por [revisão independente](revisoes-independentes/README.md) e esperam a sua revisão científica e as decisões sobre os achados.
+- **X2:** em coleta no `tupi4`; as sessões redundantes da cadeia foram canceladas.
+- **Secundária de trava fixa do X6:** completa no `tupi2`. No `grace2`, as 3 sessões esperam o nó.
+- **V23:** os diagnósticos pedidos pelas revisões rodam na alocação interativa do `tupi1` ([protocolo](../validations/review-diagnostics/protocolo.md)).
+- **Grid'5000:** pela DEC-100, validações puramente numéricas podem rodar no `chuc` (A100) quando o PCAD estiver congestionado.
+- **Repositórios:** estudo, ReproHPC e HPCAtlas foram enviados ao GitHub em 07/12, só com a `main`, com as tags de registro.
+- **Brutos:** a publicação em Git LFS (`archive_raw.py`) espera a sua autorização.
+
+## Panorama: o caminho até o Paper 1
+
+Visão resumida de tudo o que o plano prevê até o artigo; o detalhamento por etapa está na tabela mais abaixo. Status: **feito** (concluído e validado), **feito, revisão pendente**, **em andamento** e **pendente**. As datas de entrega da disciplina não estão registradas no repositório.
+
+| # | Fase | Passo | Status | Observação |
+|---|---|---|---|---|
+| 1 | Planejamento | Proposta (Etapa 1) apresentada | feito | `etapa-1-atualizada.pdf` |
+| 2 | Planejamento | Programa, plano R0–R8, governança V/X e critérios G1–G7 | feito | DEC-078 a DEC-080 |
+| 3 | R0 Base | Fletcher e HotSpot3D integrados, ambiente Nix e CUDA fixado, baselines originais preservados | feito | — |
+| 4 | R0 Base | ReproHPC: alocação, controles de CPU e GPU, trava, orçamento de potência, custódia | feito | DEC-081, DEC-087 |
+| 5 | R1 Referências | V05 e V06/V06b: erro de discretização no espaço e no tempo | feito | Ordens 1,0001 / 1,998 / 1,19 (dois termos) |
+| 6 | R1 Referências | V07: triagem de adequação nas cargas âncora | feito | DEC-046 |
+| 7 | R2 Catálogo | V01, V02 e V18: smokes de publicação e nativos (`tupi`, `grace`) | feito | 18/18 |
+| 8 | R3 Estratégias | A1 e C2: formatos (E, M) escolhidos na execução | feito | — |
+| 9 | R3 Estratégias | C1: leapfrog incremental | feito | FP64 a 10⁻¹⁵ do original |
+| 10 | R3 Estratégias | C4: SR por posição (incremento e escrita) | feito | Acumulação reduzida fica como extensão |
+| 11 | R3 Estratégias | Instrumento de perdas por \|δ\|/gap (H1) | feito | — |
+| 12 | R3 Estratégias | A2: escala por bloco no caminho escalar | pendente | Habilita parte do X3/X4 |
+| 13 | R3 Estratégias | B1: palavra dupla no HotSpot3D | pendente | Pré-requisito do X5 |
+| 14 | R3 Estratégias | Extensões B2–B5, C3 e C5 | pendente | A priorizar pelo mecanismo |
+| 15 | R4 Hardware | RTX 4090 e L40S: aceite, trava pareada, formas de bloco (V11b, V12) | feito | — |
+| 16 | R4 Hardware | A100 (`chuc`): aceite V03 | feito | CTest em SM80 (V15) pendente |
+| 17 | R4 Hardware | H200: aceite V19 e CTest em SM90 | pendente | — |
+| 18 | Validações | V04 sobrecarga do controlador; V08 sonda de incrementos; V09 harness do Nsight (RTX 4090) | feito | — |
+| 19 | Validações | V10: auditoria de Tensor Cores | em andamento | Coalescência e mapeamento |
+| 20 | Validações | V13 (R5): piloto de variância e dimensionamento | feito | A revisão do X6 aponta a interação mal estimada |
+| 21 | Validações | V14: instrumento de energia | feito | DEC-084 |
+| 22 | Validações | V16 e V17: custódia em duas cópias e HPCAtlas | V17 feito; V16 em andamento | Falta a secundária do `grace2` |
+| 23 | Validações | V20 e V21: triagens E/M e SR que desenharam o X1 e o X2 | feito | — |
+| 24 | Validações | V23: diagnósticos das revisões (`tupi1`) | em andamento | — |
+| 25 | Validações | V22: piloto do X3, com a imagem de perfil ARM64 | pendente | Desenho afetado pelas revisões |
+| 26 | R6–R7 Ciência | X6: estudo integrado tempo × energia × adequação | feito, revisão pendente | Secundária do `grace2` na fila |
+| 27 | R6–R7 Ciência | X1: fronteiras de bits (H3, H4) | feito, revisão pendente | — |
+| 28 | R6–R7 Ciência | X2: viés, estagnação e SR (H1, H2) | em andamento | Coleta no `tupi4` |
+| 29 | R6–R7 Ciência | X3: custo da representação (H5) | pendente | Depois da V22 |
+| 30 | R6–R7 Ciência | X4: Tensor Cores (H7) | pendente | Depois da V10 |
+| 31 | R6–R7 Ciência | X5: alta precisão emulada contra FP64 (H6) | pendente | Depende do B1 e do DMMA |
+| 32 | R6–R7 Ciência | X7: transferência para condições novas | pendente | Depois do X1–X5 |
+| 33 | R6–R7 Ciência | X8: fronteira de energia | pendente | — |
+| 34 | Decisões | Achados das revisões do X6 e do X1 e enquadramento caracterização × adequação | pendente | Suas |
+| 35 | Decisões | Variabilidade entre nós (desenho próprio) e extensão a A100/H200 | pendente | Suas |
+| 36 | Custódia | Publicação dos brutos (Git LFS) | pendente | Sua autorização |
+| 37 | R8 Síntese | Matriz de cobertura reconciliada | pendente | — |
+| 38 | R8 Síntese | Tabelas e figuras finais regeneradas por código | pendente | — |
+| 39 | R8 Síntese | Artefato verificável e reprodução num clone limpo | pendente | — |
+| 40 | R8 Síntese | Redação do Paper 1 e revisão humana | pendente | — |
+| 41 | Disciplina | Relatório final (Etapa 3, template ACM) e apresentação | pendente | Datas do cronograma da disciplina |
+
+**Quanto falta.**
+- **Feito:** a base, as referências, o catálogo, o hardware das duas GPUs Ada e as validações de método. As estratégias de R3 que o X1 e o X2 exigem também estão prontas.
+- **Experimentos:** dos oito, dois estão analisados (X6 e X1) e um está em coleta (X2).
+- **Falta:**
+  - os experimentos de custo e de unidade (X3, X4 e X5) e os seus pré-requisitos (V22, V10, A2, B1, o DMMA e o aceite da H200);
+  - o teste de transferência (X7) e a energia (X8);
+  - as suas decisões sobre as revisões;
+  - toda a síntese do R8.
+
+## Como será o Paper 1
+
+**Título aprovado:** *A Systematic Characterization of Reduced, Mixed, and Emulated Precision for Scientific Stencil Computations on GPUs* ([programa científico](12-programa-cientifico-mestrado.md)).
+
+**Objetivo.** Caracterizar, por medição em GPUs NVIDIA reais, como estratégias de precisão reduzida, mista e emulada afetam a fidelidade numérica, o custo (tempo e energia) e os recursos em dois estênceis 3D de regimes físicos distintos:
+- **Fletcher:** propagação de ondas TTI, de oitava ordem, com leapfrog;
+- **HotSpot3D:** difusão térmica, de 7 pontos, com Euler explícito.
+
+O foco é explicar por mecanismos onde estão as fronteiras de adequação e de custo, e não só medir razões. A proposta da Etapa 1 pede a fronteira desempenho × acurácia; os critérios de adequação entram como réguas de leitura. O peso dessas réguas na narrativa ainda está em decisão.
+
+**Perguntas e onde cada uma é respondida.**
+
+| Pergunta | Hipóteses | Experimentos |
+|---|---|---|
+| Q1. Que erro domina em cada regime e quando o SR ajuda? | H1 (viés do RN na difusão), H2 (ruído √2 nas ondas) | X2, com V08 e V21 como base |
+| Q2. Que bits e componentes controlam o erro? | H3 (quadratura entre componentes), H4 (fator 2 por bit) | X1, com V20 como base |
+| Q3. Onde a mudança de bytes ou de unidade reduz o custo? | H5 (tráfego de DRAM e conversões), H7 (Tensor Cores) | X3, X4 e X6 |
+| Q4. Onde a emulação de alta precisão compete com o FP64 nativo? | H6 | X5 |
+| Generalização | Previsões do X1–X5 | X7 (condições retidas) e X8 (energia) |
+
+**Contribuições previstas.**
+1. Decomposição das políticas numéricas por componente: estado, coeficientes, incremento, armazenamento, cálculo, acumulação e arredondamento. Inclui leis verificadas, como a do erro por bit, a da quadratura entre componentes e a do viés contra o ruído.
+2. Mecanismos de erro nos dois regimes físicos: viés e estagnação na difusão, ruído na propagação de ondas, e o papel do SR em cada um.
+3. Explicação do custo pelos mecanismos de hardware: bytes, residência na L2 ou na DRAM, conversões e regime de potência. Inclui a comparação entre a RTX 4090 e a L40S, com extensão à A100 e à H200 se aprovada.
+4. Comparação da unidade matricial e da emulação de alta precisão contra o FP64 nativo, com fidelidade igual.
+5. Um acervo de resultados positivos e negativos e um artefato reproduzível: definições pré-registradas, brutos com recibos e análises regeneradas por código.
+
+**Método.**
+- **Separação entre validação e confirmação:** as validações (V) exploram e os experimentos (X) confirmam.
+- **Rigor da coleta:** pré-registros com hash conferido em cada execução, desenho gerado por código, blocos e aleatorização.
+- **Controle de medição:** controles de CPU e GPU verificados sob carga.
+- **Estatística:** modelos mistos com a alocação como unidade de replicação.
+- **Teste em condições novas:** cargas retidas para a confirmação.
+- **Custódia:** em duas cópias.
+- **Análise:** em R e Quarto.
+
+**Estrutura prevista.**
+1. Introdução.
+2. Fundamentos e trabalhos relacionados: precisão mista em HPC e estênceis, arredondamento estocástico, ajuste automático de precisão e avaliação multimétrica de erro.
+3. Aplicações, estratégias e contrato numérico.
+4. Metodologia experimental: plataformas, controles, desenho, pré-registro e estatística.
+5. Resultados numéricos: X1 e X2.
+6. Custo e energia: X6, X3 e X8.
+7. Tensor Cores e emulação: X4 e X5.
+8. Transferência: X7.
+9. Discussão das fronteiras, implicações e limitações.
+10. Conclusão.
+11. Apêndice do artefato.
+
+**Figuras centrais previstas.**
+- Erro em função dos bits de mantissa, por componente.
+- Quadratura entre componentes.
+- Viés contra RMS sob RN e SR ao longo da simulação.
+- Mapas de erro.
+- Razões de tempo e de energia com IC.
+- Fronteiras erro × custo por GPU.
+- Atribuição de tráfego e conversões.
+
+**Em aberto.**
+- O peso dos critérios de adequação na narrativa: caracterização contínua ou classificação.
+- As correções que as revisões independentes pedem nas interpretações do X6 e do X1.
+- A extensão a A100 e H200.
+- A relação entre o relatório final da disciplina (template ACM) e o manuscrito do artigo.
+
+## Detalhamento por etapa
 
 | Etapa macro | Subetapa | Atividade | Status | Evidências produzidas | Próximo passo |
 |---|---|---|---|---|---|
@@ -46,6 +176,7 @@ Status: **concluído e validado**, **aguardando validação**, **em andamento**,
 | M5 Método | Piloto | V13 R5 | concluído e validado | `grace2`: 108/108 válidos (`842994`–`842996`), 2.490/9.001 MHz a 350 W, recibos `5df9bf37…`, análise `a4523691…` (DEC-086). `tupi2`: 108/108 válidos sob a DEC-087 (`843293`–`843295`), 2.790/10.251 MHz a 450 W, recibos `1155ef9b…`, análise `9dad772c…` (DEC-088); a execução parada (`843004`) fica preservada, recibos `98850060…`. DEC-089: 7 alocações × 2 blocos por nó, semente 20261204; meta de 0,5% no ajuste completo (pior 0,40%) e nos 24 ajustes sem uma alocação (pior 0,48%) | Emendar a definição dos X e estimar as horas de GPU |
 | M5 | Triagem | V20 grade E/M do A1 e do C2 (DEC-093) | concluído e validado | Execução `f0876ca0…` no `tupi6` (`843472`–`843474`, 06/12): 108/108 linhas aceitas, controles E8M23 do Fletcher iguais ao `fp32` bit a bit, `fp64` com erro zero, CTest 34/34; recibos idênticos local × PCAD (`177a329e…`); edição `c56433b2…` ([caderno](../validations/precision-exmy-triage/index.qmd)). Fletcher: estado com transição entre E8M8 (0,127) e E8M9 (0,069) e erro caindo ~2× por bit até o piso do FP32; coeficientes entre E8M6 (0,41) e E8M7 (0,090), com erro não monótono em M (meio homogêneo). HotSpot3D: estado com RN estagna até 15 bits (99,5–100% das escritas perdem a atualização); com SR, de 24 a 0,075 K, sem atender; incremento com SR entre E5M3 e E5M4 e com RN entre E5M8 e E5M9; o FP32 centrado (controle) erra 1,8 × 10⁻⁵ K e atende. As duas execuções paradas (`e4660f58…` e `0e3f6e9c…`) ficam preservadas e fora da análise | Base do X1 (DEC-094), já coletado e finalizado |
 | M5 | Triagem | V21 triagem do X2 (DEC-095) | concluído e validado | Execução `ce987549…` no `tupi4` (`843619`–`843621`): 148/148 linhas, CTest 36/36, recibos idênticos local × PCAD (`ef81628e…`). Edição `a6711e80…` ([caderno](../validations/precision-x2-triage/index.qmd)). Fletcher: SR com cerca de √2 do RMS do RN (log₂ de 0,39 a 0,54); HotSpot3D: SR de 16 a 300 vezes melhor, com o erro do RN quase todo viés; estagnação só em M = 10; até 5 sementes para a razão, 13 para o viés e 20 para a amplitude | Desenho do X2, para a sua decisão |
+| M5 | Diagnóstico | V23 diagnósticos das revisões independentes (itens a, b e c) | em andamento | Protocolo registrado antes da coleta (`1e06141`). Passo na alocação interativa `843694` (`tupi1`). A 1ª tentativa parou antes do build: `podman` sem `cpuset`, corrigido com `taskset` em `b872d09`. A 2ª está em execução | Buscar, conferir e analisar ([protocolo](../validations/review-diagnostics/protocolo.md)) |
 | M5 | Energia | V14 M1 | concluído e validado | Piloto `841694.60` (trava fixa, `tupi2`): contador × integral até 2,4% com 10 s e 0,5% com 60 s; com 2 s, até 34%. DEC-084: regiões ≥ 30 s e concordância ≤ 2%. Piloto `842926` sob o orçamento (`grace2`): 18/18 regiões de 30 e 60 s dentro de 2% (máximo 1,27%); 5 s até 2,56% | DEC-085: R5 e X com regiões de 30 s; energia elegível entra no dimensionamento do R5 |
 | M6 Ciência | X1–X8 | Experimentos do Paper 1 | em andamento | X6 e X1 finalizados, com a revisão científica pendente; X2 registrado e em coleta | X3–X5 com pilotos próprios; X7 depois de X1–X5; X8 sobre o V14 |
 | M6 | X1 | Registro, coleta e análise | concluído; revisão científica pendente | Registrado em 06/12 (`d049b7a`, tag local `x1-registrado`) depois do CTest 34/34 (`843514`) e da sua aprovação (G7). Execução `17a71e93…` no `tupi6` (`843516` e `843517`, das 17h37 às 19h12 UTC): 306/306 linhas, controles e repetições de determinismo como registrados, recibos idênticos local × PCAD (`63e2f2d4…`). Edição `83c9ae2a…` (análise `79d84bc`, confirmatória; a primeira, `ddd048f8…`, contava as repetições em dobro e foi corrigida sem mudar os vereditos). H4 confirmada nas cargas retidas para o estado do Fletcher (−1,004) e o estado e o incremento do HotSpot3D com SR (−0,980 e −0,988); inconclusiva no incremento com RN. H3 confirmada (mediana de log₂ da razão −0,003, nenhuma célula fora da faixa) | Sua revisão científica da interpretação no [caderno](../lab-notebook/precision-boundaries/index.qmd). Revisão independente de 07/12 registrada ([relatório](revisoes-independentes/2026-12-07-x1.md)), com achados à espera das suas decisões |
