@@ -44,6 +44,21 @@ def append_probe_tables(archive, run_dir, row, members, tables):
                     tables["numerical_diagnostics.csv"].append({
                         **identity, "field": field, **{key: counts.get(key) for key in STORE_DIAGNOSTICS},
                         "saturated_count": saturated})
+                    gap = counts.get("update_gap")
+                    if isinstance(gap, dict):
+                        # [X2, H1] Writes in a logical format against |delta|/gap: one row per log2 band, with the
+                        # field's RN and SR predictions repeated, so the loss curve needs no raw result.
+                        edges = gap["log2_edges"]
+                        require(len(gap["attempts"]) == len(gap["lost"]) == len(edges) + 1,
+                                f"Update gap histogram has inconsistent bands: {run_dir}")
+                        for band, (attempts, lost) in enumerate(zip(gap["attempts"], gap["lost"])):
+                            tables["update_gap.csv"].append({
+                                **identity, "seed": row.get("rounding_seed"), "field": field, "band": band,
+                                "log2_low": edges[band - 1] if band > 0 else None,
+                                "log2_high": edges[band] if band < len(edges) else None,
+                                "attempts": attempts, "lost": lost, "saturated": gap["saturated"],
+                                "predicted_lost_nearest": gap["predicted_lost_nearest"],
+                                "expected_lost_stochastic": gap["expected_lost_stochastic"]})
         increment_path = f"{run_dir}/candidate/increment_samples.csv"
         if increment_path in members:
             with TextIOWrapper(archive.extractfile(increment_path), encoding="utf-8", newline="") as stream:

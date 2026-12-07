@@ -132,6 +132,10 @@ __global__ void kernel_propagate_incremental(
                                           stencil::fp_round_rt(u_raw.y, stencil::mix32(ri), increment_format)};
                     const float hi = stencil::fp_format_max_finite(increment_format);
                     observe_increment(diagnostics, u_raw, u_new, u_old, -hi, hi);
+                    if (diagnostics) {  // [X2, H1] perda contra |δ|/gap nas escritas do incremento
+                        stencil::observe_gap(&diagnostics->gap[2], u_raw.x, u_new.x, u_old.x, increment_format);
+                        stencil::observe_gap(&diagnostics->gap[3], u_raw.y, u_new.y, u_old.y, increment_format);
+                    }
                 } else {
                     observe_increment(diagnostics, u_raw, u_new, u_old, -FLT_MAX, FLT_MAX);
                 }

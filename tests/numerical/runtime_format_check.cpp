@@ -2,7 +2,8 @@
 //   1. bit a bit igual a fp_encode/fp_decode compilados para o mesmo layout, em RN e SR, nos layouts que o estudo já
 //      usa e em layouts de mantissa larga (até M = 22), com entradas de borda, pontos médios e padrões aleatórios;
 //   2. oráculo independente, com níveis calculados em double, em formatos que só o caminho em execução alcança;
-//   3. E8M23 é o FP32: identidade em todo float finito, nos dois arredondamentos; 4. limites e validação dos parâmetros.
+//   3. E8M23 é o FP32: identidade em todo float finito, nos dois arredondamentos; 4. limites e validação dos parâmetros;
+//   5. distância direcional ao vizinho representável (fp_directional_gap_rt, X2), contra os níveis em double.
 // Sai com código 1 se alguma verificação falhar.
 #include "lowbit_float.hpp"
 
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <random>
+#include <vector>
 
 using stencil::FpFormat;
 using stencil::FpSpecials;
@@ -121,6 +123,36 @@ static void independent_oracle(const FpFormat& base, std::mt19937& rng) {
             "satfinite no estouro");
 }
 
+// [X2, H1] fp_directional_gap_rt contra os níveis em double: de cada código, nos dois sinais, a distância ao vizinho
+// para +inf e para -inf; do zero, o menor subnormal; para fora do maior finito, 0.
+static void directional_gap(const FpFormat& base) {
+    const FpFormat f{base.e, base.m, base.specials, false};
+    const std::uint32_t top = stencil::fp_format_max_code(f);
+    const std::uint32_t stride = top > (1u << 16) ? top / (1u << 16) : 1u;
+    std::vector<std::uint32_t> mags = {0u, 1u, 2u, (1u << f.m) - 1u, 1u << f.m, top - 1u, top};
+    for (std::uint32_t mag = 0; mag <= top - stride; mag += stride) mags.push_back(mag);
+    for (std::uint32_t mag : mags) {
+        const double v = level(mag, f);
+        for (bool negative : {false, true}) {
+            const float x = static_cast<float>(negative ? -v : v);
+            for (bool upward : {false, true}) {
+                const bool away = upward != negative;
+                const double want = mag == 0 ? level(1u, f)
+                                  : away     ? (mag == top ? 0.0 : level(mag + 1u, f) - v)
+                                             : v - level(mag - 1u, f);
+                const float got = stencil::fp_directional_gap_rt(x, upward, f);
+                require(static_cast<double>(got) == want, "distância direcional igual aos níveis", x, bits(got),
+                        bits(static_cast<float>(want)));
+            }
+        }
+    }
+    // Com SR no formato, a distância é a mesma: o sorteio não entra.
+    FpFormat sr = f;
+    sr.stochastic = true;
+    require(stencil::fp_directional_gap_rt(static_cast<float>(level(1u, f)), true, sr) ==
+                stencil::fp_directional_gap_rt(static_cast<float>(level(1u, f)), true, f), "distância sem sorteio");
+}
+
 static void fp32_identity(std::mt19937& rng) {
     std::uniform_int_distribution<std::uint32_t> any;
     for (bool stochastic : {false, true}) {
@@ -164,6 +196,11 @@ int main() {
                               FpFormat{3, 4, FpSpecials::None}, FpFormat{4, 12, FpSpecials::Fn}})
         independent_oracle(f, rng);
     fp32_identity(rng);
+    for (const FpFormat& f : {FpFormat{5, 10, FpSpecials::Ieee}, FpFormat{8, 7, FpSpecials::Ieee},
+                              FpFormat{8, 10, FpSpecials::Ieee}, FpFormat{8, 23, FpSpecials::Ieee},
+                              FpFormat{6, 9, FpSpecials::Ieee}, FpFormat{4, 3, FpSpecials::Fn},
+                              FpFormat{3, 4, FpSpecials::None}, FpFormat{2, 1, FpSpecials::None}})
+        directional_gap(f);
     const auto max = [](int e, int m, FpSpecials s) { return stencil::fp_format_max_finite(FpFormat{e, m, s}); };
     require(max(5, 10, FpSpecials::Ieee) == 65504.0f, "E5M10: maior finito do FP16");
     require(max(8, 7, FpSpecials::Ieee) == std::ldexp(255.0f, 120), "E8M7: maior finito do BF16");

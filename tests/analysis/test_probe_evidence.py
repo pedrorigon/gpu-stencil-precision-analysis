@@ -209,3 +209,39 @@ def test_fields_rows_export_the_candidate_store_diagnostics():
     assert [(r["field"], r["nonzero_update_rounded_away"], r["saturated_count"], r["trial_id"]) for r in rows] == [
         ("p", 3, 0, "t1"), ("q", 7, 0, "t1")]
     assert "seed" not in rows[0]
+    assert "update_gap.csv" not in tables
+
+
+def test_fields_rows_export_the_update_gap_histogram():
+    """A logical-format field with an update gap histogram becomes one row per log2 band, with its predictions."""
+    row = {"node": "fixture", "workload_id": "w", "application": "hotspot3d", "strategy_id": "logical-state-e5m10",
+           "implementation_id": "exmyd-state-e5m10", "trial_id": "t2", "attempt": 1, "session": "0001",
+           "reprohpc_accepted": True, "phase": "fields", "status": "ok", "rounding_seed": "9"}
+    receipt = {"phase": "fields", "status": "ok", "timing_comparable": False}
+    edges = list(range(-12, 5))
+    attempts, lost = [0] * 18, [0] * 18
+    attempts[3], lost[3], attempts[14] = 5, 5, 2
+    counts = {"stores": 10, "nonfinite_before_store": 0, "out_of_range_before_store": 0, "nonzero_rounded_to_zero": 0,
+              "nonzero_update_rounded_away": 6, "max_binary_exponent_before_store": 3,
+              "update_gap": {"log2_edges": edges, "attempts": attempts, "lost": lost, "saturated": 1,
+                             "predicted_lost_nearest": 5, "expected_lost_stochastic": 4.5}}
+    result = {"numerical_diagnostics": {"scope": "time_step_state_conversion", "temperature": counts},
+              "output": {"saturated_count": 0}}
+    tables = defaultdict(list)
+    with BytesIO() as data:
+        with tarfile.open(fileobj=data, mode="w") as archive:
+            for name, contents in (("run/receipt.json", receipt), ("run/candidate/result.json", result)):
+                source = BytesIO(json.dumps(contents).encode())
+                info = tarfile.TarInfo(name)
+                info.size = len(source.getbuffer())
+                archive.addfile(info, source)
+        data.seek(0)
+        with tarfile.open(fileobj=data, mode="r") as archive:
+            append_probe_tables(archive, "run", row, set(archive.getnames()), tables)
+    rows = tables["update_gap.csv"]
+    assert len(rows) == 18 and {r["field"] for r in rows} == {"temperature"} and {r["seed"] for r in rows} == {"9"}
+    assert (rows[0]["log2_low"], rows[0]["log2_high"], rows[17]["log2_low"], rows[17]["log2_high"]) == (None, -12, 4, None)
+    assert (rows[3]["log2_low"], rows[3]["log2_high"], rows[3]["attempts"], rows[3]["lost"]) == (-10, -9, 5, 5)
+    assert (rows[14]["attempts"], rows[14]["lost"], rows[14]["saturated"], rows[14]["predicted_lost_nearest"],
+            rows[14]["expected_lost_stochastic"]) == (2, 0, 1, 5, 4.5)
+    assert tables["numerical_diagnostics.csv"][0]["nonzero_update_rounded_away"] == 6

@@ -207,6 +207,7 @@ foreach(t
     tests/correctness/test_precision_v2.py
     tests/correctness/test_logical_formats.py
     tests/correctness/test_incremental_leapfrog.py
+    tests/correctness/test_update_gap.py
     tests/correctness/test_precision_v2_sanitizer.py
     tests/correctness/test_precision_v2_isa.py
     tests/correctness/test_fletcher_modes.py

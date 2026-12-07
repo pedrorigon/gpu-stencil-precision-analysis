@@ -236,4 +236,23 @@ LOWBIT_HD float fp_round_rt(float y, std::uint32_t r, const FpFormat& f) { retur
 
 LOWBIT_HD float fp_format_max_finite(const FpFormat& f) { return fp_decode_rt(fp_format_max_code(f), f); }
 
+// [X2, H1] Distância de x, um valor do formato f, ao vizinho representável no sentido de `upward` (para +inf ou para
+// -inf), como directional_gap do HotSpot3D: do zero, o menor subnormal; 0 quando o vizinho passaria do maior finito (a
+// codificação satfinite não sai do lugar) e nos códigos não finitos. A diferença entre vizinhos do formato é exata em
+// float. Um x fora do formato é antes arredondado a ele, ao mais próximo.
+LOWBIT_HD float fp_directional_gap_rt(float x, bool upward, const FpFormat& f) {
+    FpFormat nearest = f;
+    nearest.stochastic = false;
+    const std::uint32_t code = fp_encode_rt(x, 0u, nearest);
+    const std::uint32_t mag = code & fp_format_mag_mask(f);
+    const std::uint32_t max_code = fp_format_max_code(f);
+    if (mag > max_code) return 0.0f;
+    if (mag == 0) return fp_decode_rt(1u, f);
+    const bool negative = ((code >> (f.e + f.m)) & 1u) != 0;
+    const bool away = upward != negative;  // a magnitude cresce
+    if (away && mag == max_code) return 0.0f;
+    const float a = fp_decode_rt(mag, f), b = fp_decode_rt(away ? mag + 1u : mag - 1u, f);
+    return away ? b - a : a - b;
+}
+
 }  // namespace stencil

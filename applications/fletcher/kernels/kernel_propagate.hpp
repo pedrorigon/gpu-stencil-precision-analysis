@@ -90,6 +90,8 @@ __device__ __forceinline__ void observe_logical(stencil::NumericDiagnostics* sta
     const float hi = stencil::fp_format_max_finite(f);
     stencil::observe_store(&stats->field[0], raw.x, stored.x, current.x, -hi, hi);
     stencil::observe_store(&stats->field[1], raw.y, stored.y, current.y, -hi, hi);
+    stencil::observe_gap(&stats->gap[0], raw.x, stored.x, current.x, f);  // [X2, H1] perda contra |δ|/gap
+    stencil::observe_gap(&stats->gap[1], raw.y, stored.y, current.y, f);
 }
 
 // One time step of the fused TTI update with 2.5D blocking

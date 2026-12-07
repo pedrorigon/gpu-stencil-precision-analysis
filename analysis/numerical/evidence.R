@@ -115,7 +115,7 @@ if (operation == "fields") {
           mutate(across(any_of(c("stores", "nonzero_update_rounded_away", "nonzero_rounded_to_zero",
                                  "out_of_range_before_store", "nonfinite_before_store", "saturated_count")),
                         as.numeric), node = as.character(node), trial_id = as.character(trial_id),
-                 increment = field %in% "increment")
+                 increment = startsWith(field, "increment"))  # HotSpot3D: increment; Fletcher C1: increment_p e _q
         per_trial <- diagnostics |>
           filter(!increment) |>
           group_by(node, trial_id) |>

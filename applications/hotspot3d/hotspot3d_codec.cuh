@@ -370,6 +370,7 @@ HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K:
         if (diagnostics && runtime_formats().increment_active) {
             const float hi = stencil::fp_format_max_finite(runtime_formats().increment);
             stencil::observe_store(&diagnostics->field[1], raw_increment, acc, 0.0f, -hi, hi);
+            stencil::observe_gap(&diagnostics->gap[1], raw_increment, acc, 0.0f, runtime_formats().increment);
         }
 #else
         (void)raw_increment;
@@ -378,7 +379,11 @@ HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K:
     const auto stored=K::step(m,vm,acc,r);
 #if defined(__CUDA_ARCH__)
     if constexpr (IsRuntimeCodec<K>::value) {
-        if(diagnostics){const float hi=K::max_units_rt();stencil::observe_store(&diagnostics->field[0],vm+acc,K::value(stored),vm,-hi,hi);}
+        if(diagnostics){
+            const float hi=K::max_units_rt();stencil::observe_store(&diagnostics->field[0],vm+acc,K::value(stored),vm,-hi,hi);
+            // [X2, H1] perda contra |δ|/gap na escrita do estado, nas unidades do formato
+            stencil::observe_gap(&diagnostics->gap[0],vm+acc,K::value(stored),vm,runtime_formats().state);
+        }
     } else {
     if(diagnostics)stencil::observe_store(&diagnostics->field[0],vm+acc,K::value(stored),vm,CodecBounds<K>::lo,CodecBounds<K>::hi);
     }
