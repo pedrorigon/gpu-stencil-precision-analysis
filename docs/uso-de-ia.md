@@ -34,3 +34,14 @@ A disciplina permite o uso de IA e exige que ele seja declarado nas apresentaç�
 | Fluxo e aceite | Inventário do Git, conferência dos contratos, migração, reprodução dos desenhos, build CUDA, testes com recibos e dados sintéticos, checksums e renderização Quarto |
 | Verificação humana | O usuário aprovou a reorganização. A revisão de código, o aceite em campo e a interpretação de dados científicos permanecem pendentes |
 | Produção | Reorganização das aplicações, perfis e dados, consolidação e análise em R, diário em Quarto, testes e documentação |
+
+## 07/12/2026: revisões independentes do X6 e do X1
+
+| Item | Registro |
+|---|---|
+| 1. Ferramenta | Claude Code (extensão do VS Code), modelo Claude Opus 5.5 (`claude-opus-5-5`). Dois subagentes do mesmo modelo atuaram como revisores |
+| 2. Modo e autonomia | Revisão crítica somente leitura, pedida pelo usuário. Cada revisor começou com contexto limpo, sem as conclusões do autor, e seguiu um protocolo em duas fases: leitura própria antes das interpretações dos autores. Sem acesso a clusters |
+| 3. Dados fornecidos | Repositório local: pré-registros, planos, código, edições e brutos. Consulta à literatura na web. Nenhum dado pessoal foi enviado a serviços externos |
+| 4. Fluxo e critérios | Recálculos independentes em R e Python a partir dos brutos. O autor conferiu na fonte os achados de maior peso ([revisões independentes](revisoes-independentes/README.md)) |
+| 5. Verificação humana | **[PENDENTE]** Decisões do usuário sobre os achados e revisão científica das interpretações do X6 e do X1 |
+| 6. O que a IA produziu | Os relatórios, as notas da Fase A e os scripts de recálculo, guardados em `docs/revisoes-independentes/` |
