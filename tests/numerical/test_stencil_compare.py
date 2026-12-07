@@ -172,6 +172,37 @@ t.check(c["n_compared_interior"] == 0 and c["nonfinite_candidate"] == 1
         and c["rmse_interior"] is None and c["mean_signed_error_interior"] is None,
         "DEC-050: nenhum ponto interno finito dá RMSE ausente")
 
+# 7b. amplitude e correlação (X2, DEC-095): candidato = 2 × referência tem razão de amplitude 2 e correlação 1; um
+# candidato ortogonal tem correlação 0; e o L2 relativo se decompõe em (A - 1)² + 2 A (1 - ρ).
+base = [1.0, -2.0, 3.0, 0.5]
+p = write("amp_ref.bin", base, "d")
+q = write("amp_double.bin", [2 * x for x in base], "d")
+c = t.compare(p, "f64", q, "f64")
+t.check(c["amplitude_ratio"] == 2.0 and c["correlation"] == 1.0 and
+        math.isclose(c["candidate_l2_norm"], 2 * math.sqrt(math.fsum(x * x for x in base)), rel_tol=1e-15),
+        "candidato 2 × referência: amplitude 2, correlação 1")
+q = write("amp_orthogonal.bin", [2.0, 1.0, 0.0, 0.0], "d")
+c = t.compare(p, "f64", q, "f64")
+t.check(c["correlation"] == 0.0 and math.isclose(c["amplitude_ratio"], math.sqrt(5 / 14.25), rel_tol=1e-15),
+        "candidato ortogonal: correlação 0")
+q = write("amp_generic.bin", [1.1, -1.7, 2.6, 0.9], "d")
+c = t.compare(p, "f64", q, "f64")
+a, rho = c["amplitude_ratio"], c["correlation"]
+t.check(math.isclose(c["relative_l2_error"] ** 2, (a - 1) ** 2 + 2 * a * (1 - rho), rel_tol=1e-12),
+        "L2 relativo² = (A - 1)² + 2 A (1 - ρ)")
+cube = [0.0] * 27
+cube[13] = 2.0
+cube[0] = 5.0
+p = write("amp_cube_ref.bin", cube, "d")
+q = write("amp_cube_cand.bin", [x * (0.5 if i == 13 else 1.0) for i, x in enumerate(cube)], "d")
+c = compare_ext(p, "f64", q, "f64", "--shape", "3,3,3", "--interior-border", "1")
+t.check(c["amplitude_ratio_interior"] == 0.5 and c["correlation_interior"] == 1.0 and
+        c["candidate_l2_norm_interior"] == 1.0, "domínio físico: amplitude e correlação só do ponto interior")
+p = write("amp_zero_ref.bin", [0.0, 0.0], "d")
+q = write("amp_zero_cand.bin", [1.0, 0.0], "d")
+c = t.compare(p, "f64", q, "f64")
+t.check(c["amplitude_ratio"] is None and c["correlation"] is None, "referência nula: amplitude e correlação null")
+
 # 8. nada comparado (todos os elementos não finitos): as métricas de erro são null, não 0 (DEC-041, M6)
 p = write("all_nan_ref.bin", [1.0, 2.0], "f")
 q = write("all_nan_cand.bin", [float("nan"), float("inf")], "f")

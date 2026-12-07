@@ -67,7 +67,9 @@ ACCURACY_COLUMNS = ["relative_l2_error", "max_abs_error", "rmse", "mean_abs_erro
                     "ulp_p50", "ulp_p95", "ulp_p99", "ulp_percentiles_exact", "ulp_zero_count", "bitwise_equal",
                     "nonfinite_candidate", "nonfinite_reference", "n_compared", "error",
                     "n_compared_interior", "reference_l2_norm_interior", "diff_l2_norm_interior",
-                    "relative_l2_error_interior", "rmse_interior", "mean_signed_error", "mean_signed_error_interior"]
+                    "relative_l2_error_interior", "rmse_interior", "mean_signed_error", "mean_signed_error_interior",
+                    "candidate_l2_norm", "amplitude_ratio", "correlation", "amplitude_ratio_interior",
+                    "correlation_interior"]
 
 
 def flatten_result(res):

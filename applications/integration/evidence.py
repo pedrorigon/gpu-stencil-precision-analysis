@@ -27,7 +27,8 @@ def drop_full_state(path, keep_max):
 SAMPLE_DIRS = {"hotspot3d": (("temperature", "states"),), "fletcher": (("p", "states"), ("q", "states_q"))}
 EVOLUTION_METRICS = ["n", "n_compared", "relative_l2_error", "max_abs_error", "rmse", "mean_abs_error",
                      "reference_l2_norm", "diff_l2_norm", "reference_max_abs", "max_abs_error_rel_reference_max",
-                     "nonfinite_candidate", "nonfinite_reference", "bitwise_equal", "error", "mean_signed_error"]
+                     "nonfinite_candidate", "nonfinite_reference", "bitwise_equal", "error", "mean_signed_error",
+                     "amplitude_ratio", "correlation"]
 
 
 def matching_samples(reference, candidate):

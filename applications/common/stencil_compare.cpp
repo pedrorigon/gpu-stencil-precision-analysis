@@ -175,7 +175,9 @@ int compare(const Args& a, long long n) {
     const std::size_t chunk = 1u << 20, re = a.ref.esize(), ce = a.cand.esize();
     std::vector<unsigned char> rbuf(chunk * re), cbuf(chunk * ce);
     const bool same_encoding = a.ref.fmt == a.cand.fmt && a.ref.scale == a.cand.scale && a.ref.offset == a.cand.offset;
-    stencil::NeumaierSum ref2, diff2, absdiff, signed_diff;
+    // cand2 e cross: norma do candidato e produto com a referência, para a razão de amplitude ‖c‖/‖r‖ e a correlação
+    // c·r / (‖c‖ ‖r‖); o erro L2 relativo se decompõe em (A - 1)² + 2 A (1 - ρ) (X2, DEC-095).
+    stencil::NeumaierSum ref2, diff2, absdiff, signed_diff, cand2, cross;
     UlpStats ulp;
     long long nonfinite_ref = 0, nonfinite_cand = 0, compared = 0, bit_identical = 0;
     double max_abs = -1.0, ref_max_abs = 0.0;
@@ -187,7 +189,7 @@ int compare(const Args& a, long long n) {
     // Os mesmos máximos só com os pontos do domínio físico (com --interior-border).
     const long long border = plane ? a.border : 0;
     std::vector<double> inner_ref(border ? static_cast<std::size_t>(a.nz) : 0, 0.0), inner_diff(inner_ref);
-    stencil::NeumaierSum inner_ref2, inner_diff2, inner_signed_diff;
+    stencil::NeumaierSum inner_ref2, inner_diff2, inner_signed_diff, inner_cand2, inner_cross;
     long long compared_inner = 0;
 
     for (long long off = 0; off < n; off += static_cast<long long>(chunk)) {
@@ -219,11 +221,15 @@ int compare(const Args& a, long long n) {
                     inner_ref2.add(r * r);
                     inner_diff2.add(d * d);
                     inner_signed_diff.add(d);
+                    inner_cand2.add(c * c);
+                    inner_cross.add(c * r);
                     ++compared_inner;
                 }
             }
             ref2.add(r * r);
             diff2.add(d * d);
+            cand2.add(c * c);
+            cross.add(c * r);
             absdiff.add(std::fabs(d));
             signed_diff.add(d);
             if (std::fabs(d) > max_abs) {
@@ -268,6 +274,17 @@ int compare(const Args& a, long long n) {
     w.kv("diff_l2_norm", diff_norm);
     if (ref_norm > 0.0) w.kv("relative_l2_error", diff_norm / ref_norm);
     else w.kv_null("relative_l2_error");  // denominador nulo: ver diff_l2_norm (DEC-010)
+    const auto amplitude_and_correlation = [&w](const char* suffix, double cand_norm, double reference_norm,
+                                                double product) {
+        const std::string tail(suffix);
+        w.kv(("candidate_l2_norm" + tail).c_str(), cand_norm);
+        if (reference_norm > 0.0) w.kv(("amplitude_ratio" + tail).c_str(), cand_norm / reference_norm);
+        else w.kv_null(("amplitude_ratio" + tail).c_str());
+        if (reference_norm > 0.0 && cand_norm > 0.0)
+            w.kv(("correlation" + tail).c_str(), product / (cand_norm * reference_norm));
+        else w.kv_null(("correlation" + tail).c_str());
+    };
+    amplitude_and_correlation("", std::sqrt(cand2.value()), ref_norm, cross.value());
     w.kv("max_abs_error", compared ? max_abs : std::numeric_limits<double>::quiet_NaN());
     w.kv("max_abs_error_index", argmax);
     if (argmax >= 0 && a.nx > 0 && a.ny > 0) {
@@ -302,6 +319,7 @@ int compare(const Args& a, long long n) {
         w.kv("diff_l2_norm_interior", diff_inner_norm);
         if (ref_inner_norm > 0.0) w.kv("relative_l2_error_interior", diff_inner_norm / ref_inner_norm);
         else w.kv_null("relative_l2_error_interior");
+        amplitude_and_correlation("_interior", std::sqrt(inner_cand2.value()), ref_inner_norm, inner_cross.value());
         if (compared_inner) {
             w.kv("rmse_interior", diff_inner_norm / std::sqrt(static_cast<double>(compared_inner)));
             w.kv("mean_signed_error_interior", inner_signed_diff.value() / static_cast<double>(compared_inner));
