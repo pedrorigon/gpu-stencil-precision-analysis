@@ -74,65 +74,115 @@ Visão resumida de tudo o que o plano prevê até o artigo; o detalhamento por e
 
 **Título aprovado:** *A Systematic Characterization of Reduced, Mixed, and Emulated Precision for Scientific Stencil Computations on GPUs* ([programa científico](12-programa-cientifico-mestrado.md)).
 
-**Objetivo.** Caracterizar, por medição em GPUs NVIDIA reais, como estratégias de precisão reduzida, mista e emulada afetam a fidelidade numérica, o custo (tempo e energia) e os recursos em dois estênceis 3D de regimes físicos distintos:
-- **Fletcher:** propagação de ondas TTI, de oitava ordem, com leapfrog;
-- **HotSpot3D:** difusão térmica, de 7 pontos, com Euler explícito.
+**Em uma frase.** Um estudo de caracterização, por medição em GPUs NVIDIA reais, de como a precisão reduzida, mista e emulada muda o erro, o tempo, a energia e os recursos em dois estênceis 3D de física diferente. O estudo explica, por mecanismos numéricos e de hardware, onde cada estratégia compensa e onde falha.
 
-O foco é explicar por mecanismos onde estão as fronteiras de adequação e de custo, e não só medir razões. A proposta da Etapa 1 pede a fronteira desempenho × acurácia; os critérios de adequação entram como réguas de leitura. O peso dessas réguas na narrativa ainda está em decisão.
+### O problema
 
-**Perguntas e onde cada uma é respondida.**
+- **O apelo dos formatos curtos.** GPUs recentes oferecem FP16, BF16, FP8 e Tensor Cores com vazão muito maior que FP32 e FP64. Nas GPUs Ada usadas, a vazão FP64 é 1/64 da FP32.
+- **Por que os estênceis são sensíveis.** Simulações por estêncil costumam ser limitadas pela memória e acumulam arredondamento ao longo de milhares de passos. Gravar o estado em menos bits reduz o tráfego, mas pode distorcer ou congelar a solução.
+- **A lacuna.** A literatura traz resultados isolados (um formato, uma aplicação, uma GPU) e costuma confundir três pares de coisas: armazenamento com aritmética, formato com implementação, "mais rápido" com "adequado". Falta uma caracterização que separe os componentes da política numérica e explique por mecanismo quando o erro é tolerável e quando o ganho de custo é real.
 
-| Pergunta | Hipóteses | Experimentos |
-|---|---|---|
-| Q1. Que erro domina em cada regime e quando o SR ajuda? | H1 (viés do RN na difusão), H2 (ruído √2 nas ondas) | X2, com V08 e V21 como base |
-| Q2. Que bits e componentes controlam o erro? | H3 (quadratura entre componentes), H4 (fator 2 por bit) | X1, com V20 como base |
-| Q3. Onde a mudança de bytes ou de unidade reduz o custo? | H5 (tráfego de DRAM e conversões), H7 (Tensor Cores) | X3, X4 e X6 |
-| Q4. Onde a emulação de alta precisão compete com o FP64 nativo? | H6 | X5 |
-| Generalização | Previsões do X1–X5 | X7 (condições retidas) e X8 (energia) |
+### O que o artigo estuda
 
-**Contribuições previstas.**
-1. Decomposição das políticas numéricas por componente: estado, coeficientes, incremento, armazenamento, cálculo, acumulação e arredondamento. Inclui leis verificadas, como a do erro por bit, a da quadratura entre componentes e a do viés contra o ruído.
-2. Mecanismos de erro nos dois regimes físicos: viés e estagnação na difusão, ruído na propagação de ondas, e o papel do SR em cada um.
-3. Explicação do custo pelos mecanismos de hardware: bytes, residência na L2 ou na DRAM, conversões e regime de potência. Inclui a comparação entre a RTX 4090 e a L40S, com extensão à A100 e à H200 se aprovada.
-4. Comparação da unidade matricial e da emulação de alta precisão contra o FP64 nativo, com fidelidade igual.
-5. Um acervo de resultados positivos e negativos e um artefato reproduzível: definições pré-registradas, brutos com recibos e análises regeneradas por código.
+- **Duas aplicações, dois regimes físicos.**
+  - Fletcher: onda acústica TTI, estêncil de oitava ordem, leapfrog, campos `p` e `q`, camada absorvente. Regime ondulatório, em que o erro se propaga como ruído e fase.
+  - HotSpot3D (Rodinia): difusão térmica, estêncil de 7 pontos, Euler explícito. Regime difusivo, com incrementos pequenos frente ao estado, em que o erro aparece como viés e estagnação.
+- **Estratégias, agrupadas em famílias** ([catálogo](10-catalogo-de-estrategias.md)):
+  - FP64 e FP32 nativos e ajustados;
+  - FP16 e BF16 com cálculo e acumulação variados;
+  - FP8 e formatos ExMy emulados, com qualquer expoente e mantissa;
+  - RN contra SR, em cada posição: estado, incremento e escrita;
+  - reformulações (leapfrog incremental, estado centrado);
+  - ponto fixo, escala por bloco, compensação e resíduo;
+  - palavra dupla, expansões inteiras e Ozaki;
+  - caminhos de Tensor Cores (TF32/FP16 corrigidos, DMMA).
+- **GPUs:** RTX 4090 e L40S (Ada) no núcleo; A100 e H200, de FP64 forte, como extensão se aprovada.
+- **O que se mede:**
+  - erro: L2 relativo, máximo, ULP, viés, evolução no tempo, amplitude e fase;
+  - tempo de kernel e ponta a ponta;
+  - energia, memória e tráfego (Nsight);
+  - clocks e potência.
 
-**Método.**
-- **Separação entre validação e confirmação:** as validações (V) exploram e os experimentos (X) confirmam.
-- **Rigor da coleta:** pré-registros com hash conferido em cada execução, desenho gerado por código, blocos e aleatorização.
-- **Controle de medição:** controles de CPU e GPU verificados sob carga.
-- **Estatística:** modelos mistos com a alocação como unidade de replicação.
-- **Teste em condições novas:** cargas retidas para a confirmação.
-- **Custódia:** em duas cópias.
-- **Análise:** em R e Quarto.
+### Perguntas, hipóteses e estado da evidência
 
-**Estrutura prevista.**
-1. Introdução.
-2. Fundamentos e trabalhos relacionados: precisão mista em HPC e estênceis, arredondamento estocástico, ajuste automático de precisão e avaliação multimétrica de erro.
-3. Aplicações, estratégias e contrato numérico.
-4. Metodologia experimental: plataformas, controles, desenho, pré-registro e estatística.
-5. Resultados numéricos: X1 e X2.
-6. Custo e energia: X6, X3 e X8.
-7. Tensor Cores e emulação: X4 e X5.
-8. Transferência: X7.
-9. Discussão das fronteiras, implicações e limitações.
-10. Conclusão.
-11. Apêndice do artefato.
+| Pergunta | Hipóteses | Experimentos | Evidência até agora |
+|---|---|---|---|
+| Q1. Que erro domina em cada regime e quando o SR ajuda? | H1: na difusão, o erro do RN é viés e o SR o remove. H2: nas ondas, o SR dá cerca de √2 do erro do RN | X2 (V08 e V21 como base) | X2 em coleta. A V21, exploratória, aponta nas duas direções |
+| Q2. Que bits e componentes controlam o erro? | H3: estado e coeficientes somam em quadratura. H4: cada bit a menos dobra o erro | X1 (V20 como base) | Confirmadas no X1, com ressalvas da revisão: curvatura perto da adequação, orçamento de bits acoplado, dependência da carga e do horizonte |
+| Q3. Onde a mudança de bytes ou de unidade reduz o custo? | H5: tráfego de DRAM, residência na L2 e conversões. H7: Tensor Cores | X6, X3, X4 | O X6 mostra a interação com o tamanho. O mecanismo fica para o X3; o X4 está pendente |
+| Q4. A emulação de alta precisão compete com o FP64 nativo? | H6 | X5 | Pendente |
+| Generalização e energia | Previsões do X1–X5 | X7, X8 | Pendente |
 
-**Figuras centrais previstas.**
-- Erro em função dos bits de mantissa, por componente.
-- Quadratura entre componentes.
-- Viés contra RMS sob RN e SR ao longo da simulação.
-- Mapas de erro.
-- Razões de tempo e de energia com IC.
-- Fronteiras erro × custo por GPU.
-- Atribuição de tráfego e conversões.
+### Contribuições que o leitor leva
 
-**Em aberto.**
-- O peso dos critérios de adequação na narrativa: caracterização contínua ou classificação.
-- As correções que as revisões independentes pedem nas interpretações do X6 e do X1.
-- A extensão a A100 e H200.
-- A relação entre o relatório final da disciplina (template ACM) e o manuscrito do artigo.
+1. **Decomposição da política numérica por componente.** Estado, coeficientes, incremento; armazenamento, cálculo, acumulação; arredondamento. Vem com leis verificadas: erro proporcional a 2⁻ᴹ, soma em quadratura e o contraste viés × ruído.
+2. **Mecanismos de erro nos dois regimes.** Na difusão, o RN enviesa e o SR corrige. Nas ondas, o SR piora cerca de √2. Mostra também como reformular (centrar, incrementar) muda o resultado sem mudar o formato.
+3. **Custo explicado por mecanismo de hardware.** Bytes, L2 ou DRAM, conversões, regime de potência e custo fora do kernel, separando o efeito do formato do efeito da implementação, em GPUs diferentes.
+4. **Tensor Cores e emulação de alta precisão contra FP64 nativo**, com fidelidade igual.
+5. **Acervo de resultados positivos e negativos e artefato reproduzível.** Pré-registros com hash, brutos com recibos em duas cópias, análises regeneradas por código em R e Quarto.
+
+### Seção por seção
+
+1. **Introdução.** Motivação (formatos curtos em GPUs e estênceis científicos), a lacuna, as quatro perguntas, as contribuições e os principais achados.
+2. **Fundamentos e trabalhos relacionados.**
+   - Formatos (IEEE, BF16, FP8, ExMy) e RN × SR, com a teoria do SR na equação do calor (Croci & Giles).
+   - Precisão reduzida em clima e sísmica (Klöwer et al.; Paxton et al.; Fabien-Ouellet).
+   - Álgebra linear mista (Higham & Mary) e ajuste automático de precisão (Precimonious).
+   - Avaliação multimétrica de erro em dados científicos (Baker et al.; Z-checker).
+   - Metodologia de medição em HPC (Hoefler & Belli; Kalibera & Jones; variabilidade entre GPUs, Sinha et al.).
+3. **Aplicações, estratégias e contrato numérico.**
+   - Física, discretização, cargas e horizonte das duas aplicações.
+   - O que cada estratégia armazena, calcula e acumula, e onde arredonda.
+   - A emulação ExMy e as reformulações.
+4. **Metodologia experimental.**
+   - Plataformas e controles: orçamento de potência, travas de clock, CPU.
+   - Métricas de erro e réguas de referência: FP64, erro de discretização (κ), critérios de adequação.
+   - Desenho: fatores, blocos, aleatorização e réplicas dimensionadas por piloto.
+   - Separação entre validação e confirmação, com pré-registro e cargas retidas.
+   - Modelos estatísticos, custódia e reprodutibilidade.
+5. **Resultados numéricos.** Erro por bit e por componente (X1). Orçamento conjunto de bits (quadratura). Viés contra ruído e o efeito do SR por posição (X2). Evolução no tempo e mapas espaciais do erro. Transições de adequação e a sua dependência da carga e do horizonte.
+6. **Custo e recursos.**
+   - Razões de tempo e energia por GPU (X6).
+   - Interação com o tamanho e a residência em cache (X6, X3).
+   - Atribuição a tráfego e conversões pelo Nsight (X3).
+   - Efeito do regime de potência (secundária de trava fixa).
+   - Custo ponta a ponta, incluindo a construção do modelo.
+7. **Tensor Cores e emulação.** Unidade matricial contra escalar ajustado (X4). Palavra dupla, Ozaki/INT8 e DMMA contra FP64 nativo (X5), na A100 e na H200 se aprovadas.
+8. **Compromissos e transferência.** Fronteiras erro × custo contínuas, por aplicação e GPU. Previsões testadas em condições novas (X7). Fronteira de energia (X8).
+9. **Discussão.**
+   - Quando usar o quê.
+   - Resultados negativos.
+   - Limitações: um exemplar por GPU, cargas sintéticas, implementações e não formatos, carga 1024² com física diferente.
+   - Ameaças à validade.
+10. **Conclusão e trabalhos futuros.** Ponte para o Paper 2 (técnica nova) e o Paper 3 (previsão).
+11. **Apêndice do artefato.** Como reproduzir e tabelas completas.
+
+### Figuras e tabelas centrais
+
+- Tabela do contrato numérico de cada estratégia.
+- Erro em função dos bits de mantissa, por componente e aplicação.
+- Mapa do cruzamento estado × coeficientes, com o desvio da quadratura.
+- Viés e RMS ao longo da simulação, RN contra SR, por posição.
+- Mapas espaciais de erro com escala fixa, em instantes pré-especificados (em decisão).
+- Razões de tempo e de energia com IC, por GPU e carga.
+- Interação com o tamanho e atribuição de tráfego.
+- Fronteiras erro × custo.
+- Tensor Cores e emulação contra FP64.
+
+### O que fica fora do Paper 1
+
+- ZFP, posits e takums, e a seleção adaptativa (agenda posterior).
+- Técnicas novas de kernel, que vão para o Paper 2, e modelos preditivos, que vão para o Paper 3.
+- Outras aplicações.
+
+### Formato e decisões em aberto
+
+- **Formato.** O título aprovado está em inglês. O relatório final da disciplina exige o template ACM. A relação entre o relatório e o manuscrito, e o veículo de submissão, ainda estão a definir.
+- **Decisões em aberto:**
+  - o peso dos critérios de adequação na narrativa (caracterização contínua ou classificação);
+  - as correções que as revisões independentes pedem nas interpretações do X6 e do X1;
+  - a extensão à A100 e à H200;
+  - a variabilidade entre nós.
 
 ## Detalhamento por etapa
 
