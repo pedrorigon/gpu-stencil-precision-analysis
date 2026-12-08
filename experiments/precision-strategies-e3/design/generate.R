@@ -40,6 +40,21 @@ application_cells <- function(name, application) {
 cells <- do.call(rbind, Map(application_cells, names(experiment$applications), experiment$applications))
 stopifnot(nrow(cells) == 520L, !anyDuplicated(cells))
 
+# Emenda 3 do pré-registro: configurações fora do domínio da implementação saem do desenho de tempo. O oz64 do HotSpot3D
+# exige temperaturas positivas < 1024, pesos não negativos e potência escalada < 1024. Nas cargas 1024²×4, ×8 e ×16 a
+# potência escalada passa desse limite. O programa sai então com domain_unsupported (código 6) em 0,3 s, sem carregar
+# a GPU, nos três nós (passo de validação, fase fidelity). Uma linha sem carga não verifica a trava de clock, e o bloco
+# atômico não fecha. O resultado dessas configurações é domain_unsupported e vem do passo de validação (docs/09 §2).
+outside_domain <- data.frame(
+  application = "hotspot3d", strategy_id = "fp64-ozaki", implementation_id = "oz64",
+  workload_id = c("hs3d-1024x1024x4-s5000", "hs3d-1024x1024x8-s5000", "hs3d-1024x1024x16-s5000"),
+  stringsAsFactors = FALSE)
+cell_key <- function(frame) do.call(paste, c(unname(as.list(frame[names(outside_domain)])), sep = "\r"))
+stopifnot(all(cell_key(outside_domain) %in% cell_key(cells)))
+cells <- cells[!cell_key(cells) %in% cell_key(outside_domain), , drop = FALSE]
+rownames(cells) <- NULL
+stopifnot(nrow(cells) == 517L)
+
 randomized_block <- function(block, cells) {
   cbind(replicate = block, cells[sample.int(nrow(cells)), , drop = FALSE])
 }

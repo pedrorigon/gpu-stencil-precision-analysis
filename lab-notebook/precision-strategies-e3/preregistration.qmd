@@ -155,3 +155,26 @@ Duas correções da definição. Nenhuma muda o desenho, as configurações ou a
    ReproHPC.
 
 O orçamento de cada sessão passa a 10 h. Cada sessão continua com um bloco (`rows_per_session` = 520).
+
+## Emenda 3 de 08/12/2026, antes do primeiro bloco completo
+
+Três configurações saem do desenho de tempo, que passa de 520 para 517 configurações por bloco (`rows_per_session` =
+517). As hipóteses, as respostas, os controles e as demais configurações não mudam.
+
+- **Configurações:** o `oz64` (FP64 pelo esquema de Ozaki) do HotSpot3D nas cargas `hs3d-1024x1024x4-s5000`,
+  `hs3d-1024x1024x8-s5000` e `hs3d-1024x1024x16-s5000`.
+- **Motivo:** estão fora do domínio da implementação. O `oz64` exige temperaturas positivas abaixo de 1.024, pesos não
+  negativos e potência escalada abaixo de 1.024. Nessas três cargas a potência escalada passa do limite. O programa sai
+  com `domain_unsupported` (código 6) em 0,3 s, sem carregar a GPU, nos três nós (passo de validação, fase `fidelity`).
+  O `oz64` roda nas outras cinco cargas.
+- **Por que o executor parou:** no `tupi5` e no `tupi6`, a linha 9 do bloco 1 é a do `oz64` em 1024²×16. Sem carga na
+  GPU, o ReproHPC não verifica a trava de clock nessa linha (`control_violations`), marca a linha como inválida e, pela
+  regra dos blocos atômicos, encerra a sessão (`row_failed`). O ReproHPC exige do desfecho terminal a mesma evidência de
+  um sucesso, e uma linha que não usa a GPU nunca a terá.
+- **Resultado dessas configurações:** `domain_unsupported`, como prevê o plano de análise (docs/09 §2), com a evidência
+  do passo de validação. Elas não entram nas razões de tempo.
+- **Ordem:** `design/generate.R` aplica a exclusão de forma explícita e sorteia de novo as 5 permutações com a mesma
+  semente (20261208).
+- **Execuções paradas:** as sessões do `tupi5` e do `tupi6` mediram 8 linhas válidas antes da parada. Elas ficam
+  preservadas com os seus recibos e fora da análise, porque o bloco não fechou. A sessão do `tupi4`, da mesma definição,
+  também fica fora da análise.

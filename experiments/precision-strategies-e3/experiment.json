@@ -6,7 +6,7 @@
  "protocol": {
   "status": "registered",
   "measurement_use": "scientific",
-  "notes": "Fatorial de tempo da Etapa 3 (docs/14, DEC-101 e DEC-102): 65 estratégias × 8 cargas em blocos completos e aleatorizados; esta definição tem 5 blocos, executados em cada um dos três nós RTX 4090 (tupi4, tupi5 e tupi6), 15 blocos ao todo. CUDA Graph ligado, região de 2 s, orçamento de potência (DEC-081), forma de bloco original, acurácia fora das janelas de tempo.",
+  "notes": "Fatorial de tempo da Etapa 3 (docs/14, DEC-101 e DEC-102): 65 estratégias × 8 cargas em blocos completos e aleatorizados, menos as 3 configurações do oz64 fora do domínio (emenda 3; 517 por bloco); esta definição tem 5 blocos, executados em cada um dos três nós RTX 4090 (tupi4, tupi5 e tupi6), 15 blocos ao todo. CUDA Graph ligado, região de 2 s, orçamento de potência (DEC-081), forma de bloco original, acurácia fora das janelas de tempo.",
   "preregistration": "lab-notebook/precision-strategies-e3/preregistration.qmd"
  },
  "applications": {
@@ -211,7 +211,7 @@
   "timeout_s": 1800,
   "prepare_timeout_s": 3600,
   "placement": "pinned",
-  "rows_per_session": 520
+  "rows_per_session": 517
  },
  "outcomes": {
   "accept_terminal": [
