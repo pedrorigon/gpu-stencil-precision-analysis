@@ -80,8 +80,14 @@ def e3_plan(spec):
     return plan if plan.get("schema") == FACTORIAL and isinstance(plan.get("e3"), dict) else None
 
 
-def command(*args, capture=False):
-    return subprocess.run(args, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None).stdout
+def command(*args, capture=False, env=None):
+    return subprocess.run(args, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None,
+                          env=env).stdout
+
+
+# The notebooks print Portuguese text from R. Under the C locale of a bare shell, knitr escapes every accented
+# character (<U+00E1>), so the render always runs with a UTF-8 locale.
+RENDER_ENV = {**os.environ, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
 
 
 def frozen_bytes(revision, path):
@@ -388,7 +394,7 @@ def render(spec, output):
             params = stage / "params.json"
             write_json(params, {"experiment": spec.id, "snapshot": str(manifest), "snapshot_sha256": sha256(manifest)})
             command("quarto", "render", str(notebook), "--execute-params", str(params),
-                    "--output-dir", str(stage / "rendered"))
+                    "--output-dir", str(stage / "rendered"), env=RENDER_ENV)
             result = stage / "rendered"
             require((result / spec.id / "index.html").is_file(), "Quarto did not render the selected notebook")
             write_json(result / proof, {"analysis_sha256": sha256(manifest), "files": files_sha(result)})
