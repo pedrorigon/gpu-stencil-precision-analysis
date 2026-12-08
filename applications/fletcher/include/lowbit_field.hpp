@@ -15,6 +15,8 @@
 #include "accessor.hpp"
 #include "lowbit_float.hpp"
 
+#include <type_traits>
+
 namespace fletcher_field {
 
 inline constexpr double kFieldAmplitude = 8.0;
@@ -138,5 +140,23 @@ FORCE_INLINE DW32 operator*(const DW32 x, const DW32 y)
 FORCE_INLINE DW32& DW32::operator+=(const DW32 v) { *this = *this + v; return *this; }
 // Só no host: constantes da malha (dxxinv etc.), calculadas antes do lançamento.
 inline __host__ DW32 operator/(const DW32 x, const DW32 y) { return DW32(static_cast<double>(x) / static_cast<double>(y)); }
+
+// [Etapa 3] Estado em dois FP16 para a integração temporal compensada (Klöwer, Düben e Palmer, 2020): o valor é
+// alto + resto, o estêncil e o lado direito leem só a parte alta (conversão para __half), e a soma do leapfrog usa
+// alto + resto em FP32 e grava o resultado de novo nas duas partes. O resto carrega o erro de arredondamento da parte
+// alta, como o termo de compensação de Kahan. 32 bits por valor, como o FP32.
+struct HalfPair {
+    __half hi, lo;
+    __host__ __device__ HalfPair() = default;
+    FORCE_INLINE explicit HalfPair(float v) : hi(__float2half_rn(v)), lo(__float2half_rn(v - __half2float(hi))) {}
+    FORCE_INLINE explicit HalfPair(int v) : HalfPair(static_cast<float>(v)) {}
+    FORCE_INLINE explicit operator float() const { return __half2float(hi) + __half2float(lo); }
+    FORCE_INLINE explicit operator __half() const { return hi; }
+    __host__ explicit operator double() const { return static_cast<double>(static_cast<float>(*this)); }
+};
+// Estados que a soma temporal larga lê inteiros (FP32 ou o par), sem passar pelo tipo de cálculo.
+template<class T> struct is_wide_state : std::false_type {};
+template<> struct is_wide_state<float> : std::true_type {};
+template<> struct is_wide_state<HalfPair> : std::true_type {};
 
 }  // namespace fletcher_field

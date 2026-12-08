@@ -29,6 +29,7 @@
   #include "lowbit_field.hpp"
   #include "fixed_point.hpp"
   #include "emulated_float.hpp"
+  #include "rounded_arith.hpp"
   #include "tensor_mma.cuh"
 #elif defined(__HIPCC__)
   #include <hip/hip_bf16.h>
@@ -48,6 +49,8 @@ struct ConventionalPolicy {
     static constexpr int tensor_integer_version=2;  // com tensor_v2: o kernel inteiro (2 a 5; DEC-048)
     static constexpr int tensor_tile=8;
     static constexpr int minimum_cc=0,tensor_parts=1;
+    static constexpr int tensor_products=9;  // [Etapa 3] produtos da expansão BF16 (3, 6 ou 9) com tensor_parts = 3
+    static constexpr bool tensor_scalar_quantized=false;  // [Etapa 3] aritmética da MMA em CUDA Cores (tensor_scalar)
 #if defined(__CUDACC__)
     static constexpr stencil::tensor::Kind tensor_kind=stencil::tensor::Kind::F16;
 #endif
@@ -250,7 +253,42 @@ FLETCHER_COMPUTE(Emue4m3,"emue4m3",E4C,E4C,E4C,true,"logical-e4m3","logical-e4m3
 FLETCHER_COMPUTE(Emue5m2,"emue5m2",E5C,E5C,E5C,true,"logical-e5m2","logical-e5m2","logical-e5m2")
 FLETCHER_COMPUTE(Emufp6,"emufp6",E6C,E6C,E6C,true,"logical-e3m2","logical-e3m2","logical-e3m2")
 FLETCHER_COMPUTE(Emufp4,"emufp4",E4B,E4B,E4B,true,"logical-e2m1","logical-e2m1","logical-e2m1")
+// [Etapa 3] Aritmética emulada corretamente arredondada em formatos (E, M) de 16 a 28 bits e posit(16,1): toda operação
+// arredondada ao formato (rounded_arith.hpp), com o estado no contêiner do formato e a forma adimensional do fp16nd.
+// E5M10 e E8M7 são controles do emulador (o FP16 e o BF16 adimensionais). Nos formatos de 16 bits, o campo e os
+// coeficientes ficam no código de 16 bits (PackedFloat, Posit16) e o ladrilho e os registradores no valor exato em
+// float (RoundedFloat, Posit16Value): o código é desempacotado uma vez por leitura global, e não a cada operação.
+template<int E,int M> using RFl=stencil::RoundedFloat<stencil::FpLayout<E,M,stencil::FpSpecials::Ieee>>;
+template<int E,int M> using PFl=stencil::PackedFloat<stencil::FpLayout<E,M,stencil::FpSpecials::Ieee>>;
+using RFe5m10=RFl<5,10>;using RFe8m7=RFl<8,7>;using RFe6m9=RFl<6,9>;using RFe8m10=RFl<8,10>;
+using RFe8m13=RFl<8,13>;using RFe8m16=RFl<8,16>;using RFe8m19=RFl<8,19>;
+using PFe5m10=PFl<5,10>;using PFe8m7=PFl<8,7>;using PFe6m9=PFl<6,9>;
+FLETCHER_COMPUTE(Emue5m10,"emue5m10",PFe5m10,RFe5m10,PFe5m10,true,"logical-e5m10","logical-e5m10","logical-e5m10")
+FLETCHER_COMPUTE(Emue8m7,"emue8m7",PFe8m7,RFe8m7,PFe8m7,true,"logical-e8m7","logical-e8m7","logical-e8m7")
+FLETCHER_COMPUTE(Emue6m9,"emue6m9",PFe6m9,RFe6m9,PFe6m9,true,"logical-e6m9","logical-e6m9","logical-e6m9")
+FLETCHER_COMPUTE(Emue8m10,"emue8m10",RFe8m10,RFe8m10,RFe8m10,true,"logical-e8m10","logical-e8m10","logical-e8m10")
+FLETCHER_COMPUTE(Emue8m13,"emue8m13",RFe8m13,RFe8m13,RFe8m13,true,"logical-e8m13","logical-e8m13","logical-e8m13")
+FLETCHER_COMPUTE(Emue8m16,"emue8m16",RFe8m16,RFe8m16,RFe8m16,true,"logical-e8m16","logical-e8m16","logical-e8m16")
+FLETCHER_COMPUTE(Emue8m19,"emue8m19",RFe8m19,RFe8m19,RFe8m19,true,"logical-e8m19","logical-e8m19","logical-e8m19")
+FLETCHER_COMPUTE(Emup16,"emup16",stencil::Posit16,stencil::Posit16Value,stencil::Posit16,true,"posit16es1","posit16es1","posit16es1")
 #undef FLETCHER_COMPUTE
+// [Etapa 3] Estado FP32 e tendência em 16 bits (Klöwer et al., 2022): o plano XY e a janela em Z guardam o campo em 16
+// bits para o estêncil e o lado direito, como no fp16nd; a soma do leapfrog usa os níveis de tempo em FP32, lidos do
+// próprio campo (kernel_propagate, ramo WideState).
+struct Fp16t32:DifferencePolicy<float,__half,__half,true> {
+    static constexpr const char* id="fp16t32";static constexpr bool wide_temporal=true;
+    static constexpr const char* names[4]={"fp32","fp16","fp16","fp16-dt2"};
+};
+struct Bf16t32:DifferencePolicy<float,__nv_bfloat16,__nv_bfloat16,true> {
+    static constexpr const char* id="bf16t32";static constexpr bool wide_temporal=true;
+    static constexpr const char* names[4]={"fp32","bf16","bf16","bf16-dt2"};
+};
+// [Etapa 3] FP16 adimensional com integração temporal compensada: estado em dois FP16 (alto + resto, HalfPair), estêncil e
+// lado direito em FP16 sobre a parte alta, soma do leapfrog em FP32 sobre alto + resto (Klöwer, Düben e Palmer, 2020).
+struct Fp16ndk:DifferencePolicy<fletcher_field::HalfPair,__half,__half,true> {
+    static constexpr const char* id="fp16ndk";static constexpr bool wide_temporal=true;
+    static constexpr const char* names[4]={"fp16+fp16-residual","fp16","fp16","fp16-dt2"};
+};
 struct Fp16ndsr:Fp16nd {
     static constexpr const char* id="fp16ndsr";static constexpr bool stochastic=true,wide_temporal=true;
 };
@@ -269,9 +307,32 @@ FLETCHER_TENSOR(Tcbf16,"tcbf16",__nv_bfloat16,BF16,false,"bf16","tensor_bf16_fp3
 FLETCHER_TENSOR(Tce4m3,"tce4m3",fletcher_field::ScaledField<FF_E4M3>,E4M3,false,"fp8-e4m3","tensor_e4m3_fp32")
 FLETCHER_TENSOR(Tce5m2,"tce5m2",fletcher_field::ScaledField<FF_E5M2>,E5M2,false,"fp8-e5m2","tensor_e5m2_fp32")
 FLETCHER_TENSOR(Tc32control,"tc32control",float,F16,true,"fp32","fp32")
+FLETCHER_TENSOR(Tctf32,"tctf32",float,TF32,false,"fp32","tensor_tf32_fp32")  // [Etapa 3]
+FLETCHER_TENSOR(Tc16h,"tc16h",__half,F16H,false,"fp16","tensor_fp16_fp16acc")  // [Etapa 3] acumulação FP16 na MMA
+// [Etapa 3] A aritmética do tc16 e do tcbf16 (operandos em 16 bits, produto exato, soma FP32) em CUDA Cores, na mesma
+// organização em ladrilhos: separa o efeito da unidade (Tensor Cores) do efeito da aritmética.
+struct Tcs16:TensorPolicy<__half,stencil::tensor::Kind::F16,true> {
+    static constexpr const char* id="tcs16";static constexpr bool tensor_scalar_quantized=true;
+    static constexpr const char* names[4]={"fp16","fp32","fp16_operands_fp32_fma","fp32"};
+};
+struct Tcsbf16:TensorPolicy<__nv_bfloat16,stencil::tensor::Kind::BF16,true> {
+    static constexpr const char* id="tcsbf16";static constexpr bool tensor_scalar_quantized=true;
+    static constexpr const char* names[4]={"bf16","fp32","bf16_operands_fp32_fma","fp32"};
+};
 #undef FLETCHER_TENSOR
+// [Etapa 3] 3×TF32: dados e pesos em parte alta e baixa em TF32, três produtos por par (Ootomo e Yokota, 2022).
+struct Tctf32x3:TensorPolicy<float,stencil::tensor::Kind::TF32> {
+ static constexpr const char* id="tctf32x3";static constexpr const char* names[4]={"fp32","fp32","tf32_2_components_3_mma","fp32"};static constexpr int tensor_parts=2;
+};
 struct Tcbf16x9:TensorPolicy<float,stencil::tensor::Kind::BF16> {
  static constexpr const char* id="tcbf16x9";static constexpr const char* names[4]={"fp32","fp32","bf16_3_components_9_mma","fp32"};static constexpr int tensor_parts=3;
+};
+// [Etapa 3] BF16×3 e BF16×6 (Henry, Tang e Heinecke, 2019): os produtos entre componentes i e j com i + j <= 1 ou <= 2.
+struct Tcbf16x3:Tcbf16x9 {
+ static constexpr const char* id="tcbf16x3";static constexpr const char* names[4]={"fp32","fp32","bf16_3_components_3_mma","fp32"};static constexpr int tensor_products=3;
+};
+struct Tcbf16x6:Tcbf16x9 {
+ static constexpr const char* id="tcbf16x6";static constexpr const char* names[4]={"fp32","fp32","bf16_3_components_6_mma","fp32"};static constexpr int tensor_products=6;
 };
 struct Bfp16tc16:Tc16 {static constexpr const char* id="bfp16tc16";static constexpr bool block_scaled=true;};
 struct Bfp8tc16:TensorPolicy<__nv_fp8_e4m3,stencil::tensor::Kind::F16> {

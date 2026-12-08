@@ -60,7 +60,7 @@ template<int Side,int Axis> inline constexpr int line_stride=Axis==0?1:Axis==1?S
 // computes the offsets of its two lines once per group and reads its field directly (a Field2<float> is two floats).
 // Bounds checks are compiled only where a line or a column can fall outside the tile (16 lines per group, at most
 // 16 points per line): with B = 8 every group and every column is inside it.
-template<int B,int Axis,bool Wide,int Order,stencil::tensor::Kind K,bool Scalar,int Parts=1>
+template<int B,int Axis,bool Wide,int Order,stencil::tensor::Kind K,bool Scalar,int Parts=1,int Products=9,bool QuantScalar=false>
 __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
     namespace T=stencil::tensor;
     constexpr int W=Layout<B>::W,E=Wide?W:B,KS=line_stride<W,Axis>,KC=line_stride<B,Axis>;
@@ -72,14 +72,22 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
     float sum=0,moment=0;
     #pragma unroll
     for(int j=-4;j<=4;++j) {
-        const float w=quant<K,Scalar || Parts==3>(weight(j,Order)*ws)/ws;
+        // 3×TF32 (Parts = 2 com TF32): os pesos efetivos são grande + pequeno, sem quantização aparente.
+        // [Etapa 3] Com QuantScalar, os pesos são os da MMA de K (a aritmética dos Tensor Cores em CUDA Cores).
+        const float w=quant<K,(Scalar && !QuantScalar) || Parts==3 || (K==stencil::tensor::Kind::TF32 && Parts==2)>(weight(j,Order)*ws)/ws;
         sum+=w;moment+=w*(Order==2?0.5f*j*j:float(j));
     }
     // The weights are the same for every group of lines: their fragments are built once per sweep.
     unsigned br[3][2]={};
+    unsigned bt[2][4]={};  // [Etapa 3] TF32: os pesos de duas MMAs k8 (parte grande e, no 3×TF32, a pequena)
     if constexpr(!Scalar) {
         const auto weights=[&](int k,int col){return col<B?weight(k-4-col,Order)*ws:0.0f;};
-        if constexpr(Parts==3) {
+        if constexpr(K==stencil::tensor::Kind::TF32) {
+            if constexpr(Parts==2) {
+                T::fragment_b_tf32([&](int k,int col){float big,small;T::tf32_split(weights(k,col),big,small);return big;},bt[0]);
+                T::fragment_b_tf32([&](int k,int col){float big,small;T::tf32_split(weights(k,col),big,small);return small;},bt[1]);
+            } else T::fragment_b_tf32(weights,bt[0]);
+        } else if constexpr(Parts==3) {
             #pragma unroll
             for(int part=0;part<3;++part)T::fragment_b<K>([&](int k,int col){return T::bf16_component(weights(k,col),part);},br[part]);
         } else T::fragment_b<K>(weights,br[0]);
@@ -95,7 +103,23 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
         int e0=0,e1=0;
         bool normal=true;
         float d[4]={};
-        if constexpr(Scalar) {
+        if constexpr(Scalar && QuantScalar) {
+            // [Etapa 3] A aritmética da MMA de K em CUDA Cores: a mesma normalização por linha (expoente do maior desvio),
+            // operandos arredondados a K, produto exato e soma em FP32 por FMA, na ordem das colunas.
+            float m0=0,m1=0;
+            for(int k=0;k<W && k<16;++k){m0=fmaxf(m0,fabsf(get(0,k)-anchor0));m1=fmaxf(m1,fabsf(get(1,k)-anchor1));}
+            e0=T::line_scale_exponent(m0);e1=T::line_scale_exponent(m1);
+            normal=T::pow2_is_normal(-e0)&&T::pow2_is_normal(e0)&&T::pow2_is_normal(-e1)&&T::pow2_is_normal(e1);
+            #pragma unroll
+            for(int i=0;i<4;++i) {
+                const int col=2*t+(i&1),r=i>=2;
+                const float anchor=r?anchor1:anchor0;const int e=r?e1:e0;
+                if(all_outputs || col<B)for(int k=0;k<W && k<16;++k) {
+                    const float a=T::rounded<K>(normal?__fmul_rn(get(r,k)-anchor,T::pow2(-e)):T::scale_pow2(get(r,k)-anchor,-e));
+                    d[i]=__fmaf_rn(a,T::rounded<K>(col<B?weight(k-4-col,Order)*ws:0.0f),d[i]);
+                }
+            }
+        } else if constexpr(Scalar) {
             #pragma unroll
             for(int i=0;i<4;++i) {
                 const int col=2*t+(i&1);
@@ -123,7 +147,23 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
                 #pragma unroll
                 for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
             }
-            if constexpr(Parts==3) {
+            if constexpr(K==stencil::tensor::Kind::TF32) {
+                // [Etapa 3] TF32: duas MMAs m16n8k8 por faixa; no 3×TF32, grande·grande + grande·pequeno + pequeno·grande.
+                if constexpr(Parts==2) {
+                    float big[2][4],small[2][4];
+                    #pragma unroll
+                    for(int r=0;r<2;++r)
+                    #pragma unroll
+                    for(int j=0;j<4;++j)T::tf32_split(v[r][j],big[r][j],small[r][j]);
+                    unsigned ab[8],as[8];
+                    T::fragment_line_tf32(big,ab);T::fragment_line_tf32(small,as);
+                    T::mma_tf32x3(ab,as,bt[0],bt[1],d);
+                } else {
+                    unsigned ar[8];
+                    T::fragment_line_tf32(v,ar);
+                    T::mma_tf32(ar,bt[0],d);
+                }
+            } else if constexpr(Parts==3) {
                 float component[3][2][4];
                 #pragma unroll
                 for(int r=0;r<2;++r)
@@ -135,7 +175,8 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
                 unsigned ar[3][4];
                 #pragma unroll
                 for(int part=0;part<3;++part)T::fragment_line<K>(component[part],ar[part]);
-                T::mma_bf16x9_fragments(ar,br,d);
+                if constexpr(Products==9) T::mma_bf16x9_fragments(ar,br,d);
+                else T::mma_bf16xn_fragments<Products==3?1:2>(ar,br,d);  // [Etapa 3] BF16×3 e BF16×6
             } else {
                 unsigned ar[4];
                 T::fragment_line<K>(v,ar);
@@ -148,7 +189,7 @@ __device__ void sweep(const Field2<float>* input,Field2<float>* output) {
         for(int i=0;i<4;++i) {
             const int r=i>=2,col=2*t+(i&1);
             if((all_outputs || col<B) && (r?line1:line0)) {
-                float v=Scalar?d[i]:(normal?__fmul_rn(d[i],T::pow2(r?e1:e0)):T::scale_pow2(d[i],r?e1:e0))/ws;
+                float v=(Scalar && !QuantScalar)?d[i]:(normal?__fmul_rn(d[i],T::pow2(r?e1:e0)):T::scale_pow2(d[i],r?e1:e0))/ws;
                 // Quantized D2 weights must annihilate constants. Normalize the
                 // leading moment as well; this is an explicit numerical variant.
                 v=(v-sum*(get(r,4+col)-(r?anchor1:anchor0)))/moment;
@@ -171,7 +212,7 @@ __device__ void add_term(const Field2<float>* d,float* h1p,float* h1q,float* lp,
     }
     __syncthreads();
 }
-template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1,int B=8>
+template<class Field,class Model,stencil::tensor::Kind K,bool Scalar=false,bool SR=false,int Parts=1,int B=8,int Products=9,bool QuantScalar=false>
 __global__ void kernel_propagate_tensor(int bord,float dt,int sx,int sy,int sz,
     float dxx,float dyy,float dzz,float dxy,float dxz,float dyz,
     const Model* cxx,const Model* cyy,const Model* czz,const Model* cxy,const Model* cyz,const Model* cxz,
@@ -186,14 +227,14 @@ __global__ void kernel_propagate_tensor(int bord,float dt,int sx,int sy,int sz,
         input[n]=(x>=0&&x<sx&&y>=0&&y<sy&&z>=0&&z<sz)?fletcher_bfp::load(wc,scales_in,x,y,z,sx,sy,sz,bord):Field2<float>{0,0};
     }
     __syncthreads();
-    sweep<B,0,false,2,K,Scalar,Parts>(input,d);add_term<B>(d,hp,hq,lp,lq,cxx,dxx,0,sx,sy,sz,bord,true);
-    sweep<B,1,false,2,K,Scalar,Parts>(input,d);add_term<B>(d,hp,hq,lp,lq,cyy,dyy,1,sx,sy,sz,bord,false);
-    sweep<B,2,false,2,K,Scalar,Parts>(input,d);add_term<B>(d,hp,hq,lp,lq,czz,dzz,2,sx,sy,sz,bord,false);
-    sweep<B,0,true,1,K,Scalar,Parts>(input,temp);
-    sweep<B,1,false,1,K,Scalar,Parts>(temp,d);add_term<B>(d,hp,hq,lp,lq,cxy,dxy,3,sx,sy,sz,bord,false);
-    sweep<B,2,false,1,K,Scalar,Parts>(temp,d);add_term<B>(d,hp,hq,lp,lq,cxz,dxz,4,sx,sy,sz,bord,false);
-    sweep<B,1,true,1,K,Scalar,Parts>(input,temp);
-    sweep<B,2,false,1,K,Scalar,Parts>(temp,d);add_term<B>(d,hp,hq,lp,lq,cyz,dyz,5,sx,sy,sz,bord,false);
+    sweep<B,0,false,2,K,Scalar,Parts,Products,QuantScalar>(input,d);add_term<B>(d,hp,hq,lp,lq,cxx,dxx,0,sx,sy,sz,bord,true);
+    sweep<B,1,false,2,K,Scalar,Parts,Products,QuantScalar>(input,d);add_term<B>(d,hp,hq,lp,lq,cyy,dyy,1,sx,sy,sz,bord,false);
+    sweep<B,2,false,2,K,Scalar,Parts,Products,QuantScalar>(input,d);add_term<B>(d,hp,hq,lp,lq,czz,dzz,2,sx,sy,sz,bord,false);
+    sweep<B,0,true,1,K,Scalar,Parts,Products,QuantScalar>(input,temp);
+    sweep<B,1,false,1,K,Scalar,Parts,Products,QuantScalar>(temp,d);add_term<B>(d,hp,hq,lp,lq,cxy,dxy,3,sx,sy,sz,bord,false);
+    sweep<B,2,false,1,K,Scalar,Parts,Products,QuantScalar>(temp,d);add_term<B>(d,hp,hq,lp,lq,cxz,dxz,4,sx,sy,sz,bord,false);
+    sweep<B,1,true,1,K,Scalar,Parts,Products,QuantScalar>(input,temp);
+    sweep<B,2,false,1,K,Scalar,Parts,Products,QuantScalar>(temp,d);add_term<B>(d,hp,hq,lp,lq,cyz,dyz,5,sx,sy,sz,bord,false);
     for(int n=threadIdx.x;n<N;n+=blockDim.x) {
         if(scales_out)d[n]={0,0};
         const int x=blockIdx.x*B+n%B+bord,y=blockIdx.y*B+(n/B)%B+bord,z=blockIdx.z*B+n/(B*B)+bord;

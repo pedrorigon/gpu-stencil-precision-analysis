@@ -193,6 +193,13 @@ __global__ void kernel_propagate(
                 static_cast<Compute>(ch1dyz[i]), static_cast<Compute>(ch1dxz[i]),
                 static_cast<Compute>(v2px[i]),   static_cast<Compute>(v2pz[i]),
                 static_cast<Compute>(v2sz[i]),   static_cast<Compute>(v2pn[i])};
+            if constexpr (WideTemporal && fletcher_field::is_wide_state<Field>::value && !std::is_same<Compute, float>::value) {
+                // [Etapa 3] Estado FP32 (ou em dois FP16) e tendência em Compute: a soma do leapfrog usa os níveis de
+                // tempo inteiros, em FP32.
+                const auto raw=computeRHSWideState<Compute>(t,c,convert<float>(wc[i]),convert<float>(wp[i]));
+                const auto stored=storeField<Field,SR>(raw,i,step_key);
+                observe_field(diagnostics,raw,stored,r_wc[R]);wp[i]=stored;
+            } else {
             const auto raw=computeRHS<Compute,ScaledTime,WideTemporal>(t,c,r_wc[R],convert<Compute>(wp[i]),dt);
             if constexpr (Logical) {
                 const auto stored=storeLogical(raw,i,step_key,state_format);
@@ -200,6 +207,7 @@ __global__ void kernel_propagate(
             } else {
                 const auto stored=storeField<Field,SR>(raw,i,step_key);
                 observe_field(diagnostics,raw,stored,r_wc[R]);wp[i]=stored;
+            }
             }
         }
         __syncthreads();

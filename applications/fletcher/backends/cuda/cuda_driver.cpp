@@ -58,7 +58,7 @@ template<class P> auto tensorKernel() {
         else if constexpr(P::tensor_float_version==3)return fletcher_tensor::v2::kernel_propagate_tensor_v3<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
         else return fletcher_tensor::v2::kernel_propagate_tensor_v2<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
     } else if constexpr(P::tensor_integer)return fletcher_tensor::kernel_propagate_integer_tensor<typename P::Field,typename P::Model,P::integer_crt,P::integer_dp4a>;
-    else return fletcher_tensor::kernel_propagate_tensor<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts>;
+    else return fletcher_tensor::kernel_propagate_tensor<typename P::Field,typename P::Model,P::tensor_kind,P::tensor_scalar,P::stochastic,P::tensor_parts,8,P::tensor_products,P::tensor_scalar_quantized>;
 }
 // O nome do kernel da família da versão 2, para o contrato numérico (DEC-048).
 template<class P> constexpr const char* tensorV2KernelName() {
@@ -161,6 +161,10 @@ template<class C> struct StateFileT<fletcher_field::ScaledField<C>> { using type
 template<> struct StateFileT<fletcher_field::DW32> { using type = double; };
 template<class I,int F> struct StateFileT<stencil::FixedPoint<I,F>> {using type=std::conditional_t<(sizeof(I)>2),double,float>;};
 template<class L>struct StateFileT<stencil::EmulatedFloat<L>>{using type=float;};
+template<class L>struct StateFileT<stencil::RoundedFloat<L>>{using type=float;};  // [Etapa 3]
+template<class L>struct StateFileT<stencil::PackedFloat<L>>{using type=float;};
+template<>struct StateFileT<stencil::Posit16>{using type=float;};
+template<>struct StateFileT<fletcher_field::HalfPair>{using type=float;};
 template<class T> using StateFile = typename StateFileT<T>::type;
 using OutputState=std::conditional_t<Precision::block_scaled,float,StateFile<Precision::Field>>;
 float hostBlockScale(long long i,int component,const std::vector<float2>& scales,int sx,int sy,int sz,int bord) {
@@ -326,6 +330,9 @@ void CudaDriverT<Policy>::insertSource(int index, float value)
         if(logical_.state)kernel_insert_source_logical<Field><<<1,1,0,executionStream()>>>(value,index,dev_wc,logical_.state_format);
         else kernel_insert_source<Field, Compute><<<1,1,0,executionStream()>>>(static_cast<Compute>(value), index, dev_wc);
     }
+    else if constexpr(Precision::wide_temporal && fletcher_field::is_wide_state<Field>::value)
+        // [Etapa 3] Estado FP32 ou em dois FP16: a fonte entra em FP32, sem arredondar o estado ao tipo de cálculo.
+        kernel_insert_source<Field, float><<<1,1,0,executionStream()>>>(value, index, dev_wc);
     else kernel_insert_source<Field, Compute><<<1,1,0,executionStream()>>>(static_cast<Compute>(value), index, dev_wc);
     CUDA_CALL(cudaGetLastError());
     if(synchronize_steps_)CUDA_CALL(cudaDeviceSynchronize());
@@ -390,7 +397,7 @@ void CudaDriverT<Policy>::launchPropagate(const Field2<Field>* wc, Field2<Field>
             fletcher_tensor::kernel_propagate_integer_tensor<Field,Model,Precision::integer_crt,Precision::integer_dp4a><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
                 bord,double(dt),sx,sy,sz,double(dxxinv),double(dyyinv),double(dzzinv),double(dxyinv),double(dxzinv),double(dyzinv),
                 dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,wc,wp,0u,diagnostics_);
-        else fletcher_tensor::kernel_propagate_tensor<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
+        else fletcher_tensor::kernel_propagate_tensor<Field,Model,Precision::tensor_kind,Precision::tensor_scalar,Precision::stochastic,Precision::tensor_parts,8,Precision::tensor_products,Precision::tensor_scalar_quantized><<<grid,tensorThreads<Precision>(),tensorSharedBytes<Precision>(),executionStream()>>>(
             bord,dt,sx,sy,sz,float(dxxinv),float(dyyinv),float(dzzinv),float(dxyinv),float(dxzinv),float(dyzinv),
             dev_ch1dxx,dev_ch1dyy,dev_ch1dzz,dev_ch1dxy,dev_ch1dyz,dev_ch1dxz,dev_v2px,dev_v2pz,dev_v2sz,dev_v2pn,
             wc,wp,Precision::stochastic?stencil::rounding_step_key(step_++,rounding_seed_):0u,diagnostics_,scales_wc_,scales_wp_);
@@ -680,6 +687,7 @@ DriverInfo CudaDriverT<Policy>::info() const
     d.contract.backend="cuda_simd";
 #endif
     if constexpr(stencil::is_emulated<Compute>::value)d.contract.backend="logical_low_precision_emulation_on_fp32";
+    if constexpr(stencil::is_rounded_arith<Compute>::value)d.contract.backend="logical_format_emulation_on_fp32_correctly_rounded";
     d.contract.kernel=Precision::incremental?"kernel_propagate_incremental":Precision::difference?"kernel_propagate_difference":"kernel_propagate";
     d.incremental=Precision::incremental;
     d.contract.rounding=Precision::stochastic?"rn_arithmetic; stochastic_u32_state_store":"nearest";
@@ -687,16 +695,26 @@ DriverInfo CudaDriverT<Policy>::info() const
     if constexpr(Precision::nondimensional)d.contract.setup="host_fp32_model; fp64_nondimensionalization";
     d.contract.storage_only=std::is_same<Compute,float>::value && !std::is_same<Field,float>::value;
     d.contract.quantization=d.contract.storage_only?"state_store":"each_arithmetic_operation_and_state_store";
-    if constexpr(Precision::wide_temporal) {
+    if constexpr(Precision::wide_temporal && fletcher_field::is_wide_state<Field>::value) {
+        // [Etapa 3] Estado FP32 ou em dois FP16 (compensado) e tendência em 16 bits.
+        constexpr bool pair=!std::is_same<Field,float>::value;
+        d.contract.accumulation=std::string(d.compute)+(pair?"_spatial_and_rhs; fp32_compensated_temporal_sum":"_spatial_and_rhs; fp32_temporal_sum");
+        d.contract.quantization=pair?"16bit_tile_and_tendency_operations; fp32_temporal_sum; two_fp16_state_store":"16bit_tile_and_tendency_operations; fp32_temporal_sum_and_state_store";
+        d.contract.storage_only=false;
+    } else if constexpr(Precision::wide_temporal) {
         d.contract.accumulation="fp16_spatial_and_rhs; fp32_temporal_sum";
         d.contract.quantization="each_fp16_spatial_operation; fp32_temporal_sum; stochastic_fp16_state_store";
     }
     if (d.compute=="dw32")d.contract.domain="fp32_exponent_range; approximate_48_significant_bits";
     if constexpr(Precision::tensor) {
         d.contract.backend=Precision::tensor_scalar?"cuda_scalar_tensor_layout":"cuda_tensor_mma";
+        if constexpr(Precision::tensor_scalar_quantized) d.contract.backend="cuda_scalar_tensor_layout_mma_arithmetic";
         d.contract.tensor=!Precision::tensor_scalar;d.contract.minimum_cc=Precision::minimum_cc;
-        d.contract.operands=Precision::tensor_parts==3?"bf16_3_components_9_mma":Precision::tensor_scalar?"fp32":Precision::tensor_kind==stencil::tensor::Kind::F16?"fp16":Precision::tensor_kind==stencil::tensor::Kind::BF16?"bf16":Precision::tensor_kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
-        d.contract.product=Precision::tensor_scalar?"fp32":"exact_low_precision_product";d.contract.accumulation="fp32";d.contract.storage_only=false;
+        d.contract.operands=Precision::tensor_scalar_quantized?(Precision::tensor_kind==stencil::tensor::Kind::F16?"fp16_operands_exact_product_fp32_fma":"bf16_operands_exact_product_fp32_fma"):
+            Precision::tensor_kind==stencil::tensor::Kind::F16H?"fp16_fp16_accumulation":
+            Precision::tensor_kind==stencil::tensor::Kind::TF32?(Precision::tensor_parts==2?"tf32_2_components_3_mma":"tf32"):
+            Precision::tensor_parts==3?(Precision::tensor_products==3?"bf16_3_components_3_mma":Precision::tensor_products==6?"bf16_3_components_6_mma":"bf16_3_components_9_mma"):Precision::tensor_scalar?"fp32":Precision::tensor_kind==stencil::tensor::Kind::F16?"fp16":Precision::tensor_kind==stencil::tensor::Kind::BF16?"bf16":Precision::tensor_kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
+        d.contract.product=Precision::tensor_scalar_quantized?"exact_low_precision_product":Precision::tensor_scalar?"fp32":"exact_low_precision_product";d.contract.accumulation=Precision::tensor_kind==stencil::tensor::Kind::F16H?"fp16_mma; fp32_epilogue":"fp32";d.contract.storage_only=false;
         d.contract.kernel="kernel_propagate_tensor";d.contract.quantization=Precision::tensor_scalar?"fp32_operations_and_state_store":"MMA_operands_and_state_store; fp32_epilogue";
         d.contract.model_transform="centered_derivatives; power_of_two_line_scaling; DC_and_leading_moment_correction";
         if constexpr(Precision::tensor_integer) {
