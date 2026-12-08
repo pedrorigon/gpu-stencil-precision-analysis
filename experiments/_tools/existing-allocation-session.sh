@@ -31,6 +31,10 @@ if [[ ! -d $dir/source/.git ]]; then
     git -C "$dir/source" switch --quiet --detach "$revision"
 fi
 cd "$dir/source"
+if [[ $(git rev-parse HEAD) != "$revision" ]]; then  # revisão nova (emenda): busca no bundle e troca o checkout
+    git fetch --quiet -- "$bundle" HEAD
+    git switch --quiet --detach "$revision"
+fi
 test "$(git rev-parse HEAD)" = "$revision"
 test -z "$(git status --porcelain)"
 read -r archive archive_sha python_rel python_sha < <(python3 - "$profile" <<'PY'

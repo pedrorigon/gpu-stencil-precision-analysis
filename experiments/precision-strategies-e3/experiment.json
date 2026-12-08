@@ -233,7 +233,7 @@
     "fp64"
    ]
   },
-  "calibration_scope": "experiment",
+  "calibration_scope": "execution",
   "calibration_group": "power-budget-e3",
   "calibration_require_memory": true,
   "calibration_regime": "power_budget"
@@ -245,7 +245,7 @@
   "exclusive": true
  },
  "publication": {
-  "io_profile": "experiments/_config/io/pcad-home.json",
+  "io_profile": "experiments/_config/io/pcad-home-e3.json",
   "signal_before_s": 300,
   "flush_margin_s": 90
  },

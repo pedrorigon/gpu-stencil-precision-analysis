@@ -140,3 +140,18 @@ A definição passa a usar o limite padrão de cada placa, como no regime da DEC
 
 A diferença entre placas fica no efeito de nó do modelo, e o clock e a potência de cada linha ficam registrados. As
 execuções interrompidas ficam preservadas com os seus recibos, sem linhas.
+
+## Emenda 2 de 08/12/2026, antes da primeira linha
+
+Duas correções da definição. Nenhuma muda o desenho, as configurações ou as medidas.
+
+1. **Calibração por execução, isto é, por nó** (`calibration_scope: execution`), como a §5 já previa ("teto calibrado em
+   cada nó"). Com o escopo de experimento, a primeira trava verificada (2.745 MHz no `tupi5`) valia para todos os nós do
+   mesmo modelo. A placa do `tupi6`, que chega a 2.700 MHz, não a sustentou.
+2. **Perfil de E/S próprio** (`experiments/_config/io/pcad-home-e3.json`), com pisos de 10 s e 4 MB por linha. O perfil
+   do X6 usava pisos de 120 s e 40 MB por linha, feitos para blocos de 18 linhas. Com eles, um bloco de 520 linhas era
+   estimado em mais de 17 h, e o executor recusava o bloco antes de começar (`stop_reason: block_boundary`, no
+   `tupi5`). Depois do primeiro bloco, a admissão usa os tempos observados de cada configuração, com a margem do
+   ReproHPC.
+
+O orçamento de cada sessão passa a 10 h. Cada sessão continua com um bloco (`rows_per_session` = 520).
