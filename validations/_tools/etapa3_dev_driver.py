@@ -6,6 +6,7 @@ passo validations/_tools/etapa3-dev.sh. Classe automation_validation_only: não 
 Uso: etapa3_dev_driver.py --build DIR --out DIR [--apps hotspot3d,fletcher] [--only ID,ID]
      etapa3_dev_driver.py --build DIR --out DIR --graph   (CUDA Graph desligado e ligado, em pares intercalados)
      etapa3_dev_driver.py --build DIR --out DIR --nodes   (comparação entre nós com o protocolo de tempo do fatorial)
+     etapa3_dev_driver.py --build DIR --out DIR --fidelity --part k/n   (fidelidade do fatorial, parte k de n)
 """
 import argparse
 import csv
@@ -70,6 +71,20 @@ NODE_STRATEGIES = {
     "fletcher": ["fp64", "fp32", "fp16nd", "tc16", "tctf32", "emue8m10", "emup16", "dw32"],
 }
 NODE_REPS = 3
+# Fidelidade do fatorial da Etapa 3 (pré-registro de precision-strategies-e3, §4): todas as configurações e os controles
+# do emulador nas 8 cargas de cada aplicação, em modo de validação, contra uma referência FP64 por carga e nó. As
+# estratégias com SR rodam com as sementes dos 5 blocos do fatorial; as determinísticas, com a do bloco 1.
+FIDELITY_SEEDS = ["14407380395947381592", "729347805222003532", "8411678555528156040", "13991421731609661144",
+                  "17266482444470341458"]
+FIDELITY_SR = {"hotspot3d": {"fp32dsr", "fp16wsr", "bf16wsr", "i16q12sr", "emufp16sr", "emubf16sr"},
+               "fletcher": {"fp16ndsr"}}
+FIDELITY_CONTROLS = {"hotspot3d": ["exmyd", "emue5m10", "emue8m7"], "fletcher": ["emue5m10", "emue8m7"]}
+FIDELITY_LOADS = {
+    "hotspot3d": [(f"{nx}x{nx}x{nz}", ["--nx", str(nx), "--ny", str(nx), "--nz", str(nz), "--steps", "5000"])
+                  for nx, nz in ((512, 8), (1024, 4), (1024, 8), (1024, 16), (1024, 32), (1024, 64), (1024, 128), (1024, 256))],
+    "fletcher": [(f"c{n}", ["TTI", str(n), str(n), str(n), "16", "12.5", "12.5", "12.5", "0.001", "0.5", "32", "8"])
+                 for n in (120, 184, 248, 312, 376, 440, 504, 536)],
+}
 
 
 def command(build, app, strategy, out):
@@ -80,12 +95,13 @@ def command(build, app, strategy, out):
     return [os.path.join(build, binary, "fletcher_CUDA"), *FLETCHER_ARGS, *common]
 
 
-def compare(build, reference, candidate):
-    """Métricas do estado final; no Fletcher, também o critério por plano no domínio físico (DEC-046)."""
+def compare(build, reference, candidate, name="final_state"):
+    """Métricas do estado final (p, ou q com name = final_state_q); no Fletcher, também o critério por plano no domínio
+    físico (DEC-046)."""
     ref_meta = json.load(open(os.path.join(reference, "result.json")))
     meta = json.load(open(os.path.join(candidate, "result.json")))
-    args = [os.path.join(build, "stencil_compare"), "--reference", os.path.join(reference, "final_state.bin"),
-            "--reference-dtype", ref_meta["output"]["dtype"], "--candidate", os.path.join(candidate, "final_state.bin"),
+    args = [os.path.join(build, "stencil_compare"), "--reference", os.path.join(reference, name + ".bin"),
+            "--reference-dtype", ref_meta["output"]["dtype"], "--candidate", os.path.join(candidate, name + ".bin"),
             "--candidate-dtype", meta["output"]["dtype"]]
     shape_file = os.path.join(reference, "final_state.json")
     if os.path.exists(shape_file):
@@ -214,6 +230,116 @@ def node_phase(args):
     shutil.rmtree(work, ignore_errors=True)
 
 
+def fidelity_tasks(parts):
+    """Tarefas (aplicação, carga, estratégia, semente) divididas entre `parts` nós pelo custo estimado (maior primeiro),
+    a partir dos tempos de kernel da validação; a divisão é determinística."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    summary = os.path.join(here, "..", "results", "etapa3-strategies", "summary.csv")
+    kernel = {(r["application"], r["strategy"]): float(r["kernel_s"] or 1.0) for r in csv.DictReader(open(summary))}
+    tasks = []
+    for app in ("hotspot3d", "fletcher"):
+        strategies = (HOTSPOT_FACTORIAL if app == "hotspot3d" else FLETCHER_FACTORIAL) + FIDELITY_CONTROLS[app]
+        for index, (load, load_args) in enumerate(FIDELITY_LOADS[app]):
+            if app == "fletcher":
+                n = int(load[1:])
+                scale = ((n + 32) / 280.0) ** 3 * 1.25
+            else:
+                scale = (2 ** max(index - 1, 0) * 2 if index else 1)  # células em relação a 512x512x8
+            for strategy in strategies:
+                if strategy == "fp64":
+                    continue  # a referência de cada carga é calculada à parte
+                seeds = FIDELITY_SEEDS if strategy in FIDELITY_SR[app] else FIDELITY_SEEDS[:1]
+                for seed in seeds:
+                    tasks.append((kernel.get((app, strategy), 1.0) * scale + 3.0, app, load, strategy, seed))
+    tasks.sort(key=lambda t: (-t[0], t[1], t[2], t[3], t[4]))
+    loads = [0.0] * parts
+    assigned = [[] for _ in range(parts)]
+    for task in tasks:
+        k = loads.index(min(loads))
+        loads[k] += task[0]
+        assigned[k].append(task[1:])
+    return assigned, loads
+
+
+def fidelity_phase(args):
+    """Executa a parte `args.part` (k/n) da fidelidade: referência FP64 por carga, candidatos em modo de validação,
+    métricas do stencil_compare em p (e q no Fletcher); só os metadados e as métricas ficam, não os estados."""
+    k, n = (int(x) for x in args.part.split("/"))
+    assigned, estimate = fidelity_tasks(n)
+    mine = sorted(assigned[k - 1], key=lambda t: (t[0], t[1], t[2], t[3]))  # agrupa por carga para reusar a referência
+    root = os.path.join(args.out, "fidelity")
+    work = os.path.join(args.out, "fidelity-work")
+    os.makedirs(root, exist_ok=True)
+    json.dump({"part": args.part, "tasks": len(mine), "estimate_s": round(estimate[k - 1], 1),
+               "estimate_all_s": [round(x, 1) for x in estimate]}, open(os.path.join(root, "plan.json"), "w"), indent=1)
+    rows, reference_key = [], None
+
+    def run(app, load_args, strategy, seed, out):
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
+        common = ["--output-dir", out, "--mode", "validate", "--nvml-interval-ms", "0", "--rounding-seed", seed]
+        if app == "hotspot3d":
+            cmd = [os.path.join(args.build, "hotspot3d"), "--precision", strategy, *load_args, *common]
+        else:
+            binary = "fletcher" if strategy == "fp32" else "fletcher_" + strategy
+            cmd = [os.path.join(args.build, binary, "fletcher_CUDA"), *load_args, *common, "--save-q"]
+        t0 = time.time()
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+            return p.returncode, p.stderr[-1500:], time.time() - t0
+        except subprocess.TimeoutExpired:
+            return -9, "timeout", time.time() - t0
+
+    for app, load, strategy, seed in mine:
+        load_args = dict(FIDELITY_LOADS[app])[load]
+        ref = os.path.join(work, "reference")
+        if reference_key != (app, load):
+            code, err, wall = run(app, load_args, "fp64", FIDELITY_SEEDS[0], ref)
+            reference_key = (app, load) if code == 0 else None
+            meta = json.load(open(os.path.join(ref, "result.json"))) if code == 0 else {}
+            rows.append({"application": app, "load": load, "strategy": "fp64", "seed": FIDELITY_SEEDS[0], "exit_code": code,
+                         "wall_s": round(wall, 3), "kernel_s": meta.get("timing", {}).get("kernel_region_s"),
+                         "final_checksum": meta.get("output", {}).get("final_checksum"),
+                         **({"stderr": err.replace("\n", " | ")} if code else {})})
+            print(json.dumps(rows[-1]), flush=True)
+            if code:
+                continue
+        out = os.path.join(work, "candidate")
+        code, err, wall = run(app, load_args, strategy, seed, out)
+        row = {"application": app, "load": load, "strategy": strategy, "seed": seed, "exit_code": code,
+               "wall_s": round(wall, 3)}
+        if code == 0:
+            meta = json.load(open(os.path.join(out, "result.json")))
+            nc = meta["config"].get("numerical_contract", {})
+            row.update(kernel_s=meta.get("timing", {}).get("kernel_region_s"), dtype=meta["output"].get("dtype"),
+                       final_checksum=meta["output"].get("final_checksum"), operands=nc.get("operand_precision"),
+                       backend=nc.get("backend"))
+            for field, name in (("p", "final_state"), ("q", "final_state_q")):
+                if not os.path.exists(os.path.join(out, name + ".bin")):
+                    continue
+                m = compare(args.build, ref, out, name)
+                dest = os.path.join(root, app, load, f"{strategy}-{seed}")
+                os.makedirs(dest, exist_ok=True)
+                json.dump(m, open(os.path.join(dest, f"compare_{field}.json"), "w"), indent=1)
+                for key in ("relative_l2_error", "max_abs_error", "rmse", "nonfinite_candidate", "bitwise_equal",
+                            "max_abs_error_rel_running_plane_max_interior", "relative_l2_error_interior", "compare_error"):
+                    if key in m:
+                        row[f"{field}_{key}"] = m[key]
+            shutil.copy2(os.path.join(out, "result.json"), os.path.join(root, app, load, f"{strategy}-{seed}", "result.json"))
+        else:
+            row["stderr"] = err.replace("\n", " | ")
+        shutil.rmtree(out, ignore_errors=True)
+        rows.append(row)
+        print(json.dumps(row), flush=True)
+    keys = sorted({key for r in rows for key in r})
+    first = ["application", "load", "strategy", "seed", "exit_code", "wall_s"]
+    with open(os.path.join(root, "summary.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=first + [key for key in keys if key not in first])
+        w.writeheader()
+        w.writerows(rows)
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--build", required=True)
@@ -222,7 +348,12 @@ def main():
     a.add_argument("--only", default="")
     a.add_argument("--graph", action="store_true")
     a.add_argument("--nodes", action="store_true")
+    a.add_argument("--fidelity", action="store_true")
+    a.add_argument("--part", default="1/1", help="parte da fidelidade executada neste nó, k/n")
     args = a.parse_args()
+    if args.fidelity:
+        fidelity_phase(args)
+        return
     if args.graph:
         graph_phase(args)
         return

@@ -4,8 +4,8 @@
 # ReproHPC. Sem controles de CPU e GPU: valida implementação e campo, não mede desempenho. Classe
 # automation_validation_only, como as triagens técnicas.
 # Uso: etapa3-dev.sh STAGE REVISION BUNDLE_SHA256 IMAGE_ID TAG PHASES [ONLY]
-# PHASES: lista separada por vírgulas de build, fields, graph, nodes, ctest, ctest-new. ONLY: estratégias, separadas por
-# vírgulas.
+# PHASES: lista separada por vírgulas de build, fields, graph, nodes, fidelity, ctest, ctest-new. ONLY: estratégias,
+# separadas por vírgulas; na fase fidelity, a parte do nó (k/n).
 set -euo pipefail
 umask 077
 export LC_ALL=C TZ=UTC GIT_LFS_SKIP_SMUDGE=1
@@ -80,6 +80,12 @@ if has nodes; then
     container python3 /study/validations/_tools/etapa3_dev_driver.py --build "$build" --out /work-scratch --nodes \
         > "$out/nodes.stdout" 2> "$out/nodes.stderr" || printf 'nodes %s\n' "$?" >> "$out/failures.txt"
     cp -r "$work/scratch/nodes" "$out/nodes" 2> /dev/null || true
+fi
+if has fidelity; then
+    phase fidelity
+    container python3 /study/validations/_tools/etapa3_dev_driver.py --build "$build" --out /work-scratch --fidelity \
+        --part "${only:-1/1}" > "$out/fidelity.stdout" 2> "$out/fidelity.stderr" || printf 'fidelity %s\n' "$?" >> "$out/failures.txt"
+    cp -r "$work/scratch/fidelity" "$out/fidelity" 2> /dev/null || true
 fi
 if has ctest-new; then
     phase ctest-new
