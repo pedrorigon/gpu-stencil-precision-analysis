@@ -29,6 +29,8 @@
 #include "lowbit_float.hpp"
 #include "fixed_point.hpp"
 #include "emulated_float.hpp"
+#include "rounded_arith.hpp"
+#include "double_word.hpp"
 #include "numeric_diagnostics.cuh"
 #include "hotspot3d_increment.hpp"
 #include <cfloat>
@@ -53,6 +55,14 @@ template<class K> struct ArithmeticInfo<K,std::void_t<typename K::Compute>> {
 template<class K> using DeltaParams=typename ArithmeticInfo<K>::Coeffs;
 template<class K,class=void>struct HasTemporalResidual:std::false_type{};
 template<class K>struct HasTemporalResidual<K,std::void_t<decltype(K::kTemporalResidual)>>:std::true_type{};
+// [Etapa 3] Soma temporal em FP32 (WideTemporalCodec), leituras com chave do sorteio (SrOpCodec) e coeficientes
+// calculados no host em FP64 (DwCodec).
+template<class K,class=void>struct HasWideTemporal:std::false_type{};
+template<class K>struct HasWideTemporal<K,std::void_t<decltype(K::kWideTemporal)>>:std::true_type{};
+template<class K,class=void>struct HasKeyedLoad:std::false_type{};
+template<class K>struct HasKeyedLoad<K,std::void_t<decltype(K::kKeyedLoad)>>:std::true_type{};
+template<class K,class=void>struct HasDoubleCoeffs:std::false_type{};
+template<class K>struct HasDoubleCoeffs<K,std::void_t<decltype(K::kDoubleCoeffs)>>:std::true_type{};
 template<class K,class=void>struct CodecBounds{static constexpr float lo=-FLT_MAX,hi=FLT_MAX;};
 template<class K>struct CodecBounds<K,std::void_t<decltype(K::max_units())>> {
     static constexpr float lo=K::min_units(),hi=K::max_units();
@@ -87,12 +97,14 @@ template<class F,class C,bool SR=false> struct ComputeCodec {
         if constexpr(std::is_same<C,__half>::value)return "fp16";
         else if constexpr(std::is_same<C,__nv_bfloat16>::value)return "bf16";
         else if constexpr(stencil::is_fixed<C>::value)return "i32q24";
+        else if constexpr(stencil::is_rounded_arith<C>::value)return C::contract_name();  // [Etapa 3]
         else return "logical_minifloat_emulated_on_fp32";
     }
     static constexpr float max_units(){
         if constexpr(stencil::is_fixed<F>::value)return F::max_value;
         else if constexpr(std::is_same<F,__half>::value)return 65504;
         else if constexpr(std::is_same<F,__nv_bfloat16>::value)return 0x1.fep127f;
+        else if constexpr(std::is_same<F,float>::value)return FLT_MAX;  // [Etapa 3] estado FP32 do WideTemporalCodec
         else return F::max_value;
     }
     static constexpr float min_units(){if constexpr(stencil::is_fixed<F>::value)return F::min_value;else return -max_units();}
@@ -134,6 +146,67 @@ struct Fp16ResidualCodec {
     static U to_units(double v,std::uint32_t){const __half hi=__float2half_rn(float(v));return {hi,__float2half_rn(float(v)-float(hi))};}
     static double from_units(U u){return double(float(u.hi))+double(float(u.lo));}
     static bool saturated(U u){return !std::isfinite(value(u));}
+};
+
+// [Etapa 3] Estêncil em 16 bits (C) e soma temporal T + ΔT em FP32. Com F = float, o estado é FP32 e só a tendência é
+// calculada em 16 bits, com o estado convertido a C para ela: a mistura dos modelos de tempo e clima, com tendências em
+// 16 bits e variáveis prognósticas em 32 (Klöwer et al., 2022). Com F = C, o estado é de 16 bits e a escrita sorteia
+// sobre a soma em FP32, como o fp16ndsr do Fletcher; sem a soma larga, o SR depois de um resultado já em 16 bits seria a
+// identidade. Estado centrado na faixa invariante, como nos demais codecs de cálculo.
+template<class F,class C,bool SR> struct WideTemporalCodec:ComputeCodec<F,C,SR> {
+    using Base=ComputeCodec<F,C,SR>;using U=F;using Compute=C;
+    static constexpr bool kWideTemporal=true;
+    HS3D_HD static U finish_wide(float raw,std::uint32_t r) {
+        if constexpr(std::is_same<F,float>::value)return raw;
+        else if constexpr(SR&&std::is_same<F,__half>::value)
+            return __ushort_as_half(stencil::fp_encode<stencil::LayoutF16,true>(raw,r));
+        else if constexpr(SR&&std::is_same<F,__nv_bfloat16>::value)
+            return __ushort_as_bfloat16(stencil::fp_encode<stencil::LayoutBF16,true>(raw,r));
+        else return F(raw);
+    }
+    static U to_units(double v,std::uint32_t r) {
+        if constexpr(std::is_same<F,float>::value)return static_cast<float>(v);
+        else return Base::to_units(v,r);
+    }
+    static const char* compute_name() {
+        if constexpr(std::is_same<F,float>::value)
+            return std::is_same<C,__half>::value?"fp16_tendency; fp32_state_and_temporal_sum":"bf16_tendency; fp32_state_and_temporal_sum";
+        else return std::is_same<C,__half>::value?"fp16_stencil; fp32_temporal_sum; sr_store":"bf16_stencil; fp32_temporal_sum; sr_store";
+    }
+};
+// [Etapa 3] Palavra dupla FP32 (double_word.hpp) na forma de incremento centrada. Os coeficientes vêm do host em FP64,
+// divididos em hi + lo (kDoubleCoeffs); com coeficientes FP32, o erro ficaria no nível do FP32.
+struct DwCodec {
+    using U=stencil::DWord;using Compute=stencil::DWord;
+    static constexpr bool kStochastic=false,kOzaki=false,kDoubleCoeffs=true;
+    static constexpr int kBits=64;
+    static constexpr float max_units(){return FLT_MAX;}static constexpr float min_units(){return -FLT_MAX;}
+    HS3D_HD static Compute load(U u){return u;}
+    HS3D_HD static float value(U u){return float(u);}
+    HS3D_HD static U finish(Compute v,std::uint32_t){return v;}
+    static const char* compute_name(){return "dw32_fp32_pairs";}
+    static CodecRange make_range(double lo,double hi){return fp_range(lo,hi,4.0);}
+    static U to_units(double v,std::uint32_t){return stencil::DWord(v);}
+    static double from_units(U u){return static_cast<double>(u);}
+    static bool saturated(U u){return !std::isfinite(static_cast<double>(u));}
+};
+// [Etapa 3] Arredondamento estocástico em toda operação (rounded_arith.hpp; Croci e Giles, 2022). O estado fica no
+// formato, num contêiner de 16 bits, e cada operação do estêncil e da soma temporal sorteia o arredondamento. Cada leitura
+// recebe uma chave da célula, do passo e da posição no estêncil (load_keyed): host e GPU dão os mesmos bits.
+template<class L> struct SrOpCodec {
+    using U=stencil::PackedFloat<L>;using Compute=stencil::StochasticFloat<L>;
+    static constexpr bool kStochastic=true,kOzaki=false,kKeyedLoad=true;
+    static constexpr int kBits=static_cast<int>(sizeof(U))*8;
+    static constexpr float max_units(){return U::max_value;}static constexpr float min_units(){return -U::max_value;}
+    HS3D_HD static Compute load_keyed(U u,std::uint32_t key){return Compute(u.value(),key);}
+    HS3D_HD static Compute load(U u){return Compute(u.value(),0u);}
+    HS3D_HD static float value(U u){return u.value();}
+    HS3D_HD static U finish(Compute v,std::uint32_t){return U::of_value(v.v);}  // v já está no formato: exato
+    static const char* compute_name(){return Compute::contract_name();}
+    static CodecRange make_range(double lo,double hi){return fp_range(lo,hi,4.0);}
+    static U to_units(double v,std::uint32_t r){return U::rounded(stencil::ra::round_sr<L>(static_cast<float>(v),r));}
+    static double from_units(U u){return static_cast<double>(u.value());}
+    static bool saturated(U u){return !std::isfinite(static_cast<double>(u.value()));}
 };
 
 // Ponto flutuante de poucos bits, em software (sem conversão de hardware em nenhuma das GPUs do estudo).
@@ -331,13 +404,50 @@ struct F32DeltaCodec {
     static bool saturated(U) { return false; }
 };
 
+// [Etapa 3] FP32 centrado na forma de incremento: o F32DeltaCodec com o estado guardado como desvio do centro da faixa
+// invariante (fp_range com o teto do exmyd em E8M23), e não como temperatura absoluta: o passo do FP32 passa a ser o do
+// maior desvio em relação ao centro, e não o da temperatura absoluta. Reproduz o exmyd sem opções (E8M23 ao mais
+// próximo) bit a bit.
+template<bool SR> struct F32CenteredDeltaCodec:F32DeltaCodec<SR> {
+    static CodecRange make_range(double lo,double hi){return fp_range(lo,hi,FLT_MAX);}
+};
+
 // Uma atualização, igual no kernel e na referência CPU (mesma ordem dos termos do original).
 template <class K, bool ObserveIncrement = false>
 HS3D_HD typename K::U delta_update(typename K::U m, typename K::U w, typename K::U e, typename K::U s, typename K::U n,
                                    typename K::U below, typename K::U above, typename K::U pw, const DeltaParams<K>& d,
                                    std::uint32_t r,stencil::NumericDiagnostics* diagnostics=nullptr,
                                    IncrementSample* sample=nullptr) {
-    if constexpr(ArithmeticInfo<K>::active) {
+    if constexpr(ArithmeticInfo<K>::active && HasKeyedLoad<K>::value) {
+        // [Etapa 3] SR em toda operação: cada leitura com a sua chave (célula e passo via r, posição no estêncil via slot).
+        using C=typename ArithmeticInfo<K>::C;
+        const auto ld=[&](typename K::U u,std::uint32_t slot){return K::load_keyed(u,stencil::mix32(r^(0x9E3779B9u*slot)));};
+        const C vm=ld(m,1u);
+        C acc=d.cw*(ld(w,2u)-vm);
+        acc=acc+d.ce*(ld(e,3u)-vm);acc=acc+d.cs*(ld(s,4u)-vm);acc=acc+d.cn*(ld(n,5u)-vm);
+        acc=acc+d.cb*(ld(below,6u)-vm);acc=acc+d.ct*(ld(above,7u)-vm);
+        acc=acc+d.src_a*ld(pw,8u);acc=acc+d.src_b;acc=acc+d.ct*(d.amb-vm);
+        const C raw=vm+acc;
+        const auto stored=K::finish(raw,r);
+#if defined(__CUDA_ARCH__)
+        if(diagnostics)stencil::observe_store(&diagnostics->field[0],float(raw),K::value(stored),float(vm),CodecBounds<K>::lo,CodecBounds<K>::hi);
+#endif
+        return stored;
+    } else if constexpr(ArithmeticInfo<K>::active && HasWideTemporal<K>::value) {
+        // [Etapa 3] Estêncil em C e soma temporal em FP32 sobre o estado lido (FP32, ou o valor exato de 16 bits).
+        using C=typename ArithmeticInfo<K>::C;
+        const C vm=K::load(m);
+        C acc=d.cw*(K::load(w)-vm);
+        acc=acc+d.ce*(K::load(e)-vm);acc=acc+d.cs*(K::load(s)-vm);acc=acc+d.cn*(K::load(n)-vm);
+        acc=acc+d.cb*(K::load(below)-vm);acc=acc+d.ct*(K::load(above)-vm);
+        acc=acc+d.src_a*K::load(pw);acc=acc+d.src_b;acc=acc+d.ct*(d.amb-vm);
+        const float wide=K::value(m)+static_cast<float>(acc);
+        const auto stored=K::finish_wide(wide,r);
+#if defined(__CUDA_ARCH__)
+        if(diagnostics)stencil::observe_store(&diagnostics->field[0],wide,K::value(stored),K::value(m),CodecBounds<K>::lo,CodecBounds<K>::hi);
+#endif
+        return stored;
+    } else if constexpr(ArithmeticInfo<K>::active) {
         using C=typename ArithmeticInfo<K>::C;
         const C vm=K::load(m);
         C acc=d.cw*(K::load(w)-vm);

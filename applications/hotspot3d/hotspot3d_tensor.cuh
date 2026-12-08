@@ -96,8 +96,27 @@ __device__ void tensor_axis(const float* in,float* delta,float coeff) {
         for(int j=0;j<4;++j){v[0][j]=T::scale_pow2(v[0][j],-e0);v[1][j]=T::scale_pow2(v[1][j],-e1);}
     }
     const auto b=[](int k,int col){const int j=k-col-1;return j==0?-2.0f:(j==1||j==-1)?1.0f:0.0f;};
-    unsigned br[2];T::fragment_b<K>(b,br);
     float d[4]={};
+    if constexpr(K==stencil::tensor::Kind::TF32) {
+        // [Etapa 3] TF32: duas MMAs m16n8k8 por faixa. Com Parts = 2, o 3×TF32: dados em parte alta e baixa; os pesos
+        // −2 e 1 são exatos em TF32, então o produto com a parte baixa dos pesos é zero e ficam duas MMAs por faixa.
+        unsigned br[4];T::fragment_b_tf32(b,br);
+        if constexpr(Parts==2) {
+            float big[2][4],small[2][4];
+            #pragma unroll
+            for(int r=0;r<2;++r)
+            #pragma unroll
+            for(int j=0;j<4;++j)T::tf32_split(v[r][j],big[r][j],small[r][j]);
+            unsigned ab[8],as[8];
+            T::fragment_line_tf32(big,ab);T::fragment_line_tf32(small,as);
+            T::mma_tf32x3_exact_weights(ab,as,br,d);
+        } else {
+            unsigned ar[8];
+            T::fragment_line_tf32(v,ar);
+            T::mma_tf32(ar,br,d);
+        }
+    } else {
+    unsigned br[2];T::fragment_b<K>(b,br);
     if constexpr(Parts==3) {
         float component[3][2][4];
         #pragma unroll
@@ -115,6 +134,7 @@ __device__ void tensor_axis(const float* in,float* delta,float coeff) {
         unsigned ar[4];
         T::fragment_line<K>(v,ar);
         T::mma_fragments<K>(ar,br,d);
+    }
     }
     #pragma unroll
     for(int i=0;i<4;++i)delta[tensor_compact<Axis>(base+g+(i>=2?8:0),2*t+(i&1))]+=coeff*(normal?__fmul_rn(d[i],T::pow2(i>=2?e1:e0)):T::scale_pow2(d[i],i>=2?e1:e0));

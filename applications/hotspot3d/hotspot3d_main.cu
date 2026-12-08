@@ -167,6 +167,19 @@ constexpr Strategy STRATEGIES[] = {
     HS3D_EXT("fp16res", "fp16+fp16-residual", "nearest"),
     HS3D_EXT("fp32dt2", "fp32", "nearest"),HS3D_EXT("fp32dt4", "fp32", "nearest"),
     HS3D_EXT("exmyd", "logical-exmy", "nearest"),  // [A1] formatos (E, M) e arredondamentos dados na execução
+    // [Etapa 3] Estratégias que calculam em precisão reduzida, emulam uma precisão maior ou usam TF32 nos Tensor Cores.
+    HS3D_EXT("fp32dc", "fp32", "nearest"),
+    HS3D_EXT("fp16wsr", "fp16", "stochastic"), HS3D_EXT("bf16wsr", "bf16", "stochastic"),
+    HS3D_EXT("fp16t32", "fp32", "nearest"), HS3D_EXT("bf16t32", "fp32", "nearest"),
+    HS3D_EXT("dw32", "dw32", "nearest"),
+    HS3D_EXT("emue5m10", "logical-e5m10", "nearest"), HS3D_EXT("emue8m7", "logical-e8m7", "nearest"),
+    HS3D_EXT("emue6m9", "logical-e6m9", "nearest"), HS3D_EXT("emue8m10", "logical-e8m10", "nearest"),
+    HS3D_EXT("emue8m13", "logical-e8m13", "nearest"), HS3D_EXT("emue8m16", "logical-e8m16", "nearest"),
+    HS3D_EXT("emue8m19", "logical-e8m19", "nearest"),
+    HS3D_EXT("emufp16sr", "logical-e5m10", "stochastic"), HS3D_EXT("emubf16sr", "logical-e8m7", "stochastic"),
+    HS3D_EXT("emup16", "posit16es1", "nearest"),
+    HS3D_EXT("tctf32", "fp32", "nearest"), HS3D_EXT("tctf32x3", "fp32", "nearest"),
+    HS3D_EXT("tc16h", "fp16", "nearest"),
 #undef HS3D_EXT
     {"oz64", Fmt::F32, Fmt::F32, Fmt::F32, "FP64 emulado: esquema de Ozaki com fatias em FP32, sem instrução FP64 (DEC-028)",
      "fp64", "nearest", "absolute"},
@@ -509,6 +522,10 @@ private:
     std::vector<T> v_;
 };
 
+// [Etapa 3] Aritmética emulada corretamente arredondada num formato (E, M) (rounded_arith.hpp).
+template <class L> using RF = stencil::RoundedFloat<L>;
+template <class L> using PF = stencil::PackedFloat<L>;  // contêiner de 16 bits dos formatos de até 16 bits
+
 template <class Cod> struct CodecUnit { using U = typename Cod::U; static constexpr bool kOzaki = Cod::kOzaki; };
 template <> struct CodecUnit<void> { using U = unsigned char; static constexpr bool kOzaki = false; };
 
@@ -749,6 +766,13 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         }
     }
     if constexpr(TensorInfo<Cod>::integer)typed_dc={P.ce,P.cw,P.cn,P.cs,P.ct,P.cb,P.stepDivCap,0.0,AMB_TEMP};
+    else if constexpr(HasDoubleCoeffs<Cod>::value) {
+        // [Etapa 3] Palavra dupla: os coeficientes do incremento em FP64 no host, divididos em hi + lo.
+        using DC = typename ArithmeticInfo<Cod>::C;
+        typed_dc = {DC(double(P.ce)), DC(double(P.cw)), DC(double(P.cn)), DC(double(P.cs)), DC(double(P.ct)), DC(double(P.cb)),
+                    DC(double(P.stepDivCap) * prange.lsb / trange.lsb), DC(double(P.stepDivCap) * prange.offset / trange.lsb),
+                    DC((double(AMB_TEMP) - trange.offset) / trange.lsb)};
+    }
     else if constexpr(CODEC)typed_dc=typed_coeffs<Cod>(dc);
     if constexpr(Temporal>1&&CODEC)temporal_update.d=dc;
     HostBuffer<HB> temp(n, pinned), power(n, pinned), result(n, pinned);
@@ -1153,13 +1177,31 @@ int run(const Options& o, const Strategy& strat, HostClock::clock::time_point t_
         nc.operands="fp16";nc.product="fp16";nc.accumulation="fp16_stencil; fp32_temporal_compensation";nc.model="fp16";
         nc.backend="cuda_half_temporal_residual";nc.quantization="FP16_stencil_operations; two_FP16_temporal_components";
     }
+    // [Etapa 3]
+    if constexpr(HasWideTemporal<Cod>::value) {
+        constexpr bool fp32_state=std::is_same<typename Cod::U,float>::value;
+        nc.operands=nc.product=std::is_same<typename ArithmeticInfo<Cod>::C,__half>::value?"fp16":"bf16";
+        nc.accumulation=fp32_state?"16bit_tendency; fp32_temporal_sum":"16bit_stencil; fp32_temporal_sum";
+        nc.backend="cuda_scalar_wide_temporal";
+        nc.quantization=fp32_state?"16bit_tendency_operations; fp32_state_store":"16bit_stencil_operations; sr_state_store_of_fp32_sum";
+    }
+    if constexpr(HasDoubleCoeffs<Cod>::value) {
+        nc.operands=nc.product=nc.accumulation="dw32_fp32_pairs";nc.backend="cuda_scalar_double_word";
+        nc.model="dw32_from_fp64_host";nc.quantization="double_word_operations_and_state_store";
+    }
+    if constexpr(ArithmeticInfo<Cod>::active) {
+        if constexpr(stencil::is_rounded_arith<typename ArithmeticInfo<Cod>::C>::value)
+            nc.backend="logical_format_emulation_on_fp32_correctly_rounded";
+    }
     if constexpr(Temporal>1) {nc.backend="cuda_temporal_shared";nc.kernel="hotspot_temporal_kernel";nc.quantization="native_fp32_at_every_substep";}
     if constexpr(TENSOR) {
         nc.backend="cuda_tensor_mma";nc.kernel="hotspot_tensor_kernel";nc.tensor=true;nc.storage_only=false;
         if constexpr (TensorFaces) nc.logical = "tc16";
         w.kv("tensor_input_tile_points", TensorFaces ? 896 : 1000);
-        nc.minimum_cc=TensorInfo<Cod>::minimum_cc;nc.accumulation="fp32";nc.product="exact_low_precision_product";
-        nc.operands=TensorInfo<Cod>::parts==3?"bf16_3_input_components; exact_integer_weights; 3_nonzero_MMA_of_9":TensorInfo<Cod>::kind==stencil::tensor::Kind::F16?"fp16":TensorInfo<Cod>::kind==stencil::tensor::Kind::BF16?"bf16":TensorInfo<Cod>::kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
+        nc.minimum_cc=TensorInfo<Cod>::minimum_cc;nc.accumulation=TensorInfo<Cod>::kind==stencil::tensor::Kind::F16H?"fp16_mma; fp32_epilogue":"fp32";nc.product="exact_low_precision_product";
+        nc.operands=TensorInfo<Cod>::kind==stencil::tensor::Kind::F16H?"fp16_fp16_accumulation":
+            TensorInfo<Cod>::kind==stencil::tensor::Kind::TF32?(TensorInfo<Cod>::parts==2?"tf32_2_input_components; exact_integer_weights; 2_nonzero_MMA_of_3":"tf32"):
+            TensorInfo<Cod>::parts==3?"bf16_3_input_components; exact_integer_weights; 3_nonzero_MMA_of_9":TensorInfo<Cod>::kind==stencil::tensor::Kind::F16?"fp16":TensorInfo<Cod>::kind==stencil::tensor::Kind::BF16?"bf16":TensorInfo<Cod>::kind==stencil::tensor::Kind::E4M3?"fp8-e4m3":"fp8-e5m2";
         nc.quantization="MMA_operands_and_state_store; fp32_epilogue";
         if constexpr(TensorInfo<Cod>::integer) {
             nc.backend=TensorInfo<Cod>::dp4a?"cuda_dp4a":"cuda_tensor_mma_int8";nc.tensor=!TensorInfo<Cod>::dp4a;
@@ -1488,6 +1530,28 @@ int main(int argc, char** argv) {
     HOTSPOT3D_EXT("emufp6", ComputeCodec<stencil::EmulatedFloat<stencil::FpLayout<3,2,stencil::FpSpecials::None>>,stencil::EmulatedFloat<stencil::FpLayout<3,2,stencil::FpSpecials::None>>>)
     HOTSPOT3D_EXT("emufp4", ComputeCodec<stencil::EmulatedFloat<stencil::FpLayout<2,1,stencil::FpSpecials::None>>,stencil::EmulatedFloat<stencil::FpLayout<2,1,stencil::FpSpecials::None>>>)
     HOTSPOT3D_EXT("oz64", OzakiCodec)
+    // [Etapa 3]
+    using stencil::FpLayout;
+    using stencil::FpSpecials;
+    HOTSPOT3D_EXT("fp32dc", F32CenteredDeltaCodec<false>)
+    HOTSPOT3D_EXT("fp16wsr", WideTemporalCodec<__half, __half, true>)
+    HOTSPOT3D_EXT("bf16wsr", WideTemporalCodec<__nv_bfloat16, __nv_bfloat16, true>)
+    HOTSPOT3D_EXT("fp16t32", WideTemporalCodec<float, __half, false>)
+    HOTSPOT3D_EXT("bf16t32", WideTemporalCodec<float, __nv_bfloat16, false>)
+    HOTSPOT3D_EXT("dw32", DwCodec)
+    HOTSPOT3D_EXT("emue5m10", ComputeCodec<PF<LayoutF16>, RF<LayoutF16>>)
+    HOTSPOT3D_EXT("emue8m7", ComputeCodec<PF<LayoutBF16>, RF<LayoutBF16>>)
+    HOTSPOT3D_EXT("emue6m9", ComputeCodec<PF<FpLayout<6, 9, FpSpecials::Ieee>>, RF<FpLayout<6, 9, FpSpecials::Ieee>>>)
+    HOTSPOT3D_EXT("emue8m10", ComputeCodec<RF<FpLayout<8, 10, FpSpecials::Ieee>>, RF<FpLayout<8, 10, FpSpecials::Ieee>>>)
+    HOTSPOT3D_EXT("emue8m13", ComputeCodec<RF<FpLayout<8, 13, FpSpecials::Ieee>>, RF<FpLayout<8, 13, FpSpecials::Ieee>>>)
+    HOTSPOT3D_EXT("emue8m16", ComputeCodec<RF<FpLayout<8, 16, FpSpecials::Ieee>>, RF<FpLayout<8, 16, FpSpecials::Ieee>>>)
+    HOTSPOT3D_EXT("emue8m19", ComputeCodec<RF<FpLayout<8, 19, FpSpecials::Ieee>>, RF<FpLayout<8, 19, FpSpecials::Ieee>>>)
+    HOTSPOT3D_EXT("emufp16sr", SrOpCodec<LayoutF16>)
+    HOTSPOT3D_EXT("emubf16sr", SrOpCodec<LayoutBF16>)
+    HOTSPOT3D_EXT("emup16", ComputeCodec<stencil::Posit16, stencil::Posit16Value>)
+    HOTSPOT3D_EXT("tctf32", TensorCodec<F32DeltaCodec<false>, stencil::tensor::Kind::TF32>)
+    HOTSPOT3D_EXT("tctf32x3", TensorCodec<F32DeltaCodec<false>, stencil::tensor::Kind::TF32, 2>)
+    HOTSPOT3D_EXT("tc16h", TensorCodec<HwFpCodec<LayoutF16, false>, stencil::tensor::Kind::F16H>)
 #undef HOTSPOT3D_EXT
     return EXIT_USAGE;
 }
