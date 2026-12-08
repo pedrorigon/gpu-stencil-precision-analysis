@@ -23,7 +23,7 @@ test -z "$(git -C "$work/source" status --porcelain)"
 mkdir "$work/scratch"
 cpus=$(nproc)
 container() {
-    podman run --rm --pull=never --device "nvidia.com/gpu=$device" --env CUDA_DEVICE_ORDER=PCI_BUS_ID \
+    podman run --rm --pull=never --network=none --device "nvidia.com/gpu=$device" --env CUDA_DEVICE_ORDER=PCI_BUS_ID \
         --env STENCIL_ENV_TAG=nix-oci --env BUILD_JOBS="$cpus" --volume "$work/source:/study" --volume "$out:/out" \
         --volume "$work/scratch:/work-scratch" --workdir /study "$image" "$@"
 }
