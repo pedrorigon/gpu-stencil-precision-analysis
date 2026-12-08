@@ -20,6 +20,7 @@ parser.add_argument("revision", help="Registered study revision")
 parser.add_argument("budget", type=int, help="Walltime budget of each session in seconds")
 parser.add_argument("--target", default="tupi")
 parser.add_argument("--node", default=socket.gethostname().split(".")[0])
+parser.add_argument("--rehearsal", action="store_true", help="Rehearse the pipeline, publishing only to rehearsal-raw")
 args = parser.parse_args()
 sys.path.insert(0, args.worker)
 
@@ -39,6 +40,8 @@ with TemporaryDirectory(prefix="experiment-compile-") as staging:
     compiled = compile_run(spec, args.target, args.revision, Path(staging), node=args.node)
     initial = compiled.as_dict()
     data = {**initial, "resources": {**initial["resources"], "walltime_s": args.budget}}
+    if args.rehearsal:
+        assert Path(initial["results_dir"]).name == "rehearsal-raw", "A rehearsal publishes to rehearsal-raw"
     frozen = Experiment.parse(data)
     assert digest(make_plan(frozen.design)) == digest(make_plan(compiled.design))
     assert frozen.workload == compiled.workload and frozen.controls == compiled.controls
