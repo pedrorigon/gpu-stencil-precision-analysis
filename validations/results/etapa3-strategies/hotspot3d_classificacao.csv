@@ -1,0 +1,48 @@
+"category","strategy","label","classe","erro_relativo_evolucao","exit_code","relative_l2_error","max_abs_error","max_abs_error_rel_running_plane_max_interior","relative_l2_error_interior","operands","backend","wall_s"
+"Referência","fp64","FP64","referência",0,0,NA,NA,NA,NA,"fp64","cuda_scalar",0.551
+"FP32 e formulações","fp32","FP32","consistente",0.000362763266564586,0,6.00557383866065e-05,0.0262457506522082,NA,NA,"fp32","cuda_scalar",0.359
+"FP32 e formulações","fp32d","FP32 incremento","consistente",2.61693181033986e-05,0,4.94439418876253e-06,0.00544549447954523,NA,NA,"fp32","cuda_scalar",0.37
+"FP32 e formulações","fp32dsr","FP32 incremento SR","consistente",5.44337595130251e-07,0,9.06757895390013e-08,0.00018280119161318,NA,NA,"fp32","cuda_scalar",0.365
+"FP32 e formulações","fp32dc","FP32 centrado","consistente",6.44867309256416e-08,0,1.08864927012436e-08,1.81591007049065e-05,NA,NA,"fp32","cuda_scalar",0.402
+"FP32 e formulações","exmyd","exmyd E8M23 (controle)","consistente",6.44867309256416e-08,0,1.08864927012436e-08,1.81591007049065e-05,NA,NA,"fp32","logical_format_emulation_on_fp32",0.394
+"Cálculo em 16 bits","fp16","FP16","campo diferente (E >= 0,5)",0.972804012938947,0,0.161218717359641,87.7023338133877,NA,NA,"fp16","cuda_scalar",0.343
+"Cálculo em 16 bits","bf16","BF16","campo diferente (E >= 0,5)",0.783035820932294,0,0.129832265160328,94.2510124891713,NA,NA,"bf16","cuda_scalar",0.34
+"Cálculo em 16 bits","fp16c","FP16 centrado compensado","consistente",0.011238969249481,0,0.00203329798795181,6.73540066755578,NA,NA,"fp16","cuda_scalar",0.358
+"Cálculo em 16 bits","bf16c","BF16 centrado compensado","campo diferente (E >= 0,5)",0.988938655709978,0,0.163890052221735,87.9523338133877,NA,NA,"bf16","cuda_scalar",0.355
+"Precisão mista","fp16a32","FP16 acum. FP32","campo diferente (E >= 0,5)",0.996350821077517,0,0.165125208751176,88.2228194238442,NA,NA,"fp16","cuda_scalar",0.343
+"Precisão mista","bf16a32","BF16 acum. FP32","campo diferente (E >= 0,5)",0.96011782446207,0,0.159129482584572,90.3153802083368,NA,NA,"bf16","cuda_scalar",0.346
+"Precisão mista","fp16res","Dois FP16","consistente",0.00154092621378333,0,0.000254911198959933,0.113582485933534,NA,NA,"fp16","cuda_half_temporal_residual",0.399
+"Precisão mista","fp16wsr","FP16 soma FP32 SR","consistente",0.00154362448245801,0,0.000255176067648675,0.15170740632044,NA,NA,"fp16","cuda_scalar_wide_temporal",0.427
+"Precisão mista","bf16wsr","BF16 soma FP32 SR","consistente",0.00197618934767611,0,0.000322090808748055,0.38518584173454,NA,NA,"bf16","cuda_scalar_wide_temporal",0.368
+"Precisão mista","fp16t32","Tendência FP16 estado FP32","consistente",0.00154094330555839,0,0.000254911000502805,0.113902920503847,NA,NA,"fp16","cuda_scalar_wide_temporal",0.364
+"Precisão mista","bf16t32","Tendência BF16 estado FP32","consistente",0.00197734009573699,0,0.000322147177369363,0.296525590958424,NA,NA,"bf16","cuda_scalar_wide_temporal",0.364
+"Aritmética inteira","i16q12","I16Q12","degradado (0,1 <= E < 0,5)",0.330472772112165,0,0.0546854915945682,22.1854103605328,NA,NA,"i32q24","cuda_integer",0.578
+"Aritmética inteira","i32q24","I32Q24","consistente",7.49976089889409e-06,0,1.26835296714992e-06,0.00276079716235245,NA,NA,"i32q24","cuda_integer",0.547
+"Aritmética inteira","i16q12sr","I16Q12 SR","consistente",0.000389233604461851,0,6.50514125975967e-05,0.14247111576924,NA,NA,"i32q24","cuda_integer",0.625
+"Aritmética emulada","emue4m3","E4M3 software","campo diferente (E >= 0,5)",1.00186261328219,0,0.16605277527585,96.2109038680123,NA,NA,"logical_minifloat_emulated_on_fp32","cuda_scalar",0.883
+"Aritmética emulada","emue5m2","E5M2 software","campo diferente (E >= 0,5)",1.00958373355225,0,0.167282185137635,98.4523338133877,NA,NA,"logical_minifloat_emulated_on_fp32","cuda_scalar",0.989
+"Aritmética emulada","emufp6","E3M2 software","campo diferente (E >= 0,5)",1.00958373355225,0,0.167282185137635,98.4523338133877,NA,NA,"logical_minifloat_emulated_on_fp32","cuda_scalar",0.733
+"Aritmética emulada","emufp4","E2M1 software","campo diferente (E >= 0,5)",0.904533424901102,0,0.149932355110802,82.4523338133877,NA,NA,"logical_minifloat_emulated_on_fp32","cuda_scalar",0.528
+"Aritmética emulada","emue5m10","E5M10 emulado (controle)","consistente",0.01133856828727,0,0.00204986296590863,6.75102566755578,NA,NA,"e5m10_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.626
+"Aritmética emulada","emue8m7","E8M7 emulado (controle)","campo diferente (E >= 0,5)",0.988938655709978,0,0.163890052221735,87.9523338133877,NA,NA,"e8m7_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.53
+"Aritmética emulada","emue6m9","E6M9","campo diferente (E >= 0,5)",0.969441451320671,0,0.160646085771029,75.9845892496108,NA,NA,"e6m9_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.608
+"Aritmética emulada","emue8m10","E8M10","consistente",0.0113374793482671,0,0.00204982488800534,6.75102566755578,NA,NA,"e8m10_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.555
+"Aritmética emulada","emue8m13","E8M13","consistente",0.00207451560738715,0,0.000346268890791024,0.319318961485067,NA,NA,"e8m13_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.568
+"Aritmética emulada","emue8m16","E8M16","consistente",0.000334950523896276,0,5.68331814940796e-05,0.0408886509600279,NA,NA,"e8m16_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.59
+"Aritmética emulada","emue8m19","E8M19","consistente",1.20224397366964e-05,0,2.14034497882809e-06,0.00387237359410619,NA,NA,"e8m19_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.564
+"Aritmética emulada","emufp16sr","FP16 SR em toda op.","consistente",0.00154376443302016,0,0.000255959400980579,0.165353804267113,NA,NA,"e5m10_each_operation_sr","logical_format_emulation_on_fp32_correctly_rounded",1.01
+"Aritmética emulada","emubf16sr","BF16 SR em toda op.","consistente",0.000533684293303854,0,9.09922307231567e-05,0.286223321313003,NA,NA,"e8m7_each_operation_sr","logical_format_emulation_on_fp32_correctly_rounded",0.623
+"Aritmética emulada","emup16","Posit(16 1)","consistente",0.00196400877632755,0,0.000336392672464797,1.05701582399041,NA,NA,"posit16es1_each_operation_rn","logical_format_emulation_on_fp32_correctly_rounded",0.954
+"Tensor Cores","tc16","TC FP16","consistente",0.0104336824532954,0,0.00194761930487226,6.90727566755578,NA,NA,"fp16","cuda_tensor_mma",0.428
+"Tensor Cores","tc16h","TC FP16 acum. FP16","consistente",0.0104365090248095,0,0.00194798065885934,6.90727566755578,NA,NA,"fp16_fp16_accumulation","cuda_tensor_mma",0.425
+"Tensor Cores","tcbf16","TC BF16","campo diferente (E >= 0,5)",0.988919387032668,0,0.163888517967037,87.9523338133877,NA,NA,"bf16","cuda_tensor_mma",0.422
+"Tensor Cores","tce4m3","TC E4M3","campo diferente (E >= 0,5)",1.00137891056514,0,0.165970886432104,96.2109038680123,NA,NA,"fp8-e4m3","cuda_tensor_mma",0.437
+"Tensor Cores","tce5m2","TC E5M2","campo diferente (E >= 0,5)",1.00958373355225,0,0.167282185137635,98.4523338133877,NA,NA,"fp8-e5m2","cuda_tensor_mma",0.445
+"Tensor Cores","tctf32","TC TF32","consistente",2.66907589829054e-05,0,4.7219701585385e-06,0.0145727196932626,NA,NA,"tf32","cuda_tensor_mma",0.486
+"Emulação superior","tcbf16x9","TC BF16x9","consistente",6.48027449708621e-08,0,1.09337033179476e-08,1.81591007049065e-05,NA,NA,"bf16_3_input_components; exact_integer_weights; 3_nonzero_MMA_of_9","cuda_tensor_mma",0.471
+"Emulação superior","tctf32x3","TC 3xTF32","consistente",6.58451806393167e-08,0,1.11071247219907e-08,2.00012182176579e-05,NA,NA,"tf32_2_input_components; exact_integer_weights; 2_nonzero_MMA_of_3","cuda_tensor_mma",0.458
+"Emulação superior","oz64","FP64 Ozaki","consistente",1.10124599121166e-13,0,1.82386898287702e-14,1.18234311230481e-11,NA,NA,"fp32_split","cuda_scalar",0.586
+"Emulação superior","dw32","Palavra dupla","consistente",2.75821728416009e-14,0,4.62622751041026e-15,6.25277607468888e-12,NA,NA,"dw32_fp32_pairs","cuda_scalar_double_word",0.541
+"Emulação superior","tci8fp64","FP64 INT8 TC","consistente",2.78841445823769e-14,0,4.67538847796888e-15,6.3664629124105e-12,NA,NA,"int8_signed_components","cuda_tensor_mma_int8",0.845
+"Emulação superior","tci8crt","FP64 CRT TC","consistente",2.78841445823769e-14,0,4.67538847796888e-15,6.3664629124105e-12,NA,NA,"int8_signed_components","cuda_tensor_mma_int8",1.198
+"Emulação superior","dp4afp64","FP64 DP4A","consistente",2.78841445823769e-14,0,4.67538847796888e-15,6.3664629124105e-12,NA,NA,"int8_signed_components","cuda_dp4a",0.96

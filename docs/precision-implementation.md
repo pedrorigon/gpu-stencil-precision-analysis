@@ -263,6 +263,80 @@ investigar dependências e conversão antes de atribuir o desfecho a coalescênc
 A confirmação do efeito usa alocações independentes elegíveis e dimensionamento
 adequado à razão de tempos dessa ablação. [Hipóteses Q3 e E8](11-plano-execucao-pesquisa.md)
 
+## Estratégias da Etapa 3
+
+**[VALIDADO no `tupi1` · 07 e 08/12/2026]** O escopo da Etapa 3 exclui as estratégias que só armazenam em precisão reduzida e calculam em FP32. Ficam as que calculam em precisão reduzida, as mistas, as que emulam uma precisão maior com operações menores e as de Tensor Cores. As estratégias novas são:
+
+| Estratégia | Aplicação | IDs | O que fica em precisão reduzida | Fonte |
+|---|---|---|---|---|
+| FP32 centrado na forma de incremento | HotSpot3D | `fp32dc` | estado FP32 como desvio do centro da faixa invariante; reproduz o `exmyd` em E8M23 | — |
+| Estêncil em 16 bits com soma temporal FP32 e SR | HotSpot3D | `fp16wsr`, `bf16wsr` | estêncil em 16 bits, soma em FP32, escrita com SR | como o `fp16ndsr` do Fletcher |
+| Tendência em 16 bits com estado FP32 | ambas | `fp16t32`, `bf16t32` | estado convertido a 16 bits para a tendência; soma do leapfrog ou do incremento em FP32 | Klöwer et al. (2022) |
+| FP16 com integração temporal compensada | Fletcher | `fp16ndk` | estado em dois FP16 (alto + resto); estêncil em FP16 sobre a parte alta; soma em FP32 | Klöwer, Düben e Palmer (2020) |
+| Palavra dupla FP32 | HotSpot3D | `dw32` | par de FP32 com transformações sem erro; coeficientes em FP64 no host | Joldes, Muller e Popescu (2017) |
+| Aritmética (E, M) corretamente arredondada | ambas | `emue6m9`, `emue8m10`, `emue8m13`, `emue8m16`, `emue8m19` | toda operação arredondada ao formato; `emue5m10` e `emue8m7` são controles do emulador | rpe (Dawson e Düben, 2017), chop (Higham e Pranesh, 2019), CPFloat (Fasi e Mikaitis, 2023) |
+| SR em toda operação | HotSpot3D | `emufp16sr`, `emubf16sr` | cada operação arredondada a 16 bits com sorteio | Croci e Giles (2022) |
+| Posit(16,1) | ambas | `emup16` | toda operação arredondada a posit de 16 bits | Gustafson e Yonemoto (2017); Klöwer, Düben e Palmer (2019) |
+| TF32 nos Tensor Cores | ambas | `tctf32` | operandos com 10 bits de mantissa (`cvt.rna`), MMA m16n8k8, acumulação FP32 | NVIDIA A100 (2020) |
+| 3×TF32 | ambas | `tctf32x3` | partes alta e baixa em TF32, três produtos (dois no HotSpot3D, com pesos exatos) | Ootomo e Yokota (2022); CUTLASS |
+| BF16×3 e BF16×6 | Fletcher | `tcbf16x3`, `tcbf16x6` | 3 ou 6 dos 9 produtos entre as componentes BF16 | Henry, Tang e Heinecke (2019) |
+| FP16 nos Tensor Cores com acumulação FP16 | ambas | `tc16h` | MMA `.f16.f16.f16.f16`, saída convertida a FP32 no epílogo | — |
+| Aritmética do Tensor Core em CUDA Cores | Fletcher | `tcs16`, `tcsbf16` | operandos em 16 bits, produto exato e soma FP32 por FMA, na organização do `tc16` | controle de unidade |
+
+**Aritméticas emuladas exatas.** `RoundedFloat`, `StochasticFloat` e `Posit16` ([`rounded_arith.hpp`](../applications/common/rounded_arith.hpp)) calculam cada operação em FP32 com arredondamento ímpar e só então arredondam ao formato. O erro exato vem de TwoSum, de uma FMA no produto e do resto do quociente. Com pelo menos dois bits a mais que o formato de destino, o resultado é o arredondamento correto do valor exato (Boldo e Melquiond, IEEE TC 2008). Isso vale para M ≤ 21 e para o posit de 16 bits. O arredondamento ao formato é feito por máscara de bits, com os mesmos bits de `fp_decode(fp_encode(x))` (abaixo). O contêiner na memória tem o tamanho do formato: 16 bits até 16 bits e 32 acima. `EmulatedFloat`, das estratégias de 4 a 8 bits existentes, fica intocado. O SR em toda operação leva uma chave com o valor; cada leitura recebe a chave da célula, do passo e da posição no estêncil, e o resultado é o mesmo no host e na GPU.
+
+**Valor nos registradores, código na memória (08/12).** Nos formatos de 16 bits (E5M10, E8M7, E6M9 e posit16), cada
+operação decodificava os dois operandos e recodificava o resultado. Agora o valor fica no float exato nos registradores
+(`RoundedFloat`, `Posit16Value`), e o código de 16 bits só na memória (`PackedFloat`, `Posit16`). A leitura desempacota,
+e a escrita empacota sem arredondar. O arredondamento ao formato também deixou de passar pelo código:
+
+- nos formatos IEEE com E < 8, é a máscara de bits na faixa normal e, nos subnormais do formato, a soma com
+  2^(Emin − M + 23) em FP32, cujo passo é o do subnormal;
+- no posit, é a mantissa arredondada na posição que o regime deixa, com as fronteiras da sequência de bits nos regimes
+  de 15 bits (2²⁷ e 2⁻²⁷).
+
+No Fletcher, o campo e os coeficientes continuam com 16 bits na memória global, e o ladrilho em memória compartilhada
+passa a guardar o float exato. Resultado:
+
+- **Equivalência:** os caminhos novos dão os mesmos bits do caminho anterior em todos os 2³² floats, nos sete
+  formatos e no posit (ao mais próximo, SR com um sorteio por float, empacotamento e posit).
+  - A varredura completa levou 51 s com 20 threads (`rounded_arith_check --exhaustive`, local).
+  - O CTest roda uma amostra estruturada de 1,15 milhão de floats: todo expoente e sinal, as fronteiras de cada
+    posição de corte e mantissas sorteadas.
+- **Na GPU (`e3c`, `tupi1`):** as amostras do campo das estratégias tocadas ficaram iguais bit a bit às da versão
+  anterior, nas duas aplicações. O tempo de kernels caiu:
+  - E6M9: 1,94× no Fletcher 248³ e 2,33× no HotSpot3D 512×512×8;
+  - Posit16: 1,82× e 1,87×;
+  - controles E5M10 e E8M7: de 1,9× a 2,6×.
+
+  Os formatos E8M10 a E8M19 já tinham o valor em float e não mudaram
+  ([validação](../validations/etapa3-strategies/README.md#aceleração-do-posit16-e-dos-formatos-de-16-bits-e3c)).
+
+**Validação no host** ([`rounded_arith_check.cu`](../tests/numerical/rounded_arith_check.cu), 07/12, local). Os sete formatos de E5M10 a E8M19 e as operações foram verificados:
+- o caminho rápido iguala os templates, ao mais próximo e no SR;
+- soma, subtração e produto saem corretamente arredondados contra o valor exato em FP64, em 200 mil pares por formato, sem divergência.
+
+No Posit16:
+- a decodificação é estritamente crescente nos 32.767 padrões positivos;
+- `encode(decode(p))` devolve p;
+- o arredondamento iguala o do padrão de posits em 300 mil valores (fronteira no posit de 17 bits entre os vizinhos, empate no padrão par);
+- soma e produto saem corretamente arredondados.
+
+Na palavra dupla, o erro relativo máximo foi 7,9 × 10⁻¹⁵ na soma e 1,1 × 10⁻¹⁴ no produto, dentro de 3·2⁻⁴⁸ e 5·2⁻⁴⁸.
+
+**Código de máquina** (compilação local, SM 8.9). Contagem de MMAs por binário:
+
+| Binário | MMAs |
+|---|---|
+| `tctf32` | 16 `HMMA.1688.F32.TF32` (duas por varredura) |
+| `tctf32x3` | 48 |
+| `tcbf16x3` | 24 `HMMA.16816.F32.BF16` |
+| `tcbf16x6` | 48 |
+| `tcbf16x9` | 72, inalterado |
+| `tc16h` | 8 `HMMA.16816.F16` |
+
+**Fica de fora a escala por bloco nos Tensor Cores do HotSpot3D.** Ali os operandos da MMA já são normalizados por linha (âncora e potência de 2) antes do produto. O que restaria seria a escala do estado guardado, que é redução só de armazenamento.
+
 ## Próximos testes
 
 As estratégias da varredura são candidatas ao desenho. A seleção e o critério de adequação estão no [plano científico](11-plano-execucao-pesquisa.md). O [catálogo](10-catalogo-de-estrategias.md) contém a identidade e as versões. O [contrato de artefatos](stencil-artifact-schema.md) descreve a evidência de execução.
