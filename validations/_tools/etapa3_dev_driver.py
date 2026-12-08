@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Etapa 3, desenvolvimento: roda cada estratégia de cálculo reduzido numa carga de figura, guarda as amostras do campo
+no mesmo passo e mede o erro contra o FP64 da mesma aplicação (stencil_compare). Executado dentro da imagem fixada pelo
+passo validations/_tools/etapa3-dev.sh. Classe automation_validation_only: não é medição científica.
+
+Uso: etapa3_dev_driver.py --build DIR --out DIR [--apps hotspot3d,fletcher] [--only ID,ID]
+     etapa3_dev_driver.py --build DIR --out DIR --graph   (CUDA Graph desligado e ligado, em pares intercalados)
+"""
+import argparse
+import csv
+import hashlib
+import json
+import os
+import random
+import shutil
+import subprocess
+import time
+
+SEED = 20261208
+HOTSPOT = ["fp64", "fp32", "fp32d", "fp32dsr", "fp32dc", "exmyd", "fp16", "bf16", "fp16a32", "bf16a32", "fp16c", "bf16c",
+           "fp16res", "fp16wsr", "bf16wsr", "fp16t32", "bf16t32", "i16q12", "i32q24", "i16q12sr", "emue4m3", "emue5m2",
+           "emufp6", "emufp4", "emue5m10", "emue8m7", "emue6m9", "emue8m10", "emue8m13", "emue8m16", "emue8m19",
+           "emufp16sr", "emubf16sr", "emup16", "tc16", "tc16h", "tcbf16", "tce4m3", "tce5m2", "tctf32", "tctf32x3", "tcbf16x9",
+           "oz64", "dw32", "tci8fp64", "tci8crt", "dp4afp64"]
+FLETCHER = ["fp64", "fp32", "tc32control", "fp32diff", "fp32nd", "bf16", "fp16nd", "bf16nd", "fp16ndsr", "fp16t32",
+            "bf16t32", "fp16ndk", "i16q12", "i32q24", "i16q12sr", "emue4m3", "emue5m2", "emufp6", "emufp4", "emue5m10", "emue8m7",
+            "emue6m9", "emue8m10", "emue8m13", "emue8m16", "emue8m19", "emup16", "tc16", "tc16h", "tcs16", "tcbf16", "tcsbf16",
+            "tce4m3", "tce5m2", "tctf32", "tctf32x3", "bfp16tc16", "bfp8tc16", "bfp8tce4m3", "tcbf16x9", "tcbf16x3", "tcbf16x6", "dw32",
+            "tci8fp64", "tci8crt", "dp4afp64"]
+# Cargas das figuras: o HotSpot3D 512x512x8 com 5.000 passos (a menor do fatorial) e o Fletcher 248³ em t = 0,40 s
+# (400 passos), o instante da figura do campo da Etapa 2.
+HOTSPOT_ARGS = ["--nx", "512", "--ny", "512", "--nz", "8", "--steps", "5000", "--mode", "validate",
+                "--state-every", "5000", "--state-stride", "64"]
+FLETCHER_ARGS = ["TTI", "248", "248", "248", "16", "12.5", "12.5", "12.5", "0.001", "0.4", "32", "8",
+                 "--mode", "validate", "--state-every", "400", "--state-stride", "31"]
+
+
+# Estratégias do fatorial da Etapa 3 (DEC-101): as consistentes e as degradadas da validação, sem os controles do
+# emulador (exmyd, emue5m10, emue8m7), com o FP64.
+HOTSPOT_FACTORIAL = ["fp64", "fp32", "fp32d", "fp32dsr", "fp32dc", "fp16c", "fp16res", "fp16wsr", "bf16wsr", "fp16t32",
+                     "bf16t32", "i32q24", "i16q12sr", "i16q12", "emue8m10", "emue8m13", "emue8m16", "emue8m19", "emufp16sr",
+                     "emubf16sr", "emup16", "tc16", "tc16h", "tctf32", "tcbf16x9", "tctf32x3", "oz64", "dw32", "tci8fp64",
+                     "tci8crt", "dp4afp64"]
+FLETCHER_FACTORIAL = ["fp64", "fp32", "tc32control", "fp32diff", "fp32nd", "bf16", "fp16nd", "bf16nd", "fp16ndsr", "fp16t32",
+                      "bf16t32", "fp16ndk", "i32q24", "emue6m9", "emue8m10", "emue8m13", "emue8m16", "emue8m19", "emup16",
+                      "tc16", "tc16h", "tcs16", "tcbf16", "tcsbf16", "tctf32", "bfp16tc16", "tcbf16x3", "tcbf16x6", "tcbf16x9",
+                      "tctf32x3", "dw32", "tci8fp64", "tci8crt", "dp4afp64"]
+# CUDA Graph: todas as estratégias na menor carga de cada aplicação, onde o custo de lançamento pesa mais, e seis
+# estratégias baratas numa carga maior. Modo benchmark com aquecimento e região mínima, como o protocolo do fatorial.
+GRAPH_LOADS = {
+    "hotspot3d": [("512x512x8", ["--nx", "512", "--ny", "512", "--nz", "8", "--steps", "5000"], None),
+                  ("1024x1024x32", ["--nx", "1024", "--ny", "1024", "--nz", "32", "--steps", "5000"],
+                   ["fp32", "fp32dc", "fp16c", "fp16t32", "i32q24", "tc16"])],
+    "fletcher": [("c120", ["TTI", "120", "120", "120", "16", "12.5", "12.5", "12.5", "0.001", "0.5", "32", "8"], None),
+                 ("c248", ["TTI", "248", "248", "248", "16", "12.5", "12.5", "12.5", "0.001", "0.5", "32", "8"],
+                  ["fp32", "fp16nd", "bf16", "fp16t32", "tc16", "tctf32"])],
+}
+GRAPH_PAIRS = 3
+
+
+def command(build, app, strategy, out):
+    common = ["--output-dir", out, "--nvml-interval-ms", "0", "--rounding-seed", str(SEED)]
+    if app == "hotspot3d":
+        return [os.path.join(build, "hotspot3d"), "--precision", strategy, *HOTSPOT_ARGS, *common]
+    binary = "fletcher" if strategy == "fp32" else "fletcher_" + strategy
+    return [os.path.join(build, binary, "fletcher_CUDA"), *FLETCHER_ARGS, *common]
+
+
+def compare(build, reference, candidate):
+    """Métricas do estado final; no Fletcher, também o critério por plano no domínio físico (DEC-046)."""
+    ref_meta = json.load(open(os.path.join(reference, "result.json")))
+    meta = json.load(open(os.path.join(candidate, "result.json")))
+    args = [os.path.join(build, "stencil_compare"), "--reference", os.path.join(reference, "final_state.bin"),
+            "--reference-dtype", ref_meta["output"]["dtype"], "--candidate", os.path.join(candidate, "final_state.bin"),
+            "--candidate-dtype", meta["output"]["dtype"]]
+    shape_file = os.path.join(reference, "final_state.json")
+    if os.path.exists(shape_file):
+        shape = json.load(open(shape_file))
+        if all(k in shape for k in ("nx", "ny", "nz")):
+            args += ["--shape", f"{shape['nx']},{shape['ny']},{shape['nz']}"]
+            if "interior_border" in shape:
+                args += ["--interior-border", str(shape["interior_border"])]
+    p = subprocess.run(args, capture_output=True, text=True, timeout=1800)
+    if p.returncode:
+        return {"compare_error": p.stderr[-500:]}
+    return json.loads(p.stdout)
+
+
+def graph_phase(args):
+    """Pares intercalados (desligado e ligado em ordem sorteada) por estratégia e carga; o estado final de cada execução
+    vira só o SHA-256, para conferir que o grafo não muda os bits."""
+    rng = random.Random(SEED)
+    work = os.path.join(args.out, "graph-work")
+    root = os.path.join(args.out, "graph")
+    os.makedirs(root, exist_ok=True)
+    plan = []
+    for app in args.apps.split(","):
+        everyone = HOTSPOT_FACTORIAL if app == "hotspot3d" else FLETCHER_FACTORIAL
+        for load, load_args, subset in GRAPH_LOADS[app]:
+            for strategy in subset or everyone:
+                for pair in range(1, GRAPH_PAIRS + 1):
+                    plan.append((app, load, load_args, strategy, pair))
+    rng.shuffle(plan)
+    rows = []
+    for order, (app, load, load_args, strategy, pair) in enumerate(plan, 1):
+        for graph in rng.sample([0, 1], 2):
+            out = os.path.join(work, f"{order:04d}-{graph}")
+            shutil.rmtree(out, ignore_errors=True)
+            os.makedirs(out)
+            common = ["--output-dir", out, "--mode", "benchmark", "--nvml-interval-ms", "100", "--warmup-ms", "500",
+                      "--min-region-s", "2", "--rounding-seed", str(SEED), *(["--cuda-graph"] if graph else [])]
+            if app == "hotspot3d":
+                cmd = [os.path.join(args.build, "hotspot3d"), "--precision", strategy, *load_args, *common]
+            else:
+                binary = "fletcher" if strategy == "fp32" else "fletcher_" + strategy
+                cmd = [os.path.join(args.build, binary, "fletcher_CUDA"), *load_args, *common]
+            t0 = time.time()
+            try:
+                p = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+                code, err = p.returncode, p.stderr[-1000:]
+            except subprocess.TimeoutExpired:
+                code, err = -9, "timeout"
+            row = {"order": order, "application": app, "load": load, "strategy": strategy, "pair": pair, "graph": graph,
+                   "exit_code": code, "wall_s": round(time.time() - t0, 3)}
+            if code == 0:
+                timing = json.load(open(os.path.join(out, "result.json"))).get("timing", {})
+                for key in ("kernel_time_per_sim_s", "kernel_time_per_sim_min_s", "kernel_time_per_sim_max_s", "repetitions",
+                            "time_total_s", "time_total_excluding_graph_setup_s", "graph_setup_s", "kernel_launches"):
+                    row[key] = timing.get(key)
+                state = os.path.join(out, "final_state.bin")
+                if os.path.exists(state):
+                    h = hashlib.sha256()
+                    with open(state, "rb") as f:
+                        for chunk in iter(lambda: f.read(1 << 24), b""):
+                            h.update(chunk)
+                    row["final_state_sha256"] = h.hexdigest()
+            else:
+                row["stderr"] = err.replace("\n", " | ")
+            shutil.rmtree(out, ignore_errors=True)
+            rows.append(row)
+            print(json.dumps(row), flush=True)
+    keys = sorted({k for r in rows for k in r})
+    first = ["order", "application", "load", "strategy", "pair", "graph", "exit_code", "wall_s"]
+    with open(os.path.join(root, "graph.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=first + [k for k in keys if k not in first])
+        w.writeheader()
+        w.writerows(rows)
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--build", required=True)
+    a.add_argument("--out", required=True)
+    a.add_argument("--apps", default="hotspot3d,fletcher")
+    a.add_argument("--only", default="")
+    a.add_argument("--graph", action="store_true")
+    args = a.parse_args()
+    if args.graph:
+        graph_phase(args)
+        return
+    only = set(filter(None, args.only.split(",")))
+    root = os.path.join(args.out, "fields")
+    work = os.path.join(args.out, "work")
+    os.makedirs(root, exist_ok=True)
+    rows = []
+    for app in args.apps.split(","):
+        strategies = HOTSPOT if app == "hotspot3d" else FLETCHER
+        reference = os.path.join(work, app, "fp64")
+        for strategy in strategies:
+            if only and strategy not in only and strategy != "fp64":
+                continue
+            out = os.path.join(work, app, strategy)
+            shutil.rmtree(out, ignore_errors=True)
+            os.makedirs(out)
+            t0 = time.time()
+            try:
+                p = subprocess.run(command(args.build, app, strategy, out), capture_output=True, text=True, timeout=3600)
+                code, err = p.returncode, p.stderr[-2000:]
+            except subprocess.TimeoutExpired:
+                code, err = -9, "timeout"
+            wall = time.time() - t0
+            row = {"application": app, "strategy": strategy, "exit_code": code, "wall_s": round(wall, 3)}
+            if code == 0:
+                meta = json.load(open(os.path.join(out, "result.json")))
+                nc = meta["config"].get("numerical_contract", {})
+                row.update(dtype=meta["output"].get("dtype"), operands=nc.get("operand_precision"),
+                           accumulation=nc.get("accumulation_precision"), backend=nc.get("backend"),
+                           storage_bits=nc.get("storage_bits_per_value"), tensor=nc.get("uses_tensor_cores"),
+                           kernel_s=meta.get("timing", {}).get("kernel_region_s"))
+                if strategy != "fp64":
+                    m = compare(args.build, reference, out)
+                    json.dump(m, open(os.path.join(out, "compare.json"), "w"), indent=1)
+                    for key in ("relative_l2_error", "max_abs_error", "rmse", "nonfinite_candidate",
+                                "max_abs_error_rel_running_plane_max_interior", "relative_l2_error_interior",
+                                "compare_error"):
+                        if key in m:
+                            row[key] = m[key]
+                # Amostras do campo: os planos e o volume esparso, com o manifesto.
+                dest = os.path.join(root, app, strategy)
+                shutil.rmtree(dest, ignore_errors=True)
+                shutil.copytree(os.path.join(out, "states"), dest)
+                for name in ("result.json", "compare.json"):
+                    if os.path.exists(os.path.join(out, name)):
+                        shutil.copy2(os.path.join(out, name), dest)
+            else:
+                row["stderr"] = err.replace("\n", " | ")
+                os.makedirs(os.path.join(root, app, strategy), exist_ok=True)
+                open(os.path.join(root, app, strategy, "stderr.txt"), "w").write(err)
+            if strategy != "fp64":
+                shutil.rmtree(out, ignore_errors=True)  # o estado final completo fica só o da referência
+            rows.append(row)
+            print(json.dumps(row), flush=True)
+    keys = sorted({k for r in rows for k in r})
+    first = ["application", "strategy", "exit_code", "wall_s"]
+    with open(os.path.join(root, "summary.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=first + [k for k in keys if k not in first])
+        w.writeheader()
+        w.writerows(rows)
+    shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
