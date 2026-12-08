@@ -40,8 +40,11 @@ def block_record(row, source, wrong_shape):
 
 
 def fixture(tmp_path, execution="first", *, use="scientific", complete=False, samples_in_region=2, block_source="original",
-            wrong_shape=None, factor_shape=None, recorded_integral=305000.0, instant=True):
-    run = tmp_path / "sample/tupi1" / execution
+            wrong_shape=None, factor_shape=None, recorded_integral=305000.0, instant=True, node="tupi1", etapa3=False,
+            frozen_flags=None):
+    """etapa3 prepares the rows with the Etapa 3 constants (CUDA Graphs, accuracy outside the timed rows); frozen_flags
+    says whether the frozen workload command carries them (default: as prepared)."""
+    run = tmp_path / "sample" / node / execution
     scratch = tmp_path / f"scratch-{execution}"
     preparation = scratch / "preparation"
     preparation.mkdir(parents=True)
@@ -54,13 +57,16 @@ def fixture(tmp_path, execution="first", *, use="scientific", complete=False, sa
     write_json(scratch / "plan.json", plan)
     write_plan_csv(scratch / "plan.csv", plan)
     rows = materialize_design(ROOT, preparation / "001", scratch / "plan.csv",
-                              SimpleNamespace(measurement_use="scientific_measurement" if use == "scientific" else use))
+                              SimpleNamespace(measurement_use="scientific_measurement" if use == "scientific" else use,
+                                              cuda_graph=etapa3, accuracy_policy="none" if etapa3 else "first-block-and-sr"))
     design_sha = sha256(preparation / "001/design.csv")
     catalog = "applications/integration/strategy-catalog.json"
     record = {"id": "sample", "project_revision": "a"*40, "target": "tupi",
               "protocol": {"status": "registered", "measurement_use": use},
               "applications": {"fletcher": {"catalogs": {catalog: sha256(ROOT / catalog)}}}}
-    write_json(scratch / "experiment.json", {"metadata": {"experiment": record}})
+    flags = ["--cuda-graph", "--accuracy-policy=none"] if (etapa3 if frozen_flags is None else frozen_flags) else []
+    write_json(scratch / "experiment.json", {"metadata": {"experiment": record},
+                                             "workload": {"command": ["bash", "workload.sh", "--protocol=full", *flags]}})
     statuses = [["ok", "ok"], ["timeout", "censored"]] + ([["ok"]] if complete else [])
     history = []
     for trial, row, attempts in zip(trials, rows, statuses):
@@ -92,7 +98,7 @@ def fixture(tmp_path, execution="first", *, use="scientific", complete=False, sa
         "available": True, "region_start_s": 1.0, "region_end_s": 2.0, "n_samples_in_region": samples_in_region,
         "sm_clock_min_mhz": 2200, "sm_clock_max_mhz": 2400, "energy_integrated_region_mj": recorded_integral}})
     write_json(scratch / "report.json", {"state": "completed" if complete else "incomplete", "run_id": execution,
-               "session_id": "0001", "allocation": {"job_id": "100", "host": "tupi1"},
+               "session_id": "0001", "allocation": {"job_id": "100", "host": node},
                "config_sha256": "config", "plan_sha256": digest(plan), "plan_csv_sha256": sha256(scratch / "plan.csv"),
                "completed_rows": [1, 2, 3] if complete else [1], "trials": history})
     publish_session(scratch, run / "sessions/0001/attempt-0001")
@@ -180,3 +186,22 @@ def test_consolidation_rejects_repeated_node_and_tampering(tmp_path):
     artifact.write_text("bad data\n")
     with pytest.raises(ReproError, match="checksum, size or mode"):
         consolidate([first], tmp_path / "analysis")
+
+
+def test_etapa3_constants_come_from_the_frozen_workload_command(tmp_path):
+    output = tmp_path / "analysis"
+    consolidate([fixture(tmp_path, etapa3=True)], output)
+    assert {(row["cuda_graph"], row["accuracy"]) for row in table(output, "planned")} == {("1", "0")}
+    with pytest.raises(ReproError, match="Prepared treatments do not match"):
+        consolidate([fixture(tmp_path / "unflagged", etapa3=True, frozen_flags=False)], tmp_path / "unflagged/analysis")
+
+
+def test_one_execution_per_node_consolidates_across_nodes(tmp_path):
+    first = fixture(tmp_path, node="tupi4", etapa3=True)
+    second = fixture(tmp_path, "second", node="tupi6", etapa3=True)
+    output = tmp_path / "analysis"
+    report = consolidate([first, second], output)
+    assert sorted(source["node"] for source in report["sources"]) == ["tupi4", "tupi6"]
+    planned = table(output, "planned")
+    assert sorted({row["node"] for row in planned}) == ["tupi4", "tupi6"] and len(planned) == 6
+    assert {(row["node"], row["campaign"]) for row in table(output, "runs_all")} == {("tupi4", "first"), ("tupi6", "second")}

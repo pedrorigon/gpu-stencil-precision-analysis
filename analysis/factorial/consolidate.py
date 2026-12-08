@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 from reprohpc.api import ReproError, open_session, published_attempts, require, sha256, verify_session, write_json
 from reprohpc.io import SESSION_SCHEMA, digest
@@ -57,6 +58,20 @@ def member_sha(archive, name):
         return hash_bytes(stream.read()).hexdigest()
 
 
+def adapter_options(spec):
+    """The adapter arguments that shape the prepared native rows, from the frozen workload command: CUDA Graphs on every
+    row (--cuda-graph) and the accuracy policy (--accuracy-policy), the Etapa 3 constants (DEC-102). Executions frozen
+    before them carry neither and keep the defaults."""
+    command = list(spec.get("workload", {}).get("command", []))
+    policy = "first-block-and-sr"
+    for index, item in enumerate(command):
+        if item.startswith("--accuracy-policy="):
+            policy = item.split("=", 1)[1]
+        elif item == "--accuracy-policy" and index + 1 < len(command):
+            policy = command[index + 1]
+    return SimpleNamespace(cuda_graph="--cuda-graph" in command, accuracy_policy=policy)
+
+
 def verify_execution(run, include_validation=False):
     run = run.resolve()
     require(run.is_dir(), f"Execution directory does not exist: {run}")
@@ -85,7 +100,7 @@ def verify_execution(run, include_validation=False):
         frozen = json_member(archive, "plan.json")
         require(digest(frozen) == report["plan_sha256"] and member_sha(archive, "plan.csv") == report["plan_csv_sha256"],
                 f"Frozen trial plan differs: {path}")
-        plan = plan_treatments(ROOT, csv_rows(archive, "plan.csv"))
+        plan = plan_treatments(ROOT, csv_rows(archive, "plan.csv"), adapter_options(spec))
         require([row["trial_id"] for row in plan] == [trial["trial_id"] for trial in frozen["trials"]],
                 f"Frozen CSV trial order differs: {path}")
         for app in record["applications"].values():
