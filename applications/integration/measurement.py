@@ -195,6 +195,8 @@ class Measurement:
         identity = f"stencil-{int(row['run_order']):04d}-a{attempt}"
         directory = self.directory / "runs" / identity
         extra = ["--rounding-seed", row["rounding_seed"], "--min-region-s", self.region]
+        if S.truth(row.get("cuda_graph", 0)):
+            extra.append("--cuda-graph")  # constante do experimento (dispatch --cuda-graph)
         if self.args.max_repetitions is not None:
             extra += ["--max-repetitions", self.args.max_repetitions]
         accuracy = S.truth(row["accuracy"])

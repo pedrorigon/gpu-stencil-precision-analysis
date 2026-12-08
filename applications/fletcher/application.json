@@ -47,6 +47,11 @@
       "json": "applications/integration/block-shapes.json",
       "pointer": "/grid/fletcher",
       "key": "id"
+    },
+    "implementation_id": {
+      "json": "applications/integration/implementations.json",
+      "pointer": "/applications/fletcher",
+      "key": "id"
     }
   },
   "metrics": {

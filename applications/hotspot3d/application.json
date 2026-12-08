@@ -46,6 +46,11 @@
       "json": "applications/integration/block-shapes.json",
       "pointer": "/grid/hotspot3d",
       "key": "id"
+    },
+    "implementation_id": {
+      "json": "applications/integration/implementations.json",
+      "pointer": "/applications/hotspot3d",
+      "key": "id"
     }
   },
   "metrics": {

@@ -1,0 +1,1350 @@
+{
+ "schema": "stencil-implementations/1",
+ "description": "Derivado de strategy-catalog.json por applications/integration/tools/write_implementations.py",
+ "applications": {
+  "hotspot3d": [
+   {
+    "id": "bf16",
+    "strategy_id": "bf16"
+   },
+   {
+    "id": "bf16a32",
+    "strategy_id": "bf16-fp32-accumulator"
+   },
+   {
+    "id": "bf16c",
+    "strategy_id": "bf16-compensated-increment"
+   },
+   {
+    "id": "bf16d",
+    "strategy_id": "bf16-increment"
+   },
+   {
+    "id": "bf16dsr",
+    "strategy_id": "bf16-increment-sr"
+   },
+   {
+    "id": "bf16s",
+    "strategy_id": "bf16-state"
+   },
+   {
+    "id": "bf16t32",
+    "strategy_id": "bf16-tendency-fp32-state"
+   },
+   {
+    "id": "bf16wsr",
+    "strategy_id": "bf16-wide-temporal-sr"
+   },
+   {
+    "id": "dp4afp64",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "dw32",
+    "strategy_id": "fp32-double-word"
+   },
+   {
+    "id": "emubf16sr",
+    "strategy_id": "bf16-every-operation-sr"
+   },
+   {
+    "id": "emue4m3",
+    "strategy_id": "e4m3-software-arithmetic"
+   },
+   {
+    "id": "emue5m2",
+    "strategy_id": "e5m2-software-arithmetic"
+   },
+   {
+    "id": "emue6m9",
+    "strategy_id": "e6m9-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m10",
+    "strategy_id": "e8m10-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m13",
+    "strategy_id": "e8m13-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m16",
+    "strategy_id": "e8m16-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m19",
+    "strategy_id": "e8m19-rounded-arithmetic"
+   },
+   {
+    "id": "emufp16sr",
+    "strategy_id": "fp16-every-operation-sr"
+   },
+   {
+    "id": "emufp4",
+    "strategy_id": "e2m1-software-arithmetic"
+   },
+   {
+    "id": "emufp6",
+    "strategy_id": "e3m2-software-arithmetic"
+   },
+   {
+    "id": "emup16",
+    "strategy_id": "posit16-arithmetic"
+   },
+   {
+    "id": "exmyd-increment-e2m1-finite",
+    "strategy_id": "logical-increment-e2m1-finite"
+   },
+   {
+    "id": "exmyd-increment-e2m1-finite-sr",
+    "strategy_id": "logical-increment-e2m1-finite-sr"
+   },
+   {
+    "id": "exmyd-increment-e2m2-finite",
+    "strategy_id": "logical-increment-e2m2-finite"
+   },
+   {
+    "id": "exmyd-increment-e2m2-finite-sr",
+    "strategy_id": "logical-increment-e2m2-finite-sr"
+   },
+   {
+    "id": "exmyd-increment-e3m2-finite",
+    "strategy_id": "logical-increment-e3m2-finite"
+   },
+   {
+    "id": "exmyd-increment-e3m2-finite-sr",
+    "strategy_id": "logical-increment-e3m2-finite-sr"
+   },
+   {
+    "id": "exmyd-increment-e3m3-finite",
+    "strategy_id": "logical-increment-e3m3-finite"
+   },
+   {
+    "id": "exmyd-increment-e3m3-finite-sr",
+    "strategy_id": "logical-increment-e3m3-finite-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m1",
+    "strategy_id": "logical-increment-e5m1"
+   },
+   {
+    "id": "exmyd-increment-e5m1-sr",
+    "strategy_id": "logical-increment-e5m1-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m10",
+    "strategy_id": "logical-increment-e5m10"
+   },
+   {
+    "id": "exmyd-increment-e5m10-sr",
+    "strategy_id": "logical-increment-e5m10-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m2",
+    "strategy_id": "logical-increment-e5m2"
+   },
+   {
+    "id": "exmyd-increment-e5m2-sr",
+    "strategy_id": "logical-increment-e5m2-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m3",
+    "strategy_id": "logical-increment-e5m3"
+   },
+   {
+    "id": "exmyd-increment-e5m3-sr",
+    "strategy_id": "logical-increment-e5m3-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m4",
+    "strategy_id": "logical-increment-e5m4"
+   },
+   {
+    "id": "exmyd-increment-e5m4-sr",
+    "strategy_id": "logical-increment-e5m4-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m5",
+    "strategy_id": "logical-increment-e5m5"
+   },
+   {
+    "id": "exmyd-increment-e5m5-sr",
+    "strategy_id": "logical-increment-e5m5-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m6",
+    "strategy_id": "logical-increment-e5m6"
+   },
+   {
+    "id": "exmyd-increment-e5m6-sr",
+    "strategy_id": "logical-increment-e5m6-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m7",
+    "strategy_id": "logical-increment-e5m7"
+   },
+   {
+    "id": "exmyd-increment-e5m7-sr",
+    "strategy_id": "logical-increment-e5m7-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m8",
+    "strategy_id": "logical-increment-e5m8"
+   },
+   {
+    "id": "exmyd-increment-e5m8-sr",
+    "strategy_id": "logical-increment-e5m8-sr"
+   },
+   {
+    "id": "exmyd-increment-e5m9",
+    "strategy_id": "logical-increment-e5m9"
+   },
+   {
+    "id": "exmyd-increment-e5m9-sr",
+    "strategy_id": "logical-increment-e5m9-sr"
+   },
+   {
+    "id": "exmyd-state-e2m1-finite",
+    "strategy_id": "logical-state-e2m1-finite"
+   },
+   {
+    "id": "exmyd-state-e2m1-finite-sr",
+    "strategy_id": "logical-state-e2m1-finite-sr"
+   },
+   {
+    "id": "exmyd-state-e2m2-finite",
+    "strategy_id": "logical-state-e2m2-finite"
+   },
+   {
+    "id": "exmyd-state-e2m2-finite-sr",
+    "strategy_id": "logical-state-e2m2-finite-sr"
+   },
+   {
+    "id": "exmyd-state-e3m2-finite",
+    "strategy_id": "logical-state-e3m2-finite"
+   },
+   {
+    "id": "exmyd-state-e3m2-finite-sr",
+    "strategy_id": "logical-state-e3m2-finite-sr"
+   },
+   {
+    "id": "exmyd-state-e3m3-finite",
+    "strategy_id": "logical-state-e3m3-finite"
+   },
+   {
+    "id": "exmyd-state-e3m3-finite-sr",
+    "strategy_id": "logical-state-e3m3-finite-sr"
+   },
+   {
+    "id": "exmyd-state-e5m1",
+    "strategy_id": "logical-state-e5m1"
+   },
+   {
+    "id": "exmyd-state-e5m1-sr",
+    "strategy_id": "logical-state-e5m1-sr"
+   },
+   {
+    "id": "exmyd-state-e5m10",
+    "strategy_id": "logical-state-e5m10"
+   },
+   {
+    "id": "exmyd-state-e5m10-sr",
+    "strategy_id": "logical-state-e5m10-sr"
+   },
+   {
+    "id": "exmyd-state-e5m2",
+    "strategy_id": "logical-state-e5m2"
+   },
+   {
+    "id": "exmyd-state-e5m2-sr",
+    "strategy_id": "logical-state-e5m2-sr"
+   },
+   {
+    "id": "exmyd-state-e5m3",
+    "strategy_id": "logical-state-e5m3"
+   },
+   {
+    "id": "exmyd-state-e5m3-sr",
+    "strategy_id": "logical-state-e5m3-sr"
+   },
+   {
+    "id": "exmyd-state-e5m4",
+    "strategy_id": "logical-state-e5m4"
+   },
+   {
+    "id": "exmyd-state-e5m4-sr",
+    "strategy_id": "logical-state-e5m4-sr"
+   },
+   {
+    "id": "exmyd-state-e5m5",
+    "strategy_id": "logical-state-e5m5"
+   },
+   {
+    "id": "exmyd-state-e5m5-sr",
+    "strategy_id": "logical-state-e5m5-sr"
+   },
+   {
+    "id": "exmyd-state-e5m6",
+    "strategy_id": "logical-state-e5m6"
+   },
+   {
+    "id": "exmyd-state-e5m6-sr",
+    "strategy_id": "logical-state-e5m6-sr"
+   },
+   {
+    "id": "exmyd-state-e5m7",
+    "strategy_id": "logical-state-e5m7"
+   },
+   {
+    "id": "exmyd-state-e5m7-sr",
+    "strategy_id": "logical-state-e5m7-sr"
+   },
+   {
+    "id": "exmyd-state-e5m8",
+    "strategy_id": "logical-state-e5m8"
+   },
+   {
+    "id": "exmyd-state-e5m8-sr",
+    "strategy_id": "logical-state-e5m8-sr"
+   },
+   {
+    "id": "exmyd-state-e5m9",
+    "strategy_id": "logical-state-e5m9"
+   },
+   {
+    "id": "exmyd-state-e5m9-sr",
+    "strategy_id": "logical-state-e5m9-sr"
+   },
+   {
+    "id": "exmyd-state-e8m10",
+    "strategy_id": "logical-state-e8m10"
+   },
+   {
+    "id": "exmyd-state-e8m10-sr",
+    "strategy_id": "logical-state-e8m10-sr"
+   },
+   {
+    "id": "exmyd-state-e8m13",
+    "strategy_id": "logical-state-e8m13"
+   },
+   {
+    "id": "exmyd-state-e8m13-sr",
+    "strategy_id": "logical-state-e8m13-sr"
+   },
+   {
+    "id": "exmyd-state-e8m16",
+    "strategy_id": "logical-state-e8m16"
+   },
+   {
+    "id": "exmyd-state-e8m16-sr",
+    "strategy_id": "logical-state-e8m16-sr"
+   },
+   {
+    "id": "exmyd-state-e8m19",
+    "strategy_id": "logical-state-e8m19"
+   },
+   {
+    "id": "exmyd-state-e8m19-sr",
+    "strategy_id": "logical-state-e8m19-sr"
+   },
+   {
+    "id": "exmyd-state-e8m22",
+    "strategy_id": "logical-state-e8m22"
+   },
+   {
+    "id": "exmyd-state-e8m22-sr",
+    "strategy_id": "logical-state-e8m22-sr"
+   },
+   {
+    "id": "exmyd-state-e8m23",
+    "strategy_id": "logical-state-e8m23"
+   },
+   {
+    "id": "fp16",
+    "strategy_id": "fp16"
+   },
+   {
+    "id": "fp16a32",
+    "strategy_id": "fp16-fp32-accumulator"
+   },
+   {
+    "id": "fp16c",
+    "strategy_id": "fp16-compensated-increment"
+   },
+   {
+    "id": "fp16d",
+    "strategy_id": "fp16-increment"
+   },
+   {
+    "id": "fp16dsr",
+    "strategy_id": "fp16-increment-sr"
+   },
+   {
+    "id": "fp16res",
+    "strategy_id": "fp16-residual-state"
+   },
+   {
+    "id": "fp16s",
+    "strategy_id": "fp16-state"
+   },
+   {
+    "id": "fp16t32",
+    "strategy_id": "fp16-tendency-fp32-state"
+   },
+   {
+    "id": "fp16wsr",
+    "strategy_id": "fp16-wide-temporal-sr"
+   },
+   {
+    "id": "fp32",
+    "strategy_id": "fp32"
+   },
+   {
+    "id": "fp32d",
+    "strategy_id": "fp32-increment"
+   },
+   {
+    "id": "fp32dc",
+    "strategy_id": "fp32-centered-increment"
+   },
+   {
+    "id": "fp32dsr",
+    "strategy_id": "fp32-increment-sr"
+   },
+   {
+    "id": "fp32dt2",
+    "strategy_id": "fp32-increment"
+   },
+   {
+    "id": "fp32dt4",
+    "strategy_id": "fp32-increment"
+   },
+   {
+    "id": "fp32mixed",
+    "strategy_id": "fp32"
+   },
+   {
+    "id": "fp32t2",
+    "strategy_id": "fp32-temporal-tile"
+   },
+   {
+    "id": "fp32t4",
+    "strategy_id": "fp32-temporal-tile"
+   },
+   {
+    "id": "fp4e2m1d",
+    "strategy_id": "e2m1-increment"
+   },
+   {
+    "id": "fp4e2m1dsr",
+    "strategy_id": "e2m1-increment-sr"
+   },
+   {
+    "id": "fp5e2m2d",
+    "strategy_id": "e2m2-increment"
+   },
+   {
+    "id": "fp5e2m2dsr",
+    "strategy_id": "e2m2-increment-sr"
+   },
+   {
+    "id": "fp5e3m1d",
+    "strategy_id": "e3m1-increment"
+   },
+   {
+    "id": "fp5e3m1dsr",
+    "strategy_id": "e3m1-increment-sr"
+   },
+   {
+    "id": "fp64",
+    "strategy_id": "fp64"
+   },
+   {
+    "id": "fp6e2m3d",
+    "strategy_id": "e2m3-increment"
+   },
+   {
+    "id": "fp6e2m3dsr",
+    "strategy_id": "e2m3-increment-sr"
+   },
+   {
+    "id": "fp6e3m2d",
+    "strategy_id": "e3m2-increment"
+   },
+   {
+    "id": "fp6e3m2dsr",
+    "strategy_id": "e3m2-increment-sr"
+   },
+   {
+    "id": "fp7e3m3d",
+    "strategy_id": "e3m3-increment"
+   },
+   {
+    "id": "fp7e3m3dsr",
+    "strategy_id": "e3m3-increment-sr"
+   },
+   {
+    "id": "fp8e4m3d",
+    "strategy_id": "e4m3-increment"
+   },
+   {
+    "id": "fp8e4m3dsr",
+    "strategy_id": "e4m3-increment-sr"
+   },
+   {
+    "id": "fp8e4m3s",
+    "strategy_id": "e4m3-state"
+   },
+   {
+    "id": "fp8e5m2d",
+    "strategy_id": "e5m2-increment"
+   },
+   {
+    "id": "fp8e5m2dsr",
+    "strategy_id": "e5m2-increment-sr"
+   },
+   {
+    "id": "fp8e5m2s",
+    "strategy_id": "e5m2-state"
+   },
+   {
+    "id": "i16q12",
+    "strategy_id": "i16q12-integer"
+   },
+   {
+    "id": "i16q12sr",
+    "strategy_id": "i16q12-integer-sr"
+   },
+   {
+    "id": "i32q24",
+    "strategy_id": "i32q24-integer"
+   },
+   {
+    "id": "oz64",
+    "strategy_id": "fp64-ozaki"
+   },
+   {
+    "id": "q12dsr",
+    "strategy_id": "q12-increment-sr"
+   },
+   {
+    "id": "q16d",
+    "strategy_id": "q16-increment"
+   },
+   {
+    "id": "q16dsr",
+    "strategy_id": "q16-increment-sr"
+   },
+   {
+    "id": "q32d",
+    "strategy_id": "q32-increment"
+   },
+   {
+    "id": "q4dsr",
+    "strategy_id": "q4-increment-sr"
+   },
+   {
+    "id": "q5dsr",
+    "strategy_id": "q5-increment-sr"
+   },
+   {
+    "id": "q6dsr",
+    "strategy_id": "q6-increment-sr"
+   },
+   {
+    "id": "q8d",
+    "strategy_id": "q8-increment"
+   },
+   {
+    "id": "q8dsr",
+    "strategy_id": "q8-increment-sr"
+   },
+   {
+    "id": "tc16",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16faces",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16h",
+    "strategy_id": "fp16-tensor-fp16-accumulation"
+   },
+   {
+    "id": "tcbf16",
+    "strategy_id": "bf16-tensor"
+   },
+   {
+    "id": "tcbf16x9",
+    "strategy_id": "fp32-bf16-expansion"
+   },
+   {
+    "id": "tce4m3",
+    "strategy_id": "e4m3-tensor"
+   },
+   {
+    "id": "tce5m2",
+    "strategy_id": "e5m2-tensor"
+   },
+   {
+    "id": "tci8crt",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tci8fp64",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tctf32",
+    "strategy_id": "tf32-tensor"
+   },
+   {
+    "id": "tctf32x3",
+    "strategy_id": "fp32-tf32-expansion"
+   }
+  ],
+  "fletcher": [
+   {
+    "id": "bf16",
+    "strategy_id": "bf16-difference"
+   },
+   {
+    "id": "bf16diff",
+    "strategy_id": "bf16-difference"
+   },
+   {
+    "id": "bf16nd",
+    "strategy_id": "bf16-dt2-difference"
+   },
+   {
+    "id": "bf16s",
+    "strategy_id": "bf16-state"
+   },
+   {
+    "id": "bf16smbf16",
+    "strategy_id": "bf16-state-bf16-coefficients"
+   },
+   {
+    "id": "bf16ssr",
+    "strategy_id": "bf16-state-sr"
+   },
+   {
+    "id": "bf16t32",
+    "strategy_id": "bf16-tendency-fp32-state"
+   },
+   {
+    "id": "bfp16tc16",
+    "strategy_id": "fp16-block-scaled-tensor"
+   },
+   {
+    "id": "bfp8tc16",
+    "strategy_id": "e4m3-block-scaled-fp16-tensor"
+   },
+   {
+    "id": "bfp8tce4m3",
+    "strategy_id": "e4m3-block-scaled-tensor"
+   },
+   {
+    "id": "dp4afp64",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "dw32",
+    "strategy_id": "fp32-double-word"
+   },
+   {
+    "id": "emue4m3",
+    "strategy_id": "e4m3-software-arithmetic"
+   },
+   {
+    "id": "emue5m2",
+    "strategy_id": "e5m2-software-arithmetic"
+   },
+   {
+    "id": "emue6m9",
+    "strategy_id": "e6m9-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m10",
+    "strategy_id": "e8m10-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m13",
+    "strategy_id": "e8m13-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m16",
+    "strategy_id": "e8m16-rounded-arithmetic"
+   },
+   {
+    "id": "emue8m19",
+    "strategy_id": "e8m19-rounded-arithmetic"
+   },
+   {
+    "id": "emufp4",
+    "strategy_id": "e2m1-software-arithmetic"
+   },
+   {
+    "id": "emufp6",
+    "strategy_id": "e3m2-software-arithmetic"
+   },
+   {
+    "id": "emup16",
+    "strategy_id": "posit16-arithmetic"
+   },
+   {
+    "id": "exmy-coefficients-e8m10",
+    "strategy_id": "logical-coefficients-e8m10"
+   },
+   {
+    "id": "exmy-coefficients-e8m11",
+    "strategy_id": "logical-coefficients-e8m11"
+   },
+   {
+    "id": "exmy-coefficients-e8m12",
+    "strategy_id": "logical-coefficients-e8m12"
+   },
+   {
+    "id": "exmy-coefficients-e8m13",
+    "strategy_id": "logical-coefficients-e8m13"
+   },
+   {
+    "id": "exmy-coefficients-e8m14",
+    "strategy_id": "logical-coefficients-e8m14"
+   },
+   {
+    "id": "exmy-coefficients-e8m15",
+    "strategy_id": "logical-coefficients-e8m15"
+   },
+   {
+    "id": "exmy-coefficients-e8m16",
+    "strategy_id": "logical-coefficients-e8m16"
+   },
+   {
+    "id": "exmy-coefficients-e8m17",
+    "strategy_id": "logical-coefficients-e8m17"
+   },
+   {
+    "id": "exmy-coefficients-e8m18",
+    "strategy_id": "logical-coefficients-e8m18"
+   },
+   {
+    "id": "exmy-coefficients-e8m19",
+    "strategy_id": "logical-coefficients-e8m19"
+   },
+   {
+    "id": "exmy-coefficients-e8m20",
+    "strategy_id": "logical-coefficients-e8m20"
+   },
+   {
+    "id": "exmy-coefficients-e8m21",
+    "strategy_id": "logical-coefficients-e8m21"
+   },
+   {
+    "id": "exmy-coefficients-e8m22",
+    "strategy_id": "logical-coefficients-e8m22"
+   },
+   {
+    "id": "exmy-coefficients-e8m23",
+    "strategy_id": "logical-coefficients-e8m23"
+   },
+   {
+    "id": "exmy-coefficients-e8m3",
+    "strategy_id": "logical-coefficients-e8m3"
+   },
+   {
+    "id": "exmy-coefficients-e8m4",
+    "strategy_id": "logical-coefficients-e8m4"
+   },
+   {
+    "id": "exmy-coefficients-e8m5",
+    "strategy_id": "logical-coefficients-e8m5"
+   },
+   {
+    "id": "exmy-coefficients-e8m6",
+    "strategy_id": "logical-coefficients-e8m6"
+   },
+   {
+    "id": "exmy-coefficients-e8m7",
+    "strategy_id": "logical-coefficients-e8m7"
+   },
+   {
+    "id": "exmy-coefficients-e8m8",
+    "strategy_id": "logical-coefficients-e8m8"
+   },
+   {
+    "id": "exmy-coefficients-e8m9",
+    "strategy_id": "logical-coefficients-e8m9"
+   },
+   {
+    "id": "exmy-state-e5m10",
+    "strategy_id": "logical-state-e5m10"
+   },
+   {
+    "id": "exmy-state-e6m9",
+    "strategy_id": "logical-state-e6m9"
+   },
+   {
+    "id": "exmy-state-e8m10",
+    "strategy_id": "logical-state-e8m10"
+   },
+   {
+    "id": "exmy-state-e8m10-coefficients-e8m5",
+    "strategy_id": "logical-state-e8m10-coefficients-e8m5"
+   },
+   {
+    "id": "exmy-state-e8m10-coefficients-e8m6",
+    "strategy_id": "logical-state-e8m10-coefficients-e8m6"
+   },
+   {
+    "id": "exmy-state-e8m10-coefficients-e8m7",
+    "strategy_id": "logical-state-e8m10-coefficients-e8m7"
+   },
+   {
+    "id": "exmy-state-e8m10-coefficients-e8m8",
+    "strategy_id": "logical-state-e8m10-coefficients-e8m8"
+   },
+   {
+    "id": "exmy-state-e8m10-coefficients-e8m9",
+    "strategy_id": "logical-state-e8m10-coefficients-e8m9"
+   },
+   {
+    "id": "exmy-state-e8m11",
+    "strategy_id": "logical-state-e8m11"
+   },
+   {
+    "id": "exmy-state-e8m11-coefficients-e8m5",
+    "strategy_id": "logical-state-e8m11-coefficients-e8m5"
+   },
+   {
+    "id": "exmy-state-e8m11-coefficients-e8m6",
+    "strategy_id": "logical-state-e8m11-coefficients-e8m6"
+   },
+   {
+    "id": "exmy-state-e8m11-coefficients-e8m7",
+    "strategy_id": "logical-state-e8m11-coefficients-e8m7"
+   },
+   {
+    "id": "exmy-state-e8m11-coefficients-e8m8",
+    "strategy_id": "logical-state-e8m11-coefficients-e8m8"
+   },
+   {
+    "id": "exmy-state-e8m11-coefficients-e8m9",
+    "strategy_id": "logical-state-e8m11-coefficients-e8m9"
+   },
+   {
+    "id": "exmy-state-e8m11-sr",
+    "strategy_id": "logical-state-e8m11-sr"
+   },
+   {
+    "id": "exmy-state-e8m12",
+    "strategy_id": "logical-state-e8m12"
+   },
+   {
+    "id": "exmy-state-e8m13",
+    "strategy_id": "logical-state-e8m13"
+   },
+   {
+    "id": "exmy-state-e8m14",
+    "strategy_id": "logical-state-e8m14"
+   },
+   {
+    "id": "exmy-state-e8m15",
+    "strategy_id": "logical-state-e8m15"
+   },
+   {
+    "id": "exmy-state-e8m16",
+    "strategy_id": "logical-state-e8m16"
+   },
+   {
+    "id": "exmy-state-e8m17",
+    "strategy_id": "logical-state-e8m17"
+   },
+   {
+    "id": "exmy-state-e8m18",
+    "strategy_id": "logical-state-e8m18"
+   },
+   {
+    "id": "exmy-state-e8m19",
+    "strategy_id": "logical-state-e8m19"
+   },
+   {
+    "id": "exmy-state-e8m20",
+    "strategy_id": "logical-state-e8m20"
+   },
+   {
+    "id": "exmy-state-e8m21",
+    "strategy_id": "logical-state-e8m21"
+   },
+   {
+    "id": "exmy-state-e8m22",
+    "strategy_id": "logical-state-e8m22"
+   },
+   {
+    "id": "exmy-state-e8m23",
+    "strategy_id": "logical-state-e8m23"
+   },
+   {
+    "id": "exmy-state-e8m3",
+    "strategy_id": "logical-state-e8m3"
+   },
+   {
+    "id": "exmy-state-e8m4",
+    "strategy_id": "logical-state-e8m4"
+   },
+   {
+    "id": "exmy-state-e8m5",
+    "strategy_id": "logical-state-e8m5"
+   },
+   {
+    "id": "exmy-state-e8m5-sr",
+    "strategy_id": "logical-state-e8m5-sr"
+   },
+   {
+    "id": "exmy-state-e8m6",
+    "strategy_id": "logical-state-e8m6"
+   },
+   {
+    "id": "exmy-state-e8m7",
+    "strategy_id": "logical-state-e8m7"
+   },
+   {
+    "id": "exmy-state-e8m7-coefficients-e8m5",
+    "strategy_id": "logical-state-e8m7-coefficients-e8m5"
+   },
+   {
+    "id": "exmy-state-e8m7-coefficients-e8m6",
+    "strategy_id": "logical-state-e8m7-coefficients-e8m6"
+   },
+   {
+    "id": "exmy-state-e8m7-coefficients-e8m7",
+    "strategy_id": "logical-state-e8m7-coefficients-e8m7"
+   },
+   {
+    "id": "exmy-state-e8m7-coefficients-e8m8",
+    "strategy_id": "logical-state-e8m7-coefficients-e8m8"
+   },
+   {
+    "id": "exmy-state-e8m7-coefficients-e8m9",
+    "strategy_id": "logical-state-e8m7-coefficients-e8m9"
+   },
+   {
+    "id": "exmy-state-e8m7-sr",
+    "strategy_id": "logical-state-e8m7-sr"
+   },
+   {
+    "id": "exmy-state-e8m8",
+    "strategy_id": "logical-state-e8m8"
+   },
+   {
+    "id": "exmy-state-e8m8-coefficients-e8m5",
+    "strategy_id": "logical-state-e8m8-coefficients-e8m5"
+   },
+   {
+    "id": "exmy-state-e8m8-coefficients-e8m6",
+    "strategy_id": "logical-state-e8m8-coefficients-e8m6"
+   },
+   {
+    "id": "exmy-state-e8m8-coefficients-e8m7",
+    "strategy_id": "logical-state-e8m8-coefficients-e8m7"
+   },
+   {
+    "id": "exmy-state-e8m8-coefficients-e8m8",
+    "strategy_id": "logical-state-e8m8-coefficients-e8m8"
+   },
+   {
+    "id": "exmy-state-e8m8-coefficients-e8m9",
+    "strategy_id": "logical-state-e8m8-coefficients-e8m9"
+   },
+   {
+    "id": "exmy-state-e8m9",
+    "strategy_id": "logical-state-e8m9"
+   },
+   {
+    "id": "exmy-state-e8m9-coefficients-e8m5",
+    "strategy_id": "logical-state-e8m9-coefficients-e8m5"
+   },
+   {
+    "id": "exmy-state-e8m9-coefficients-e8m6",
+    "strategy_id": "logical-state-e8m9-coefficients-e8m6"
+   },
+   {
+    "id": "exmy-state-e8m9-coefficients-e8m7",
+    "strategy_id": "logical-state-e8m9-coefficients-e8m7"
+   },
+   {
+    "id": "exmy-state-e8m9-coefficients-e8m8",
+    "strategy_id": "logical-state-e8m9-coefficients-e8m8"
+   },
+   {
+    "id": "exmy-state-e8m9-coefficients-e8m9",
+    "strategy_id": "logical-state-e8m9-coefficients-e8m9"
+   },
+   {
+    "id": "exmy-state-e8m9-sr",
+    "strategy_id": "logical-state-e8m9-sr"
+   },
+   {
+    "id": "exmyi-increment-e8m11",
+    "strategy_id": "logical-c1-increment-e8m11"
+   },
+   {
+    "id": "exmyi-increment-e8m11-sr",
+    "strategy_id": "logical-c1-increment-e8m11-sr"
+   },
+   {
+    "id": "exmyi-increment-e8m5",
+    "strategy_id": "logical-c1-increment-e8m5"
+   },
+   {
+    "id": "exmyi-increment-e8m5-sr",
+    "strategy_id": "logical-c1-increment-e8m5-sr"
+   },
+   {
+    "id": "exmyi-increment-e8m7",
+    "strategy_id": "logical-c1-increment-e8m7"
+   },
+   {
+    "id": "exmyi-increment-e8m7-sr",
+    "strategy_id": "logical-c1-increment-e8m7-sr"
+   },
+   {
+    "id": "exmyi-increment-e8m9",
+    "strategy_id": "logical-c1-increment-e8m9"
+   },
+   {
+    "id": "exmyi-increment-e8m9-sr",
+    "strategy_id": "logical-c1-increment-e8m9-sr"
+   },
+   {
+    "id": "exmyi-state-e8m11",
+    "strategy_id": "logical-c1-state-e8m11"
+   },
+   {
+    "id": "exmyi-state-e8m11-sr",
+    "strategy_id": "logical-c1-state-e8m11-sr"
+   },
+   {
+    "id": "exmyi-state-e8m23",
+    "strategy_id": "logical-c1-state-e8m23"
+   },
+   {
+    "id": "exmyi-state-e8m5",
+    "strategy_id": "logical-c1-state-e8m5"
+   },
+   {
+    "id": "exmyi-state-e8m5-sr",
+    "strategy_id": "logical-c1-state-e8m5-sr"
+   },
+   {
+    "id": "exmyi-state-e8m7",
+    "strategy_id": "logical-c1-state-e8m7"
+   },
+   {
+    "id": "exmyi-state-e8m7-sr",
+    "strategy_id": "logical-c1-state-e8m7-sr"
+   },
+   {
+    "id": "exmyi-state-e8m9",
+    "strategy_id": "logical-c1-state-e8m9"
+   },
+   {
+    "id": "exmyi-state-e8m9-sr",
+    "strategy_id": "logical-c1-state-e8m9-sr"
+   },
+   {
+    "id": "exmynd-coefficients-e5m10",
+    "strategy_id": "logical-coefficients-e5m10-dt2"
+   },
+   {
+    "id": "fp16nd",
+    "strategy_id": "fp16-dt2-difference"
+   },
+   {
+    "id": "fp16ndk",
+    "strategy_id": "fp16-compensated-leapfrog"
+   },
+   {
+    "id": "fp16ndsr",
+    "strategy_id": "fp16-dt2-difference-sr"
+   },
+   {
+    "id": "fp16s",
+    "strategy_id": "fp16-state"
+   },
+   {
+    "id": "fp16smbf16",
+    "strategy_id": "fp16-state-bf16-coefficients"
+   },
+   {
+    "id": "fp16ssr",
+    "strategy_id": "fp16-state-sr"
+   },
+   {
+    "id": "fp16t32",
+    "strategy_id": "fp16-tendency-fp32-state"
+   },
+   {
+    "id": "fp32",
+    "strategy_id": "fp32"
+   },
+   {
+    "id": "fp32diff",
+    "strategy_id": "fp32-difference"
+   },
+   {
+    "id": "fp32mbf16",
+    "strategy_id": "fp32-bf16-coefficients"
+   },
+   {
+    "id": "fp32nd",
+    "strategy_id": "fp32-dt2-difference"
+   },
+   {
+    "id": "fp4e2m1z",
+    "strategy_id": "e2m1-scaled-state"
+   },
+   {
+    "id": "fp4e2m1zsr",
+    "strategy_id": "e2m1-scaled-state-sr"
+   },
+   {
+    "id": "fp5e2m2z",
+    "strategy_id": "e2m2-scaled-state"
+   },
+   {
+    "id": "fp5e2m2zsr",
+    "strategy_id": "e2m2-scaled-state-sr"
+   },
+   {
+    "id": "fp5e3m1z",
+    "strategy_id": "e3m1-scaled-state"
+   },
+   {
+    "id": "fp5e3m1zsr",
+    "strategy_id": "e3m1-scaled-state-sr"
+   },
+   {
+    "id": "fp64",
+    "strategy_id": "fp64"
+   },
+   {
+    "id": "fp64diff",
+    "strategy_id": "fp64-difference"
+   },
+   {
+    "id": "fp64i",
+    "strategy_id": "fp64-c1"
+   },
+   {
+    "id": "fp6e2m3z",
+    "strategy_id": "e2m3-scaled-state"
+   },
+   {
+    "id": "fp6e2m3zsr",
+    "strategy_id": "e2m3-scaled-state-sr"
+   },
+   {
+    "id": "fp6e3m2z",
+    "strategy_id": "e3m2-scaled-state"
+   },
+   {
+    "id": "fp6e3m2zsr",
+    "strategy_id": "e3m2-scaled-state-sr"
+   },
+   {
+    "id": "fp7e3m3z",
+    "strategy_id": "e3m3-scaled-state"
+   },
+   {
+    "id": "fp7e3m3zsr",
+    "strategy_id": "e3m3-scaled-state-sr"
+   },
+   {
+    "id": "fp8e4m3s",
+    "strategy_id": "e4m3-state"
+   },
+   {
+    "id": "fp8e4m3z",
+    "strategy_id": "e4m3-scaled-state"
+   },
+   {
+    "id": "fp8e4m3zsr",
+    "strategy_id": "e4m3-scaled-state-sr"
+   },
+   {
+    "id": "fp8e5m2s",
+    "strategy_id": "e5m2-state"
+   },
+   {
+    "id": "fp8e5m2z",
+    "strategy_id": "e5m2-scaled-state"
+   },
+   {
+    "id": "fp8e5m2zsr",
+    "strategy_id": "e5m2-scaled-state-sr"
+   },
+   {
+    "id": "i16q12",
+    "strategy_id": "i16q12-integer"
+   },
+   {
+    "id": "i16q12sr",
+    "strategy_id": "i16q12-integer-sr"
+   },
+   {
+    "id": "i32q24",
+    "strategy_id": "i32q24-integer"
+   },
+   {
+    "id": "q12sr",
+    "strategy_id": "q12-scaled-state-sr"
+   },
+   {
+    "id": "q16",
+    "strategy_id": "q16-scaled-state"
+   },
+   {
+    "id": "q16sr",
+    "strategy_id": "q16-scaled-state-sr"
+   },
+   {
+    "id": "q32",
+    "strategy_id": "q32-scaled-state"
+   },
+   {
+    "id": "q4sr",
+    "strategy_id": "q4-scaled-state-sr"
+   },
+   {
+    "id": "q5sr",
+    "strategy_id": "q5-scaled-state-sr"
+   },
+   {
+    "id": "q6sr",
+    "strategy_id": "q6-scaled-state-sr"
+   },
+   {
+    "id": "q8",
+    "strategy_id": "q8-scaled-state"
+   },
+   {
+    "id": "q8sr",
+    "strategy_id": "q8-scaled-state-sr"
+   },
+   {
+    "id": "tc16",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16h",
+    "strategy_id": "fp16-tensor-fp16-accumulation"
+   },
+   {
+    "id": "tc16v10",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v2",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v3",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v4",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v5",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v6",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v7",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v8",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc16v9",
+    "strategy_id": "fp16-tensor"
+   },
+   {
+    "id": "tc32control",
+    "strategy_id": "fp32-tiled-scalar"
+   },
+   {
+    "id": "tcbf16",
+    "strategy_id": "bf16-tensor"
+   },
+   {
+    "id": "tcbf16x3",
+    "strategy_id": "fp32-bf16-expansion-3"
+   },
+   {
+    "id": "tcbf16x6",
+    "strategy_id": "fp32-bf16-expansion-6"
+   },
+   {
+    "id": "tcbf16x9",
+    "strategy_id": "fp32-bf16-expansion"
+   },
+   {
+    "id": "tce4m3",
+    "strategy_id": "e4m3-tensor"
+   },
+   {
+    "id": "tce5m2",
+    "strategy_id": "e5m2-tensor"
+   },
+   {
+    "id": "tci8crt",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tci8fp64",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tci8fp64v2",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tci8fp64v3",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tci8fp64v4",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tci8fp64v5",
+    "strategy_id": "fp64-int8-emulated"
+   },
+   {
+    "id": "tcs16",
+    "strategy_id": "fp16-tensor-arithmetic-cuda-cores"
+   },
+   {
+    "id": "tcsbf16",
+    "strategy_id": "bf16-tensor-arithmetic-cuda-cores"
+   },
+   {
+    "id": "tctf32",
+    "strategy_id": "tf32-tensor"
+   },
+   {
+    "id": "tctf32x3",
+    "strategy_id": "fp32-tf32-expansion"
+   }
+  ]
+ }
+}

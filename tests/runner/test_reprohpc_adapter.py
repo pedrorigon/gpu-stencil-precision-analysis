@@ -57,6 +57,20 @@ def test_materialization_preserves_cli_order_and_seeds(tmp_path, protocol, measu
     assert metadata["schema"] == "stencil-native-design/1"
 
 
+def test_materialization_applies_graph_and_accuracy_constants(tmp_path):
+    plan = tmp_path / "plan.csv"
+    assert make_plan(plan, "--factor", 'strategy_id=["fp32","fp64"]', *SAMPLE_CASES,
+                     "--replicates", "2", "--seed", "20261208", "--seeds", "paired") == 0
+    rows = adapter().materialize_design(ROOT, tmp_path / "native", plan, settings(
+        protocol="full", measurement_use="automation_validation_only", region_seconds=2,
+        cuda_graph=True, accuracy_policy="none"))
+    assert len(rows) == 8 and {row["cuda_graph"] for row in rows} == {1} and {row["accuracy"] for row in rows} == {0}
+    metadata = json.loads((tmp_path / "native/design.meta.json").read_text())
+    assert metadata["cuda_graph"] is True and metadata["accuracy_policy"] == "none"
+    default = adapter().materialize_design(ROOT, tmp_path / "default", plan, settings(protocol="full", region_seconds=2))
+    assert {row["cuda_graph"] for row in default} == {0} and [row["accuracy"] for row in default] == [1] * 4 + [0] * 4
+
+
 def test_native_plan_supports_canonical_strategies_and_rejects_wrong_workload(tmp_path):
     plan = tmp_path / "plan.csv"
     assert make_plan(plan, "--factor", "application=fletcher", "--factor", "strategy_id=fp64",

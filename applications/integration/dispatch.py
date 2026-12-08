@@ -23,8 +23,12 @@ FROZEN_COLUMNS = {"run_order", "trial_id", "replicate", "repeat", "seed", "appli
                   "strategy_id", "implementation_id", "cuda_graph", "block_shape"}
 
 
-def plan_treatments(source: Path, planned: list[dict]) -> list[dict]:
+def plan_treatments(source: Path, planned: list[dict], args=None) -> list[dict]:
+    """Native rows of the plan. Two experiment constants (Etapa 3, docs/14) come from the adapter arguments: CUDA
+    Graphs on every row (--cuda-graph) and accuracy measured outside the timed rows (--accuracy-policy none)."""
     require(bool(planned), "The ReproHPC plan contains no treatments")
+    graph = int(bool(getattr(args, "cuda_graph", False)))
+    timed_only = getattr(args, "accuracy_policy", "first-block-and-sr") == "none"
     require(not set(planned[0]) - FROZEN_COLUMNS, "Unsupported stencil factors in the plan")
     catalogue = source / "applications/integration/strategy-catalog.json"
     workloads = C.load_workloads(C.workload_catalogs(source))
@@ -35,7 +39,8 @@ def plan_treatments(source: Path, planned: list[dict]) -> list[dict]:
         strategy, binary = registry.resolve(app, item["strategy_id"], item.get("implementation_id"), catalogue)
         replicate, seed = int(item["replicate"]), int(item["seed"])
         require(index == int(item["run_order"]) and replicate >= 1 and 0 <= seed < 2**64, "Invalid treatment order, replicate or seed")
-        require(item.get("cuda_graph", "0") in ("0", "False"), "The stencil protocol fixes CUDA Graphs off")
+        require(item.get("cuda_graph", "0") in ("0", "False"),
+                "CUDA Graphs are an experiment constant (--cuda-graph), not a design factor")
         stochastic = strategy["numerical"]["rounding"] == "SR"
         shape = {"block_shape": item["block_shape"]} if item.get("block_shape") else {}
         if shape:  # DEC-083: a forma planejada precisa estar na grade da aplicação
@@ -48,13 +53,13 @@ def plan_treatments(source: Path, planned: list[dict]) -> list[dict]:
                      "implementation_id": binary["id"], "kernel_version": binary["kernel_version"],
                      "precision": binary["id"], "workload_id": workload_id, "replicate": replicate,
                      "rounding_seed": item["seed"], "stochastic": str(stochastic).upper(),
-                     "accuracy": int(replicate == 1 or stochastic), "cuda_graph": 0, **shape})
+                     "accuracy": 0 if timed_only else int(replicate == 1 or stochastic), "cuda_graph": graph, **shape})
     return rows
 
 
 def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dict]:
     layout.mkdir()
-    rows = plan_treatments(source, C.read_csv(plan))
+    rows = plan_treatments(source, C.read_csv(plan), args)
     catalogue = source / "applications/integration/strategy-catalog.json"
     design = layout / "design.csv"
     with design.open("x", encoding="utf-8", newline="") as stream:
@@ -64,7 +69,9 @@ def materialize_design(source: Path, layout: Path, plan: Path, args) -> list[dic
     write_json(design.with_suffix(".meta.json"),
                {"schema": "stencil-native-design/1", "reprohpc_plan_sha256": sha256(plan),
                 "output_sha256": sha256(design), "strategy_catalog_sha256": sha256(catalogue),
-                "measurement_use": args.measurement_use, "n_runs": len(rows)})
+                "measurement_use": args.measurement_use, "n_runs": len(rows),
+                "cuda_graph": bool(getattr(args, "cuda_graph", False)),
+                "accuracy_policy": getattr(args, "accuracy_policy", "first-block-and-sr")})
     return rows
 
 
@@ -212,6 +219,9 @@ def main():
     parser.add_argument("--profile-cache", choices=("cold", "warm"), default="cold")
     parser.add_argument("--require-memory-clock", action="store_true")
     parser.add_argument("--block-policy", choices=C.BLOCK_POLICIES, default="original")
+    # Etapa 3 (docs/14): CUDA Graph como constante do experimento e acurácia fora das linhas de tempo.
+    parser.add_argument("--cuda-graph", action="store_true")
+    parser.add_argument("--accuracy-policy", choices=("first-block-and-sr", "none"), default="first-block-and-sr")
     args = parser.parse_args()
     args.measurement_use = args.measurement_use or (
         "automation_validation_only" if args.protocol == "smoke" else "scientific_measurement")
@@ -235,6 +245,8 @@ def main():
                 "The paired memory clock rule applies to timed measurements")
         require(args.block_policy == "original" or args.operation == "measurement",
                 "Tuned block shapes apply to timed measurements (DEC-083)")
+        require(not args.cuda_graph or args.operation == "measurement" and args.accuracy_policy == "none",
+                "CUDA Graph rows only measure time; collect accuracy in a separate fields experiment")
         phase = os.environ["REPROHPC_PHASE"]
         if phase == "prepare":
             prepare(args)
