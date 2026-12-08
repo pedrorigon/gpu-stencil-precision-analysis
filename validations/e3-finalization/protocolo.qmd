@@ -1,0 +1,39 @@
+---
+title: "Protocolo do ensaio técnico da finalização do E3"
+---
+
+**[REGISTRADO em 08/12/2026]** Ensaio técnico para adaptar e testar a finalização do
+`experiments/precision-strategies-e3` ([pré-registro](../../lab-notebook/precision-strategies-e3/preregistration.qmd)).
+Você pediu o uso do `tupi5`, que saiu do fatorial pela [emenda 4](../../lab-notebook/precision-strategies-e3/emenda-4.md).
+
+## Objetivo
+
+Produzir uma execução real, fechada e com recibos, com a mesma estrutura do E3, para desenvolver e testar a
+finalização:
+
+- uma execução por nó no mesmo alvo;
+- o nó como sessão no modelo;
+- o plano de análise do E3;
+- o caderno.
+
+Estes dados não entram na análise do E3 e não sustentam conclusão sobre as estratégias.
+
+## Desenho
+
+- **Igual ao E3:**
+  - argumentos de execução, com `--measurement-use=exploratory`;
+  - CUDA Graph, região de 2 s, até 3 tentativas;
+  - orçamento de potência com calibração por execução, em grupo próprio;
+  - forma de bloco original e perfil de E/S.
+- **Configurações:** 22, escolhidas para evitar a desaceleração térmica da placa. No teste de nós, as que foram medidas
+  no `tupi5` ficaram em até 71 °C. `tcs16`, `tcbf16`, `tcsbf16` e a carga 1024²×64 não foram medidos lá.
+  - Fletcher, em `c184` e `c248`: `fp64`, `fp32`, `tc16`, `tcs16`, `tcbf16`, `tcsbf16` e `dw32`. Cobre as famílias de
+    H2 e H3.
+  - HotSpot3D, em 1024²×32 e ×64: `fp64`, `fp32`, `fp16c` e `dw32`.
+- **Blocos e ordem:** 3 blocos atômicos e aleatorizados (semente 20261210), numa só sessão.
+- **Âncoras da calibração:** `fl-tti-c248-a16-t0.5` e `hs3d-1024x1024x32-s5000`, com FP32 e FP64.
+
+## Critério de aceitação
+
+1. A execução fecha com as 66 linhas e os recibos publicados.
+2. A finalização adaptada processa a execução de ponta a ponta: verificação, consolidação, análise e caderno.

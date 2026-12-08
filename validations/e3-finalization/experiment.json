@@ -1,0 +1,168 @@
+{
+ "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+ "schema": "reprohpc.experiment/2",
+ "id": "e3-finalization",
+ "title": "Etapa 3: technical rehearsal of the timing factorial finalization on tupi5",
+ "protocol": {
+  "status": "registered",
+  "measurement_use": "exploratory",
+  "notes": "Ensaio técnico da finalização do precision-strategies-e3 no tupi5, que saiu do fatorial pela emenda 4: os mesmos argumentos, controles e perfil de E/S do E3, com 22 configurações frias (Fletcher c184 e c248; HotSpot3D 1024²×32 e ×64) em 3 blocos atômicos. Os dados não entram na análise do E3.",
+  "preregistration": "validations/e3-finalization/protocolo.qmd"
+ },
+ "layout": {
+  "raw": "validations/raw-output",
+  "results": "validations/results"
+ },
+ "applications": {
+  "fletcher": {
+   "manifest": "applications/fletcher/application.json",
+   "levels": {
+    "workload_id": [
+     "fl-tti-c184-a16-t0.5",
+     "fl-tti-c248-a16-t0.5"
+    ],
+    "strategy_id": [
+     "fp64",
+     "fp32",
+     "fp16-tensor",
+     "fp16-tensor-arithmetic-cuda-cores",
+     "bf16-tensor",
+     "bf16-tensor-arithmetic-cuda-cores",
+     "fp32-double-word"
+    ],
+    "implementation_id": [
+     "fp64",
+     "fp32",
+     "tc16",
+     "tcs16",
+     "tcbf16",
+     "tcsbf16",
+     "dw32"
+    ]
+   }
+  },
+  "hotspot3d": {
+   "manifest": "applications/hotspot3d/application.json",
+   "levels": {
+    "workload_id": [
+     "hs3d-1024x1024x32-s5000",
+     "hs3d-1024x1024x64-s5000"
+    ],
+    "strategy_id": [
+     "fp64",
+     "fp32",
+     "fp16-compensated-increment",
+     "fp32-double-word"
+    ],
+    "implementation_id": [
+     "fp64",
+     "fp32",
+     "fp16c",
+     "dw32"
+    ]
+   }
+  }
+ },
+ "design": {
+  "source": "csv",
+  "csv": "design/design.csv",
+  "generator": [
+   "Rscript",
+   "design/generate.R"
+  ],
+  "replicates": 3,
+  "seed": 20261210,
+  "seeds": "paired",
+  "blocks": "atomic"
+ },
+ "metrics": {
+  "catalog": "applications/integration/metrics/catalog.json",
+  "select": [
+   "kernel_time_per_sim_s",
+   "time_total_s"
+  ],
+  "diagnostics": [
+   "kernel_time_per_sim_s",
+   "time_total_s"
+  ]
+ },
+ "execution": {
+  "arguments": [
+   "--protocol=full",
+   "--region-seconds=2",
+   "--max-attempts=3",
+   "--require-memory-clock",
+   "--block-policy=original",
+   "--cuda-graph",
+   "--accuracy-policy=none",
+   "--measurement-use=exploratory"
+  ],
+  "timeout_s": 1800,
+  "prepare_timeout_s": 3600,
+  "placement": "pinned",
+  "rows_per_session": 66
+ },
+ "outcomes": {
+  "accept_terminal": [
+   "invalid_terminal",
+   "censored"
+  ],
+  "operational_retries": 1
+ },
+ "controls": {
+  "policy": "pcad",
+  "calibrate_clock": true,
+  "calibration_filter": {
+   "workload_id": [
+    "fl-tti-c248-a16-t0.5",
+    "hs3d-1024x1024x32-s5000"
+   ],
+   "strategy_id": [
+    "fp32",
+    "fp64"
+   ]
+  },
+  "calibration_scope": "execution",
+  "calibration_group": "power-budget-e3-finalization",
+  "calibration_require_memory": true,
+  "calibration_regime": "power_budget"
+ },
+ "resources": {
+  "qos": "short",
+  "gpus": 1,
+  "cpus": 4,
+  "exclusive": true
+ },
+ "publication": {
+  "io_profile": "experiments/_config/io/pcad-home-e3.json",
+  "signal_before_s": 300,
+  "flush_margin_s": 90
+ },
+ "targets": {
+  "tupi": {
+   "site": "pcad/tupi",
+   "extends": "experiments/_config/targets/stencil-x86_64.json"
+  }
+ },
+ "analyses": [
+  {
+   "id": "diagnostics",
+   "builtin": "ingest"
+  },
+  {
+   "id": "factorial-input",
+   "command": [
+    "python3",
+    "analysis/factorial/consolidate.py",
+    "{run}",
+    "--into",
+    "{output}"
+   ],
+   "environment": [
+    "python3",
+    "-c",
+    "import platform; print('Python', platform.python_version(), platform.python_implementation())"
+   ]
+  }
+ ]
+}
