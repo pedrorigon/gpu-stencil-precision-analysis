@@ -76,6 +76,9 @@ add_executable(integer_tensor_check tests/numerical/integer_tensor_check.cu)
 target_include_directories(integer_tensor_check PRIVATE applications/common)
 add_executable(hotspot_tensor_check tests/numerical/hotspot_tensor_check.cu)
 target_include_directories(hotspot_tensor_check PRIVATE applications/common applications/hotspot3d)
+# [Etapa 3] Aritméticas emuladas (formatos (E, M) corretamente arredondados, posit16, palavra dupla) e TF32 no host.
+add_executable(rounded_arith_check tests/numerical/rounded_arith_check.cu)
+target_include_directories(rounded_arith_check PRIVATE applications/common)
 
 # ---- HotSpot3D adaptado ----
 # hotspot3d: build de produção (contração FMA padrão do nvcc).
@@ -234,5 +237,6 @@ add_test(NAME test_tensor_scale COMMAND tensor_scale_check)
 set_tests_properties(test_tensor_scale PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME test_integer_tensor COMMAND integer_tensor_check)
 set_tests_properties(test_integer_tensor PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME test_rounded_arith COMMAND rounded_arith_check)
 add_test(NAME test_hotspot_tensor COMMAND hotspot_tensor_check)
 set_tests_properties(test_hotspot_tensor PROPERTIES SKIP_RETURN_CODE 77)
