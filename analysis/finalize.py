@@ -270,7 +270,7 @@ def make_snapshot(spec, runs, plan_path, ledgers):
     require(spec.id != PILOT or len(executions) == 1, "D4 sizes the pilot on one pinned node")
     operation = evidence_operation(spec)
     if pooled:
-        expected = sorted(pooled["nodes"])
+        expected = sorted(pooled["e3"]["nodes"])
         require(set(selected) <= set(expected), f"Executions outside the plan's nodes: {sorted(set(selected) - set(expected))}")
     else:
         expected = list(selected) if (spec.id == PILOT or operation) and selected else sorted(spec.document["targets"])
