@@ -7,6 +7,7 @@ Uso: etapa3_dev_driver.py --build DIR --out DIR [--apps hotspot3d,fletcher] [--o
      etapa3_dev_driver.py --build DIR --out DIR --graph   (CUDA Graph desligado e ligado, em pares intercalados)
      etapa3_dev_driver.py --build DIR --out DIR --nodes   (comparação entre nós com o protocolo de tempo do fatorial)
      etapa3_dev_driver.py --build DIR --out DIR --fidelity --part k/n   (fidelidade do fatorial, parte k de n)
+     etapa3_dev_driver.py --build DIR --out DIR --factorial --part k/n [--app fletcher] [--blocks B] [--deadline-epoch T]
 """
 import argparse
 import csv
@@ -340,6 +341,95 @@ def fidelity_phase(args):
     shutil.rmtree(work, ignore_errors=True)
 
 
+FACTORIAL_LOADS = FIDELITY_LOADS  # as 8 cargas de cada aplicação do fatorial (DEC-101)
+
+
+def factorial_phase(args):
+    """Fatorial de tempo com o protocolo do precision-strategies-e3 fora do ReproHPC (segunda arquitetura, GH200). O nó
+    k de n executa os blocos (k-1)*B+1 a k*B; cada bloco tem todas as configurações da aplicação numa permutação própria
+    (semente mestra, nó e bloco). Grava cada execução ao terminar (retomada), repete falhas até 3 tentativas e não
+    começa um bloco que não caiba antes do prazo (--deadline-epoch), estimado pela duração do bloco anterior."""
+    k, n = (int(x) for x in args.part.split("/"))
+    app = args.app
+    strategies = HOTSPOT_FACTORIAL if app == "hotspot3d" else FLETCHER_FACTORIAL
+    cells = [(strategy, load, load_args) for strategy in strategies for load, load_args in FACTORIAL_LOADS[app]]
+    root = os.path.join(args.out, "factorial")
+    os.makedirs(os.path.join(root, "runs"), exist_ok=True)
+    table = os.path.join(root, "runs.csv")
+    done = set()
+    if os.path.exists(table):
+        done = {(r["block"], r["order"]) for r in csv.DictReader(open(table)) if r["exit_code"] == "0"}
+    fields = ["block", "order", "application", "load", "strategy", "seed", "attempt", "exit_code", "start_utc", "wall_s",
+              "kernel_time_per_sim_s", "kernel_time_per_sim_min_s", "kernel_time_per_sim_max_s", "repetitions",
+              "time_total_s", "time_total_excluding_graph_setup_s", "graph_setup_s", "kernel_launches", "final_checksum",
+              "nvml_sm_clock_min_mhz", "nvml_sm_clock_max_mhz", "nvml_mem_clock_min_mhz", "nvml_mem_clock_max_mhz",
+              "nvml_power_mean_mw", "nvml_power_max_mw", "nvml_temp_min_c", "nvml_temp_max_c",
+              "nvml_clock_event_reasons_union", "nvml_compute_procs_max_in_region", "nvml_n_samples_in_region", "stderr"]
+    new_table = not os.path.exists(table)
+    sink = open(table, "a", newline="")
+    writer = csv.DictWriter(sink, fieldnames=fields, extrasaction="ignore")
+    if new_table:
+        writer.writeheader()
+        sink.flush()
+    previous = None
+    for b in range(1, args.blocks + 1):
+        block = (k - 1) * args.blocks + b
+        if args.deadline_epoch and previous and time.time() + 1.1 * previous > args.deadline_epoch:
+            print(json.dumps({"stop_before_block": block, "reason": "deadline", "previous_block_s": round(previous)}), flush=True)
+            break
+        order = list(range(len(cells)))
+        random.Random(args.master_seed * 1000 + block).shuffle(order)
+        seed = FIDELITY_SEEDS[(block - 1) % len(FIDELITY_SEEDS)]
+        t_block = time.time()
+        for position, index in enumerate(order, 1):
+            if args.max_rows and position > args.max_rows:
+                break  # ensaio: só as primeiras linhas de cada bloco
+            if (str(block), str(position)) in done:
+                continue
+            strategy, load, load_args = cells[index]
+            out = os.path.join(args.work or args.out, "factorial-work")
+            for attempt in (1, 2, 3):
+                shutil.rmtree(out, ignore_errors=True)
+                os.makedirs(out)
+                common = ["--output-dir", out, "--mode", "benchmark", "--nvml-interval-ms", "100", "--warmup-ms", "500",
+                          "--min-region-s", "2", "--rounding-seed", seed, "--cuda-graph", "--no-save-final"]
+                if app == "hotspot3d":
+                    cmd = [os.path.join(args.build, "hotspot3d"), "--precision", strategy, *load_args, *common]
+                else:
+                    binary = "fletcher" if strategy == "fp32" else "fletcher_" + strategy
+                    cmd = [os.path.join(args.build, binary, "fletcher_CUDA"), *load_args, *common]
+                start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                t0 = time.time()
+                try:
+                    p = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+                    code, err = p.returncode, p.stderr[-600:]
+                except subprocess.TimeoutExpired:
+                    code, err = -9, "timeout"
+                row = {"block": block, "order": position, "application": app, "load": load, "strategy": strategy,
+                       "seed": seed, "attempt": attempt, "exit_code": code, "start_utc": start,
+                       "wall_s": round(time.time() - t0, 3)}
+                result = os.path.join(out, "result.json")
+                if os.path.exists(result):
+                    res = json.load(open(result))
+                    timing, nv = res.get("timing", {}), res.get("nvml", {}) or {}
+                    row.update({key: timing.get(key) for key in fields if key in timing})
+                    row.update({"nvml_" + key: value for key, value in nv.items() if "nvml_" + key in fields})
+                    row["final_checksum"] = (res.get("output") or {}).get("final_checksum")
+                    shutil.copy2(result, os.path.join(root, "runs", f"b{block:02d}-{position:03d}-{strategy}-{load}-a{attempt}.json"))
+                if code:
+                    row["stderr"] = err.replace("\n", " | ")
+                writer.writerow(row)
+                sink.flush()
+                print(json.dumps({key: row.get(key) for key in ("block", "order", "strategy", "load", "attempt", "exit_code",
+                                                                "kernel_time_per_sim_s")}), flush=True)
+                if code == 0:
+                    break
+        previous = time.time() - t_block
+        print(json.dumps({"block_done": block, "seconds": round(previous)}), flush=True)
+    sink.close()
+    shutil.rmtree(os.path.join(args.work or args.out, "factorial-work"), ignore_errors=True)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--build", required=True)
@@ -349,8 +439,18 @@ def main():
     a.add_argument("--graph", action="store_true")
     a.add_argument("--nodes", action="store_true")
     a.add_argument("--fidelity", action="store_true")
-    a.add_argument("--part", default="1/1", help="parte da fidelidade executada neste nó, k/n")
+    a.add_argument("--part", default="1/1", help="parte executada neste nó, k/n (fidelidade e fatorial)")
+    a.add_argument("--factorial", action="store_true")
+    a.add_argument("--app", default="fletcher", choices=("fletcher", "hotspot3d"))
+    a.add_argument("--blocks", type=int, default=4, help="blocos completos por nó no fatorial")
+    a.add_argument("--master-seed", type=int, default=20261209)
+    a.add_argument("--deadline-epoch", type=float, default=0.0)
+    a.add_argument("--work", default="", help="diretório local das execuções do fatorial (padrão: --out)")
+    a.add_argument("--max-rows", type=int, default=0, help="ensaio: no máximo N linhas por bloco (0 = todas)")
     args = a.parse_args()
+    if args.factorial:
+        factorial_phase(args)
+        return
     if args.fidelity:
         fidelity_phase(args)
         return
