@@ -114,6 +114,43 @@ Leitura:
   mediana 25% maior.
 - **Consequência para o fatorial:** o tempo total sai com e sem a montagem (`time_total_excluding_graph_setup_s`).
 
+## Comparação entre nós (08/12)
+
+- **Objetivo:** ver se o `tupi4`, o `tupi5` e o `tupi6`, alocados por 24 h para o fatorial, podem rodar réplicas em
+  paralelo.
+- **Inventário (somente leitura):**
+  - comum aos três: RTX 4090 de 24 GB, driver 590.44.01, PCIe 4.0 x16, i9-14900KF, 125 GB de RAM, Debian 12 e a
+    imagem fixada;
+  - o `tupi4` tem outra placa, com VBIOS `95.02.3C.C0.F0`, limite padrão de 450 W e clock máximo de 3.120 MHz;
+  - o `tupi5` e o `tupi6` têm VBIOS `95.02.3C.40.FB`, 500 W e 3.150 MHz;
+  - os núcleos Linux diferem: 6.12 no `tupi4`, 6.1 nos outros dois.
+- **Teste:** fase `nodes` do passo de validação, num passo de cada alocação.
+  - As mesmas 32 configurações (8 estratégias × 2 cargas por aplicação), 3 repetições, na mesma ordem sorteada em
+    todos os nós.
+  - Protocolo de tempo do fatorial: grafo ligado, aquecimento de 500 ms e região de pelo menos 2 s, sem trava de
+    clock.
+  - Execuções: `nodes-tupi4-844146-1`, `nodes-tupi5-844147-1` e `nodes-tupi6-844148-1`, 96 cada, sem falha, com
+    manifestos conferidos.
+  - Tabela em [`results/etapa3-strategies/node_comparison.csv`](../results/etapa3-strategies/node_comparison.csv).
+- **Resultado:**
+  - O estado final ficou igual bit a bit nas 32 configurações, em todas as execuções dos três nós.
+  - O tempo de kernels por simulação, contra o `tupi6`:
+
+    | Nó | Mediana | Faixa | Clock SM típico |
+    |---|---|---|---|
+    | `tupi5` | −2,3% | −3,9% a 0% | 2.790 MHz |
+    | `tupi4` | +1,8% | 0% a +7,1% | 2.655 MHz |
+
+  - Nas configurações limitadas pela memória (HotSpot3D 1024×1024×32 em FP32, FP64, FP16 centrado e palavra dupla),
+    os três ficam iguais (±0,2%).
+  - As maiores diferenças estão nas configurações que chegam ao limite de potência do `tupi4`, onde o clock cai para
+    2.490 a 2.625 MHz.
+- **Consequência para o fatorial (DEC-102):**
+  - os três nós rodam réplicas inteiras em paralelo;
+  - limite de potência comum de 450 W;
+  - teto gráfico calibrado em cada nó;
+  - o nó entra como sessão no modelo, e os resultados também saem por nó.
+
 ## Verificações
 
 - **Host** ([`rounded_arith_check.cu`](../../tests/numerical/rounded_arith_check.cu)): aprovado, ver
