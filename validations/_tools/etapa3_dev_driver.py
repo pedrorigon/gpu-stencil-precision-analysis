@@ -5,6 +5,7 @@ passo validations/_tools/etapa3-dev.sh. Classe automation_validation_only: não 
 
 Uso: etapa3_dev_driver.py --build DIR --out DIR [--apps hotspot3d,fletcher] [--only ID,ID]
      etapa3_dev_driver.py --build DIR --out DIR --graph   (CUDA Graph desligado e ligado, em pares intercalados)
+     etapa3_dev_driver.py --build DIR --out DIR --nodes   (comparação entre nós com o protocolo de tempo do fatorial)
 """
 import argparse
 import csv
@@ -56,6 +57,19 @@ GRAPH_LOADS = {
                   ["fp32", "fp16nd", "bf16", "fp16t32", "tc16", "tctf32"])],
 }
 GRAPH_PAIRS = 3
+# Comparação entre nós: as mesmas configurações, na mesma ordem sorteada em todos os nós, com o protocolo de tempo do
+# fatorial (grafo ligado, aquecimento de 500 ms, região de pelo menos 2 s), sem trava de clock.
+NODE_LOADS = {
+    "hotspot3d": [("512x512x8", ["--nx", "512", "--ny", "512", "--nz", "8", "--steps", "5000"]),
+                  ("1024x1024x32", ["--nx", "1024", "--ny", "1024", "--nz", "32", "--steps", "5000"])],
+    "fletcher": [("c184", ["TTI", "184", "184", "184", "16", "12.5", "12.5", "12.5", "0.001", "0.5", "32", "8"]),
+                 ("c248", ["TTI", "248", "248", "248", "16", "12.5", "12.5", "12.5", "0.001", "0.5", "32", "8"])],
+}
+NODE_STRATEGIES = {
+    "hotspot3d": ["fp64", "fp32", "fp16c", "tc16", "emue8m10", "emup16", "dw32", "tci8crt"],
+    "fletcher": ["fp64", "fp32", "fp16nd", "tc16", "tctf32", "emue8m10", "emup16", "dw32"],
+}
+NODE_REPS = 3
 
 
 def command(build, app, strategy, out):
@@ -148,6 +162,58 @@ def graph_phase(args):
     shutil.rmtree(work, ignore_errors=True)
 
 
+def node_phase(args):
+    """Mesmas configurações e mesma ordem em todos os nós; grava o tempo e o resumo do NVML (clock, potência, temperatura)."""
+    rng = random.Random(SEED + 1)
+    work = os.path.join(args.out, "nodes-work")
+    root = os.path.join(args.out, "nodes")
+    os.makedirs(root, exist_ok=True)
+    plan = [(app, load, load_args, strategy, rep) for rep in range(1, NODE_REPS + 1) for app in ("hotspot3d", "fletcher")
+            for load, load_args in NODE_LOADS[app] for strategy in NODE_STRATEGIES[app]]
+    rng.shuffle(plan)
+    rows = []
+    for order, (app, load, load_args, strategy, rep) in enumerate(plan, 1):
+        out = os.path.join(work, f"{order:04d}")
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
+        common = ["--output-dir", out, "--mode", "benchmark", "--nvml-interval-ms", "100", "--warmup-ms", "500",
+                  "--min-region-s", "2", "--rounding-seed", str(SEED), "--cuda-graph", "--no-save-final"]
+        if app == "hotspot3d":
+            cmd = [os.path.join(args.build, "hotspot3d"), "--precision", strategy, *load_args, *common]
+        else:
+            binary = "fletcher" if strategy == "fp32" else "fletcher_" + strategy
+            cmd = [os.path.join(args.build, binary, "fletcher_CUDA"), *load_args, *common]
+        t0 = time.time()
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+            code, err = p.returncode, p.stderr[-1000:]
+        except subprocess.TimeoutExpired:
+            code, err = -9, "timeout"
+        row = {"order": order, "application": app, "load": load, "strategy": strategy, "rep": rep, "exit_code": code,
+               "wall_s": round(time.time() - t0, 3)}
+        if code == 0:
+            res = json.load(open(os.path.join(out, "result.json")))
+            timing, nv = res.get("timing", {}), res.get("nvml", {}) or {}
+            for key in ("kernel_time_per_sim_s", "repetitions", "time_total_s"):
+                row[key] = timing.get(key)
+            for key, value in nv.items():
+                if isinstance(value, (int, float, str)) and not isinstance(value, bool):
+                    row["nvml_" + key] = value
+            row["final_checksum"] = (res.get("output") or {}).get("final_checksum")
+        else:
+            row["stderr"] = err.replace("\n", " | ")
+        shutil.rmtree(out, ignore_errors=True)
+        rows.append(row)
+        print(json.dumps(row), flush=True)
+    keys = sorted({k for r in rows for k in r})
+    first = ["order", "application", "load", "strategy", "rep", "exit_code", "wall_s"]
+    with open(os.path.join(root, "nodes.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=first + [k for k in keys if k not in first])
+        w.writeheader()
+        w.writerows(rows)
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--build", required=True)
@@ -155,9 +221,13 @@ def main():
     a.add_argument("--apps", default="hotspot3d,fletcher")
     a.add_argument("--only", default="")
     a.add_argument("--graph", action="store_true")
+    a.add_argument("--nodes", action="store_true")
     args = a.parse_args()
     if args.graph:
         graph_phase(args)
+        return
+    if args.nodes:
+        node_phase(args)
         return
     only = set(filter(None, args.only.split(",")))
     root = os.path.join(args.out, "fields")

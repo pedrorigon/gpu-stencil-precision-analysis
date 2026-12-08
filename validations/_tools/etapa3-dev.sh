@@ -4,7 +4,8 @@
 # ReproHPC. Sem controles de CPU e GPU: valida implementação e campo, não mede desempenho. Classe
 # automation_validation_only, como as triagens técnicas.
 # Uso: etapa3-dev.sh STAGE REVISION BUNDLE_SHA256 IMAGE_ID TAG PHASES [ONLY]
-# PHASES: lista separada por vírgulas de build, fields, graph, ctest, ctest-new. ONLY: estratégias, separadas por vírgulas.
+# PHASES: lista separada por vírgulas de build, fields, graph, nodes, ctest, ctest-new. ONLY: estratégias, separadas por
+# vírgulas.
 set -euo pipefail
 umask 077
 export LC_ALL=C TZ=UTC GIT_LFS_SKIP_SMUDGE=1
@@ -72,6 +73,13 @@ if has graph; then
     container python3 /study/validations/_tools/etapa3_dev_driver.py --build "$build" --out /work-scratch --graph \
         > "$out/graph.stdout" 2> "$out/graph.stderr" || printf 'graph %s\n' "$?" >> "$out/failures.txt"
     cp -r "$work/scratch/graph" "$out/graph" 2> /dev/null || true
+fi
+if has nodes; then
+    phase nodes
+    nvidia-smi --query-gpu=clocks.sm,clocks.mem,power.limit,temperature.gpu --format=csv > "$out/nodes-gpu-before.csv"
+    container python3 /study/validations/_tools/etapa3_dev_driver.py --build "$build" --out /work-scratch --nodes \
+        > "$out/nodes.stdout" 2> "$out/nodes.stderr" || printf 'nodes %s\n' "$?" >> "$out/failures.txt"
+    cp -r "$work/scratch/nodes" "$out/nodes" 2> /dev/null || true
 fi
 if has ctest-new; then
     phase ctest-new
