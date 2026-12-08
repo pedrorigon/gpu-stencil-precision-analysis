@@ -1,0 +1,36 @@
+---
+title: "Ensaio técnico da finalização do E3"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+Execução real no `tupi5`, com a estrutura do fatorial de tempo da Etapa 3, para testar a finalização: seleção por nó,
+plano registrado depois da execução, modelo agregado, hipóteses e caderno. Os números não sustentam conclusão.
+[Protocolo](protocolo.qmd)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "e3-finalization")
+show_evidence(snapshot)
+if (!is.null(snapshot$analysis_plan$registration)) {
+  r <- snapshot$analysis_plan$registration
+  cat(sprintf("Plano de análise registrado em `%s` (%s), depois da execução.\n\n", substr(r$commit, 1, 12), r$committed))
+}
+show_coverage(snapshot)
+show_table(snapshot, "qc_validade_motivos")
+show_table(snapshot, "e3_modelo_ajustes", product = "e3")
+show_table(snapshot, "e3_confirmatorias", product = "e3")
+show_table(snapshot, "e3_confirmatorias_subtestes", 40,
+           c("hipotese", "application", "numerador", "denominador", "carga", "razao", "ic95_inf", "ic95_sup", "subteste"),
+           product = "e3")
+show_table(snapshot, "e3_razoes_agregadas", 40,
+           c("application", "workload_id", "precision", "referencia", "razao", "ic95_inf", "ic95_sup", "classificacao"),
+           product = "e3")
+```

@@ -1,0 +1,95 @@
+---
+title: "Etapa 3. Tempo das estratégias de precisão"
+engine: knitr
+params:
+  experiment: ""
+  snapshot: ""
+  snapshot_sha256: ""
+---
+
+O fatorial de tempo da Etapa 3 mede a razão do tempo de kernels por simulação de 65 configurações de estratégia contra
+o FP32 e o FP64, em 8 cargas por aplicação, em blocos completos e aleatorizados. Cada nó executa a definição inteira, e
+o nó é a sessão do modelo. [Pré-registro](preregistration.qmd) · [Emenda 4](emenda-4.md)
+
+## Evidência gerada por código
+
+```{r}
+#| echo: false
+#| results: asis
+source("notebook.R", local = TRUE)
+snapshot <- open_snapshot(params, "precision-strategies-e3")
+show_evidence(snapshot)
+if (!is.null(snapshot$analysis_plan$registration)) {
+  r <- snapshot$analysis_plan$registration
+  cat(sprintf("Plano de análise registrado em `%s` (%s), depois do início da coleta e antes desta análise.\n\n",
+              substr(r$commit, 1, 12), r$committed))
+}
+```
+
+### Cobertura, validade e desfechos
+
+```{r}
+#| echo: false
+#| results: asis
+show_coverage(snapshot)
+show_table(snapshot, "e3_linhas_por_no", product = "e3")
+show_table(snapshot, "qc_validade_motivos")
+show_table(snapshot, "t3_falhas_resultados", 40)
+show_table(snapshot, "criterios_conclusao")
+```
+
+### Modelo agregado
+
+Por aplicação, com o nó como sessão e o bloco dentro do nó. Os contrastes usam os graus de liberdade da interação
+nó × célula.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "e3_modelo_ajustes", product = "e3")
+show_table(snapshot, "e3_componentes_variancia", product = "e3")
+```
+
+### Hipóteses confirmatórias H1 a H3
+
+Cada hipótese exige todos os seus subtestes. Holm vale sobre as três, com alfa unilateral de 0,025, o equivalente ao
+limite do IC de 95%.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "e3_confirmatorias", product = "e3")
+show_table(snapshot, "e3_confirmatorias_subtestes", 80,
+           c("hipotese", "application", "numerador", "denominador", "carga", "razao", "ic95_inf", "ic95_sup",
+             "limite", "subteste"), product = "e3")
+```
+
+### Q1. Razões contra FP32 e FP64
+
+Classes do pré-registro: mais rápida (IC de 95% inteiro abaixo de 0,95), mais lenta (inteiro acima de 1,05),
+equivalente (IC de 90% dentro de ±5%) ou inconclusiva.
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "e3_classes_resumo", product = "e3")
+show_table(snapshot, "e3_razoes_agregadas", 40,
+           c("application", "workload_id", "precision", "referencia", "razao", "ic95_inf", "ic95_sup",
+             "classificacao", "q_bh", "classificacao_boot"), product = "e3")
+```
+
+### Resultados por nó e concordância
+
+```{r}
+#| echo: false
+#| results: asis
+show_table(snapshot, "h4_concordancia_nos")
+show_table(snapshot, "modelo_ajustes")
+show_table(snapshot, "t1_razoes_tempo", 24, c("node", "application", "workload_id", "precision", "referencia",
+                                             "razao", "ic95_inf", "ic95_sup", "classificacao"))
+```
+
+## Interpretação
+
+**[PENDENTE · coleta em curso]** A interpretação entra depois da finalização com o escopo completo (`tupi4` e `tupi6`,
+5 blocos cada) e da sua revisão.

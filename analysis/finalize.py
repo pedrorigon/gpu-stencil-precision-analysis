@@ -26,6 +26,7 @@ BOUNDARIES = "stencil-boundaries-plan/1"  # X1: registered H3 and H4 tests on un
 PLACEMENT = "stencil-placement-triage/1"  # V21: losses, bias and SR/RN ratios by quantization position (DEC-095)
 PLACEMENT_PLAN = "stencil-placement-plan/1"  # X2: the same tables plus the registered H1 and H2 tests (DEC-097)
 CONFIRMATORY = (BOUNDARIES, PLACEMENT_PLAN)
+FACTORIAL = "factorial_analysis_plan/1"
 REVISION = re.compile(r"[0-9a-f]{40}")
 CLOSED = {"published", "closed", "evidence_published"}
 
@@ -68,6 +69,17 @@ def analytical_use(spec, operation, validation):
     return "exploratory" if operation and boundaries_plan(spec) is None else "confirmatory"
 
 
+def e3_plan(spec):
+    """The Etapa 3 timing plan (DEC-102): a factorial plan with an `e3` section, whose nodes are the session level of the
+    pooled model. Its executions share one target, one execution per node. None for every other experiment."""
+    directory = getattr(spec, "directory", None)
+    path = Path(directory) / "analysis-plan.json" if directory is not None else None
+    if evidence_operation(spec) is not None or path is None or not path.is_file():
+        return None
+    plan = read_json(path)
+    return plan if plan.get("schema") == FACTORIAL and isinstance(plan.get("e3"), dict) else None
+
+
 def command(*args, capture=False):
     return subprocess.run(args, cwd=ROOT, check=True, text=True, stdout=subprocess.PIPE if capture else None).stdout
 
@@ -86,6 +98,27 @@ def committed(revision, path):
 def exists_at(revision, path):
     require(REVISION.fullmatch(revision), "Execution has no complete project revision")
     return subprocess.run(["git", "cat-file", "-e", f"{revision}:{path}"], cwd=ROOT, capture_output=True).returncode == 0
+
+
+def git_text(*args):
+    result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    require(result.returncode == 0, f"git {' '.join(args)} failed: {result.stderr.strip()[-500:]}")
+    return result.stdout.strip()
+
+
+def later_plan(revision, plan):
+    """An E3 plan registered after its executions started (DEC-102, emenda 4): accepted when the commit that added it
+    descends from the execution revision and the file has not changed since that commit. The commit and its time go to
+    the snapshot, so the reader sees when the plan was fixed against the collection."""
+    added = git_text("log", "--diff-filter=A", "--format=%H %cI", "--", plan).splitlines()
+    require(len(added) == 1, f"The analysis plan must have been added exactly once: {plan}")
+    commit, when = added[0].split()
+    require(subprocess.run(["git", "merge-base", "--is-ancestor", revision, commit], cwd=ROOT).returncode == 0,
+            "The analysis plan was added before the execution revision or outside its history")
+    changes = git_text("log", "--format=%H", f"{commit}..HEAD", "--", plan)
+    require(not changes and sha256(ROOT / plan) == committed(commit, plan),
+            "The analysis plan changed after it was registered")
+    return {"path": plan, "sha256": sha256(ROOT / plan), "commit": commit, "committed": when, "after_execution": True}
 
 
 def relocations():
@@ -113,7 +146,8 @@ def verify_definition(spec, execution, plan_path):
             moved.get(prereg["path"], prereg["path"]) == current.get("preregistration") and
             entry["target"] in spec.document["targets"],
             "The local protocol differs from the verified execution")
-    exploratory = spec.id == PILOT or evidence_operation(spec) is not None and boundaries_plan(spec) is None
+    exploratory = (spec.id == PILOT or evidence_operation(spec) is not None and boundaries_plan(spec) is None or
+                   e3_plan(spec) is not None and spec.directory.parent == ROOT / "validations")
     require(current["measurement_use"] == ("exploratory" if exploratory else "scientific"),
             "Technical validation is outside the scientific notebook")
     if spec.id != PILOT:
@@ -137,6 +171,9 @@ def verify_definition(spec, execution, plan_path):
         else:
             require(sha256(path) == item["sha256"], f"Frozen input differs: {frozen}")
     plan = plan_path.relative_to(ROOT).as_posix()
+    if e3_plan(spec) is not None and not exists_at(revision, plan):
+        later_plan(revision, plan)
+        return prereg
     if not exists_at(revision, plan):
         # An execution frozen before the relocation committed its plan under the original path.
         plan = next((old for old, new in moved.items() if new == plan), plan)
@@ -222,15 +259,27 @@ def analysis_tools():
 def make_snapshot(spec, runs, plan_path, ledgers):
     executions = [verify_execution(path) for path in sorted(runs)]
     selected = {}
+    # The Etapa 3 executions share one target, one per node (DEC-102): the node keys the selection and the scope.
+    pooled = e3_plan(spec)
     for execution in executions:
         if execution.receipts:
             verify_definition(spec, execution, plan_path)
-            target = execution.experiment["target"]
-            require(target not in selected, f"Select one execution per target: {target}")
-            selected[target] = execution
+            key = execution.node if pooled else execution.experiment["target"]
+            require(key not in selected, f"Select one execution per {'node' if pooled else 'target'}: {key}")
+            selected[key] = execution
     require(spec.id != PILOT or len(executions) == 1, "D4 sizes the pilot on one pinned node")
     operation = evidence_operation(spec)
-    expected = list(selected) if (spec.id == PILOT or operation) and selected else sorted(spec.document["targets"])
+    if pooled:
+        expected = sorted(pooled["nodes"])
+        require(set(selected) <= set(expected), f"Executions outside the plan's nodes: {sorted(set(selected) - set(expected))}")
+    else:
+        expected = list(selected) if (spec.id == PILOT or operation) and selected else sorted(spec.document["targets"])
+    registration = None
+    if pooled and selected:
+        revisions = {e.experiment["project_revision"] for e in selected.values()}
+        require(len(revisions) == 1, "The node executions must share one project revision")
+        revision, plan = revisions.pop(), plan_path.relative_to(ROOT).as_posix()
+        registration = None if exists_at(revision, plan) else later_plan(revision, plan)
     source = [{"execution": spec.relative(e.path), "target": e.experiment.get("target"),
                "revision": e.experiment.get("project_revision"), "plan_sha256": e.report.get("plan_sha256"),
                "completed": is_closed(e), "inventory": e.inventory, "derived": per_run_products(spec, e)}
@@ -246,7 +295,8 @@ def make_snapshot(spec, runs, plan_path, ledgers):
                "scope_complete": complete,
                "analytical_use": analytical_use(spec, operation, validation),
                "preregistration": {"path": spec.relative(prereg), "sha256": sha256(prereg)},
-               "analysis_plan": {"path": spec.relative(plan_path), "sha256": sha256(plan_path)},
+               "analysis_plan": {"path": spec.relative(plan_path), "sha256": sha256(plan_path),
+                                 **({"registration": registration} if registration else {})},
                "sources": source, "results_root": spec.layout["results"], "campaign_events": add_campaign_entries(selected, ledgers),
                "analysis_code": code_sha(), "analysis_revision": command("git", "rev-parse", "HEAD", capture=True).strip(),
                "analysis_dirty": bool(dirty), "reprohpc_revision": framework, "environment": analysis_tools(),
@@ -311,6 +361,10 @@ def derive(spec, executions, snapshot, plan_path):
                             command("Rscript", "analysis/factorial/regime_contrast.R", "--budget",
                                     str(ROOT / budget["path"] / "factorial"), "--fixed", str(stage / "factorial"),
                                     "--plan", str(plan_path), "--output", str(stage / "contrast" / "tables"))
+                        if e3_plan(spec) is not None:
+                            # DEC-102: the pooled model (node as session) and the registered H1 to H3 of the Etapa 3.
+                            command("Rscript", "analysis/e3/run.R", "--input", str(native), "--output", str(stage),
+                                    "--plan", str(plan_path), *(["--scope-complete"] if snapshot["scope_complete"] else []))
                 write_json(stage / "snapshot.json", {**snapshot, "outputs": files_sha(stage)})
                 stage.rename(output)
     return output

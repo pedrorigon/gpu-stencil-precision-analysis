@@ -307,8 +307,9 @@ run_factorial_analysis <- function(input_dir, output_dir, id, root, plan_path,
              confirmatorio = compatible, .before = 1)
   })
   if (nrow(h3)) {
-    h3 <- h3 %>% filter(application == plan$hypotheses$h3$application) %>%
-      arrange(node, application, referencia, precision)
+    # Sem a H3 do X6 no plano (E3), a interação com a carga fica descritiva, nas duas aplicações.
+    if (!is.null(plan$hypotheses$h3)) h3 <- h3 %>% filter(application == plan$hypotheses$h3$application)
+    h3 <- h3 %>% arrange(node, application, referencia, precision)
   }
   wt(h3, "h3_interacao_carga")
   agree <- node_rank_agreement(primary, plan)

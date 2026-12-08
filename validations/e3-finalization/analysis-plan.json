@@ -1,0 +1,257 @@
+{
+ "schema": "factorial_analysis_plan/1",
+ "status": "Ensaio técnico da finalização do E3 (validations/e3-finalization): o plano do E3 com o nó do ensaio e hipóteses de exercício nas 22 configurações. Sem valor de conclusão.",
+ "design_schema": "stencil-native-design/1",
+ "document": "validations/e3-finalization/protocolo.qmd",
+ "references": {
+  "time": [
+   "fp64",
+   "fp32"
+  ]
+ },
+ "metrics": {
+  "time_primary": "kernel_time_per_sim_s",
+  "time_secondary": [
+   "time_total_s"
+  ],
+  "energy": "energy_region_mj",
+  "accuracy": [
+   "relative_l2_error",
+   "max_abs_error",
+   "max_abs_error_rel_running_plane_max",
+   "max_abs_error_rel_running_plane_max_interior"
+  ],
+  "note": "Linhas de tempo sem acurácia (--accuracy-policy=none): a fidelidade vem do passo de validação (pré-registro §4)."
+ },
+ "acceptance": {
+  "hotspot3d": {
+   "metric": "max_abs_error",
+   "limit": 0.001,
+   "fields": [
+    "temperature"
+   ]
+  },
+  "fletcher": {
+   "metric": "max_abs_error_rel_running_plane_max_interior",
+   "limit": 0.1,
+   "fields": [
+    "p",
+    "q"
+   ]
+  }
+ },
+ "validity": {
+  "column": "valid",
+  "reasons": [
+   "status",
+   "contaminated",
+   "concurrency_unknown",
+   "no_samples",
+   "sm_clock",
+   "mem_clock",
+   "power_limit",
+   "region_short",
+   "clock_event"
+  ],
+  "unknown_counts_as_invalid": true
+ },
+ "attempts": {
+  "primary": "first_valid",
+  "sensitivity": "all_valid"
+ },
+ "outcomes_not_failures": [
+  "resource_unavailable",
+  "domain_unsupported"
+ ],
+ "censored_status": [
+  "censored"
+ ],
+ "model": {
+  "formula": "log(kernel_time_per_sim_s) ~ cell + (1 | session) + (1 | session:cell) + (1 | session:block)",
+  "by": [
+   "node",
+   "application"
+  ]
+ },
+ "bootstrap": {
+  "unit": "replicate",
+  "resamples": 10000,
+  "seed": 20261212,
+  "ci": 0.95
+ },
+ "sesoi": {
+  "time_ratio": 0.05,
+  "energy_ratio": 0.05
+ },
+ "equivalence": {
+  "ci": 0.9
+ },
+ "multiplicity": {
+  "method": "BH",
+  "q": 0.05,
+  "scope": "exploratory"
+ },
+ "replicates": {
+  "target_halfwidth": 0.005,
+  "ci": 0.95,
+  "keep_sr_seeds": 15,
+  "pilot_sessions": 3,
+  "pilot_blocks_per_session": 2
+ },
+ "energy": {
+  "min_region_s": 30,
+  "max_counter_integral_gap": 0.02,
+  "integral": "power_instant",
+  "note": "DEC-101: energia não é desfecho do E3. Com regiões de 2 s, nenhuma linha passa pela regra da DEC-084 e a tabela fica descritiva."
+ },
+ "outliers": {
+  "robust_mad": 3.5,
+  "min_relative_deviation": 0.01,
+  "action": "flag_and_investigate"
+ },
+ "investigation": {
+  "triggers": {
+   "outlier": true,
+   "cell_cv_above": 0.01,
+   "nonfinite_or_saturation": true,
+   "rank_shift_between_nodes_above": 10
+  },
+  "controls_seed": 20261213,
+  "controls_per_flagged": 1
+ },
+ "completion": {
+  "max_invalid_rate_per_treatment": 0.05,
+  "max_sentinel_drift": 0.005
+ },
+ "dimensions": [
+  "precision_storage",
+  "precision_compute",
+  "precision_accumulation",
+  "rounding",
+  "update_form",
+  "storage_scaled",
+  "precision_tile"
+ ],
+ "figures": {
+  "F1": "ratio to fp64 and fp32 per strategy, workload and node, with 95% CI",
+  "F2": "full distributions for a subset of cells",
+  "F3": "Pareto front cost x error per workload and node",
+  "F4": "error evolution E(t_k) per strategy",
+  "F5": "interaction: ratio versus workload size by storage width",
+  "F6": "rank agreement between nodes",
+  "F7": "one-dimension contrasts"
+ },
+ "tables": {
+  "T1": "ratios with CI per strategy, workload and node",
+  "T2": "acceptance per strategy and workload",
+  "T3": "failures, censored, resource_unavailable, domain_unsupported, non-finite"
+ },
+ "hypotheses": {},
+ "e3": {
+  "nodes": [
+   "tupi5"
+  ],
+  "pooled_model": {
+   "formula": "log(kernel_time_per_sim_s) ~ cell + (1 | node) + (1 | node:cell) + (1 | node:block)",
+   "by": [
+    "application"
+   ],
+   "session": "node",
+   "block": "node:replicate",
+   "df": "interação nó × célula (combinações observadas − nós − células + 1), como na DEC-073"
+  },
+  "per_node": "a passagem do analysis/factorial por nó e aplicação (sessão = sessão do ReproHPC, um bloco por sessão), com a concordância da ordenação entre nós pelo τ de Kendall",
+  "bootstrap": {
+   "unit": "block",
+   "note": "Cada bloco é uma sessão do ReproHPC; reamostra os blocos dos nós juntos, sem estratificar, 10.000 vezes (semente do plano). Verificação de robustez: o IC principal é o do modelo.",
+   "resamples": 10000,
+   "seed": 20261212,
+   "ci": 0.95
+  },
+  "decision_rule": {
+   "sesoi": 0.05,
+   "labels": [
+    "mais_rapida",
+    "mais_lenta",
+    "equivalente",
+    "inconclusiva"
+   ],
+   "faster": "IC de 95% inteiro abaixo de 0,95",
+   "slower": "IC de 95% inteiro acima de 1,05",
+   "equivalent": "IC de 90% dentro de ±5% (TOST)",
+   "otherwise": "inconclusiva"
+  },
+  "exploratory": {
+   "adjustment": "BH",
+   "q": 0.05,
+   "scope": "razões do agregado contra FP32 e FP64 (p bilateral do modelo)"
+  },
+  "confirmatory": {
+   "family": [
+    "H1",
+    "H2",
+    "H3"
+   ],
+   "adjustment": "holm",
+   "alpha_one_sided": 0.025,
+   "test": "Cada subteste é unilateral, H0: log R ≥ log(limite), com t = (log R − log limite)/ep e os gl do modelo; o limite superior do IC de 95% abaixo do limite equivale a p < 0,025. Cada hipótese exige todos os seus subtestes (interseção-união: p da hipótese = maior p dos subtestes; subteste ausente deixa a hipótese indeterminada). Holm sobre as hipóteses da família, com alfa unilateral de 0,025.",
+   "hypotheses": [
+    {
+     "id": "H1",
+     "kind": "ratio_of_ratios",
+     "applications": [
+      "hotspot3d"
+     ],
+     "strategies": [
+      "fp16c",
+      "dw32"
+     ],
+     "reference": "fp32",
+     "baseline_workload": "hs3d-1024x1024x32-s5000",
+     "workloads": [
+      "hs3d-1024x1024x64-s5000"
+     ],
+     "bound": 1.0,
+     "statement": "Exercício do caminho da H1 do E3 nas cargas do ensaio; sem valor de conclusão."
+    },
+    {
+     "id": "H2",
+     "kind": "pair_ratio",
+     "applications": [
+      "fletcher"
+     ],
+     "pairs": [
+      [
+       "tc16",
+       "tcs16"
+      ],
+      [
+       "tcbf16",
+       "tcsbf16"
+      ]
+     ],
+     "workloads": "all",
+     "bound": 0.95,
+     "statement": "Exercício do caminho da H2 do E3; sem valor de conclusão."
+    },
+    {
+     "id": "H3",
+     "kind": "pair_ratio",
+     "applications": [
+      "fletcher",
+      "hotspot3d"
+     ],
+     "pairs": [
+      [
+       "dw32",
+       "fp64"
+      ]
+     ],
+     "workloads": "all",
+     "bound": 0.95,
+     "statement": "Exercício do caminho da H3 do E3; sem valor de conclusão."
+    }
+   ]
+  }
+ }
+}

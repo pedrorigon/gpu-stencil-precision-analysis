@@ -15,6 +15,8 @@ hypothesis_indicators <- function(planned, accuracy, h3, plan, scope_complete) {
                                   TRUE ~ "critério não atendido"))
 
   rule <- plan$hypotheses$h3
+  # Um plano sem a H3 do X6 (o do E3, DEC-102, com hipóteses próprias em analysis/e3) fica só com a P9-H2b.
+  if (is.null(rule)) return(h2b %>% relocate(hipotese, indicador, criterio))
   treatment <- planned %>% filter(application == rule$application, strategy_id %in% rule$strategies) %>%
     distinct(node, application, strategy_id, precision) %>% tidyr::crossing(referencia = rule$references)
   timing <- if (is.null(h3) || !nrow(h3)) treatment %>%
