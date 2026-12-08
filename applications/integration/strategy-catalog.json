@@ -1851,6 +1851,576 @@
         "equivalence_evidence": "cc3ece1"
       },
       {
+        "id": "fp32-centered-increment",
+        "label": "FP32 centrado · incremento",
+        "active": true,
+        "default_implementation": "fp32dc",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "fp32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp32dc",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp16-wide-temporal-sr",
+        "label": "FP16 · soma temporal FP32 e SR",
+        "active": true,
+        "default_implementation": "fp16wsr",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp16",
+          "calculation": "fp16",
+          "accumulation": "fp16_stencil; fp32_temporal_sum",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16wsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_wide_temporal",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16_stencil; fp32_temporal_sum"
+          }
+        ]
+      },
+      {
+        "id": "bf16-wide-temporal-sr",
+        "label": "BF16 · soma temporal FP32 e SR",
+        "active": true,
+        "default_implementation": "bf16wsr",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "bf16",
+          "calculation": "bf16",
+          "accumulation": "bf16_stencil; fp32_temporal_sum",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16wsr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_wide_temporal",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16_stencil; fp32_temporal_sum"
+          }
+        ]
+      },
+      {
+        "id": "fp16-tendency-fp32-state",
+        "label": "Tendência FP16 · estado FP32",
+        "active": true,
+        "default_implementation": "fp16t32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp16",
+          "calculation": "fp16",
+          "accumulation": "fp16_tendency; fp32_temporal_sum",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16t32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_wide_temporal",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16_tendency; fp32_temporal_sum"
+          }
+        ]
+      },
+      {
+        "id": "bf16-tendency-fp32-state",
+        "label": "Tendência BF16 · estado FP32",
+        "active": true,
+        "default_implementation": "bf16t32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "bf16",
+          "calculation": "bf16",
+          "accumulation": "bf16_tendency; fp32_temporal_sum",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16t32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_wide_temporal",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16_tendency; fp32_temporal_sum"
+          }
+        ]
+      },
+      {
+        "id": "fp32-double-word",
+        "label": "Palavra dupla em FP32",
+        "active": true,
+        "default_implementation": "dw32",
+        "numerical": {
+          "storage": "dw32",
+          "state_bits_per_value": 64,
+          "coefficients": "dw32_from_fp64",
+          "calculation": "fp32_components",
+          "accumulation": "dw32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "double-word-fp32"
+        },
+        "implementations": [
+          {
+            "id": "dw32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_double_word",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "fp32_components",
+            "accumulation": "dw32"
+          }
+        ]
+      },
+      {
+        "id": "e5m10-rounded-arithmetic",
+        "label": "E5M10 · aritmética emulada (controle)",
+        "active": false,
+        "default_implementation": "emue5m10",
+        "numerical": {
+          "storage": "logical-e5m10",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e5m10",
+          "calculation": "e5m10_each_operation_rn",
+          "accumulation": "e5m10_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue5m10",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e5m10_each_operation_rn",
+            "accumulation": "e5m10_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m7-rounded-arithmetic",
+        "label": "E8M7 · aritmética emulada (controle)",
+        "active": false,
+        "default_implementation": "emue8m7",
+        "numerical": {
+          "storage": "logical-e8m7",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e8m7",
+          "calculation": "e8m7_each_operation_rn",
+          "accumulation": "e8m7_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m7",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m7_each_operation_rn",
+            "accumulation": "e8m7_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e6m9-rounded-arithmetic",
+        "label": "E6M9 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue6m9",
+        "numerical": {
+          "storage": "logical-e6m9",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e6m9",
+          "calculation": "e6m9_each_operation_rn",
+          "accumulation": "e6m9_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue6m9",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e6m9_each_operation_rn",
+            "accumulation": "e6m9_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m10-rounded-arithmetic",
+        "label": "E8M10 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m10",
+        "numerical": {
+          "storage": "logical-e8m10",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m10",
+          "calculation": "e8m10_each_operation_rn",
+          "accumulation": "e8m10_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m10",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m10_each_operation_rn",
+            "accumulation": "e8m10_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m13-rounded-arithmetic",
+        "label": "E8M13 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m13",
+        "numerical": {
+          "storage": "logical-e8m13",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m13",
+          "calculation": "e8m13_each_operation_rn",
+          "accumulation": "e8m13_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m13",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m13_each_operation_rn",
+            "accumulation": "e8m13_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m16-rounded-arithmetic",
+        "label": "E8M16 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m16",
+        "numerical": {
+          "storage": "logical-e8m16",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m16",
+          "calculation": "e8m16_each_operation_rn",
+          "accumulation": "e8m16_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m16_each_operation_rn",
+            "accumulation": "e8m16_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m19-rounded-arithmetic",
+        "label": "E8M19 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m19",
+        "numerical": {
+          "storage": "logical-e8m19",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m19",
+          "calculation": "e8m19_each_operation_rn",
+          "accumulation": "e8m19_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m19",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m19_each_operation_rn",
+            "accumulation": "e8m19_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "fp16-every-operation-sr",
+        "label": "FP16 · SR em toda operação",
+        "active": true,
+        "default_implementation": "emufp16sr",
+        "numerical": {
+          "storage": "logical-e5m10",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e5m10",
+          "calculation": "e5m10_each_operation_sr",
+          "accumulation": "e5m10_each_operation_sr",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emufp16sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e5m10_each_operation_sr",
+            "accumulation": "e5m10_each_operation_sr"
+          }
+        ]
+      },
+      {
+        "id": "bf16-every-operation-sr",
+        "label": "BF16 · SR em toda operação",
+        "active": true,
+        "default_implementation": "emubf16sr",
+        "numerical": {
+          "storage": "logical-e8m7",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e8m7",
+          "calculation": "e8m7_each_operation_sr",
+          "accumulation": "e8m7_each_operation_sr",
+          "rounding": "SR",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emubf16sr",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m7_each_operation_sr",
+            "accumulation": "e8m7_each_operation_sr"
+          }
+        ]
+      },
+      {
+        "id": "posit16-arithmetic",
+        "label": "Posit(16,1) · aritmética emulada",
+        "active": true,
+        "default_implementation": "emup16",
+        "numerical": {
+          "storage": "posit16es1",
+          "state_bits_per_value": 16,
+          "coefficients": "posit16es1",
+          "calculation": "posit16es1_each_operation_rn",
+          "accumulation": "posit16es1_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "posit"
+        },
+        "implementations": [
+          {
+            "id": "emup16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": true,
+            "minimum_compute_capability": 0,
+            "calculation": "posit16es1_each_operation_rn",
+            "accumulation": "posit16es1_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "tf32-tensor",
+        "label": "TF32 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tctf32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "tf32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tctf32",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "tf32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp32-tf32-expansion",
+        "label": "3×TF32 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tctf32x3",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "tf32_2_input_components; exact_integer_weights; 2_nonzero_MMA_of_3",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "tf32-expansion"
+        },
+        "implementations": [
+          {
+            "id": "tctf32x3",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "tf32_2_input_components; exact_integer_weights; 2_nonzero_MMA_of_3",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp16-tensor-fp16-accumulation",
+        "label": "FP16 nos Tensor Cores com acumulação FP16",
+        "active": true,
+        "default_implementation": "tc16h",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp16",
+          "accumulation": "fp16_mma; fp32_epilogue",
+          "rounding": "RN",
+          "scaling": "centered-global",
+          "formulation": "delta",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tc16h",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": true,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp16_mma; fp32_epilogue"
+          }
+        ]
+      },
+      {
         "id": "logical-state-e2m1-finite",
         "label": "Estado lógico E2M1 finito",
         "active": true,
@@ -6572,6 +7142,546 @@
             "fmad": false,
             "minimum_compute_capability": 89,
             "calculation": "fp8-e4m3",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp16-tendency-fp32-state",
+        "label": "Tendência FP16 · estado FP32",
+        "active": true,
+        "default_implementation": "fp16t32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp16-dt2",
+          "calculation": "fp16",
+          "accumulation": "fp16_spatial_and_rhs; fp32_temporal_sum",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16t32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_simd",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16_spatial_and_rhs; fp32_temporal_sum"
+          }
+        ]
+      },
+      {
+        "id": "bf16-tendency-fp32-state",
+        "label": "Tendência BF16 · estado FP32",
+        "active": true,
+        "default_implementation": "bf16t32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "bf16-dt2",
+          "calculation": "bf16",
+          "accumulation": "bf16_spatial_and_rhs; fp32_temporal_sum",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "bf16t32",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_simd",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "bf16",
+            "accumulation": "bf16_spatial_and_rhs; fp32_temporal_sum"
+          }
+        ]
+      },
+      {
+        "id": "fp16-compensated-leapfrog",
+        "label": "FP16 com integração temporal compensada",
+        "active": true,
+        "default_implementation": "fp16ndk",
+        "numerical": {
+          "storage": "fp16+fp16-residual",
+          "state_bits_per_value": 32,
+          "coefficients": "fp16-dt2",
+          "calculation": "fp16",
+          "accumulation": "fp16_spatial_and_rhs; fp32_compensated_temporal_sum",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "residual-state",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "fp16ndk",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_simd",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "fp16",
+            "accumulation": "fp16_spatial_and_rhs; fp32_compensated_temporal_sum"
+          }
+        ]
+      },
+      {
+        "id": "e5m10-rounded-arithmetic",
+        "label": "E5M10 · aritmética emulada (controle)",
+        "active": false,
+        "default_implementation": "emue5m10",
+        "numerical": {
+          "storage": "logical-e5m10",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e5m10-dt2",
+          "calculation": "e5m10_each_operation_rn",
+          "accumulation": "e5m10_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue5m10",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "e5m10_each_operation_rn",
+            "accumulation": "e5m10_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m7-rounded-arithmetic",
+        "label": "E8M7 · aritmética emulada (controle)",
+        "active": false,
+        "default_implementation": "emue8m7",
+        "numerical": {
+          "storage": "logical-e8m7",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e8m7-dt2",
+          "calculation": "e8m7_each_operation_rn",
+          "accumulation": "e8m7_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m7",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m7_each_operation_rn",
+            "accumulation": "e8m7_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e6m9-rounded-arithmetic",
+        "label": "E6M9 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue6m9",
+        "numerical": {
+          "storage": "logical-e6m9",
+          "state_bits_per_value": 16,
+          "coefficients": "logical-e6m9-dt2",
+          "calculation": "e6m9_each_operation_rn",
+          "accumulation": "e6m9_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue6m9",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "e6m9_each_operation_rn",
+            "accumulation": "e6m9_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m10-rounded-arithmetic",
+        "label": "E8M10 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m10",
+        "numerical": {
+          "storage": "logical-e8m10",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m10-dt2",
+          "calculation": "e8m10_each_operation_rn",
+          "accumulation": "e8m10_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m10",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m10_each_operation_rn",
+            "accumulation": "e8m10_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m13-rounded-arithmetic",
+        "label": "E8M13 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m13",
+        "numerical": {
+          "storage": "logical-e8m13",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m13-dt2",
+          "calculation": "e8m13_each_operation_rn",
+          "accumulation": "e8m13_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m13",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m13_each_operation_rn",
+            "accumulation": "e8m13_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m16-rounded-arithmetic",
+        "label": "E8M16 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m16",
+        "numerical": {
+          "storage": "logical-e8m16",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m16-dt2",
+          "calculation": "e8m16_each_operation_rn",
+          "accumulation": "e8m16_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m16_each_operation_rn",
+            "accumulation": "e8m16_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "e8m19-rounded-arithmetic",
+        "label": "E8M19 · aritmética emulada",
+        "active": true,
+        "default_implementation": "emue8m19",
+        "numerical": {
+          "storage": "logical-e8m19",
+          "state_bits_per_value": 32,
+          "coefficients": "logical-e8m19-dt2",
+          "calculation": "e8m19_each_operation_rn",
+          "accumulation": "e8m19_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "correctly-rounded-format"
+        },
+        "implementations": [
+          {
+            "id": "emue8m19",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "e8m19_each_operation_rn",
+            "accumulation": "e8m19_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "posit16-arithmetic",
+        "label": "Posit(16,1) · aritmética emulada",
+        "active": true,
+        "default_implementation": "emup16",
+        "numerical": {
+          "storage": "posit16es1",
+          "state_bits_per_value": 16,
+          "coefficients": "posit16es1-dt2",
+          "calculation": "posit16es1_each_operation_rn",
+          "accumulation": "posit16es1_each_operation_rn",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog-difference",
+          "compensation": "none",
+          "emulation": "posit"
+        },
+        "implementations": [
+          {
+            "id": "emup16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "logical_format_emulation_on_fp32_correctly_rounded",
+            "fmad": false,
+            "minimum_compute_capability": 0,
+            "calculation": "posit16es1_each_operation_rn",
+            "accumulation": "posit16es1_each_operation_rn"
+          }
+        ]
+      },
+      {
+        "id": "tf32-tensor",
+        "label": "TF32 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tctf32",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "tf32",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tctf32",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "tf32",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp32-tf32-expansion",
+        "label": "3×TF32 nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tctf32x3",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "tf32_2_components_3_mma",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "tf32-expansion"
+        },
+        "implementations": [
+          {
+            "id": "tctf32x3",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "tf32_2_components_3_mma",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp32-bf16-expansion-3",
+        "label": "Expansão BF16 com 3 produtos nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tcbf16x3",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "bf16_3_components_3_mma",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "bf16-expansion"
+        },
+        "implementations": [
+          {
+            "id": "tcbf16x3",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "bf16_3_components_3_mma",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp32-bf16-expansion-6",
+        "label": "Expansão BF16 com 6 produtos nos Tensor Cores",
+        "active": true,
+        "default_implementation": "tcbf16x6",
+        "numerical": {
+          "storage": "fp32",
+          "state_bits_per_value": 32,
+          "coefficients": "fp32",
+          "calculation": "bf16_3_components_6_mma",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "bf16-expansion"
+        },
+        "implementations": [
+          {
+            "id": "tcbf16x6",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "bf16_3_components_6_mma",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "fp16-tensor-fp16-accumulation",
+        "label": "FP16 nos Tensor Cores com acumulação FP16",
+        "active": true,
+        "default_implementation": "tc16h",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp16",
+          "accumulation": "fp16_mma; fp32_epilogue",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tc16h",
+            "kernel_version": 1,
+            "unit": "tensor-cores",
+            "algorithm": "cuda_tensor_mma",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16",
+            "accumulation": "fp16_mma; fp32_epilogue"
+          }
+        ]
+      },
+      {
+        "id": "fp16-tensor-arithmetic-cuda-cores",
+        "label": "Aritmética do FP16 dos Tensor Cores em CUDA Cores",
+        "active": true,
+        "default_implementation": "tcs16",
+        "numerical": {
+          "storage": "fp16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "fp16_operands_exact_product",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tcs16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_tensor_layout_mma_arithmetic",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "fp16_operands_exact_product",
+            "accumulation": "fp32"
+          }
+        ]
+      },
+      {
+        "id": "bf16-tensor-arithmetic-cuda-cores",
+        "label": "Aritmética do BF16 dos Tensor Cores em CUDA Cores",
+        "active": true,
+        "default_implementation": "tcsbf16",
+        "numerical": {
+          "storage": "bf16",
+          "state_bits_per_value": 16,
+          "coefficients": "fp32",
+          "calculation": "bf16_operands_exact_product",
+          "accumulation": "fp32",
+          "rounding": "RN",
+          "scaling": "none",
+          "formulation": "leapfrog",
+          "compensation": "none",
+          "emulation": "none"
+        },
+        "implementations": [
+          {
+            "id": "tcsbf16",
+            "kernel_version": 1,
+            "unit": "cuda-cores",
+            "algorithm": "cuda_scalar_tensor_layout_mma_arithmetic",
+            "fmad": false,
+            "minimum_compute_capability": 80,
+            "calculation": "bf16_operands_exact_product",
             "accumulation": "fp32"
           }
         ]
