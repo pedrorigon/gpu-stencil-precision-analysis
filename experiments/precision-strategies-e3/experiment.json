@@ -1,0 +1,282 @@
+{
+ "$schema": "../../reprohpc/reprohpc/schemas/experiment-2.schema.json",
+ "schema": "reprohpc.experiment/2",
+ "id": "precision-strategies-e3",
+ "title": "Etapa 3: time of the reduced, mixed, emulated and Tensor Core strategies",
+ "protocol": {
+  "status": "registered",
+  "measurement_use": "scientific",
+  "notes": "Fatorial de tempo da Etapa 3 (docs/14, DEC-101 e DEC-102): 65 estratégias × 8 cargas em blocos completos e aleatorizados; esta definição tem 5 blocos, executados em cada um dos três nós RTX 4090 (tupi4, tupi5 e tupi6), 15 blocos ao todo. CUDA Graph ligado, região de 2 s, orçamento de potência (DEC-081), forma de bloco original, acurácia fora das janelas de tempo.",
+  "preregistration": "lab-notebook/precision-strategies-e3/preregistration.qmd"
+ },
+ "applications": {
+  "fletcher": {
+   "manifest": "applications/fletcher/application.json",
+   "levels": {
+    "workload_id": [
+     "fl-tti-c120-a16-t0.5",
+     "fl-tti-c184-a16-t0.5",
+     "fl-tti-c248-a16-t0.5",
+     "fl-tti-c312-a16-t0.5",
+     "fl-tti-c376-a16-t0.5",
+     "fl-tti-c440-a16-t0.5",
+     "fl-tti-c504-a16-t0.5",
+     "fl-tti-c536-a16-t0.5"
+    ],
+    "strategy_id": [
+     "fp64",
+     "fp32",
+     "fp32-tiled-scalar",
+     "fp32-difference",
+     "fp32-dt2-difference",
+     "bf16-difference",
+     "fp16-dt2-difference",
+     "bf16-dt2-difference",
+     "fp16-dt2-difference-sr",
+     "fp16-tendency-fp32-state",
+     "bf16-tendency-fp32-state",
+     "fp16-compensated-leapfrog",
+     "i32q24-integer",
+     "e6m9-rounded-arithmetic",
+     "e8m10-rounded-arithmetic",
+     "e8m13-rounded-arithmetic",
+     "e8m16-rounded-arithmetic",
+     "e8m19-rounded-arithmetic",
+     "posit16-arithmetic",
+     "fp16-tensor",
+     "fp16-tensor-fp16-accumulation",
+     "fp16-tensor-arithmetic-cuda-cores",
+     "bf16-tensor",
+     "bf16-tensor-arithmetic-cuda-cores",
+     "tf32-tensor",
+     "fp16-block-scaled-tensor",
+     "fp32-bf16-expansion-3",
+     "fp32-bf16-expansion-6",
+     "fp32-bf16-expansion",
+     "fp32-tf32-expansion",
+     "fp32-double-word",
+     "fp64-int8-emulated"
+    ],
+    "implementation_id": [
+     "fp64",
+     "fp32",
+     "tc32control",
+     "fp32diff",
+     "fp32nd",
+     "bf16",
+     "fp16nd",
+     "bf16nd",
+     "fp16ndsr",
+     "fp16t32",
+     "bf16t32",
+     "fp16ndk",
+     "i32q24",
+     "emue6m9",
+     "emue8m10",
+     "emue8m13",
+     "emue8m16",
+     "emue8m19",
+     "emup16",
+     "tc16",
+     "tc16h",
+     "tcs16",
+     "tcbf16",
+     "tcsbf16",
+     "tctf32",
+     "bfp16tc16",
+     "tcbf16x3",
+     "tcbf16x6",
+     "tcbf16x9",
+     "tctf32x3",
+     "dw32",
+     "tci8fp64",
+     "tci8crt",
+     "dp4afp64"
+    ]
+   }
+  },
+  "hotspot3d": {
+   "manifest": "applications/hotspot3d/application.json",
+   "levels": {
+    "workload_id": [
+     "hs3d-512x512x8-s5000",
+     "hs3d-1024x1024x4-s5000",
+     "hs3d-1024x1024x8-s5000",
+     "hs3d-1024x1024x16-s5000",
+     "hs3d-1024x1024x32-s5000",
+     "hs3d-1024x1024x64-s5000",
+     "hs3d-1024x1024x128-s5000",
+     "hs3d-1024x1024x256-s5000"
+    ],
+    "strategy_id": [
+     "fp64",
+     "fp32",
+     "fp32-increment",
+     "fp32-increment-sr",
+     "fp32-centered-increment",
+     "fp16-compensated-increment",
+     "fp16-residual-state",
+     "fp16-wide-temporal-sr",
+     "bf16-wide-temporal-sr",
+     "fp16-tendency-fp32-state",
+     "bf16-tendency-fp32-state",
+     "i32q24-integer",
+     "i16q12-integer-sr",
+     "i16q12-integer",
+     "e8m10-rounded-arithmetic",
+     "e8m13-rounded-arithmetic",
+     "e8m16-rounded-arithmetic",
+     "e8m19-rounded-arithmetic",
+     "fp16-every-operation-sr",
+     "bf16-every-operation-sr",
+     "posit16-arithmetic",
+     "fp16-tensor",
+     "fp16-tensor-fp16-accumulation",
+     "tf32-tensor",
+     "fp32-bf16-expansion",
+     "fp32-tf32-expansion",
+     "fp64-ozaki",
+     "fp32-double-word",
+     "fp64-int8-emulated"
+    ],
+    "implementation_id": [
+     "fp64",
+     "fp32",
+     "fp32d",
+     "fp32dsr",
+     "fp32dc",
+     "fp16c",
+     "fp16res",
+     "fp16wsr",
+     "bf16wsr",
+     "fp16t32",
+     "bf16t32",
+     "i32q24",
+     "i16q12sr",
+     "i16q12",
+     "emue8m10",
+     "emue8m13",
+     "emue8m16",
+     "emue8m19",
+     "emufp16sr",
+     "emubf16sr",
+     "emup16",
+     "tc16",
+     "tc16h",
+     "tctf32",
+     "tcbf16x9",
+     "tctf32x3",
+     "oz64",
+     "dw32",
+     "tci8fp64",
+     "tci8crt",
+     "dp4afp64"
+    ]
+   }
+  }
+ },
+ "design": {
+  "source": "csv",
+  "csv": "design/design.csv",
+  "generator": [
+   "Rscript",
+   "design/generate.R"
+  ],
+  "replicates": 5,
+  "seed": 20261208,
+  "seeds": "paired",
+  "blocks": "atomic"
+ },
+ "metrics": {
+  "catalog": "applications/integration/metrics/catalog.json",
+  "select": [
+   "kernel_time_per_sim_s",
+   "time_total_s"
+  ],
+  "diagnostics": [
+   "kernel_time_per_sim_s",
+   "time_total_s"
+  ]
+ },
+ "execution": {
+  "arguments": [
+   "--protocol=full",
+   "--region-seconds=2",
+   "--max-attempts=3",
+   "--require-memory-clock",
+   "--block-policy=original",
+   "--cuda-graph",
+   "--accuracy-policy=none"
+  ],
+  "timeout_s": 1800,
+  "prepare_timeout_s": 3600,
+  "placement": "pinned",
+  "rows_per_session": 520
+ },
+ "outcomes": {
+  "accept_terminal": [
+   "invalid_terminal",
+   "censored"
+  ],
+  "operational_retries": 1
+ },
+ "controls": {
+  "policy": "pcad",
+  "settings": {
+   "gpu_power_w": 450
+  },
+  "calibrate_clock": true,
+  "calibration_filter": {
+   "workload_id": [
+    "fl-tti-c376-a16-t0.5",
+    "hs3d-1024x1024x8-s5000"
+   ],
+   "strategy_id": [
+    "fp32",
+    "fp64"
+   ]
+  },
+  "calibration_scope": "experiment",
+  "calibration_group": "power-budget-e3",
+  "calibration_require_memory": true,
+  "calibration_regime": "power_budget"
+ },
+ "resources": {
+  "qos": "short",
+  "gpus": 1,
+  "cpus": 4,
+  "exclusive": true
+ },
+ "publication": {
+  "io_profile": "experiments/_config/io/pcad-home.json",
+  "signal_before_s": 300,
+  "flush_margin_s": 90
+ },
+ "targets": {
+  "tupi": {
+   "site": "pcad/tupi",
+   "extends": "experiments/_config/targets/stencil-x86_64.json"
+  }
+ },
+ "analyses": [
+  {
+   "id": "diagnostics",
+   "builtin": "ingest"
+  },
+  {
+   "id": "factorial-input",
+   "command": [
+    "python3",
+    "analysis/factorial/consolidate.py",
+    "{run}",
+    "--into",
+    "{output}"
+   ],
+   "environment": [
+    "python3",
+    "-c",
+    "import platform; print('Python', platform.python_version(), platform.python_implementation())"
+   ]
+  }
+ ]
+}

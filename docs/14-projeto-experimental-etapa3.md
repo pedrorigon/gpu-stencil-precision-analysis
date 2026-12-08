@@ -1,6 +1,6 @@
 # 14 — Projeto experimental da Etapa 3
 
-**[PROPOSTA · 08/12/2026 · para validação]** Desenho do fatorial da Etapa 3 a partir do escopo aprovado na
+**[APROVADO em 08/12/2026, DEC-102; registrado em `lab-notebook/precision-strategies-e3/preregistration.qmd`, que lista as diferenças desta proposta]** Desenho do fatorial da Etapa 3 a partir do escopo aprovado na
 [DEC-101](06-decisoes-e-pendencias.md), das estratégias validadas no `tupi1`
 ([validação](../validations/etapa3-strategies/README.md)) e do método já registrado no X6
 ([pré-registro](../lab-notebook/precision-tradeoff/preregistration.qmd), [plano de análise](09-plano-de-analise.md)).
