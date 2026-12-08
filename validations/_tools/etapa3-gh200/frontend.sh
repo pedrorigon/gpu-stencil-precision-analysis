@@ -3,11 +3,15 @@
 # Implanta o Ubuntu da Grace Hopper nos nós do job (Kadeploy, imagem e versão da validação de 26/11), provisiona Podman e
 # CDI como root (provision-ubuntugh.sh) e dispara node.sh em cada nó implantado, com a parte k/n dos blocos e o prazo
 # do job. Classe automation_validation_only (segunda arquitetura, descritiva; DEC-102).
-# Uso (oarsub): bash STAGE/frontend.sh REVISION BLOCKS_TOTAL [MAX_ROWS]   (MAX_ROWS > 0: ensaio com poucas linhas)
+# Uso (oarsub): bash STAGE/frontend.sh [REVISION|-] [BLOCKS_TOTAL] [MAX_ROWS]   (MAX_ROWS > 0: ensaio com poucas linhas)
+# Com REVISION "-" ou omitida, a revisão vem de STAGE/REVISION, lida no início do job: uma reserva antecipada usa a
+# revisão preparada até a hora em que começa.
 set -euo pipefail
 umask 077
 stage=$(cd "$(dirname "$0")" && pwd)
-revision=$1 total_blocks=${2:-16} max_rows=${3:-0}
+revision=${1:--} total_blocks=${2:-16} max_rows=${3:-0}
+if [[ $revision = - ]]; then revision=$(cat "$stage/REVISION"); fi
+[[ $revision =~ ^[0-9a-f]{40}$ ]]
 test -n "${OAR_JOB_ID:-}"
 nodes_file=${OAR_NODEFILE:-${OAR_FILE_NODES:-}}
 run="$stage/run-$OAR_JOB_ID"
@@ -18,7 +22,7 @@ oarstat -J -j "$OAR_JOB_ID" > "$run/oar-job.json"
 deadline=$(python3 - "$run/oar-job.json" "$OAR_JOB_ID" <<'PY'
 import json, sys
 job = json.load(open(sys.argv[1]))[sys.argv[2]]
-print(int(job["startTime"]) + int(job["walltime"]) - 1500)  # 25 min para fechar, conferir e copiar
+print(int(job["start_time"]) + int(job["walltime"]) - 1500)  # 25 min para fechar, conferir e copiar
 PY
 )
 mapfile -t nodes < <(sort -u "$nodes_file")
