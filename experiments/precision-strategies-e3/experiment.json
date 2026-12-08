@@ -222,9 +222,6 @@
  },
  "controls": {
   "policy": "pcad",
-  "settings": {
-   "gpu_power_w": 450
-  },
   "calibrate_clock": true,
   "calibration_filter": {
    "workload_id": [

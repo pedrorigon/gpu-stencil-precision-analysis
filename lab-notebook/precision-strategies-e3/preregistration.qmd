@@ -96,8 +96,7 @@ As estimativas Q1 a Q5 e as hipóteses seguem a §1 da proposta.
 - **Clock e potência:** orçamento de potência (DEC-081).
   - Memória travada e teto gráfico calibrado nas cargas âncora (`fl-tti-c376-a16-t0.5` e `hs3d-1024x1024x8-s5000`,
     com FP32 e FP64), num grupo de calibração próprio.
-  - Limite de potência igual nos três nós, 450 W: o padrão do `tupi4`, mais baixo que os 500 W do `tupi5` e do
-    `tupi6`.
+  - Limite de potência padrão de cada placa: 450 W no `tupi4`, 500 W no `tupi5` e no `tupi6` (emenda abaixo).
   - O clock alcançado e a potência de cada linha ficam registrados.
 - **Validade e atípicos:** a regra única do executor (docs/09 §3, DEC-087). Atípicos são marcados por 3,5 MAD e
   nunca excluídos.
@@ -124,6 +123,20 @@ As estimativas Q1 a Q5 e as hipóteses seguem a §1 da proposta.
    - O `tupi4` tem limite padrão de 450 W e VBIOS diferente.
    - O tempo variou de −3% a +7% entre nós, só nas configurações limitadas pelo cálculo ou pela potência.
 
-   Daí o limite comum de 450 W, a calibração por nó e o nó como sessão no modelo.
+   Daí a calibração por nó e o nó como sessão no modelo.
 4. **Cronograma:** as sessões que não couberem nas alocações atuais continuam em alocações seguintes nos mesmos nós,
    pela retomada do ReproHPC.
+
+## Emenda de 08/12/2026, antes da primeira linha
+
+O limite comum de 450 W da versão registrada não é compatível com o regime de orçamento de potência do ReproHPC, que
+exige o limite padrão da placa. As primeiras sessões do `tupi5` e do `tupi6` pararam na verificação dos controles, depois
+da preparação e antes de qualquer linha medida. A recusa foi: "A power budget runs at the board's default power limit,
+but the enforced limit is 450.00 W and the default 500.00 W".
+
+A definição passa a usar o limite padrão de cada placa, como no regime da DEC-081 aprovado na D-E3-2:
+- 450 W no `tupi4`;
+- 500 W no `tupi5` e no `tupi6`.
+
+A diferença entre placas fica no efeito de nó do modelo, e o clock e a potência de cada linha ficam registrados. As
+execuções interrompidas ficam preservadas com os seus recibos, sem linhas.
