@@ -139,7 +139,7 @@ Referências [Métricas e adequação](05-metricas-e-validacao.md) · [Emenda](0
     - `tupi6` às 07h04 e `tupi4` às 07h50 (Brasília) de 09/12;
     - 5 sessões por nó, uma por bloco, todas fechadas;
     - 5.170 de 5.170 linhas com medida válida, todas na primeira tentativa, sem evento térmico nem repetição de sessão.
-  - **Brutos:** copiados para a estação; os 10 recibos são idênticos nas duas cópias (lista `1f15d3ab…`).
+  - **Brutos:** copiados para a estação; os 10 recibos são idênticos nas duas cópias (lista `1f15d3ab…`). Publicados no Git LFS em 09/12: `tupi4` em `78c085a` (161,1 MB, `8ef87ecd…`) e `tupi6` em `ad31030` (159,5 MB, `5abe86fa…`). As execuções paradas das emendas 1 a 3 e as do `tupi5` ficam só no PCAD.
   - **Edição final:** `6cf61841…` (análise `18d175d`, plano `4b8ac60`, sem alterações locais, escopo completo, uso confirmatório).
   - **Qualidade:** 0 violação dos invariantes; 7 atípicos marcados e mantidos; τ_b de Kendall entre os nós de 0,97 a 1 em todas as cargas.
   - **Modelo agregado:** nó como sessão, 10 blocos, 271 gl no Fletcher e 244 no HotSpot3D. No HotSpot3D, o nó (2,1%) e a interação nó × célula (1,6%) dominam a variância; no Fletcher, a interação fica em 0,39%.
