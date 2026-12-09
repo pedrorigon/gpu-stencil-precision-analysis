@@ -134,7 +134,19 @@ Referências [Métricas e adequação](05-metricas-e-validacao.md) · [Emenda](0
 - **[VALIDADO · `e3c` · 08/12/2026]** Aceleração das aritméticas emuladas de 16 bits e CUDA Graph, num passo da alocação `843694` no `tupi1` (02h52–03h40 UTC, manifesto `11dee1dc…` nas duas cópias) ([validação](../validations/etapa3-strategies/README.md#aceleração-do-posit16-e-dos-formatos-de-16-bits-e3c)).
   - **Aceleração.** Nos formatos de 16 bits, o valor fica no float exato nos registradores, e o código só na memória. Os caminhos novos dão os mesmos bits do anterior nos 2³² floats (host) e nas amostras do campo das 10 estratégias tocadas (GPU). O tempo de kernels do E6M9 caiu 1,9× no Fletcher e 2,3× no HotSpot3D, e o do Posit16, 1,8× e 1,9×.
   - **CUDA Graph.** Em 462 execuções pareadas, o grafo reduziu o tempo de kernels por simulação em todas as 31 estratégias do HotSpot3D em 512×512×8 (mediana −1,6%, até −9,2%) e ficou dentro de ±0,4% nas cargas maiores e no Fletcher, sem mudar bits nas 77 combinações. A montagem (38 ms no HotSpot3D, 8 ms no Fletcher) entra uma vez no tempo total. Sustenta o item (5) da DEC-101 com o grafo ligado.
-- **[EM EXECUÇÃO · 08/12/2026]** Projeto experimental da Etapa 3 aprovado (DEC-102) e registrado.
+- **[VALIDADO · coleta concluída em 09/12/2026 · interpretação pendente]** Projeto experimental da Etapa 3 aprovado (DEC-102) e registrado.
+  - **Coleta encerrada:**
+    - `tupi6` às 07h04 e `tupi4` às 07h50 (Brasília) de 09/12;
+    - 5 sessões por nó, uma por bloco, todas fechadas;
+    - 5.170 de 5.170 linhas com medida válida, todas na primeira tentativa, sem evento térmico nem repetição de sessão.
+  - **Brutos:** copiados para a estação; os 10 recibos são idênticos nas duas cópias (lista `1f15d3ab…`).
+  - **Edição final:** `6cf61841…` (análise `18d175d`, plano `4b8ac60`, sem alterações locais, escopo completo, uso confirmatório).
+  - **Qualidade:** 0 violação dos invariantes; 7 atípicos marcados e mantidos; τ_b de Kendall entre os nós de 0,97 a 1 em todas as cargas.
+  - **Modelo agregado:** nó como sessão, 10 blocos, 271 gl no Fletcher e 244 no HotSpot3D. No HotSpot3D, o nó (2,1%) e a interação nó × célula (1,6%) dominam a variância; no Fletcher, a interação fica em 0,39%.
+  - **H1:** confirmada (36 de 36 subtestes; maior limite superior 0,631).
+  - **H2:** confirmada (16 de 16; R(tc16/tcs16) e R(tcbf16/tcsbf16) de 0,47 a 0,52).
+  - **H3:** não confirmada. No Fletcher, as 8 cargas atendem (dw32/fp64 de 0,48 a 0,88). No HotSpot3D, só a 512²×8 atende (0,770); nas cargas 1024², a razão vai de 0,97 a 1,02, com IC que cruza 0,95.
+  - **Interpretação:** pendente da sua revisão.
   - **Fidelidade:** concluída pelo passo de validação nos três nós (256 tarefas por nó). As únicas recusas são as 3 configurações do `oz64` fora do domínio (emenda 3).
   - **Tempo:** execuções `6682318d…` (`tupi4`) e `f3870268…` (`tupi6`), revisão `5025528` (tag `e3-emenda-3`), worker `f74466e`, desde 14h00 (Brasília) de 08/12. O `tupi5` saiu pela emenda 4. O ReproHPC sai com código 1 em toda sessão que termina incompleta, também no fim normal de um bloco. Por isso, cada nó tem a fila do bloco 1 (`queue-e3-<nó>.json`) e uma fila de continuação (`queue-e3-<nó>-cont.json`), que espera a primeira: 8 sessões, para os blocos 2 a 5 e para repetir um bloco que pare. Previsão pelos tempos do bloco 1: fim entre 07h20 e 08h20 de 09/12.
   - **GH200:** reserva OAR `2085441` com as 4 hydras, de 09/12 19h00 a 10/12 08h45 (Paris), revisão `e28a99c`, fatorial do Fletcher com 20 blocos.
