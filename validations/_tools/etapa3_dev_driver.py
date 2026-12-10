@@ -6,7 +6,8 @@ passo validations/_tools/etapa3-dev.sh. Classe automation_validation_only: não 
 Uso: etapa3_dev_driver.py --build DIR --out DIR [--apps hotspot3d,fletcher] [--only ID,ID]
      etapa3_dev_driver.py --build DIR --out DIR --graph   (CUDA Graph desligado e ligado, em pares intercalados)
      etapa3_dev_driver.py --build DIR --out DIR --nodes   (comparação entre nós com o protocolo de tempo do fatorial)
-     etapa3_dev_driver.py --build DIR --out DIR --fidelity --part k/n   (fidelidade do fatorial, parte k de n)
+     etapa3_dev_driver.py --build DIR --out DIR --fidelity --part k/n [--apps A,B] [--only ID,ID] [--work DIR]
+                          (fidelidade do fatorial, parte k de n; sem filtros, todas as estratégias e controles)
      etapa3_dev_driver.py --build DIR --out DIR --factorial --part k/n [--app fletcher] [--blocks B] [--deadline-epoch T]
 """
 import argparse
@@ -231,15 +232,20 @@ def node_phase(args):
     shutil.rmtree(work, ignore_errors=True)
 
 
-def fidelity_tasks(parts):
+def fidelity_tasks(parts, apps=("hotspot3d", "fletcher"), only=()):
     """Tarefas (aplicação, carga, estratégia, semente) divididas entre `parts` nós pelo custo estimado (maior primeiro),
-    a partir dos tempos de kernel da validação; a divisão é determinística."""
+    a partir dos tempos de kernel da validação; a divisão é determinística. `apps` e `only` restringem as aplicações e
+    as estratégias (sem filtro, todas as do fatorial e os controles)."""
     here = os.path.dirname(os.path.abspath(__file__))
     summary = os.path.join(here, "..", "results", "etapa3-strategies", "summary.csv")
     kernel = {(r["application"], r["strategy"]): float(r["kernel_s"] or 1.0) for r in csv.DictReader(open(summary))}
     tasks = []
     for app in ("hotspot3d", "fletcher"):
+        if app not in apps:
+            continue
         strategies = (HOTSPOT_FACTORIAL if app == "hotspot3d" else FLETCHER_FACTORIAL) + FIDELITY_CONTROLS[app]
+        if only:
+            strategies = [s for s in strategies if s in only]
         for index, (load, load_args) in enumerate(FIDELITY_LOADS[app]):
             if app == "fletcher":
                 n = int(load[1:])
@@ -266,13 +272,18 @@ def fidelity_phase(args):
     """Executa a parte `args.part` (k/n) da fidelidade: referência FP64 por carga, candidatos em modo de validação,
     métricas do stencil_compare em p (e q no Fletcher); só os metadados e as métricas ficam, não os estados."""
     k, n = (int(x) for x in args.part.split("/"))
-    assigned, estimate = fidelity_tasks(n)
+    apps = tuple(args.apps.split(","))
+    only = set(filter(None, args.only.split(",")))
+    assigned, estimate = fidelity_tasks(n, apps, only)
     mine = sorted(assigned[k - 1], key=lambda t: (t[0], t[1], t[2], t[3]))  # agrupa por carga para reusar a referência
     root = os.path.join(args.out, "fidelity")
-    work = os.path.join(args.out, "fidelity-work")
+    work = os.path.join(args.work or args.out, "fidelity-work")  # estados grandes: --work num disco local
     os.makedirs(root, exist_ok=True)
-    json.dump({"part": args.part, "tasks": len(mine), "estimate_s": round(estimate[k - 1], 1),
-               "estimate_all_s": [round(x, 1) for x in estimate]}, open(os.path.join(root, "plan.json"), "w"), indent=1)
+    plan = {"part": args.part, "tasks": len(mine), "estimate_s": round(estimate[k - 1], 1),
+            "estimate_all_s": [round(x, 1) for x in estimate]}
+    if apps != ("hotspot3d", "fletcher") or only:
+        plan.update(apps=list(apps), only=sorted(only))
+    json.dump(plan, open(os.path.join(root, "plan.json"), "w"), indent=1)
     rows, reference_key = [], None
 
     def run(app, load_args, strategy, seed, out):
