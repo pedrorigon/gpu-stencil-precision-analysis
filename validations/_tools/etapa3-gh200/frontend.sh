@@ -58,5 +58,6 @@ for node in "${ready[@]}"; do
 done
 wait || true
 log "nodes finished"
-(cd "$run" && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum) > "$run/MANIFEST.sha256"
 log "done"
+# O manifesto é a última escrita do job, para cobrir o frontend.log já completo (como no node.sh).
+(cd "$run" && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum) > "$run/MANIFEST.sha256"
