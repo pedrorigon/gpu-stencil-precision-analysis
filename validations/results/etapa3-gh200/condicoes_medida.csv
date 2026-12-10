@@ -1,0 +1,7 @@
+arquitetura,no,gpu,blocos,linhas,trava_sm_mhz,limite_potencia,sm_mhz_min,sm_mhz_max,mem_mhz_min,mem_mhz_max,temp_c_min,temp_c_max,potencia_media_mediana_w,potencia_pico_w,linhas_com_evento_clock,codigos_evento
+RTX 4090,tupi4,NVIDIA GeForce RTX 4090,5,1360,2625,450.0 W,2310,2625,10251,10251,49,71,252.9326257,460.049,132,4
+RTX 4090,tupi6,NVIDIA GeForce RTX 4090,5,1360,2670,500.0 W,2490,2670,10251,10251,42,68,252.7791077,499.076,18,4
+GH200,hydra-1,NVIDIA GH200 480GB,4,1088,sem trava,900.00 W,1980,1980,2619,2619,41,66,305.8813577,521.009,0,
+GH200,hydra-2,NVIDIA GH200 480GB,4,1088,sem trava,900.00 W,1980,1980,2619,2619,40,67,288.1908234,513.547,0,
+GH200,hydra-3,NVIDIA GH200 480GB,4,1088,sem trava,900.00 W,1980,1980,2619,2619,40,58,301.395644,517.51,0,
+GH200,hydra-4,NVIDIA GH200 480GB,4,1088,sem trava,900.00 W,1980,1980,2619,2619,40,57,286.2580143,499.619,0,

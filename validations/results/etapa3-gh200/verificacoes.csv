@@ -1,0 +1,11 @@
+verificacao,aprovada,detalhe
+GH200: um runs.csv por nó,TRUE,"hydra-1, hydra-2, hydra-3, hydra-4"
+GH200: todas as tentativas com código 0,TRUE,"4352 tentativas, 0 com código diferente de 0"
+"RTX 4090: linhas do Fletcher válidas, na tentativa final",TRUE,2720 linhas
+GH200: blocos completos,TRUE,"16 blocos × 272 configurações, uma linha cada"
+RTX 4090: blocos completos,TRUE,"10 blocos × 272 configurações, uma linha cada"
+GH200: mesmas 34 estratégias do E3,TRUE,34 estratégias
+RTX 4090: configuração constante em cada célula,TRUE,272 combinações distintas para 272 células
+Mesmo problema e protocolo nas duas arquiteturas,TRUE,"21 campos × 272 células comparados, 0 diferentes ()"
+RTX 4090: razões da edição do E3 reproduzidas,TRUE,528 razões; maior diferença em log 4.6e-10; classes do bootstrap iguais às da edição em 528 de 528
+"Checksum único por estratégia, carga e semente em cada arquitetura",TRUE,1088 grupos em comum (4 sementes)

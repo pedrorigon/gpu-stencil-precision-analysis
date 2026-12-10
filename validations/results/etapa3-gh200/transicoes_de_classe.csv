@@ -1,0 +1,10 @@
+referencia,classificacao_rtx4090,classificacao_gh200,n_celulas
+fp32,equivalente,equivalente,16
+fp32,equivalente,mais_rapida,6
+fp32,mais_lenta,mais_lenta,192
+fp32,mais_rapida,mais_rapida,50
+fp64,equivalente,mais_lenta,3
+fp64,mais_lenta,mais_lenta,45
+fp64,mais_rapida,equivalente,6
+fp64,mais_rapida,mais_lenta,121
+fp64,mais_rapida,mais_rapida,89

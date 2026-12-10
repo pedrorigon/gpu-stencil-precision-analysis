@@ -1,0 +1,42 @@
+{
+  "script": "validations/_tools/etapa3_gh200_compare.R",
+  "commit": "349e4ff86c5027054f932ebad63da99f241dfad2",
+  "alteracoes_locais": false,
+  "r": "R version 4.5.3 (2026-03-11)",
+  "ggplot2": "4.0.2",
+  "semente": 20261210,
+  "bootstrap": 10000,
+  "sesoi": 0.05,
+  "edicao_e3": "6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7",
+  "job_gh200": "2085441",
+  "entradas": [
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-1/factorial/runs.csv",
+      "sha256": "001f40b1728221f0c270d959b19e46b126b3517de10b13b246ecf8846d6cafbd"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-2/factorial/runs.csv",
+      "sha256": "89fdd34db1883705d4fa88464724d383bb358b224023a53d912ae93d99500f10"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-3/factorial/runs.csv",
+      "sha256": "6307b74df55d3ddb4b20d037369593946ab15b36d9a65a385037c9f44410862b"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-4/factorial/runs.csv",
+      "sha256": "e97ae42d31bdc83c884bc1c19445dad8fd1eaaad20c80bc4e9d9820a7115d335"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/MANIFEST.sha256",
+      "sha256": "ee911d1a7bf61c6462f734a098444225c7f56ea89b6d52726204f9dc1b3d8349"
+    },
+    {
+      "caminho": "experiments-results/precision-strategies-e3/analyses/6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7/native/runs_all.csv",
+      "sha256": "9183edb85c0c244c9748c6cecbb9bfec60b2476f3e52df44efa10dc2fa66c6c1"
+    },
+    {
+      "caminho": "experiments-results/precision-strategies-e3/analyses/6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7/e3/tables/e3_razoes_agregadas.csv",
+      "sha256": "155ec037e482834fe39c4907bc89d2168e1b79c1035c6decb70554378fce5725"
+    }
+  ]
+}

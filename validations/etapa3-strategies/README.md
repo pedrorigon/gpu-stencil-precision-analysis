@@ -151,6 +151,11 @@ Leitura:
   - teto gráfico calibrado em cada nó;
   - o nó entra como sessão no modelo, e os resultados também saem por nó.
 
+## Segunda arquitetura (09 e 10/12)
+
+O fatorial do Fletcher do E3 rodou nas quatro GH200 do `hydra` (Grid'5000) com o mesmo driver e o protocolo de tempo do
+E3, em 16 blocos completos. A comparação descritiva com as RTX 4090 está em [`etapa3-gh200`](../etapa3-gh200/README.md).
+
 ## Verificações
 
 - **Host** ([`rounded_arith_check.cu`](../../tests/numerical/rounded_arith_check.cu)): aprovado, ver

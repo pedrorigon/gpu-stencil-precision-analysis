@@ -1,0 +1,35 @@
+estrategia,grupos,iguais,situacao
+bf16,32,0,diferente em todos
+bfp16tc16,32,0,diferente em todos
+tc16,32,0,diferente em todos
+tc16h,32,0,diferente em todos
+tcbf16,32,0,diferente em todos
+tcbf16x3,32,0,diferente em todos
+tcbf16x6,32,0,diferente em todos
+tcbf16x9,32,0,diferente em todos
+tctf32,32,0,diferente em todos
+tctf32x3,32,0,diferente em todos
+bf16nd,32,32,igual bit a bit
+bf16t32,32,32,igual bit a bit
+dp4afp64,32,32,igual bit a bit
+dw32,32,32,igual bit a bit
+emue6m9,32,32,igual bit a bit
+emue8m10,32,32,igual bit a bit
+emue8m13,32,32,igual bit a bit
+emue8m16,32,32,igual bit a bit
+emue8m19,32,32,igual bit a bit
+emup16,32,32,igual bit a bit
+fp16nd,32,32,igual bit a bit
+fp16ndk,32,32,igual bit a bit
+fp16ndsr,32,32,igual bit a bit
+fp16t32,32,32,igual bit a bit
+fp32,32,32,igual bit a bit
+fp32diff,32,32,igual bit a bit
+fp32nd,32,32,igual bit a bit
+fp64,32,32,igual bit a bit
+i32q24,32,32,igual bit a bit
+tc32control,32,32,igual bit a bit
+tci8crt,32,32,igual bit a bit
+tci8fp64,32,32,igual bit a bit
+tcs16,32,32,igual bit a bit
+tcsbf16,32,32,igual bit a bit
