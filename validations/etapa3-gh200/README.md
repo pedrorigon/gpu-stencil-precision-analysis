@@ -23,8 +23,12 @@ de potência na GH200; clock, potência e temperatura ficam registrados em cada 
   - Não começa um bloco que não termine antes do prazo do job.
 - **Coleta:** 16 dos 20 blocos, 4 por nó, de 2,82 a 2,83 h cada; o 5º não cabia antes do prazo das 04h20. São 4.352 de
   4.352 linhas válidas, todas na primeira tentativa.
-- **Brutos:** `raw-output/etapa3-dev/gh200/run-2085441` (39 MB), fora do Git, conferidos pelos manifestos; o original
-  fica em `~/e3gh` no frontend de Lyon.
+- **Brutos:** `raw-output/etapa3-dev/gh200/run-2085441` (39 MB), conferidos pelos manifestos e idênticos à cópia em
+  `~/e3gh` no frontend de Lyon. Estão no Git LFS desde 11/12 (DEC-104) como `run-2085441.tar.zst` (3,5 MB,
+  `c6d478f2…`, commit `8bbdd7c`), com a divergência do `frontend.log` declarada. A saída do lote do OAR fica fora do
+  pacote: o `.stdout` está vazio, e o `.stderr` só tem o aviso de que falta o `.bashrc`.
+- **Restaurar os brutos:** [Restaurar e conferir](../../docs/campanhas.md#restaurar-e-conferir), com a conferência
+  pelos manifestos.
 
 ## Verificações antes de comparar
 
@@ -149,7 +153,8 @@ bit a bit nas duas arquiteturas, e a fidelidade não foi medida de novo.
 - **Escopo:** 11 estratégias × 8 cargas, Fletcher TTI até t = 0,5 s, na semente do bloco 1, a mesma da fidelidade do
   E3. No fatorial, o estado dessas 11 não muda com a semente (só o do `fp16ndsr` muda).
 - **Coleta:** as 88 tarefas e as 8 referências com código 0, sem valores não finitos; 2 de 2 testes na GPU.
-- **Brutos:** `raw-output/etapa3-dev/gh200/run-2085855` (19 MB), fora do Git, conferidos pelos manifestos.
+- **Brutos:** `raw-output/etapa3-dev/gh200/run-2085855` (19 MB), conferidos pelos manifestos e idênticos à cópia em
+  Lyon. Estão no Git LFS desde 11/12 como `run-2085855.tar.zst` (2,4 MB, `7b80d4f3…`, commit `990e1bf`).
 - **Análise:** [`etapa3_gh200_fidelity.R`](../_tools/etapa3_gh200_fidelity.R), no commit `0574b4c`; os hashes das
   entradas estão em [`inputs_fidelidade.json`](../results/etapa3-gh200/inputs_fidelidade.json).
 

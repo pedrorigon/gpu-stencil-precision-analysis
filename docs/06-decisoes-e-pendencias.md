@@ -158,7 +158,7 @@ Referências [Métricas e adequação](05-metricas-e-validacao.md) · [Emenda](0
     - **Reprodutibilidade:** os checksums finais coincidem bit a bit nas 4 GPUs nos 1.088 grupos de estratégia, carga e semente. Só o `fp16ndsr` muda com a semente.
     - **Integridade:** os MANIFESTs dos nós conferem. O do job difere só no `frontend.log`, porque o `frontend.sh` gravava a linha "done" depois do hash (corrigido em `a787a93`); o hash do log sem essa linha confere.
     - **Binários:** os 103 binários compilados pelo nvcc têm hash diferente em cada nó, e só o `stencil_compare`, sem CUDA, coincide. O mesmo ocorre nos tupis com a revisão `ca5c075`, e as saídas são idênticas.
-    - **Brutos:** cópia na estação em `validations/raw-output/etapa3-dev/gh200/run-2085441` (39 MB), conferida pelos MANIFESTs. O original fica em `~/e3gh` no frontend de Lyon.
+    - **Brutos:** cópia na estação em `validations/raw-output/etapa3-dev/gh200/run-2085441` (39 MB), conferida pelos MANIFESTs. O original fica em `~/e3gh` no frontend de Lyon. Desde 11/12, também no Git LFS (custódia abaixo).
     - **Análise descritiva contra as RTX 4090** ([página](../validations/etapa3-gh200/README.md), `etapa3_gh200_compare.R` em `349e4ff`). É diagnóstico pela DEC-080 e não entra no E3.
       - **Comparabilidade:** os dois lados passam pelo mesmo estimador, a razão no bloco com bootstrap de blocos por nó. O problema e o protocolo de tempo são iguais nas 272 configurações, e o código das aplicações também (`5025528` e `e28a99c`). O estimador reproduz as 528 razões e as classes do Fletcher na edição final do E3.
       - **Condições:** as RTX 4090 rodam com trava de 2.625 e 2.670 MHz sob o orçamento de potência. A GH200 roda sem trava, a 1.980 MHz.
@@ -176,7 +176,19 @@ Referências [Métricas e adequação](05-metricas-e-validacao.md) · [Emenda](0
       - **Verificações:** a referência FP64 tem o mesmo checksum nas duas arquiteturas em cada carga. O `fp32` repete as métricas das RTX 4090, e os 88 estados são os do fatorial na mesma semente.
       - **Erro:** em 8 das 10, o L2 relativo fica a até 5% do das RTX 4090 (razões de 0,96 a 1,05 em p e em q). No `tcbf16x6` e no `tcbf16x9`, o L2 de p fica 11 a 18% maior, de 6,8 a 7,1 × 10⁻⁶, ainda abaixo do `fp32`.
       - **DEC-046:** o resultado se repete nas 88 configurações.
-      - **Brutos:** `validations/raw-output/etapa3-dev/gh200/run-2085855` (19 MB), conferidos pelos MANIFESTs.
+      - **Brutos:** `validations/raw-output/etapa3-dev/gh200/run-2085855` (19 MB), conferidos pelos MANIFESTs. Desde 11/12, também no Git LFS.
+    - **[VALIDADO · custódia · 11/12/2026] Brutos no Git LFS (DEC-104):** o `archive_raw.py`, estendido às validações em `51a2ffb`, selou e publicou os dois jobs, a seu pedido.
+      - **Verificações:** as cópias da estação e de Lyon são idênticas (4.705 arquivos, lista `5e6a7c6e…`). Todo arquivo das duas execuções está nos manifestos e confere. A exceção é o `frontend.log` do `2085441`, declarado: o hash do manifesto é o do log sem a linha final.
+      - **Pacotes:**
+
+        | Job | Pacote | SHA-256 | Commit |
+        |---|---|---|---|
+        | `2085441` (fatorial) | 3,5 MB | `c6d478f2…` | `8bbdd7c` |
+        | `2085855` (fidelidade) | 2,4 MB | `7b80d4f3…` | `990e1bf` |
+
+      - **Testes:** os 191 testes de `tests/runner` passam, 2 deles novos, para as validações. Refeito com o código novo, o pacote do X1 tem o SHA-256 publicado em 07/12. Os pacotes da GH200 são determinísticos. Baixados do LFS num clone novo, passam no `.sha256` e extraem árvores idênticas às locais.
+      - **Cota:** pela soma dos ponteiros na `main`, a conta passou de 580.404.099 para 586.371.764 bytes, em 9 objetos.
+      - **Fora dos pacotes:** a saída do lote do OAR (`e3gh-<job>.stdout`, vazio, e `.stderr`, só com o aviso de que falta o `.bashrc`) fica na estação e em Lyon.
     - **[PENDENTE]** A interpretação espera a sua revisão. A causa das diferenças de estado e do L2 maior do `tcbf16x6` e do `tcbf16x9` não foi investigada.
   - **[EM ANDAMENTO · DEC-103]** Finalização adaptada ao E3: uma execução por nó, plano registrado depois da execução, consolidação com as constantes do adaptador (`--cuda-graph`, `--accuracy-policy`), modelo agregado e H1 a H3 em `analysis/e3`, e caderno. O ensaio técnico `validations/e3-finalization` (execução `41392f2e…`, `tupi5`, de 15h41 a 16h09 de 08/12) fechou com 66 de 66 linhas válidas em 3 blocos, sob a calibração de 2.745/10.251 MHz a 500 W. A finalização rodou de ponta a ponta sobre ele (edição `af3f60cf…`, análise `36b5004`, sem alterações locais), com o plano registrado depois da execução. Com um nó só, o modelo agregado cai no modelo de blocos e os IC ficam estreitos demais, como o aviso registra. O ensaio corrigiu dois defeitos: a leitura dos nós do plano (`612277f`) e os acentos do caderno, que o Quarto escapava fora de um locale UTF-8 (`36b5004`). A edição fica só local, porque o commit dela passaria o bundle do ReproHPC de 1 MB. O plano de análise do E3 foi aprovado e registrado em 08/12 (DEC-103, `4b8ac60`, tag `e3-plano-analise`). Em seguida, a finalização rodou com o bloco 1 publicado dos dois nós, como teste do caminho com 2 nós reais. Saíram 517 linhas primárias por nó, os 68 subtestes de H1 a H3 e as 1.002 razões, com o escopo incompleto e as hipóteses indeterminadas. Com um bloco por nó, a passagem por nó ainda não ajusta modelo, e o agregado cai no modelo de blocos; o modelo pré-registrado entra a partir do bloco 2. A edição provisória (`da30fd3f…`) foi descartada sem interpretação.
 - **[VALIDADO · X2 finalizado · 07/12/2026]** A execução `01a0b5bc…` do X2 terminou no `tupi4`.
