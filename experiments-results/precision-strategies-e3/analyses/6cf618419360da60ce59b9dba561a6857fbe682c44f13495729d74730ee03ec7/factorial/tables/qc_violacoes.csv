@@ -1,0 +1,1 @@
+row_id,verificacao,fonte,efeito,node,campaign,application,precision,workload_id,replicate,attempt,kernel_time_per_sim_s,kernel_region_s,time_total_s,repetitions,kernel_time_per_sim_min_s,kernel_time_per_sim_max_s,status,invalid_reasons

@@ -1,0 +1,5 @@
+node,application,modelo,n_obs,n_celulas,n_blocos,n_blocos_sessoes,notas,estrutura
+tupi4,fletcher,bloco,1360,272,5,5,uma sessão por bloco: a sessão não se separa do bloco,uma_sessao_por_bloco
+tupi4,hotspot3d,bloco,1225,245,5,5,uma sessão por bloco: a sessão não se separa do bloco,uma_sessao_por_bloco
+tupi6,fletcher,bloco,1360,272,5,5,uma sessão por bloco: a sessão não se separa do bloco,uma_sessao_por_bloco
+tupi6,hotspot3d,bloco,1225,245,5,5,uma sessão por bloco: a sessão não se separa do bloco,uma_sessao_por_bloco

@@ -1,0 +1,66 @@
+application,precision,strategy_id,strategy_label,implementation_id,kernel_version,label
+hotspot3d,dp4afp64,fp64-int8-emulated,FP64 por componentes INT8,dp4afp64,1,FP64 por componentes INT8 (dp4afp64)
+fletcher,emue8m10,e8m10-rounded-arithmetic,E8M10 · aritmética emulada,emue8m10,1,E8M10 · aritmética emulada
+fletcher,tctf32,tf32-tensor,TF32 nos Tensor Cores,tctf32,1,TF32 nos Tensor Cores
+fletcher,tc16,fp16-tensor,FP16 nos Tensor Cores,tc16,1,FP16 nos Tensor Cores
+hotspot3d,emue8m10,e8m10-rounded-arithmetic,E8M10 · aritmética emulada,emue8m10,1,E8M10 · aritmética emulada
+hotspot3d,fp16wsr,fp16-wide-temporal-sr,FP16 · soma temporal FP32 e SR,fp16wsr,1,FP16 · soma temporal FP32 e SR
+fletcher,bf16t32,bf16-tendency-fp32-state,Tendência BF16 · estado FP32,bf16t32,1,Tendência BF16 · estado FP32
+fletcher,tcbf16x6,fp32-bf16-expansion-6,Expansão BF16 com 6 produtos nos Tensor Cores,tcbf16x6,1,Expansão BF16 com 6 produtos nos Tensor Cores
+fletcher,tctf32x3,fp32-tf32-expansion,3×TF32 nos Tensor Cores,tctf32x3,1,3×TF32 nos Tensor Cores
+hotspot3d,fp32dsr,fp32-increment-sr,FP32 · incremento com SR,fp32dsr,1,FP32 · incremento com SR
+fletcher,fp32,fp32,FP32 nativo,fp32,1,FP32 nativo
+fletcher,emue6m9,e6m9-rounded-arithmetic,E6M9 · aritmética emulada,emue6m9,1,E6M9 · aritmética emulada
+fletcher,fp64,fp64,FP64 nativo,fp64,1,FP64 nativo
+fletcher,fp16t32,fp16-tendency-fp32-state,Tendência FP16 · estado FP32,fp16t32,1,Tendência FP16 · estado FP32
+hotspot3d,tci8crt,fp64-int8-emulated,FP64 por componentes INT8,tci8crt,1,FP64 por componentes INT8 (tci8crt)
+hotspot3d,dw32,fp32-double-word,Palavra dupla em FP32,dw32,1,Palavra dupla em FP32
+hotspot3d,bf16t32,bf16-tendency-fp32-state,Tendência BF16 · estado FP32,bf16t32,1,Tendência BF16 · estado FP32
+fletcher,fp16ndsr,fp16-dt2-difference-sr,Diferenças em FP16 com coeficientes em Δt² e SR,fp16ndsr,1,Diferenças em FP16 com coeficientes em Δt² e SR
+fletcher,fp16ndk,fp16-compensated-leapfrog,FP16 com integração temporal compensada,fp16ndk,1,FP16 com integração temporal compensada
+fletcher,tcbf16x9,fp32-bf16-expansion,Expansão em BF16 nos Tensor Cores,tcbf16x9,1,Expansão em BF16 nos Tensor Cores
+hotspot3d,fp32d,fp32-increment,FP32 · incremento,fp32d,1,FP32 · incremento
+fletcher,bf16nd,bf16-dt2-difference,Diferenças em BF16 com coeficientes em Δt²,bf16nd,1,Diferenças em BF16 com coeficientes em Δt²
+fletcher,tci8crt,fp64-int8-emulated,FP64 por componentes INT8,tci8crt,1,FP64 por componentes INT8 (tci8crt)
+fletcher,emue8m19,e8m19-rounded-arithmetic,E8M19 · aritmética emulada,emue8m19,1,E8M19 · aritmética emulada
+hotspot3d,tcbf16x9,fp32-bf16-expansion,Expansão em BF16 nos Tensor Cores,tcbf16x9,1,Expansão em BF16 nos Tensor Cores
+hotspot3d,emup16,posit16-arithmetic,"Posit(16,1) · aritmética emulada",emup16,1,"Posit(16,1) · aritmética emulada"
+hotspot3d,tctf32x3,fp32-tf32-expansion,3×TF32 nos Tensor Cores,tctf32x3,1,3×TF32 nos Tensor Cores
+hotspot3d,tci8fp64,fp64-int8-emulated,FP64 por componentes INT8,tci8fp64,1,FP64 por componentes INT8 (tci8fp64)
+hotspot3d,fp16c,fp16-compensated-increment,Incremento FP16 compensado,fp16c,1,Incremento FP16 compensado
+hotspot3d,tc16h,fp16-tensor-fp16-accumulation,FP16 nos Tensor Cores com acumulação FP16,tc16h,1,FP16 nos Tensor Cores com acumulação FP16
+fletcher,fp16nd,fp16-dt2-difference,Diferenças em FP16 com coeficientes em Δt²,fp16nd,1,Diferenças em FP16 com coeficientes em Δt²
+fletcher,tc32control,fp32-tiled-scalar,FP32 escalar com ladrilhos,tc32control,1,FP32 escalar com ladrilhos
+hotspot3d,emue8m16,e8m16-rounded-arithmetic,E8M16 · aritmética emulada,emue8m16,1,E8M16 · aritmética emulada
+fletcher,tcs16,fp16-tensor-arithmetic-cuda-cores,Aritmética do FP16 dos Tensor Cores em CUDA Cores,tcs16,1,Aritmética do FP16 dos Tensor Cores em CUDA Cores
+fletcher,i32q24,i32q24-integer,Ponto fixo I32Q24,i32q24,1,Ponto fixo I32Q24
+hotspot3d,tctf32,tf32-tensor,TF32 nos Tensor Cores,tctf32,1,TF32 nos Tensor Cores
+fletcher,tcbf16,bf16-tensor,BF16 nos Tensor Cores,tcbf16,1,BF16 nos Tensor Cores
+hotspot3d,oz64,fp64-ozaki,FP64 emulado por Ozaki,oz64,1,FP64 emulado por Ozaki
+hotspot3d,bf16wsr,bf16-wide-temporal-sr,BF16 · soma temporal FP32 e SR,bf16wsr,1,BF16 · soma temporal FP32 e SR
+fletcher,tcsbf16,bf16-tensor-arithmetic-cuda-cores,Aritmética do BF16 dos Tensor Cores em CUDA Cores,tcsbf16,1,Aritmética do BF16 dos Tensor Cores em CUDA Cores
+fletcher,dp4afp64,fp64-int8-emulated,FP64 por componentes INT8,dp4afp64,1,FP64 por componentes INT8 (dp4afp64)
+fletcher,tc16h,fp16-tensor-fp16-accumulation,FP16 nos Tensor Cores com acumulação FP16,tc16h,1,FP16 nos Tensor Cores com acumulação FP16
+fletcher,tcbf16x3,fp32-bf16-expansion-3,Expansão BF16 com 3 produtos nos Tensor Cores,tcbf16x3,1,Expansão BF16 com 3 produtos nos Tensor Cores
+hotspot3d,fp32dc,fp32-centered-increment,FP32 centrado · incremento,fp32dc,1,FP32 centrado · incremento
+hotspot3d,tc16,fp16-tensor,FP16 nos Tensor Cores,tc16,1,FP16 nos Tensor Cores
+hotspot3d,i16q12sr,i16q12-integer-sr,Ponto fixo I16Q12 com SR,i16q12sr,1,Ponto fixo I16Q12 com SR
+hotspot3d,i32q24,i32q24-integer,Ponto fixo I32Q24,i32q24,1,Ponto fixo I32Q24
+fletcher,emup16,posit16-arithmetic,"Posit(16,1) · aritmética emulada",emup16,1,"Posit(16,1) · aritmética emulada"
+fletcher,dw32,fp32-double-word,Palavra dupla em FP32,dw32,1,Palavra dupla em FP32
+fletcher,emue8m16,e8m16-rounded-arithmetic,E8M16 · aritmética emulada,emue8m16,1,E8M16 · aritmética emulada
+fletcher,fp32diff,fp32-difference,Diferenças em FP32,fp32diff,1,Diferenças em FP32
+hotspot3d,i16q12,i16q12-integer,Ponto fixo I16Q12,i16q12,1,Ponto fixo I16Q12
+fletcher,tci8fp64,fp64-int8-emulated,FP64 por componentes INT8,tci8fp64,1,FP64 por componentes INT8 (tci8fp64)
+hotspot3d,fp32,fp32,FP32 nativo,fp32,1,FP32 nativo
+fletcher,fp32nd,fp32-dt2-difference,Diferenças em FP32 com coeficientes em Δt²,fp32nd,1,Diferenças em FP32 com coeficientes em Δt²
+hotspot3d,emue8m13,e8m13-rounded-arithmetic,E8M13 · aritmética emulada,emue8m13,1,E8M13 · aritmética emulada
+hotspot3d,emubf16sr,bf16-every-operation-sr,BF16 · SR em toda operação,emubf16sr,1,BF16 · SR em toda operação
+hotspot3d,fp16t32,fp16-tendency-fp32-state,Tendência FP16 · estado FP32,fp16t32,1,Tendência FP16 · estado FP32
+fletcher,emue8m13,e8m13-rounded-arithmetic,E8M13 · aritmética emulada,emue8m13,1,E8M13 · aritmética emulada
+fletcher,bfp16tc16,fp16-block-scaled-tensor,FP16 com escala por bloco e Tensor Cores,bfp16tc16,1,FP16 com escala por bloco e Tensor Cores
+hotspot3d,emufp16sr,fp16-every-operation-sr,FP16 · SR em toda operação,emufp16sr,1,FP16 · SR em toda operação
+hotspot3d,emue8m19,e8m19-rounded-arithmetic,E8M19 · aritmética emulada,emue8m19,1,E8M19 · aritmética emulada
+hotspot3d,fp64,fp64,FP64 nativo,fp64,1,FP64 nativo
+fletcher,bf16,bf16-difference,Diferenças em BF16,bf16,1,Diferenças em BF16
+hotspot3d,fp16res,fp16-residual-state,Estado em dois FP16,fp16res,1,Estado em dois FP16

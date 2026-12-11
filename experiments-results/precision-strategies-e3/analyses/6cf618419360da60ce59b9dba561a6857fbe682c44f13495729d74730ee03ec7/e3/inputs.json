@@ -1,0 +1,12 @@
+{
+  "schema": "e3_analysis_inputs/1",
+  "plan": "865fbae016d9b741235d25d503467ba7d87a847396892472511a7894c93f6ee3",
+  "runs": "9183edb85c0c244c9748c6cecbb9bfec60b2476f3e52df44efa10dc2fa66c6c1",
+  "planned": "79965c62adf29114cbff11c6c68aa09e51d472eb06e512c741274fa3316ae969",
+  "nodes": ["tupi4", "tupi6"],
+  "scope_complete": true,
+  "analysis": {
+    "commit": "18d175d99c3051e7b854e87885ff6b11ae31a7fc",
+    "dirty": false
+  }
+}

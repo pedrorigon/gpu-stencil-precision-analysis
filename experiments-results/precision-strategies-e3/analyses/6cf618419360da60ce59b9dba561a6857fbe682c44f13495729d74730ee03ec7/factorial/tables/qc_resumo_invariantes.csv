@@ -1,0 +1,11 @@
+verificacao,fonte,efeito,avaliadas,violacoes,nao_avaliadas
+status_ok,coerência,exclui do tempo,5170,0,0
+tempo_kernel_positivo,§8,exclui do tempo,5170,0,0
+tempo_total_positivo,§8,exclui do tempo,5170,0,0
+tempos_min_max_positivos,§8,exclui do tempo,5170,0,0
+regiao_positiva,§8,exclui do tempo,5170,0,0
+kernel_ate_total,§8,exclui do tempo,5170,0,0
+repeticoes_minimas,§8,exclui do tempo,5170,0,0
+min_mediana_max,coerência,exclui do tempo,5170,0,0
+n_comparado_positivo,§8,exclui da acurácia,0,0,5170
+sem_motivos_invalidade,coerência,só marca,5170,0,0

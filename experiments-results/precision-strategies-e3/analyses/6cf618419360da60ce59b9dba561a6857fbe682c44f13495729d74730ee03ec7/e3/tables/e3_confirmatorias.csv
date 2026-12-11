@@ -1,0 +1,4 @@
+hipotese,decisao,enunciado,subtestes,com_estimativa,atendem,p_hipotese,razao_max_ic95_sup,p_holm,alfa_unilateral
+H1,confirmada,"HotSpot3D, estado de 16 bits fora da L2: a razão de razões contra o FP32, entre cada carga a partir de 1024²×8 e a 512×512×8, tem limite superior do IC de 95% abaixo de 1.",36,36,36,4.152555033e-60,0.6307853191,8.305110065e-60,0.025
+H2,confirmada,"Fletcher, unidade com a mesma aritmética: o IC de 95% de R(tc16/tcs16) e de R(tcbf16/tcsbf16) fica inteiro abaixo de 0,95 nas 8 cargas.",16,16,16,1.166966888e-267,0.5186017842,3.500900663e-267,0.025
+H3,nao_confirmada,"Palavra dupla contra o FP64 nativo: o IC de 95% de R(dw32/fp64) fica inteiro abaixo de 0,95 em todas as cargas das duas aplicações.",16,16,9,0.9999863891,1.051676551,0.9999863891,0.025

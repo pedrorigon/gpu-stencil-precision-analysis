@@ -1,0 +1,157 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "planned.csv": 5170,
+    "runs_all.csv": 5170
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261208T170114Z_f74466ea9aba_50255286901e_6682318de5674bbcb680baef77667688",
+      "node": "tupi4",
+      "plan_sha256": "27db5053cfdb3e63bdcac1d55d51749da028c01fb45b7295944eb4136b413b8b",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844146",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "694a6985bb17ef15a4e4d9fd3e96d2b8c4dba91ea7b5d43c4092cc1e10d4c40d",
+          "session": "0001",
+          "started_utc": "2026-12-08T17:01:15.082748+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844146",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "68c460113d342ab51c0fbdbb9d879be8103ac7bb07f3271aaab5ac54cc67eeaf",
+          "session": "0002",
+          "started_utc": "2026-12-08T20:56:35.901042+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844146",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "dba7147f223fc36bf20a6820dc0e7abe196996e745ddb1a17bda74b1fe977189",
+          "session": "0003",
+          "started_utc": "2026-12-09T00:26:08.565733+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844146",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0004/attempt-0004",
+          "receipt_sha256": "34fb6bedc01f78e60165688d819b6f258b3f3e17e8fb55e02c87f163d5ed45d6",
+          "session": "0004",
+          "started_utc": "2026-12-09T03:56:00.261497+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844146",
+          "node": "tupi4",
+          "publication_state": "published",
+          "receipt": "sessions/0005/attempt-0005",
+          "receipt_sha256": "fa187da419e0836adb33a2c54d30a9e6bffcada33280e6f46b4aa2c34d6e7ff8",
+          "session": "0005",
+          "started_utc": "2026-12-09T07:25:44.013457+00:00",
+          "state": "completed",
+          "trials": 517
+        }
+      ],
+      "target": "tupi"
+    },
+    {
+      "execution": "20261208T170051Z_f74466ea9aba_50255286901e_f3870268360941168c2a1e9c43a45fff",
+      "node": "tupi6",
+      "plan_sha256": "27db5053cfdb3e63bdcac1d55d51749da028c01fb45b7295944eb4136b413b8b",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844148",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "197782c9329caa7095908fac646d29bbf6b5d86136981ee84a02dccc5173a4d3",
+          "session": "0001",
+          "started_utc": "2026-12-08T17:00:51.451643+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844148",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0002/attempt-0002",
+          "receipt_sha256": "fa0f095bc495d14e4ec1aae47960d66aefec1df5cb03854ce54027ba266d301a",
+          "session": "0002",
+          "started_utc": "2026-12-08T20:40:13.948950+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844148",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0003/attempt-0003",
+          "receipt_sha256": "ff66938ff3057e904b1069836bf4b564c5d19b9ab4d617387c3fd90066c47efb",
+          "session": "0003",
+          "started_utc": "2026-12-09T00:02:53.193147+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844148",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0004/attempt-0004",
+          "receipt_sha256": "d238d4d1ff953f652be91467497f41986e84fddf0c040dac8dc1ef58aa1923d0",
+          "session": "0004",
+          "started_utc": "2026-12-09T03:24:15.288834+00:00",
+          "state": "incomplete",
+          "trials": 517
+        },
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844148",
+          "node": "tupi6",
+          "publication_state": "published",
+          "receipt": "sessions/0005/attempt-0005",
+          "receipt_sha256": "67bc62d5b73d67c653695110ed9120350d3b9183fac799ba86b0382da5f50eda",
+          "session": "0005",
+          "started_utc": "2026-12-09T06:45:24.499668+00:00",
+          "state": "completed",
+          "trials": 517
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "50255286901efb2190543b25a038a9a3bbf5e0ea"
+}

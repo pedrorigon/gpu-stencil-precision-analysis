@@ -1,0 +1,16 @@
+application,referencia,classificacao,n
+fletcher,fp32,equivalente,21
+fletcher,fp32,inconclusiva,5
+fletcher,fp32,mais_lenta,192
+fletcher,fp32,mais_rapida,46
+fletcher,fp64,equivalente,3
+fletcher,fp64,mais_lenta,45
+fletcher,fp64,mais_rapida,216
+hotspot3d,fp32,equivalente,38
+hotspot3d,fp32,inconclusiva,7
+hotspot3d,fp32,mais_lenta,160
+hotspot3d,fp32,mais_rapida,32
+hotspot3d,fp64,equivalente,14
+hotspot3d,fp64,inconclusiva,7
+hotspot3d,fp64,mais_lenta,49
+hotspot3d,fp64,mais_rapida,167

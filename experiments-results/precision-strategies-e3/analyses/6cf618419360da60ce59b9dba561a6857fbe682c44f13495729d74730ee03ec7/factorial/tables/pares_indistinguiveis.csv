@@ -1,0 +1,10 @@
+application,a,b
+fletcher,bf16,bf16nd
+fletcher,bfp16tc16,tc16
+fletcher,fp32,fp32diff
+fletcher,fp32,fp32nd
+fletcher,fp32,tc32control
+fletcher,fp32diff,fp32nd
+fletcher,fp32diff,tc32control
+fletcher,fp32nd,tc32control
+hotspot3d,dp4afp64,tci8fp64

@@ -1,0 +1,8 @@
+criterio,status,detalhe
+cobertura,atendido,"5170 ensaios previstos, 5170 com medida válida, 0 sem desfecho aceito; alvos completos: TRUE"
+validade,atendido,0 tratamentos acima do limite de 5% de tentativas inválidas
+estabilidade,não avaliado,Revisar os controles de temperatura e potência nos recibos. O desenho atual não declara sentinelas.
+precisão,atendido,Meia-largura superior relativa dos ICs de 95% de Q1 contra a meta de 0.5%
+integridade,atendido,0 publicações sem recibo em consolidation.json
+fidelidade,não atendido,0 de 0 combinações por nó sem decisão de adequação
+reprodutibilidade,não avaliado,Comparar tabelas e hashes de entrada em outro checkout usando o ambiente fixado.

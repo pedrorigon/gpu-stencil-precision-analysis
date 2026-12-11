@@ -71,7 +71,8 @@ configurações). O código-fonte é o mesmo.
   duas arquiteturas.
 - **Código e entradas:** [`etapa3_gh200_compare.R`](../_tools/etapa3_gh200_compare.R), no commit `349e4ff`; os hashes das
   entradas estão em [`inputs.json`](../results/etapa3-gh200/inputs.json). A entrada das RTX 4090 é a edição final
-  `6cf61841…` do E3. Ela fica só local e se refaz a partir dos brutos no Git LFS pelo `analysis/finalize.py`.
+  `6cf61841…` do E3, versionada em `experiments-results/precision-strategies-e3/` e reproduzível a partir dos brutos no
+  Git LFS pelo `analysis/finalize.py`.
 
 ## Resultados
 

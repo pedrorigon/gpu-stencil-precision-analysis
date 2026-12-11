@@ -1,0 +1,6 @@
+etapa,aviso
+leitura,evolution_all.csv ausente: as saídas que dependem dele ficam marcadas como não avaliadas
+modelo,tupi4/fletcher (bloco): uma sessão por bloco: a sessão não se separa do bloco
+modelo,tupi4/hotspot3d (bloco): uma sessão por bloco: a sessão não se separa do bloco
+modelo,tupi6/fletcher (bloco): uma sessão por bloco: a sessão não se separa do bloco
+modelo,tupi6/hotspot3d (bloco): uma sessão por bloco: a sessão não se separa do bloco

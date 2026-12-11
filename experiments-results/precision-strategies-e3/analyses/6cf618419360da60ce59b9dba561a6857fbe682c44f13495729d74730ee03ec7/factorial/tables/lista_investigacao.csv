@@ -1,0 +1,15 @@
+papel,node,application,precision,workload_id,gatilhos,detalhe
+investigar,tupi4,hotspot3d,bf16t32,hs3d-1024x1024x4-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0152"
+investigar,tupi4,hotspot3d,bf16wsr,hs3d-1024x1024x256-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0128"
+investigar,tupi4,hotspot3d,fp16res,hs3d-1024x1024x4-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0117"
+investigar,tupi4,hotspot3d,tctf32,hs3d-512x512x8-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0186"
+investigar,tupi6,hotspot3d,fp16res,hs3d-1024x1024x4-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0154"
+investigar,tupi6,hotspot3d,fp16t32,hs3d-512x512x8-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0101"
+investigar,tupi6,hotspot3d,fp16wsr,hs3d-512x512x8-s5000,atipico,"1 tentativa(s) atípica(s), maior desvio relativo 0.0114"
+controle,tupi4,fletcher,bfp16tc16,fl-tti-c536-a16-t0.5,,controle sorteado
+controle,tupi4,fletcher,fp32nd,fl-tti-c312-a16-t0.5,,controle sorteado
+controle,tupi4,fletcher,tcbf16,fl-tti-c536-a16-t0.5,,controle sorteado
+controle,tupi6,fletcher,bf16nd,fl-tti-c504-a16-t0.5,,controle sorteado
+controle,tupi6,fletcher,fp16ndk,fl-tti-c504-a16-t0.5,,controle sorteado
+controle,tupi6,fletcher,tcsbf16,fl-tti-c248-a16-t0.5,,controle sorteado
+controle,tupi6,hotspot3d,bf16wsr,hs3d-1024x1024x64-s5000,,controle sorteado
