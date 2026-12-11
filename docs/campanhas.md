@@ -8,6 +8,8 @@ Mantenha duas cópias verificadas dos brutos científicos e de validação, uma 
 
 A política DEC-076 admite `experiments-raw-output/<experimento>/<nó>/<execução>.tar.zst` para execuções científicas encerradas sob protocolo registrado. O Git guarda o ponteiro LFS e o arquivo `.tar.zst.sha256`. `.lfsconfig` exclui a árvore de brutos da hidratação padrão.
 
+Pela DEC-104, uma validação também pode ser selada em `validations/raw-output/<validação>/<nó>/<execução>.tar.zst`, com o mesmo comprovante de cota. No lugar do protocolo registrado, o arquivador exige que todo arquivo da execução esteja num `MANIFEST.sha256` dela e confira o hash. Uma divergência conhecida só passa declarada com `--accept-mismatch ARQUIVO` e aparece em `manifest_exceptions`. Arquivos fora da pasta da execução, como a saída do lote do OAR, não entram no pacote.
+
 ```bash
 python3 experiments/_tools/archive_raw.py "$RUN"
 ```
@@ -23,6 +25,12 @@ git lfs pull -I "$ARCHIVE" -X ""
 (cd "$(dirname "$ARCHIVE")" && sha256sum -c "$(basename "$ARCHIVE").sha256")
 tar --zstd -xf "$ARCHIVE" -C "$(dirname "$ARCHIVE")"
 reprohpc results "${ARCHIVE%.tar.zst}" --inventory
+```
+
+Num pacote de validação, confira os manifestos no lugar do inventário; uma divergência declarada aparece como `FAILED`.
+
+```bash
+find "${ARCHIVE%.tar.zst}" -name MANIFEST.sha256 -execdir sha256sum --quiet -c MANIFEST.sha256 \;
 ```
 
 Para uma campanha registrada use `reprohpc campaign init` com a configuração congelada do alvo. Use `campaign amend` para alterações documentadas, `campaign record` para vincular uma execução comprovada e `campaign export` para gerar a cadeia de eventos, W3C PROV e RO-Crate. A revisão científica registra o conjunto final de execuções e suas edições de análise no [diário](../lab-notebook/README.md).

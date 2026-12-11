@@ -34,7 +34,7 @@ __pycache__/
 /experiments-results/**/analyses/.*.lock
 
 # Validation evidence (DEC-080) follows the same rule: raw executions stay local in two verified
-# copies, packages and derived results are versioned under validations/.
+# copies; sealed packages in Git LFS (DEC-104) and derived results are versioned under validations/.
 /validations/raw-output/**
 !/validations/raw-output/README.md
 !/validations/raw-output/*/

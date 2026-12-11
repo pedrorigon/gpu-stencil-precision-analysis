@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack a closed scientific execution and, with verified quota evidence, publish it in Git LFS."""
+"""Pack a closed scientific or validation execution and, with verified quota evidence, publish it in Git LFS."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -21,6 +21,8 @@ MAX_OBJECT_BYTES = 2_000_000_000
 MAX_USAGE_AGE = timedelta(minutes=15)
 NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
 COMMIT = re.compile(r"[0-9a-f]{40}")
+MANIFEST = "MANIFEST.sha256"
+MANIFEST_LINE = re.compile(r"(?P<digest>[0-9a-f]{64})  \./(?P<name>[^\\\n]+)")
 GITHUB_REMOTE = re.compile(r"(?:git@github\.com:|ssh://git@github\.com/|https://github\.com/)"
                            r"(?P<owner>[A-Za-z0-9-]+)/(?P<repo>[A-Za-z0-9_.-]+?)(?:\.git)?")
 
@@ -116,6 +118,53 @@ def verified_run(root, path):
     return Path("experiments-raw-output").joinpath(*parts).with_name(execution + ".tar.zst"), outer
 
 
+def verified_validation(root, path, accepted=()):
+    """Validation scripts outside ReproHPC leave SHA-256 manifests in place of session receipts (DEC-104).
+
+    Every file of the execution must be listed by a manifest of its own directory or above, and every listed file
+    must match. A known difference passes only when named in ``accepted``; the caller reports it."""
+    raw = root / "validations" / "raw-output"
+    run = Path(os.path.abspath(path))
+    require(run.is_relative_to(raw) and run.resolve() == run and run.is_dir(),
+            "Select a validation execution inside validations/raw-output without symlinks")
+    parts = run.relative_to(raw).parts
+    require(len(parts) == 3 and all(NAME.fullmatch(name) for name in parts),
+            "Expected validations/raw-output/VALIDATION/NODE/EXECUTION")
+    files, manifests = set(), []
+    for folder, folders, names in os.walk(run):
+        for name in folders + names:
+            entry = Path(folder) / name
+            require(not entry.is_symlink() and (entry.is_dir() or entry.is_file()),
+                    f"Unsupported entry in the execution: {entry.relative_to(run)}")
+        for name in names:
+            entry = Path(folder) / name
+            if name == MANIFEST:
+                manifests.append(entry)
+            else:
+                files.add(entry)
+    require(run / MANIFEST in manifests, f"The execution has no {MANIFEST}")
+    listed = {}
+    for manifest in sorted(manifests):
+        for line in manifest.read_text().splitlines():
+            match = MANIFEST_LINE.fullmatch(line)
+            require(match is not None and ".." not in Path(match["name"]).parts,
+                    f"Malformed line in {manifest.relative_to(run)}")
+            target = manifest.parent / match["name"]
+            require(target in files, f"{manifest.relative_to(run)} lists a missing file: {target.relative_to(run)}")
+            listed.setdefault(target, set()).add(match["digest"])
+    outside = sorted(path.relative_to(run).as_posix() for path in files - listed.keys())
+    require(not outside, f"Files outside the manifests: {', '.join(outside[:5])}")
+    accepted = {run / name for name in accepted}
+    require(accepted <= listed.keys(), "An accepted mismatch must name a listed file")
+    exceptions = []
+    for target in sorted(listed):
+        if listed[target] != {sha256(target)}:
+            require(target in accepted, f"SHA-256 differs from the manifest: {target.relative_to(run)}")
+            exceptions.append(target.relative_to(run).as_posix())
+    require(len(exceptions) == len(accepted), "An accepted mismatch matches its manifest")
+    return Path("validations/raw-output").joinpath(*parts).with_name(parts[-1] + ".tar.zst"), [run], exceptions
+
+
 def compress(run, files, archive):
     def portable(info):
         require(info.isfile() or info.isdir() or info.islnk(), f"Unsupported archive member: {info.name}")
@@ -126,7 +175,7 @@ def compress(run, files, archive):
     with subprocess.Popen(["zstd", "-q", "-T1", "-o", str(archive), "-"], stdin=subprocess.PIPE) as compressor:
         with tarfile.open(fileobj=compressor.stdin, mode="w|") as stream:
             for path in files:
-                stream.add(path, arcname=str(Path(run.name) / path.relative_to(run)), filter=portable)
+                stream.add(path, arcname=str(path.relative_to(run.parent)), filter=portable)
         compressor.stdin.close()
         require(compressor.wait() == 0, "Zstandard compression failed")
 
@@ -167,7 +216,9 @@ def stage_archive(base, path, archive, oid, size, index):
         blob = git("hash-object", "-w", "--stdin", input=contents).decode().strip()
         git("update-index", "--add", "--cacheinfo", f"100644,{blob},{name.as_posix()}", env=env)
     tree = git("write-tree", env=env).decode().strip()
-    return git("commit-tree", tree, "-p", base, "-m", f"data: archive {path.parts[1]} execution").decode().strip()
+    subject = (f"data: archive {path.parts[2]} validation execution" if path.parts[0] == "validations"
+               else f"data: archive {path.parts[1]} execution")
+    return git("commit-tree", tree, "-p", base, "-m", subject).decode().strip()
 
 
 def publish(path, archive, oid, size, usage, index):
@@ -205,20 +256,30 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("--publish", action="store_true", help="Commit and push this archive to origin/main")
     parser.add_argument("--usage", type=Path, help="Verified whole-account usage receipt (required with --publish)")
+    parser.add_argument("--accept-mismatch", action="append", default=[], metavar="FILE",
+                        help="Validation only: a listed file, relative to the execution, known to differ from its "
+                             "manifest; repeat for each file")
     args = parser.parse_args()
     try:
         root = Path(git("rev-parse", "--show-toplevel").decode().strip())
         run = Path(os.path.abspath(args.run))
         usage = args.usage.absolute() if args.usage else None
         require(not args.publish or usage is not None, "Provide current GitHub LFS storage evidence with --usage")
+        validation = run.is_relative_to(root / "validations" / "raw-output")
+        require(validation or not args.accept_mismatch, "--accept-mismatch applies only to validation executions")
         os.chdir(root)
-        path, files = verified_run(root, run)
+        if validation:
+            path, files, exceptions = verified_validation(root, run, args.accept_mismatch)
+        else:
+            path, files = verified_run(root, run)
         with TemporaryDirectory(prefix="stencil-archive-") as temp:
             temporary = Path(temp)
             archive = temporary / path.name
             compress(run, files, archive)
             oid, size = sha256(archive), archive.stat().st_size
             result = {"path": str(path), "sha256": oid, "bytes": size}
+            if validation:
+                result["manifest_exceptions"] = exceptions
             if args.publish:
                 common_dir = Path(git("rev-parse", "--git-common-dir").decode().strip())
                 with (common_dir / "stencil-archive.lock").open("a") as lock:

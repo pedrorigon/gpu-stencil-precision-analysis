@@ -1,4 +1,4 @@
-"""Check scientific archive admission and the exact payload sent to Git LFS."""
+"""Check scientific and validation archive admission and the exact payload sent to Git LFS."""
 
 from datetime import datetime, timedelta, timezone
 import importlib.util
@@ -147,3 +147,88 @@ def test_archive_tree_contains_a_pointer_and_sidecar_only(execution, tmp_path, m
     assert ARCHIVE.git("show", f"{archive_tree}:{path}.sha256").decode().strip() == f"{oid}  {path.name}"
     assert ARCHIVE.git("write-tree").decode().strip() == base
     assert subprocess.run(["git", "rev-parse", "--verify", "HEAD"], capture_output=True).returncode != 0
+
+
+def write_manifest(folder):
+    files = sorted(path for path in folder.rglob("*") if path.is_file() and path.name != ARCHIVE.MANIFEST)
+    (folder / ARCHIVE.MANIFEST).write_text(
+        "".join(f"{sha256(path)}  ./{path.relative_to(folder).as_posix()}\n" for path in files))
+
+
+@pytest.fixture
+def validation(tmp_path, monkeypatch):
+    repo = tmp_path / "study"
+    run = repo / "validations/raw-output/example/cluster/run-1"
+    (run / "node-1").mkdir(parents=True)
+    monkeypatch.chdir(repo)
+    ARCHIVE.git("init", "-q")
+    shutil.copyfile(ROOT / ".gitattributes", repo / ".gitattributes")
+    ARCHIVE.git("add", ".gitattributes")
+    (run / "job.log").write_text("start\n")
+    (run / "node-1/rows.csv").write_text("seconds\n0.3\n")
+    write_manifest(run / "node-1")
+    write_manifest(run)
+    return repo, run
+
+
+def test_validation_executions_need_every_file_in_a_matching_manifest(validation):
+    repo, run = validation
+    path, sources, exceptions = ARCHIVE.verified_validation(repo, run)
+    assert path.as_posix() == "validations/raw-output/example/cluster/run-1.tar.zst"
+    assert sources == [run] and exceptions == []
+    with pytest.raises(ReproError, match="inside validations/raw-output"):
+        ARCHIVE.verified_validation(repo, repo / ".reprohpc/validations/raw/example/cluster/run-1")
+
+    (run / "job.log").write_text("start\ndone\n")
+    with pytest.raises(ReproError, match="differs from the manifest: job.log"):
+        ARCHIVE.verified_validation(repo, run)
+    assert ARCHIVE.verified_validation(repo, run, ["job.log"])[2] == ["job.log"]
+    (run / "job.log").write_text("start\n")
+    with pytest.raises(ReproError, match="matches its manifest"):
+        ARCHIVE.verified_validation(repo, run, ["job.log"])
+    with pytest.raises(ReproError, match="must name a listed file"):
+        ARCHIVE.verified_validation(repo, run, ["absent.log"])
+
+    (run / "node-1/extra.txt").write_text("unlisted\n")
+    with pytest.raises(ReproError, match="outside the manifests: node-1/extra.txt"):
+        ARCHIVE.verified_validation(repo, run)
+    (run / "node-1/extra.txt").unlink()
+    (run / "link").symlink_to("job.log")
+    with pytest.raises(ReproError, match="Unsupported entry"):
+        ARCHIVE.verified_validation(repo, run)
+    (run / "link").unlink()
+    (run / "node-1/rows.csv").unlink()
+    with pytest.raises(ReproError, match="lists a missing file: node-1/rows.csv"):
+        ARCHIVE.verified_validation(repo, run)
+    (run / "node-1/rows.csv").write_text("seconds\n0.3\n")
+    (run / ARCHIVE.MANIFEST).unlink()
+    with pytest.raises(ReproError, match="no MANIFEST.sha256"):
+        ARCHIVE.verified_validation(repo, run)
+
+
+@pytest.mark.skipif(not shutil.which("git-lfs") or not shutil.which("zstd"), reason="requires Git LFS and Zstandard")
+def test_validation_archive_keeps_the_execution_tree_and_names_the_validation(validation, tmp_path, monkeypatch):
+    repo, run = validation
+    path, sources, _ = ARCHIVE.verified_validation(repo, run)
+    archives = [tmp_path / "first.tar.zst", tmp_path / "second.tar.zst"]
+    for archive in archives:
+        ARCHIVE.compress(run, sources, archive)
+    assert sha256(archives[0]) == sha256(archives[1])
+    contents = subprocess.check_output(["tar", "--zstd", "-tf", str(archives[0])], text=True).split()
+    assert [name.rstrip("/") for name in contents] == [
+        "run-1", "run-1/MANIFEST.sha256", "run-1/job.log", "run-1/node-1", "run-1/node-1/MANIFEST.sha256",
+        "run-1/node-1/rows.csv"]
+    oid, size = sha256(archives[0]), archives[0].stat().st_size
+    base = ARCHIVE.git("write-tree").decode().strip()
+    git, subjects = ARCHIVE.git, []
+    def git_with_commit_stub(*args, **kwargs):
+        if args[0] == "commit-tree":
+            subjects.append(args[-1])
+            return args[1].encode()
+        return git(*args, **kwargs)
+    monkeypatch.setattr(ARCHIVE, "git", git_with_commit_stub)
+    archive_tree = ARCHIVE.stage_archive(base, path, archives[0], oid, size, tmp_path / "index")
+    assert subjects == ["data: archive example validation execution"]
+    assert ARCHIVE.git("show", f"{archive_tree}:{path}").decode().splitlines()[-2:] == [
+        f"oid sha256:{oid}", f"size {size}"]
+    assert ARCHIVE.git("show", f"{archive_tree}:{path}.sha256").decode().strip() == f"{oid}  {path.name}"

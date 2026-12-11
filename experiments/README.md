@@ -10,4 +10,4 @@
 
 Cada diretório declara aplicação, nível de estratégia, desenho, controles, métricas e análises em `experiment.json`. O pré-registro vive em [lab-notebook/](../lab-notebook/index.qmd). `_config/` contém alvos e perfis de armazenamento, imagem e intérprete específicos do projeto. O ReproHPC fornece os perfis de infraestrutura e os controles genéricos dos clusters.
 
-`_tools/archive_raw.py` verifica a elegibilidade de um pacote científico antes de aplicar a política de custódia. Protocolo, dados brutos, derivados e interpretação têm origens e papéis identificáveis. [Integração](../docs/reprohpc-integration.md) · [Custódia](../docs/campanhas.md)
+`_tools/archive_raw.py` verifica a elegibilidade de um pacote científico, ou de validação pela DEC-104, antes de aplicar a política de custódia. Protocolo, dados brutos, derivados e interpretação têm origens e papéis identificáveis. [Integração](../docs/reprohpc-integration.md) · [Custódia](../docs/campanhas.md)

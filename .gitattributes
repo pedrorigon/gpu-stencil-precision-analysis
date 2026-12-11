@@ -1,1 +1,2 @@
 /experiments-raw-output/*/*/*.tar.zst filter=lfs diff=lfs merge=lfs -text
+/validations/raw-output/*/*/*.tar.zst filter=lfs diff=lfs merge=lfs -text

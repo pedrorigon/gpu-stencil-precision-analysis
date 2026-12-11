@@ -1,2 +1,2 @@
 [lfs]
-    fetchexclude = experiments-raw-output/**
+    fetchexclude = experiments-raw-output/**,validations/raw-output/**
