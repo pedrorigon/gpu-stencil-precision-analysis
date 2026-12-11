@@ -1,0 +1,23 @@
+node,application,workload_id,precision,media_geometrica,custo,custo_unidade,erro,aprovada,na_fronteira,situacao_erro
+tupi5,fletcher,fl-tti-c184-a16-t0.5,fp32,0.460044922,0.07845396304,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c184-a16-t0.5,tc16,1.511971037,0.2578446455,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c184-a16-t0.5,tcbf16,1.537776561,0.262245402,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c184-a16-t0.5,dw32,2.764569242,0.4714570312,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c184-a16-t0.5,tcs16,3.021164382,0.5152155961,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c184-a16-t0.5,tcsbf16,3.146996907,0.5366745012,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c184-a16-t0.5,fp64,5.863883788,1,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c248-a16-t0.5,fp32,1.150716687,0.1010312772,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c248-a16-t0.5,tc16,3.352024623,0.2943029613,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c248-a16-t0.5,tcbf16,3.43604966,0.3016802392,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c248-a16-t0.5,tcs16,6.650415379,0.5838969459,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c248-a16-t0.5,tcsbf16,6.917458876,0.6073429824,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c248-a16-t0.5,dw32,7.382078799,0.6481359463,razão a fp64,,,FALSE,sem medida de erro
+tupi5,fletcher,fl-tti-c248-a16-t0.5,fp64,11.38970742,1,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x32-s5000,fp16c,1.111886943,0.2468654448,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x32-s5000,fp32,2.202018459,0.4889006657,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x32-s5000,dw32,4.418109019,0.9809256739,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x32-s5000,fp64,4.504020169,1,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x64-s5000,fp16c,2.210287353,0.2406534728,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x64-s5000,fp32,4.428199509,0.4821371252,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x64-s5000,dw32,8.89538343,0.968518827,razão a fp64,,,FALSE,sem medida de erro
+tupi5,hotspot3d,hs3d-1024x1024x64-s5000,fp64,9.184522988,1,razão a fp64,,,FALSE,sem medida de erro

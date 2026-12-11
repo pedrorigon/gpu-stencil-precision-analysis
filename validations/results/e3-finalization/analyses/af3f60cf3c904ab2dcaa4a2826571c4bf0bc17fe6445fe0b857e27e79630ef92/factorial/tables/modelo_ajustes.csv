@@ -1,0 +1,3 @@
+node,application,modelo,n_obs,n_celulas,n_blocos,n_blocos_sessoes,notas,estrutura
+tupi5,fletcher,bloco,42,14,3,3,blocos aninhados em sessões sem o modelo de interação: IC dos contrastes podem ser estreitos demais,blocos_na_sessao
+tupi5,hotspot3d,bloco,24,8,3,3,blocos aninhados em sessões sem o modelo de interação: IC dos contrastes podem ser estreitos demais,blocos_na_sessao

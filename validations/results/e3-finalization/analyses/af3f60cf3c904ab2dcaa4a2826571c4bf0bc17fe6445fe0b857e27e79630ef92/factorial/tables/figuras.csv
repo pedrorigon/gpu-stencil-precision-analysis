@@ -1,0 +1,10 @@
+figura,arquivo,descricao
+F1,f1_razao_tempo_contra_fp32_fletcher,"Fletcher: razão contra fp32 por estratégia, carga e nó (IC 95% do modelo)"
+F1,f1_razao_tempo_contra_fp32_hotspot3d,"HotSpot3D: razão contra fp32 por estratégia, carga e nó (IC 95% do modelo)"
+F1,f1_razao_tempo_contra_fp64_fletcher,"Fletcher: razão contra fp64 por estratégia, carga e nó (IC 95% do modelo)"
+F1,f1_razao_tempo_contra_fp64_hotspot3d,"HotSpot3D: razão contra fp64 por estratégia, carga e nó (IC 95% do modelo)"
+F2,f2_distribuicao_tempo_celulas_fletcher,Fletcher: distribuição do tempo em células escolhidas (referências e maior CV)
+F2,f2_distribuicao_tempo_celulas_hotspot3d,HotSpot3D: distribuição do tempo em células escolhidas (referências e maior CV)
+F5,f5_interacao_razao_tamanho_armazenamento,"razão contra FP64 em função do tamanho da carga, por largura de armazenamento"
+F7,f7_contrastes_uma_dimensao_fletcher,Fletcher: efeito de cada dimensão em pares que diferem só nela
+diagnóstico,diagnostico_residuos_modelo_misto,resíduos do modelo misto por nó e aplicação

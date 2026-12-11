@@ -1,0 +1,12 @@
+application,precision,strategy_id,strategy_label,implementation_id,kernel_version,label
+fletcher,fp32,fp32,FP32 nativo,fp32,1,FP32 nativo
+fletcher,tcbf16,bf16-tensor,BF16 nos Tensor Cores,tcbf16,1,BF16 nos Tensor Cores
+hotspot3d,fp16c,fp16-compensated-increment,Incremento FP16 compensado,fp16c,1,Incremento FP16 compensado
+hotspot3d,dw32,fp32-double-word,Palavra dupla em FP32,dw32,1,Palavra dupla em FP32
+fletcher,tc16,fp16-tensor,FP16 nos Tensor Cores,tc16,1,FP16 nos Tensor Cores
+fletcher,fp64,fp64,FP64 nativo,fp64,1,FP64 nativo
+fletcher,dw32,fp32-double-word,Palavra dupla em FP32,dw32,1,Palavra dupla em FP32
+fletcher,tcsbf16,bf16-tensor-arithmetic-cuda-cores,Aritmética do BF16 dos Tensor Cores em CUDA Cores,tcsbf16,1,Aritmética do BF16 dos Tensor Cores em CUDA Cores
+hotspot3d,fp64,fp64,FP64 nativo,fp64,1,FP64 nativo
+hotspot3d,fp32,fp32,FP32 nativo,fp32,1,FP32 nativo
+fletcher,tcs16,fp16-tensor-arithmetic-cuda-cores,Aritmética do FP16 dos Tensor Cores em CUDA Cores,tcs16,1,Aritmética do FP16 dos Tensor Cores em CUDA Cores

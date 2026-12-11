@@ -1,0 +1,32 @@
+{
+  "problems": [],
+  "rows_by_table": {
+    "planned.csv": 66,
+    "runs_all.csv": 66
+  },
+  "schema": "stencil_reprohpc_consolidation/2",
+  "sources": [
+    {
+      "execution": "20261208T184150Z_f74466ea9aba_b450e49edef8_41392f2e0138411fb2b857a078094e72",
+      "node": "tupi5",
+      "plan_sha256": "2ff854237c4f3ef24a1a06f9ed4f9a2ee6d595e5bbcaf87043079d7957b15746",
+      "sessions": [
+        {
+          "diagnostic": null,
+          "evidence_only": false,
+          "job": "844147",
+          "node": "tupi5",
+          "publication_state": "published",
+          "receipt": "sessions/0001/attempt-0001",
+          "receipt_sha256": "2b5adc39014f56a69f07bf8bb3cb6473b42a8db22b734a39a7a9cbd212e7ca9a",
+          "session": "0001",
+          "started_utc": "2026-12-08T18:41:50.300036+00:00",
+          "state": "completed",
+          "trials": 66
+        }
+      ],
+      "target": "tupi"
+    }
+  ],
+  "stencil_commit": "b450e49edef8818087f529d4ed857128c7e4c67d"
+}

@@ -1,0 +1,5 @@
+etapa,aviso
+leitura,evolution_all.csv ausente: as saídas que dependem dele ficam marcadas como não avaliadas
+modelo,tupi5/fletcher (bloco): blocos aninhados em sessões sem o modelo de interação: IC dos contrastes podem ser estreitos demais
+modelo,tupi5/hotspot3d (bloco): blocos aninhados em sessões sem o modelo de interação: IC dos contrastes podem ser estreitos demais
+nos,um só nó nos dados: H4 (concordância entre nós) e o gatilho de mudança de ordem não são avaliados

@@ -1,0 +1,7 @@
+application,modelo,componente,dp,ic95_inf,ic95_sup
+fletcher,bloco,bloco,2.355720809e-05,1.076265997e-18,515617936.8
+fletcher,bloco,no,,,
+fletcher,bloco,residuo,0.0004081649647,0.0003085730827,0.0005399001008
+hotspot3d,bloco,bloco,4.848560597e-09,1.006100451e-64,2.336599675e+47
+hotspot3d,bloco,no,,,
+hotspot3d,bloco,residuo,0.0001718563766,0.0001215343216,0.0002430145968

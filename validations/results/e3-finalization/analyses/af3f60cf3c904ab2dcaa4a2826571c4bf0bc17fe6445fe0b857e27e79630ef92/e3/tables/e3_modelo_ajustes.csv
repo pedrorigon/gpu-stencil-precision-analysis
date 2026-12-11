@@ -1,0 +1,3 @@
+application,modelo,n_obs,n_celulas,nos,blocos,estrutura,gl,notas
+fletcher,bloco,42,14,1,3,blocos_na_sessao,26,blocos aninhados em sessões sem o modelo de interação: IC dos contrastes podem ser estreitos demais
+hotspot3d,bloco,24,8,1,3,blocos_na_sessao,14,blocos aninhados em sessões sem o modelo de interação: IC dos contrastes podem ser estreitos demais

@@ -1,0 +1,4 @@
+hipotese,decisao,enunciado,subtestes,com_estimativa,atendem,p_hipotese,razao_max_ic95_sup,p_holm,alfa_unilateral
+H1,nao_confirmada,Exercício do caminho da H1 do E3 nas cargas do ensaio; sem valor de conclusão.,2,2,1,0.9999852457,1.001628939,1,0.025
+H2,confirmada,Exercício do caminho da H2 do E3; sem valor de conclusão.,4,4,4,1.059898646e-68,0.5043777686,3.179695937e-68,0.025
+H3,nao_confirmada,Exercício do caminho da H3 do E3; sem valor de conclusão.,4,4,2,1,0.9812209345,1,0.025

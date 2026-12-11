@@ -1,0 +1,7 @@
+node,application,dimensao,a,b,valor_a,valor_b,workload_id,n_cargas,log_razao,ep_log,gl,razao,ic95_inf,ic95_sup,ic90_inf,ic90_sup,p_valor,classificacao
+tupi5,fletcher,precision_compute,tcs16,tc16,fp16_operands_fp32_fma,tensor_fp16_fp32,fl-tti-c184-a16-t0.5,1,-0.6922281921,0.0003332652982,26,0.5004597055,0.5001169896,0.5008026561,0.5001753133,0.5007442593,2.142694851e-69,reduz_tempo
+tupi5,fletcher,precision_compute,tcs16,tc16,fp16_operands_fp32_fma,tensor_fp16_fp32,fl-tti-c248-a16-t0.5,1,-0.6851147875,0.0003332652982,26,0.5040323697,0.5036872073,0.5043777686,0.5037459473,0.5043189548,2.802812935e-69,reduz_tempo
+tupi5,fletcher,precision_compute,tcs16,tc16,fp16_operands_fp32_fma,tensor_fp16_fp32,todas,2,-0.6886714898,0.0002356541523,26,0.5022428608,0.5019996363,0.5024862032,0.5020410319,0.5024447709,2.990565094e-73,reduz_tempo
+tupi5,fletcher,precision_compute,tcsbf16,tcbf16,bf16_operands_fp32_fma,tensor_bf16_fp32,fl-tti-c184-a16-t0.5,1,-0.7161110537,0.0003332652982,26,0.4886488949,0.4883142672,0.488983752,0.4883712145,0.4889267333,8.870620783e-70,reduz_tempo
+tupi5,fletcher,precision_compute,tcsbf16,tcbf16,bf16_operands_fp32_fma,tensor_bf16_fp32,fl-tti-c248-a16-t0.5,1,-0.6997260307,0.0003332652982,26,0.4967213715,0.4963812157,0.4970617605,0.4964391038,0.4970037998,1.619248784e-69,reduz_tempo
+tupi5,fletcher,precision_compute,tcsbf16,tcbf16,bf16_operands_fp32_fma,tensor_bf16_fp32,todas,2,-0.7079185422,0.0002356541523,26,0.4926685999,0.4924300119,0.4929073034,0.4924706184,0.4928666609,1.46050609e-73,reduz_tempo

@@ -1,0 +1,7 @@
+application,referencia,classificacao,n
+fletcher,fp32,mais_lenta,12
+fletcher,fp64,mais_rapida,12
+hotspot3d,fp32,mais_lenta,4
+hotspot3d,fp32,mais_rapida,2
+hotspot3d,fp64,equivalente,2
+hotspot3d,fp64,mais_rapida,4

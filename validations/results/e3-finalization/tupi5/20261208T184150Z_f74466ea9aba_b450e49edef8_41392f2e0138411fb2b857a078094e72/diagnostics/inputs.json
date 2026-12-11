@@ -1,0 +1,46 @@
+{
+  "analysis_framework_revision": "f74466ea9aba38d191694a852cbf71184add8af9",
+  "attempts": 66,
+  "config_sha256": "d839c31d998e1ed248a76c2179b6b11bf294a7aa6cfe3cdfc8c70fcffb4cedfc",
+  "contract": {
+    "collect": "stencil-native.sh",
+    "extract": "stencil_runs.py",
+    "group_by": [
+      "node"
+    ],
+    "metrics": [
+      {
+        "diagnostics": true,
+        "name": "kernel_time_per_sim_s",
+        "type": "number",
+        "unit": "s"
+      },
+      {
+        "diagnostics": true,
+        "name": "time_total_s",
+        "type": "number",
+        "unit": "s"
+      }
+    ],
+    "schema": "reprohpc.results/1"
+  },
+  "diagnostic_code_sha256": "8c9eabb03cce84002fe3d414b208580bcbf7b7263ccd8a8f43ac76b243772a66",
+  "extractor_sha256": "d7d5133df94f1aab1388395cb526fdb815605cc5d0550f4740c164cb9df3182a",
+  "groups": 44,
+  "observations": 132,
+  "plan_sha256": "2ff854237c4f3ef24a1a06f9ed4f9a2ee6d595e5bbcaf87043079d7957b15746",
+  "planned": 66,
+  "reconciliation": {
+    "accepted": 66,
+    "attempted": 0,
+    "not_attempted": 0
+  },
+  "run_id": "41392f2e0138411fb2b857a078094e72",
+  "sources": [
+    {
+      "path": "sessions/0001/attempt-0001",
+      "sha256": "2b5adc39014f56a69f07bf8bb3cb6473b42a8db22b734a39a7a9cbd212e7ca9a"
+    }
+  ],
+  "trials_sha256": "9522e6a27632b2fc10605913c03c734a340f8684e43a71772ef76a693422fb0d"
+}

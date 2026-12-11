@@ -1,0 +1,52 @@
+{
+  "schema": "factorial_analysis_inputs/2",
+  "id": "factorial",
+  "files": [
+    {
+      "name": "consolidation.json",
+      "sha256": "d87f801fca9feda080c526b3032cd6bd94f0b78af29a71983cd349edf9fd6e3c",
+      "bytes": 973
+    },
+    {
+      "name": "planned.csv",
+      "sha256": "68a6fe864d101f5b54091027848e52b5287f41e0de5d6a838d151f56c0c44bc1",
+      "bytes": 22875
+    },
+    {
+      "name": "runs_all.csv",
+      "sha256": "243553ca49a9744442337e7986b3326a1c674b8e40182aa9b3d73daa723b1917",
+      "bytes": 182709
+    }
+  ],
+  "plan": {
+    "analysis_plan": "2bdb4e10bd0ef05807c81af962a524023e532c9ffe0117e885e83b7f93231c06",
+    "methodology": "e36c1ede421eafebb635ae5af473d9772a846177f18a801073a2944fceaeed26"
+  },
+  "contract": {
+    "columns": "e0b05ad089e298bb3ba6355c4e467bbc4674e3d939e5336a0b2aac6d2a670e7a"
+  },
+  "analysis": {
+    "commit": "36b50048b52e4e5cb0e025679d394e97ef6b62f1",
+    "dirty": false,
+    "r_version": "R version 4.5.3 (2026-03-11)",
+    "packages": {
+      "dplyr": "1.2.0",
+      "tidyr": "1.3.2",
+      "readr": "2.2.0",
+      "ggplot2": "4.0.2",
+      "nlme": "3.1.168",
+      "jsonlite": "2.0.0",
+      "digest": "0.6.39"
+    }
+  },
+  "seeds": {
+    "bootstrap": 20261212,
+    "bootstrap_resamples": 10000,
+    "investigation_controls": 20261213
+  },
+  "options": {
+    "figures": true,
+    "replicate_rule_only": false,
+    "scope_complete": true
+  }
+}
