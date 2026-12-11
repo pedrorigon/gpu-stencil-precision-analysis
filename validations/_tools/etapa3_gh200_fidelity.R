@@ -137,9 +137,9 @@ dados4 <- fidelidade %>% select(estrategia, carga, `RTX 4090` = l2_p_rtx4090, GH
   mutate(x = match(carga, CARGAS), arquitetura = factor(arquitetura, levels = names(CORES_ARQ)),
          estrategia = factor(estrategia, levels = por_estrategia$estrategia))
 # Forma além da cor: anel vazado nas RTX 4090 e ponto cheio na GH200, para a coincidência das duas ficar visível.
-p4 <- ggplot(dados4, aes(x, l2, colour = arquitetura, shape = arquitetura, size = arquitetura)) +
+p4 <- ggplot(dados4, aes(x, l2, colour = arquitetura, shape = arquitetura)) +
   geom_line(linewidth = 0.5) +
-  geom_point(stroke = 0.8) +
+  geom_point(aes(size = arquitetura), stroke = 0.8) +
   scale_shape_manual(values = c("RTX 4090" = 1, "GH200" = 16)) +
   scale_size_manual(values = c("RTX 4090" = 2.4, "GH200" = 1.1)) +
   facet_wrap(~estrategia, nrow = 2, scales = "free_y") +
