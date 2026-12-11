@@ -4,7 +4,7 @@
     "tupi": {
       "runtime": {
         "source": "~/gpu-stencil-precision-analysis",
-        "bundle_base": "ca5c0752dc12347c15f243515ccbda72c8b0ba1e",
+        "bundle_base": "b024fa3abd2c054def8d97ad14eee23be562e7fc",
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20.tar.gz",
         "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
       },
@@ -16,7 +16,7 @@
     "grace": {
       "runtime": {
         "source": "~/gpu-stencil-precision-analysis",
-        "bundle_base": "ca5c0752dc12347c15f243515ccbda72c8b0ba1e",
+        "bundle_base": "b024fa3abd2c054def8d97ad14eee23be562e7fc",
         "image_archive": "~/gpu-stencil-images/gpu-stencil-env-nixpkgs-6f06d20-aarch64.tar.gz",
         "worker_python_archive": "~/gpu-stencil-images/cpython-3.12.16+20261124-aarch64-unknown-linux-gnu-install_only.tar.gz"
       },
