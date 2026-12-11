@@ -1,0 +1,63 @@
+{
+  "script": "validations/_tools/etapa3_gh200_fidelity.R",
+  "commit": "0574b4cf41e17efbc962f365df33c967750d9d8e",
+  "alteracoes_locais": false,
+  "r": "R version 4.5.3 (2026-03-11)",
+  "ggplot2": "4.0.2",
+  "limite_dec046": 0.1,
+  "controle": "fp32",
+  "entradas": [
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085855/hydra-4/fidelity/summary.csv",
+      "sha256": "5522086d9078cffabb3686eec7da500f3251622d5d3a49397d2a93653288bc3b"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085855/hydra-4/fidelity/plan.json",
+      "sha256": "97a337d72d350eb12c8ed425edcaffb620a392875c19914d9dbdd4b32b1d750f"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085855/MANIFEST.sha256",
+      "sha256": "28b47b06668d1a6d426ca89feb4a789995ac4a8420a63bb16a8f0ea204682cf3"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi4/fid-tupi4-844146-4/fidelity/summary.csv",
+      "sha256": "de1dc04f20ed01327e53cee9303275fb6661002edb2ea038239bb271e876c0dc"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi5/fid-tupi5-844147-2/fidelity/summary.csv",
+      "sha256": "0f4c5e87150c23978b699054e645537c1682c22bcaa494e5b36ae26bae78ce11"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi6/fid-tupi6-844148-2/fidelity/summary.csv",
+      "sha256": "d75f28a548b2135ed6e533ac7939daef9b58ac705241d18c68360f566347294d"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi4/fid-tupi4-844146-4/MANIFEST.sha256",
+      "sha256": "afc9071374df07ed1fb1ab8f1b10a91a48a6999ddc76caa0d6beea3908ea86ef"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi5/fid-tupi5-844147-2/MANIFEST.sha256",
+      "sha256": "14886b725a4aba0f70f094f3e2b7a30685437345225b062831111daef8e66617"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi6/fid-tupi6-844148-2/MANIFEST.sha256",
+      "sha256": "eed7025f39c77b8d017024e22ae9a29ff8fc76c2af50f13838654143f5b09d1c"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-1/factorial/runs.csv",
+      "sha256": "001f40b1728221f0c270d959b19e46b126b3517de10b13b246ecf8846d6cafbd"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-2/factorial/runs.csv",
+      "sha256": "89fdd34db1883705d4fa88464724d383bb358b224023a53d912ae93d99500f10"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-3/factorial/runs.csv",
+      "sha256": "6307b74df55d3ddb4b20d037369593946ab15b36d9a65a385037c9f44410862b"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-4/factorial/runs.csv",
+      "sha256": "e97ae42d31bdc83c884bc1c19445dad8fd1eaaad20c80bc4e9d9820a7115d335"
+    }
+  ]
+}

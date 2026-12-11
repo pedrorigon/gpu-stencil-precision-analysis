@@ -1,8 +1,9 @@
-# Etapa 3. Fatorial do Fletcher na GH200 (segunda arquitetura)
+# Etapa 3. Fatorial e fidelidade do Fletcher na GH200 (segunda arquitetura)
 
-**[VALIDADO · coleta em 09 e 10/12/2026 · análise descritiva em 10/12/2026 · interpretação pendente]** O fatorial de
-tempo do Fletcher do E3 rodou nas quatro GH200 do cluster `hydra` (Grid'5000, Lyon), fora do ReproHPC, para comparar a
-arquitetura com as RTX 4090 do E3 (objetivo 4 da Etapa 1). Classe `automation_validation_only` (DEC-080 e DEC-102): as
+**[VALIDADO · fatorial em 09 e 10/12/2026 · fidelidade em 11/12/2026 · análise descritiva · interpretação pendente]** O
+fatorial de tempo do Fletcher do E3 rodou nas quatro GH200 do cluster `hydra` (Grid'5000, Lyon), fora do ReproHPC, para
+comparar a arquitetura com as RTX 4090 do E3 (objetivo 4 da Etapa 1). Um segundo job mediu a fidelidade das estratégias
+cujo estado final muda entre as arquiteturas. Classe `automation_validation_only` (DEC-080 e DEC-102): as
 medidas são diagnósticas, não confirmam hipóteses e não entram na análise do E3. O sítio não autorizou trava de clock nem
 de potência na GH200; clock, potência e temperatura ficam registrados em cada execução.
 
@@ -129,8 +130,62 @@ estratégia, carga e semente.
   as emulações, o ponto fixo, o SR e as reconstruções de FP64 por INT8.
 - **Diferentes em todos os grupos:** 10 estratégias. São as 9 que usam MMA de ponto flutuante (`tc16`, `tc16h`, `tcbf16`,
   `tctf32`, `bfp16tc16`, `tcbf16x3`, `tcbf16x6`, `tcbf16x9`, `tctf32x3`) e o `bf16`.
-- **Consequência:** a fidelidade dessas 10 na GH200 não foi medida, porque o fatorial roda sem gravar o estado final. A
-  fidelidade do E3 vale para elas só nas RTX 4090.
+- **Consequência:** o fatorial roda sem gravar o estado final, então a fidelidade dessas 10 foi medida num job à parte
+  ([Fidelidade na GH200](#fidelidade-na-gh200)).
+
+## Fidelidade na GH200
+
+Mede se a diferença de estado final muda o erro contra o FP64. Entram as 10 estratégias com estado diferente e o
+`fp32`, igual bit a bit nas duas arquiteturas, como controle. Nas outras 24, o estado final e a referência já são iguais
+bit a bit nas duas arquiteturas, e a fidelidade não foi medida de novo.
+
+- **Job:** OAR `2085855`, nó `hydra-4`, de 03h05 a 04h01 de 11/12 (Brasília), com código 0, na revisão `5229986` (modo
+  `fidelity` do `frontend.sh` e do `node.sh`).
+- **Driver:** [`etapa3_dev_driver.py`](../_tools/etapa3_dev_driver.py) `--fidelity --apps fletcher --only` com as 11
+  estratégias, o mesmo passo da fidelidade do E3 nas RTX 4090:
+  - referência FP64 da mesma GPU em cada carga;
+  - candidatas em modo de validação, com o estado final de p e q gravado;
+  - `stencil_compare` em p e em q.
+- **Escopo:** 11 estratégias × 8 cargas, Fletcher TTI até t = 0,5 s, na semente do bloco 1, a mesma da fidelidade do
+  E3. No fatorial, o estado dessas 11 não muda com a semente (só o do `fp16ndsr` muda).
+- **Coleta:** as 88 tarefas e as 8 referências com código 0, sem valores não finitos; 2 de 2 testes na GPU.
+- **Brutos:** `raw-output/etapa3-dev/gh200/run-2085855` (19 MB), fora do Git, conferidos pelos manifestos.
+- **Análise:** [`etapa3_gh200_fidelity.R`](../_tools/etapa3_gh200_fidelity.R), no commit `0574b4c`; os hashes das
+  entradas estão em [`inputs_fidelidade.json`](../results/etapa3-gh200/inputs_fidelidade.json).
+
+### Verificações da fidelidade
+
+| Verificação | Resultado |
+|---|---|
+| Execução completa | as 88 tarefas do plano, todas com código 0 |
+| Mesma referência | o FP64 tem um só checksum por carga nas 32 execuções (1 na GH200 e 3 nas RTX 4090 por carga) |
+| Controle | o `fp32` repete o estado e as 12 métricas de p e q das RTX 4090 em todas as cargas |
+| Mesmo estado do fatorial | as 88 configurações têm o checksum do fatorial de tempo da GH200 na mesma semente |
+| Pares | as 88 têm par na fidelidade do E3 |
+
+### Erro contra o FP64
+
+![L2 relativo de p nas duas arquiteturas](../results/etapa3-gh200/fig4_fidelidade_l2.png)
+
+| Estratégia | L2 relativo de p nas RTX 4090 | GH200 / RTX 4090, L2 de p | GH200 / RTX 4090, L2 de q | Cargas que atendem a DEC-046, nas duas |
+|---|---|---|---|---|
+| `fp32` (controle) | 3,2 a 3,9 × 10⁻⁵ | 1 | 1 | 8 |
+| `tcbf16x6` | 5,8 a 6,4 × 10⁻⁶ | 1,12 a 1,17 | 1,09 a 1,15 | 8 |
+| `tcbf16x9` | 5,8 a 6,4 × 10⁻⁶ | 1,11 a 1,18 | 1,06 a 1,16 | 8 |
+| `tctf32x3` | 3,9 a 4,3 × 10⁻⁵ | 0,96 | 0,96 a 0,97 | 8 |
+| `tctf32` | 1,4 a 3,3 × 10⁻³ | 1,00 | 1,00 | 8 |
+| `tcbf16x3` | 1,8 a 2,0 × 10⁻³ | 1,00 | 1,00 | 8 |
+| `bfp16tc16` | 8,0 × 10⁻³ a 2,3 × 10⁻² | 0,98 a 1,01 | 0,99 a 1,02 | 8 |
+| `tc16` | 8,1 × 10⁻³ a 2,3 × 10⁻² | 0,99 | 1,01 a 1,02 | 3 |
+| `tc16h` | 8,0 × 10⁻³ a 2,3 × 10⁻² | 0,99 a 1,00 | 0,99 | 3 |
+| `tcbf16` | 6,6 × 10⁻² a 0,24 | 0,99 a 1,04 | 0,99 a 1,00 | 0 |
+| `bf16` | 8,9 × 10⁻² a 0,25 | 1,03 a 1,05 | 1,02 a 1,05 | 0 |
+
+- **Em 8 das 10:** o L2 relativo fica a até 5% do das RTX 4090, em p e em q (razões de 0,96 a 1,05).
+- **`tcbf16x6` e `tcbf16x9`:** o L2 de p fica 11 a 18% maior na GH200 (6 a 16% em q), de 6,8 a 7,1 × 10⁻⁶. Continua
+  abaixo do L2 do `fp32` em todas as cargas.
+- **DEC-046:** o resultado se repete nas 88 configurações. O `tc16` e o `tc16h` atendem nas 3 menores cargas; nas outras
+  5, a razão por plano vale 1 nas duas arquiteturas, como nas RTX 4090.
 
 ## Limitações
 
@@ -144,11 +199,14 @@ estratégia, carga e semente.
   - binários de SM 9.0 e de SM 8.9.
 - **Nós como fixos:** o bootstrap reamostra os blocos dentro de cada nó. Os IC não incluem a variação entre nós, de 1,5%
   nas RTX 4090 e 0,25% na GH200, e não generalizam para outras placas do mesmo modelo.
+- **Fidelidade:** uma execução por configuração, numa semente e num nó. No fatorial, o estado dessas estratégias não
+  muda com a semente nem entre as 4 GH200.
 
 ## Pendências
 
 - A interpretação, que espera a sua revisão.
-- A fidelidade na GH200 das 10 estratégias com estado final diferente, se a GH200 for usada além do diagnóstico.
+- A causa das diferenças de estado nas 9 estratégias com MMA de ponto flutuante e no `bf16`, e do L2 maior do
+  `tcbf16x6` e do `tcbf16x9` na GH200, não foi investigada.
 
 ## Arquivos
 
@@ -162,3 +220,6 @@ estratégia, carga e semente.
 | `checksums_entre_arquiteturas.csv` | estado final igual ou diferente, por estratégia |
 | `reproducao_edicao_e3.csv` | razões das RTX 4090 contra as da edição do E3 |
 | `inputs.json`, `outputs.sha256` | entradas com hashes, commit do script e hashes das saídas |
+| `fidelidade_verificacoes.csv`, `fidelidade_referencias.csv` | verificações da fidelidade e checksum da referência FP64 por carga |
+| `fidelidade_entre_arquiteturas.csv`, `fidelidade_por_estrategia.csv` | L2 relativo, razão por plano e DEC-046 em p e q nas duas arquiteturas, por configuração e por estratégia |
+| `inputs_fidelidade.json`, `outputs_fidelidade.sha256` | entradas, commit e hashes das saídas da fidelidade |

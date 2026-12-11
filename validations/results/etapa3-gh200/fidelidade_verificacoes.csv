@@ -1,0 +1,9 @@
+verificacao,aprovada,detalhe
+GH200: resumo da fidelidade presente,TRUE,hydra-4
+RTX 4090: resumos da fidelidade do E3 presentes,TRUE,"fid-tupi4-844146-4, fid-tupi5-844147-2, fid-tupi6-844148-2"
+"GH200: todas as tarefas do plano, com código 0",TRUE,"88 tarefas de 88 no plano, 11 estratégias × 8 cargas, 0 linhas com código diferente de 0"
+GH200: o controle está no plano,TRUE,"bf16, bfp16tc16, fp32, tc16, tc16h, tcbf16, tcbf16x3, tcbf16x6, tcbf16x9, tctf32, tctf32x3"
+"Referência FP64 igual bit a bit nas duas arquiteturas, em cada carga",TRUE,"8 cargas, 32 execuções da referência, um checksum por carga"
+Pares completos entre as arquiteturas,TRUE,88 configurações com par nas RTX 4090
+Controle FP32: estado e métricas idênticos nas duas arquiteturas,TRUE,"8 cargas, 96 métricas comparadas"
+"GH200: o estado da fidelidade é o do fatorial de tempo, na mesma semente",TRUE,88 de 88 configurações com o mesmo checksum
