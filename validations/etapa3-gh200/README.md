@@ -154,7 +154,9 @@ bit a bit nas duas arquiteturas, e a fidelidade não foi medida de novo.
   E3. No fatorial, o estado dessas 11 não muda com a semente (só o do `fp16ndsr` muda).
 - **Coleta:** as 88 tarefas e as 8 referências com código 0, sem valores não finitos; 2 de 2 testes na GPU.
 - **Brutos:** `raw-output/etapa3-dev/gh200/run-2085855` (19 MB), conferidos pelos manifestos e idênticos à cópia em
-  Lyon. Estão no Git LFS desde 11/12 como `run-2085855.tar.zst` (2,4 MB, `7b80d4f3…`, commit `990e1bf`).
+  Lyon. Estão no Git LFS desde 11/12 como `run-2085855.tar.zst` (2,4 MB, `7b80d4f3…`, commit `990e1bf`). Os da
+  fidelidade do E3 nas RTX 4090, que a comparação lê, também estão, como `etapa3-dev/<nó>/fid-*.tar.zst` (`tupi4`,
+  `tupi5` e `tupi6`).
 - **Análise:** [`etapa3_gh200_fidelity.R`](../_tools/etapa3_gh200_fidelity.R), no commit `0574b4c`; os hashes das
   entradas estão em [`inputs_fidelidade.json`](../results/etapa3-gh200/inputs_fidelidade.json).
 
