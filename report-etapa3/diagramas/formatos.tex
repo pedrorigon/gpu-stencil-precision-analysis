@@ -1,0 +1,19 @@
+% Formatos usados no E3, com a largura de cada campo proporcional ao número de bits (adaptado da Etapa 2).
+\begin{tikzpicture}[font=\scriptsize, x=0.088cm, y=0.36cm]
+\foreach \name/\e/\m/\ur [count=\i] in {FP64/11/52/{2^{-53}}, FP32/8/23/{2^{-24}}, E8M19/8/19/{2^{-20}}, E8M16/8/16/{2^{-17}}, E8M13/8/13/{2^{-14}}, E8M10/8/10/{2^{-11}}, TF32/8/10/{2^{-11}}, FP16/5/10/{2^{-11}}, E6M9/6/9/{2^{-10}}, BF16/8/7/{2^{-8}}} {
+  \pgfmathsetmacro{\y}{-\i}
+  \node[anchor=east] at (-1,\y) {\name};
+  \fill[cSign] (0,\y-0.38) rectangle (1,\y+0.38);
+  \fill[cExp] (1,\y-0.38) rectangle (1+\e,\y+0.38);
+  \fill[cMan] (1+\e,\y-0.38) rectangle (1+\e+\m,\y+0.38);
+  \draw[white, line width=0.2pt] (0,\y-0.38) rectangle (1+\e+\m,\y+0.38);
+  \node[anchor=west] at (66,\y) {$1 + \e + \m$ bits; $u = \ur$};
+}
+\fill[cFix] (0,-11.38) rectangle (32,-10.62); \node[anchor=east] at (-1,-11) {Q24}; \node[anchor=west] at (66,-11) {inteiro de 32 bits, 24 fracionários};
+\fill[cFix] (0,-12.38) rectangle (16,-11.62); \node[anchor=east] at (-1,-12) {Q12}; \node[anchor=west] at (66,-12) {inteiro de 16 bits, 12 fracionários};
+\fill[cFix!55] (0,-13.38) rectangle (8,-12.62); \node[anchor=east] at (-1,-13) {INT8}; \node[anchor=west] at (66,-13) {componentes das reconstruções de FP64};
+\node[anchor=west, fill=cSign, text=white, inner sep=1.5pt] at (0,0.3) {sinal};
+\node[anchor=west, fill=cExp, text=white, inner sep=1.5pt] at (10,0.3) {expoente};
+\node[anchor=west, fill=cMan, inner sep=1.5pt] at (26,0.3) {mantissa};
+\node[anchor=west, fill=cFix, text=white, inner sep=1.5pt] at (42,0.3) {ponto fixo e inteiros};
+\end{tikzpicture}

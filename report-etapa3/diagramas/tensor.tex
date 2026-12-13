@@ -1,0 +1,15 @@
+% Um passo de stencil como produto de matrizes nos Tensor Cores: a matriz de pesos de uma direção é tridiagonal.
+\begin{tikzpicture}[font=\scriptsize]
+\foreach \i in {0,...,15} { \foreach \j in {0,...,15} {
+  \pgfmathtruncatemacro{\d}{abs(\i-\j)}
+  \ifnum\d<2 \fill[cB!75] (\j*0.15,-\i*0.15) rectangle ++(0.14,-0.14);
+  \else \draw[gray!35, line width=0.1pt] (\j*0.15,-\i*0.15) rectangle ++(0.14,-0.14); \fi } }
+\node[above] at (1.2,0.03) {pesos $A$};
+\node at (2.72,-1.2) {$\times$};
+\foreach \i in {0,...,15} { \foreach \j in {0,...,7} { \fill[cA!35] (3.0+\j*0.15,-\i*0.15) rectangle ++(0.14,-0.14); } }
+\node[above] at (3.6,0.03) {entrada $B$};
+\node at (4.47,-1.2) {$=$};
+\foreach \i in {0,...,15} { \foreach \j in {0,...,7} { \fill[cC!45] (4.75+\j*0.15,-\i*0.15) rectangle ++(0.14,-0.14); } }
+\node[above] at (5.35,0.03) {saída $D$};
+\node[anchor=west, align=left, text width=6.2cm] at (6.25,-1.2) {Uma instrução \texttt{mma.m16n8k16} multiplica a matriz de pesos de uma direção por oito colunas da entrada. Num stencil de três pontos por direção, só as três diagonais de $A$ têm pesos não nulos (em vermelho): no HotSpot3D, menos de um quinto das posições de multiplicação de um tile $8 \times 8 \times 8$ são produtos do stencil. O resto é trabalho com zeros.};
+\end{tikzpicture}

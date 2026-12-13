@@ -1,0 +1,5 @@
+# A classe acmart 2.14 e o estilo de referências ficam em acm/ (ver acm/ORIGEM.md).
+ensure_path('TEXINPUTS', './acm//');
+ensure_path('BSTINPUTS', './acm//');
+$pdf_mode = 1;
+$pdflatex = 'pdflatex -interaction=nonstopmode -halt-on-error -file-line-error %O %S';

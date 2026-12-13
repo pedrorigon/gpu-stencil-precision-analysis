@@ -1,0 +1,729 @@
+%% Relatório final da Etapa 3 (INF01146, PPGC/UFRGS), no ACM Primary Article Template 2.14 (sample-acmsmall.tex).
+%% A classe acm/acmart.cls é a da versão 2.14 (ver acm/ORIGEM.md). Os números de resultados vêm de tabelas/numeros.tex, as
+%% figuras de figuras/ e os diagramas de diagramas/, gerados por R/principal.R ou escritos em TikZ.
+\documentclass[acmsmall,nonacm,screen,language=brazilian]{acmart}
+
+\usepackage{array}
+% Barreira de flutuantes: as figuras da propagação do erro saem antes da seção seguinte.
+\makeatletter
+\newcommand{\FloatBarrier}{\par\begingroup\let\@elt\relax\edef\@tempa{\@deferlist}\ifx\@tempa\@empty\else\clearpage\fi\endgroup}
+\makeatother
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,decorations.pathreplacing,shapes.geometric}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\graphicspath{{figuras/}}
+\newcommand{\strat}[1]{\texttt{#1}}
+% Cores das figuras e dos diagramas, as mesmas da Etapa 2 (Okabe–Ito).
+\definecolor{cSign}{HTML}{999999}\definecolor{cExp}{HTML}{0072B2}\definecolor{cMan}{HTML}{E69F00}\definecolor{cFix}{HTML}{009E73}
+\definecolor{cA}{HTML}{0072B2}\definecolor{cB}{HTML}{D55E00}\definecolor{cC}{HTML}{009E73}\definecolor{cD}{HTML}{E69F00}
+\input{tabelas/numeros}
+\setcopyright{none}
+\settopmatter{printacmref=false, printfolios=true}
+\AtBeginDocument{\renewcommand\keywordsname{Palavras-chave}\renewcommand\acksname{Agradecimentos}}
+
+\begin{document}
+
+\title[Precisão numérica reduzida em stencils 3D na GPU]{Precisão numérica reduzida em aplicações de stencil 3D na
+GPU: desempenho, recursos e fidelidade}
+\subtitle{Relatório final (Etapa 3) de INF01146, Análise de Desempenho}
+
+\author{Pedro Henrique Casarotto Rigon}
+\affiliation{%
+  \department{Programa de Pós-Graduação em Computação}
+  \institution{Universidade Federal do Rio Grande do Sul}
+  \city{Porto Alegre}
+  \country{Brasil}}
+\authorsaddresses{Contato do autor: Pedro Henrique Casarotto Rigon, Programa de Pós-Graduação em Computação, Universidade
+Federal do Rio Grande do Sul, Porto Alegre, Brasil.}
+
+\begin{abstract}
+A redução da precisão numérica pode acelerar simulações de stencil, mas compromete a exatidão. Este trabalho mede os dois
+efeitos em duas aplicações de física oposta, a difusão térmica do HotSpot3D e a propagação de ondas do Fletcher, com 65
+estratégias de precisão, oito cargas por aplicação e duas GPUs principais, uma RTX~4090 e uma GH200. O ganho depende menos
+do número de bits do que do nível da hierarquia de memória em que os dados passam a caber. No HotSpot3D, que é memory-bound,
+um estado de 16~bits leva menos de um quarto do tempo do FP32 quando apenas ele cabe na cache L2. No Fletcher, uma redução
+parcial dos bytes já elimina o gargalo de memória, e, a partir desse ponto, o ganho se esgota. Os Tensor Cores executam a mesma
+aritmética na metade do tempo, mas a reorganização que exigem custa mais do que economiza. Cada bit de mantissa reduz o erro
+à metade. Na onda, o erro absoluto se estabiliza cedo; na difusão, cresce até o final da simulação, a menos que se use
+stochastic rounding. Entre as estratégias aprovadas em todas as cargas, as mais rápidas são o FP32, no Fletcher, e o FP32
+com incremento e stochastic rounding, no HotSpot3D.
+\end{abstract}
+
+%% Gerado com as categorias do ACM CCS 2012 (https://dl.acm.org/ccs).
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10002944.10011123.10011674</concept_id>
+  <concept_desc>General and reference~Performance</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10002950.10003714.10003715</concept_id>
+  <concept_desc>Mathematics of computing~Numerical analysis</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10010147.10010341.10010349.10010362</concept_id>
+  <concept_desc>Computing methodologies~Massively parallel and high-performance simulations</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{General and reference~Performance}
+\ccsdesc[500]{Mathematics of computing~Numerical analysis}
+\ccsdesc[300]{Computing methodologies~Massively parallel and high-performance simulations}
+
+\keywords{precisão numérica, stencil, GPU, Tensor Cores, stochastic rounding, projeto de experimentos,
+reprodutibilidade}
+
+\maketitle
+
+%% =====================================================================================================================
+\section{Introdução}
+
+Aplicações de stencil atualizam cada ponto de uma malha a partir de seus vizinhos, a cada passo de tempo. Por realizarem
+poucas operações por byte lido, costumam ser limitadas pela largura de banda da memória~\cite{roofline2009}. Menos bits
+implicam menos tráfego, e as GPUs oferecem formatos cada vez menores, além de Tensor Cores com throughput muito superior ao
+da aritmética escalar. Cada arredondamento, porém, introduz erro, e esse erro pode crescer ao longo de milhares de
+passos~\cite{higham2002}.
+
+Este trabalho investiga qual estratégia de precisão adotar: para cada aplicação, GPU e carga, qual é a mais rápida sem
+exceder um erro aceitável para o problema. A resposta exige medir tempo e erro com o mesmo rigor. As duas aplicações foram
+escolhidas pelo contraste entre elas: o HotSpot3D~\cite{rodinia2009} resolve a difusão térmica em um chip, e o
+Fletcher~\cite{fletcher2009} propaga ondas em um meio anisotrópico. A proposta tinha como objetivos comparar formatos,
+quantificar os ganhos em relação ao FP64, medir a degradação numérica, variar aplicações e arquiteturas e identificar o
+compromisso entre desempenho e acurácia.
+
+A investigação foi dividida em cinco experimentos. O de \textbf{tempo} mede todas as estratégias em todas as cargas, e o de
+\textbf{energia}, o consumo. O de \textbf{bits} quantifica a contribuição de cada bit de mantissa para o erro, o de
+\textbf{arredondamento} verifica em que condições o stochastic rounding reduz o erro e o de \textbf{evolução} acompanha o
+crescimento do erro ao longo da simulação. O experimento de tempo testa três hipóteses refutáveis: os 16~bits ganham mais
+quando o FP32 deixa de caber na cache; com a mesma aritmética, os Tensor Cores superam os CUDA Cores; e o double-word, que
+emula o FP64 com dois FP32, supera o FP64 nativo na RTX~4090. A Seção~\ref{sec:fundamentos} apresenta os conceitos e os
+trabalhos relacionados; a Seção~\ref{sec:metodo}, o método; a Seção~\ref{sec:resultados}, os resultados, discutidos na
+Seção~\ref{sec:discussao}; e a Seção~\ref{sec:conclusao}, as conclusões. Código, dados e análises estão disponíveis no
+repositório do trabalho\footnote{\url{https://github.com/pedrorigon/gpu-stencil-precision-analysis}}.
+
+%% =====================================================================================================================
+\section{Fundamentação}\label{sec:fundamentos}
+
+\subsection{Formatos e arredondamento}
+Em um número de ponto flutuante, o expoente define o alcance, e a mantissa, a precisão (Figura~\ref{fig:formatos}). A
+unidade de arredondamento $u$ limita o erro relativo de cada operação~\cite{higham2002}. Além dos formatos nativos, o
+trabalho emula em software formatos E$x$M$y$, com $x$ bits de expoente e $y$ de mantissa, e o
+posit(16,1)~\cite{gustafson2017}. O ponto fixo, por sua vez, tem precisão absoluta uniforme, mas alcance limitado.
+
+\begin{figure}[t]\centering
+\input{diagramas/formatos}
+\caption{Os formatos do trabalho, com cada campo proporcional ao número de bits, e a unidade de arredondamento $u$.}\label{fig:formatos}
+\Description{Barras com os campos de sinal, expoente e mantissa de cada formato numérico, do FP64 ao INT8, e a unidade de arredondamento de cada um.}
+\end{figure}
+
+O round-to-nearest (RN) minimiza o erro de cada operação, mas falha em simulações longas (Figura~\ref{fig:arredondamento}):
+um incremento menor que meio ULP é descartado a cada passo. O stochastic rounding (SR) escolhe entre os dois valores
+vizinhos com probabilidade proporcional à proximidade de cada um~\cite{croci2022}. Seu erro por operação é maior, mas o
+arredondamento é não enviesado. Neste trabalho, o sorteio é derivado de um hash da célula e do passo, o que torna cada
+execução reprodutível bit a bit. Outras formas de atualização tratam o mesmo problema: calcular o incremento em FP32 e
+arredondar apenas a soma, centrar o estado ou compensar o erro~\cite{kahan1965}.
+
+\begin{figure}[t]\centering
+\input{diagramas/arredondamento}
+\caption{Um resultado exato $x$ entre dois valores representáveis, e o destino de um incremento menor que meio ULP.}\label{fig:arredondamento}
+\Description{Reta numérica com dois valores representáveis e um resultado exato entre eles; setas mostram o destino com round-to-nearest (RN) e as probabilidades com stochastic rounding (SR).}
+\end{figure}
+
+\subsection{Tensor Cores e emulação de precisão maior}
+Os Tensor Cores multiplicam pequenas matrizes densas. Em um stencil, cada direção torna-se o produto de uma matriz de pesos
+por blocos da malha, e a maior parte das multiplicações envolve zeros (Figura~\ref{fig:tensor}). Por isso, o throughput
+teórico não prevê o desempenho~\cite{convstencil2024}. Para separar o efeito da unidade do efeito da formulação, duas
+estratégias de controle reproduzem nos CUDA Cores a mesma aritmética dos Tensor Cores.
+
+Outras estratégias atingem a precisão do FP32 ou do FP64 com operações em formatos menores: o double-word, que representa
+cada número como a soma de dois FP32~\cite{joldes2017}; o esquema de Ozaki, que decompõe os operandos em fatias cujos
+produtos são exatos~\cite{ozaki2012}; a decomposição de cada FP32 em componentes BF16~\cite{henry2019} ou
+TF32~\cite{ootomo2022} nos Tensor Cores; e a reconstrução do FP64 a partir de produtos inteiros de 8~bits.
+
+\begin{figure}[t]\centering
+\input{diagramas/tensor}
+\caption{Uma direção do stencil como produto de matrizes nos Tensor Cores.}\label{fig:tensor}
+\Description{Matriz de pesos tridiagonal de 16 por 16 multiplicada por um bloco de 16 por 8 da entrada, que resulta em um bloco de saída de 16 por 8.}
+\end{figure}
+
+\subsection{Aplicações e estratégias}
+O HotSpot3D calcula a temperatura de um chip com um stencil de sete pontos sobre três arrays, o que resulta em poucas
+operações e muitos bytes por ponto. O Fletcher propaga ondas acústicas com dois campos acoplados e derivadas de oitava
+ordem, o que resulta em muitas operações por ponto. A física também é oposta: a difusão acumula, ao longo de milhares de
+passos, incrementos pequenos e de mesmo sinal, enquanto a onda alterna regiões positivas e negativas.
+
+Uma estratégia combina o formato de armazenamento do estado, a unidade e o formato do cálculo, o arredondamento e a forma da
+atualização. Armazenar em FP16 não equivale a calcular em FP16, e cada resultado acompanha um contrato numérico gravado que
+declara essa distinção. Nas figuras, a cor indica a classe do estado, e a Tabela~\ref{tab:catalogo}, no apêndice, associa
+cada nome ao identificador usado no código.
+
+\subsection{Trabalhos relacionados}
+A precisão mista já está consolidada na álgebra linear~\cite{highammary2022} e começa a se difundir nas simulações.
+Fabien-Ouellet~\cite{fabien2020} reescalou a equação da onda elástica para executá-la em FP16 e quase dobrou a velocidade em
+relação ao FP32 na GPU, com erro desprezível nos sismogramas. Klöwer et al.~\cite{klower2022} executaram um modelo de águas
+rasas inteiramente em 16~bits, com soma compensada na integração temporal. Croci e Giles~\cite{croci2022} mostraram, na
+equação do calor, que o RN estagna a solução e o SR não; o HotSpot3D apresenta esse mesmo problema em uma aplicação
+completa. O ConvStencil~\cite{convstencil2024} reorganiza stencils para os Tensor Cores, e o modelo
+Roofline~\cite{roofline2009} indica quando a banda de memória limita um código. Cada um desses trabalhos aborda uma dimensão
+do problema. Aqui, 65~estratégias são avaliadas sob o mesmo projeto experimental, com tempo e erro medidos em conjunto em
+duas físicas opostas.
+
+%% =====================================================================================================================
+\section{Metodologia}\label{sec:metodo}
+
+\subsection{Planejamento}\label{sec:planejamento}
+O planejamento segue as etapas de Jain~\cite{jain1991}. O sistema estudado são os kernels das duas aplicações, e não o
+programa inteiro. Uma execução pode ser bem-sucedida, produzir um resultado incorreto ou ser recusada, e cada desfecho tem
+sua métrica: tempo e energia, erro em relação à referência e motivo da recusa (Tabela~\ref{tab:metricas}). Os fatores são a
+estratégia, a carga e a GPU; clock, memória, ambiente e código permanecem fixos. A técnica de avaliação é a medição, já que
+as GPUs e as implementações existem, e um limite analítico, o pico de banda da DRAM, serve para verificar a ordem de
+grandeza. As cargas são simulações completas, com entradas fixas e tamanhos definidos pelo fator de maior influência em um
+stencil: o working set caber ou não na cache.
+
+\begin{table}[t]
+\caption{Métricas do trabalho.}\label{tab:metricas}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Métrica & Unidade & Melhor & Como se obtém \\
+\midrule
+Tempo por simulação & s & menor & mediana das repetições, por CUDA events \\
+Tempo por célula & ms por bilhão & menor & tempo dividido por células e passos \\
+Razão de tempo & --- & menor & contra o FP32 ou o FP64, mesma GPU e carga \\
+Banda efetiva & GB/s & maior & bytes mínimos do passo divididos pelo tempo \\
+Memória & GiB & menor & bytes alocados na GPU pela aplicação \\
+Energia por simulação & J & menor & contador da NVML \\
+Erro absoluto & K ou pressão & menor & diferença para o FP64 \\
+L2 relativo & --- & menor & norma do erro sobre a norma da referência \\
+ULP & valores & menor & erro medido no formato de armazenamento \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experimentos}\label{sec:programa}
+Os experimentos são fatoriais completos de estratégia por carga, em blocos aleatorizados~\cite{montgomery2013}
+(Figura~\ref{fig:fatoriais}). A variação conjunta dos dois fatores, em vez de um de cada vez, é o que permite observar a
+interação entre eles. Cada bloco executa todas as combinações em uma ordem sorteada por código, a partir de uma semente
+registrada; o gerador está no Apêndice~\ref{ap:desenho}.
+
+\begin{figure}[t]\centering
+\input{diagramas/fatoriais}
+\caption{O fatorial de cada experimento. Cada quadrado é uma combinação de estratégia e carga, e cada tira, um bloco numa
+ordem sorteada. No de tempo, o esquema de Ozaki não é executado em três cargas. Os de bits e de arredondamento repetem uma
+estratégia por aplicação para conferir o determinismo.}\label{fig:fatoriais}
+\Description{Seis linhas, uma por experimento, com a grade de estratégias por cargas de cada aplicação, os blocos aleatorizados e o número de execuções.}
+\end{figure}
+
+O experimento de \textbf{tempo} executa cada configuração dez vezes na RTX~4090 e, no Fletcher, dezesseis vezes na GH200,
+cujo desempenho em FP64 é elevado; foram usadas duas placas da primeira e quatro da segunda. O de \textbf{energia} compara a
+RTX~4090 com a L40S, da mesma geração. Os de \textbf{bits} e de \textbf{arredondamento} medem apenas o erro. Como o RN é
+determinístico, somente as estratégias com SR são repetidas, cada uma com sua semente. O de \textbf{evolução} grava o campo
+a cada décimo da simulação para um exemplar de cada família de estratégias, conforme previsto em seu protocolo. Os quatro
+primeiros têm pré-registro, com hipóteses e regra de decisão definidas antes da coleta; a coleta na GH200 e a evolução são
+descritivas.
+
+O HotSpot3D executa 5.000 passos em malhas de 512²$\times$8 e de 1024² com 4 a 256 planos, faixa em que o estado FP32 vai de
+uma fração da L2 da RTX~4090 a muitas vezes o seu tamanho. O Fletcher executa 500 passos em cubos de 120³ a 536³, sempre
+maiores que a L2. Antes disso, uma triagem, com o papel de um experimento de \textit{screening}~\cite{montgomery2013},
+comparou o campo final de quase cem estratégias com o do FP64 e excluiu as que não reproduzem a simulação. Outras
+validações, com critério de aceitação definido antes da coleta, mediram o erro de discretização dos solvers, selecionaram o
+melhor formato de bloco para cada estratégia em cada GPU, conferiram o contador de energia contra a integral da potência e
+mostraram, com contadores de hardware, que o FP32 e o FP64 são referências competitivas.
+
+\subsection{Medição}
+A variável resposta é o tempo dos kernels por simulação (Figura~\ref{fig:fases}). A simulação completa é capturada em um
+CUDA Graph, repetido por pelo menos 2~s após o warm-up, e cada repetição é medida com CUDA events. A resolução desses
+eventos, de cerca de meio microssegundo~\cite{cudaruntime}, é desprezível diante da repetição mais curta, que dura dezenas
+de milissegundos. As repetições dentro de uma execução não são réplicas: são resumidas pela mediana, e cada execução
+constitui uma observação. No experimento de energia, regiões de 30~s fornecem também o consumo, aceito apenas quando o
+contador da NVML concorda com a integral da potência.
+
+\begin{figure}[t]\centering
+\resizebox{0.94\linewidth}{!}{\input{diagramas/fases}}
+\caption{Fases de uma execução. A medida é a mediana das repetições na região medida.}\label{fig:fases}
+\Description{Três linhas do tempo, do host, da GPU e da NVML, com contexto, cópias, warm-up, região medida e liberação.}
+\end{figure}
+
+\subsection{Plataformas e controles}
+A Tabela~\ref{tab:ambiente} descreve as GPUs. A RTX~4090 e a L40S pertencem ao PCAD, da UFRGS, e a GH200, ao Grid'5000. Uma
+imagem de container construída com Nix~\cite{dolstra2006} fixa todo o software, e o ReproHPC, framework desenvolvido em
+conjunto com este trabalho, conduz as sessões e aplica os controles da Figura~\ref{fig:controles}. O clock segue um
+orçamento de potência: o clock da memória é travado, o teto do SM é calibrado e o limite de potência é o padrão da placa. Na
+GH200, o site não permitiu fixar o clock, que permaneceu no máximo em todas as execuções. Todas as estratégias são
+compiladas com o \texttt{nvcc}~12.9 e \texttt{-O3}, e o container é executado no Podman, submetido pelo Slurm ou pelo OAR.
+Nenhuma observação é descartada: as atípicas são marcadas e incluídas na análise.
+
+\begin{table}[t]
+\caption{Plataformas, pelo inventário gravado nas execuções.}\label{tab:ambiente}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Item & RTX~4090 & L40S & GH200 \\
+\midrule
+Arquitetura & Ada, \GpuSms{} SMs & Ada, 142 SMs & Hopper, \GhSms{} SMs \\
+Processador & Core i9-14900KF & 2 $\times$ Grace (ARM) & Grace (ARM) \\
+Sistema & Debian 12 & Debian 12 & Ubuntu 24.04 \\
+Driver NVIDIA & 590.44.01 & 590.44.01 & 570.124.06 \\
+Memória da GPU & 23,5~GiB & 44,4~GiB & 95,6~GiB \\
+Cache L2 & \RtxLdois~MiB & 96~MiB & \GhLdois~MiB \\
+Clock do SM (MHz) & \RtxClockA--\RtxClockB & 2.490 & \GhSm \\
+Clock da memória (MHz) & \RtxMem & 9.001 & \GhMem \\
+Limite de potência & \RtxPotA--\RtxPotB~W & 350~W & \GhPotencia~W \\
+Experimentos & todos & energia & tempo (Fletcher) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]\centering
+\input{diagramas/controles}
+\caption{Controles do experimento de tempo, verificados em cada execução.}\label{fig:controles}
+\Description{Quatro painéis com os controles da GPU, do nó, da medição e do software.}
+\end{figure}
+
+\subsection{Erro}\label{sec:erro}
+A referência é o FP64, que constitui um padrão computacional, e não a verdade física. O erro é expresso de três formas: o
+absoluto indica se a solução atende ao problema, o L2 relativo permite comparar cargas e o ULP quantifica a perda em relação
+à resolução do formato. Os critérios de aprovação foram definidos antes dos experimentos: no HotSpot3D, erro máximo de
+0,001~K; no Fletcher, erro máximo de um décimo do maior valor de cada plano. O checksum do estado final, gravado em toda
+execução, vincula cada tempo ao estado validado.
+
+\subsection{Análise estatística}\label{sec:analise}
+Um modelo linear misto~\cite{pinheiro2000}, ajustado por aplicação, descreve o tempo $T$ da configuração $c$ (estratégia e
+carga) na placa $p$ e no bloco $b$:
+\begin{equation}
+\log T_{cpb} = \mu_c + P_p + (\mu P)_{cp} + B_{b(p)} + \varepsilon_{cpb},
+\end{equation}
+em que apenas $\mu_c$ é fixo; a placa, sua interação com a configuração, o bloco e o resíduo são aleatórios. As dez
+execuções da RTX~4090 provêm de duas placas do mesmo modelo, que diferem em poucos por cento. Tratar a placa como efeito
+aleatório alarga os intervalos e evita atribuir essa diferença às estratégias. Na GH200, a razão é a média geométrica das
+razões de cada bloco, e o IC é obtido por bootstrap dos blocos dentro de cada placa~\cite{efron1993}. Cada razão compara a
+mesma GPU, aplicação e carga, com IC de 95\,\%, e não se calcula a média de razões entre cargas, o que poderia inverter a
+conclusão~\cite{hoefler2015}. Com uma margem de 5\,\%, cada estratégia é classificada como mais rápida, mais lenta,
+equivalente~\cite{lakens2017} ou inconclusiva. A classe decorre da comparação do IC da razão com a margem, e não da
+sobreposição de dois intervalos; na RTX~4090, um bootstrap por blocos confirma o resultado. As hipóteses usam correção de
+Holm~\cite{holm1979}, e as demais razões, de Benjamini--Hochberg~\cite{benjamini1995}.
+
+\subsection{Fluxo de trabalho}\label{sec:fluxo}
+Coleta e análise são fases separadas~\cite{exphpc2020} (Figura~\ref{fig:fluxo}). Na coleta, cada sessão grava a revisão do
+código, o inventário da máquina, os controles e os hashes das saídas, e os dados brutos são preservados em Git LFS. Na
+análise, um script produz uma edição identificada pelo hash do conteúdo~\cite{stanisic2015}, e um notebook Quarto por
+experimento a apresenta no estilo de literate programming~\cite{knuth1984}. Este relatório também é gerado a partir de
+código em R~\cite{rcore2026}, com os dados organizados em uma linha por execução (\texttt{dplyr}) e as figuras produzidas
+com \texttt{ggplot2}~\cite{wickham2016}. Asserts no código interrompem a compilação sempre que uma afirmação do texto deixa
+de ser sustentada pelos dados. As figuras seguem princípios de percepção
+gráfica~\cite{cleveland1984,tufte2001,wilke2019,rougier2014}: valores medidos ao lado dos relativos, unidade em todos os
+eixos e incerteza visível.
+
+\begin{figure}[t]\centering
+\resizebox{0.86\linewidth}{!}{\input{diagramas/fluxo}}
+\caption{Do desenho ao texto. Os dados brutos não são editados, e a análise pode ser refeita a partir deles.}\label{fig:fluxo}
+\Description{Fluxo em duas fases, da coleta aos brutos publicados e da análise programática às figuras e ao texto.}
+\end{figure}
+
+%% =====================================================================================================================
+\section{Resultados}\label{sec:resultados}
+
+\subsection{Custo das estratégias}\label{sec:custo}
+A Figura~\ref{fig:tempos} apresenta o fatorial completo: o tempo medido de cada estratégia em cada carga, com a cor
+indicando o ganho ou a perda em relação ao FP32. A maior parte das combinações é mais lenta que o FP32. No Fletcher, apenas
+os formatos de 16~bits nos CUDA Cores são mais rápidos, e por margem inferior a um quinto. Os Tensor Cores custam algumas
+vezes mais, e as emulações em software, cerca de dez vezes ou mais. O padrão se repete na GH200, com uma exceção que altera
+a escolha: o FP64, cujo tempo é cerca de dez vezes o do FP32 na RTX~4090, custa apenas o dobro na GH200.
+
+\begin{figure}[tp]\centering
+\includegraphics[width=\linewidth]{tempos}
+\caption{Tempo medido de todas as estratégias em todas as cargas (mediana das execuções), em segundos, salvo nas três colunas
+marcadas com ms. A cor compara cada tempo com o do FP32 na mesma coluna. Em branco, as cargas em que o esquema de Ozaki não é executado.
+O IC de 95\,\% da razão contra o FP32 tem meia-largura de \MeiaLarguraFl{} no Fletcher e \MeiaLarguraHs{} no
+HotSpot3D.}\label{fig:tempos}
+\Description{Três tabelas coloridas com o tempo em segundos de cada estratégia em cada carga: Fletcher na RTX 4090 e na GH200 e HotSpot3D na RTX 4090.}
+\end{figure}
+
+A Figura~\ref{fig:custo} expressa o mesmo custo em relação ao FP64, a referência do erro. Os estados em ponto flutuante são
+mais rápidos que o FP64 em todas as cargas das três condições, enquanto os de ponto fixo, que operam com aritmética inteira,
+ficam sempre à direita dos de ponto flutuante com o mesmo número de bits. No Fletcher, os demais grupos dependem da GPU. Na
+RTX~4090, apenas as emulações não superam o FP64 em todas as cargas; na GH200, somente os estados em ponto flutuante o
+superam em todas, e a mediana dos demais grupos fica acima dele. No HotSpot3D, cujo tempo é determinado pelo tráfego de
+memória, a maior parte das estratégias supera o FP64.
+
+Entre as execuções de uma mesma configuração na RTX~4090, o coeficiente de variação é de cerca de um por cento, bem abaixo
+da diferença entre as estratégias. Quase toda essa variação decorre das duas placas: dentro de cada uma, o tempo se repete
+com variação de décimos de por cento ou menos, e as quatro placas da GH200 praticamente coincidem. Dez execuções são,
+portanto, suficientes: o IC fica abaixo da margem de 5\,\%, e apenas mais placas o estreitariam. A Tabela~\ref{tab:variacao}
+resume o fatorial. No Fletcher, quase toda a variação do tempo por célula é explicada pela estratégia; no HotSpot3D, mais de
+um décimo cabe à interação entre estratégia e carga.
+
+\begin{figure}[tp]\centering
+\includegraphics[width=\linewidth]{custo}
+\caption{Custo das estratégias em relação ao FP64, em boxplots: o tempo de cada estratégia em cada carga dividido pelo do FP64 na
+mesma carga, por grupo de estratégias. Os estados de 32 e de 16~bits são os de ponto flutuante, e o FP32 e os estados em
+ponto fixo ficam à parte. Cada ponto é uma estratégia numa carga, com a cor da classe do estado.}\label{fig:custo}
+\Description{Três painéis (Fletcher na RTX 4090 e na GH200, HotSpot3D na RTX 4090) com boxplots da razão de tempo contra o FP64 por grupo de estratégias, num eixo log: os estados em ponto flutuante ficam à esquerda do FP64 nas três condições, e os de ponto fixo, à direita deles; no Fletcher na RTX 4090, só as emulações ficam em torno do FP64 ou acima dele; na GH200, os demais grupos ficam acima; no HotSpot3D, a maior parte fica abaixo.}
+\end{figure}
+
+\begin{table}[t]
+\caption{De onde vem a variação do tempo por célula na RTX~4090 (soma de quadrados do fatorial, em log).}\label{tab:variacao}
+\small
+\input{tabelas/variacao}
+\end{table}
+
+Os resíduos sustentam o modelo (Figura~\ref{fig:residuos}). Não há tendência em relação ao tempo previsto nem à ordem de
+execução, o que indica que a aleatorização da ordem foi eficaz. No HotSpot3D, os resíduos crescem ligeiramente com a
+temperatura inicial da placa, efeito que a aleatorização distribui entre as estratégias. As caudas são mais pesadas que as
+da distribuição normal; por isso, as classes foram conferidas por bootstrap, que concorda com o modelo em quase todas as
+razões.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{residuos}
+\caption{Resíduos do logaritmo do tempo na RTX~4090, dentro de cada placa e configuração e sem o efeito do bloco: contra os
+quantis da normal, o tempo previsto e a ordem de execução.}\label{fig:residuos}
+\Description{Três painéis de diagnóstico: gráfico quantil-quantil com caudas pesadas, resíduos contra o tempo previsto e resíduos contra a ordem de execução, sem tendência.}
+\end{figure}
+
+A Figura~\ref{fig:curvas} mostra essa interação na forma de curvas, com o tempo normalizado pelo trabalho de cada carga. No
+Fletcher, as curvas dos formatos de 32 e 16~bits nos CUDA Cores acompanham a do FP32: altera-se o nível, mas não a forma. No
+HotSpot3D, o tempo do FP32 aumenta abruptamente quando o estado deixa de caber na L2, e o dos estados de 16~bits, apenas na
+carga seguinte. Entre as duas transições, o FP16 leva menos de um quarto do tempo do FP32. Quando nenhum dos dois cabe, leva
+cerca da metade, que corresponde à proporção dos bytes.
+
+\begin{figure}[tp]\centering
+\includegraphics[width=\linewidth]{curvas}
+\caption{Tempo por célula ao longo das cargas, com as 65 estratégias em seis grupos, um por linha; em cinza tracejado, o FP32.
+O eixo é logarítmico, e a distância até o tracejado corresponde à razão em relação ao FP32. Cada linha tem a sua escala, comum às duas GPUs do
+Fletcher (nomes no painel da GH200); no HotSpot3D, Tensor Cores e expansões dividem um painel. As barras são o IC de 95\,\%
+da razão contra o FP32, levado ao tempo; onde não aparecem, são menores que o ponto. No HotSpot3D, o verde-claro marca as
+cargas em que o estado FP32 cabe na L2, e o verde-escuro, a carga em que só o de 16~bits cabe.}\label{fig:curvas}
+\Description{Dezessete painéis com curvas do tempo por bilhão de células contra a carga, em escala log: seis grupos de estratégias nas linhas (estado em 32 bits, estado em 16 bits, Tensor Cores, expansões e controles, emulação em software, FP64 e emulações) e, nas colunas, o Fletcher na RTX 4090, o Fletcher na GH200 e o HotSpot3D na RTX 4090.}
+\end{figure}
+
+Duas das três hipóteses foram confirmadas (Tabela~\ref{tab:hipoteses}). Os 16~bits ganham mais quando o FP32 deixa de caber
+na L2, e os Tensor Cores levam metade do tempo dos CUDA Cores com a mesma aritmética. O double-word supera o FP64 em todas
+as cargas do Fletcher, mas no HotSpot3D apenas na menor: ele movimenta o mesmo volume de dados que o FP64, e nessa aplicação
+o tempo é determinado pelos bytes.
+
+\begin{table}[t]
+\caption{Hipóteses do experimento de tempo, com correção de Holm. Uma hipótese só é confirmada se todos os subtestes a
+atenderem.}\label{tab:hipoteses}
+\small
+\input{tabelas/hipoteses}
+\end{table}
+
+A alteração de uma dimensão por vez revela a origem do custo (Tabela~\ref{tab:contrastes}). O SR e a forma de incremento têm
+custo praticamente nulo. A desvantagem dos Tensor Cores em relação ao FP32 escalar decorre não da unidade, mas da
+organização em tiles: o FP32 organizado da mesma forma, nos CUDA Cores, já é várias vezes mais lento. Além disso, menos bits
+nem sempre implicam menor custo: no HotSpot3D, o ponto fixo de 16~bits é mais lento que o de 32.
+
+\begin{table}[t]
+\caption{Efeito de uma mudança por vez na RTX~4090: tempo depois dividido pelo tempo antes, com a mediana e a faixa nas
+oito cargas.}\label{tab:contrastes}
+\small
+\input{tabelas/contrastes}
+\end{table}
+
+\subsection{O papel da memória}\label{sec:memoria}
+A Figura~\ref{fig:memoria} explica esses ganhos. À esquerda, o tamanho do problema é expresso em unidades de L2. Fora da
+cache, FP64, FP32 e FP16 convergem para a mesma banda, próxima do pico da DRAM: o que determina o tempo são os bytes, e não
+o formato. Dentro da cache, cada formato é limitado pelo cálculo. O maior ganho dos 16~bits ocorre na transição, quando um
+formato já excedeu a cache e o outro ainda não. Os Tensor Cores permanecem abaixo dessa banda em qualquer tamanho.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{memoria}
+\caption{O papel da memória na RTX~4090. Esquerda: banda efetiva contra o working set em unidades de L2; a barra
+de cada ponto vai da execução mais lenta à mais rápida. Direita: tempo por célula medido (ponto cheio) e o tempo
+necessário para ler e escrever os dados de cada célula no pico da DRAM (ponto vazio), na maior carga; a barra no ponto cheio vai
+da execução mais rápida à mais lenta.}\label{fig:memoria}
+\Description{À esquerda, a banda efetiva de quatro formatos do HotSpot3D cai para a mesma linha quando o working set passa da L2. À direita, para cinco estratégias do HotSpot3D e seis do Fletcher, o tempo medido por célula ao lado do tempo mínimo imposto pela memória: no HotSpot3D os dois quase coincidem; no Fletcher, o FP16 leva o dobro do mínimo, e FP64, double-word e Tensor Cores, cinco a seis vezes.}
+\end{figure}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{energia}
+\caption{Tempo e energia por simulação em duas GPUs, com o boxplot de 14 execuções. O tracejado marca o FP32 de cada
+GPU.}\label{fig:energia}
+\Description{Boxplots do tempo em segundos e da energia em joules por simulação para estratégias do Fletcher e do HotSpot3D, em duas cargas cada, na RTX 4090 e na L40S.}
+\end{figure}
+
+À direita, cada estratégia tem dois tempos por célula: o medido e o necessário para ler e escrever seus dados no pico da
+DRAM, que é o mínimo imposto pela memória. No HotSpot3D, os dois praticamente coincidem, exceto nos Tensor Cores, e reduzir
+os bytes à metade reduz o tempo na mesma proporção. No Fletcher, o FP32 fica próximo do mínimo, mas o FP16 leva o dobro
+desse valor: com a redução dos bytes, a memória deixa de ser o fator limitante, e o ganho se esgota. No BF16, os contadores
+de hardware de uma das validações atribuem esse comportamento a instruções adicionais de conversão de formato, sem saturação
+de nenhuma unidade. Com FP64, double-word ou Tensor Cores, o tempo fica de cinco a seis vezes acima do mínimo: nesses casos,
+o custo é dominado pelo cálculo, e não pela memória.
+
+Duas regressões resumem esse contraste (Tabela~\ref{tab:modelos}). No HotSpot3D, a reta do tempo em função dos bytes passa
+praticamente pela origem, o que indica proporcionalidade entre as duas grandezas. No Fletcher, o ajuste também é bom, mas a
+inclinação é inferior à metade, e a maior parcela do tempo não diminui com os bytes. Em função do número de células, o tempo
+cresce na mesma proporção no HotSpot3D e um pouco menos no Fletcher, cujas cargas pequenas custam mais por célula.
+
+\begin{table}[t]
+\caption{Regressões lineares na RTX~4090. A primeira usa, na maior carga, as estratégias nativas nos CUDA Cores, uma por
+ponto; a segunda, as cargas fora da L2.}\label{tab:modelos}
+\small
+\input{tabelas/modelos}
+\end{table}
+
+\subsection{Memória ocupada e energia}\label{sec:energia}
+A memória ocupada acompanha o formato do estado (Tabela~\ref{tab:recursos}). Com 16~bits, o HotSpot3D ocupa um quarto da
+memória que ocupa em FP64, e o Fletcher, pouco mais que isso. O efeito tem consequência prática: em FP64, a maior malha do
+Fletcher ocupa quase toda a memória da placa, ao passo que em 16~bits caberia uma malha três vezes maior. Em relação ao
+FP64, a referência da proposta, o FP32 é dez vezes mais rápido no Fletcher e duas vezes no HotSpot3D. A utilização da GPU,
+também prevista na proposta, não distingue as estratégias, pois a NVML reporta 100\,\% em quase todas as execuções.
+
+\begin{table}[t]
+\caption{Recursos na maior carga da RTX~4090: memória alocada e a sua redução contra o FP64, tempo dos kernels, tempo total
+(alocação, cópias e kernels) e ganho de tempo dos kernels contra o FP64.}\label{tab:recursos}
+\small
+\input{tabelas/recursos}
+\end{table}
+
+A energia acompanha o tempo (Figura~\ref{fig:energia}): nas duas GPUs, as estratégias mais rápidas que o FP32 também
+consomem menos energia. As diferenças decorrem da potência. O FP64 opera com potência menor e, por isso, sua desvantagem em
+energia é menor do que em tempo. Na RTX~4090, os estados que passam a caber na L2 operam com potência maior, e a economia de
+energia é menor que a de tempo. A L2 maior da L40S altera a posição do FP32: na malha de 1024², ele executa em menos da
+metade do tempo da RTX~4090, e os formatos menores obtêm ganhos menores.
+
+\subsection{Fidelidade numérica}\label{sec:fidelidade}
+As Figuras~\ref{fig:campos_fl} e~\ref{fig:campos_hs} mostram o efeito de cada estratégia sobre a simulação. No Fletcher, as
+ondas em FP32 e em FP16 são indistinguíveis da referência; a de BF16 apresenta ruído granular na região já atravessada pela
+frente de onda, e os formatos de 8~bits a descaracterizam. No HotSpot3D, o FP16 puro estagna: o incremento de cada passo é
+menor que meio ULP e é descartado pelo arredondamento, de modo que a temperatura do chip não evolui. O ponto fixo de 16~bits
+evolui, mas termina vários kelvins abaixo da referência.
+
+\begin{figure}[tp]\centering
+\includegraphics[width=\linewidth]{campos_fletcher}
+\caption{Fletcher 248³: em cada par, a pressão no plano vertical da fonte, em 0,40~s, e a diferença para o FP64.
+$\dagger$: excluída pela triagem.}\label{fig:campos_fl}
+\Description{Grade com o campo de pressão e a diferença para o FP64 de cada estratégia do Fletcher; nas excluídas, a onda se converte em ruído.}
+\end{figure}
+
+\begin{figure}[tp]\centering
+\includegraphics[width=\linewidth]{campos_hotspot3d}
+\caption{HotSpot3D 512²$\times$8: em cada par, a temperatura da camada central depois de 5.000 passos e a diferença para o
+FP64. $\dagger$: excluída pela triagem, por estagnação.}\label{fig:campos_hs}
+\Description{Grade com o campo de temperatura e a diferença para o FP64 de cada estratégia do HotSpot3D; nas excluídas, o chip não esquenta.}
+\end{figure}
+
+A Figura~\ref{fig:fidelidade} quantifica esse erro no estado final. No Fletcher, cerca de dois terços das configurações são
+aprovadas pelo critério, entre elas o FP32 e as estratégias que recuperam a sua precisão; nenhuma com o estado em BF16 é
+aprovada. Algumas estratégias de 16~bits são aprovadas nas cargas pequenas e reprovadas nas grandes, sem que o erro RMS
+aumente. A reprovação decorre do critério: à frente da onda, a referência tem valores muito pequenos, que esses formatos
+arredondam para zero, e nesses pontos o erro relativo vale 1. No HotSpot3D, apenas um terço é aprovado. O limite de um
+milésimo de kelvin reprova todos os estados de 16~bits e, na maioria das cargas, o próprio FP32. O FP32 com incremento e SR
+é aprovado em todas, com o mesmo tempo do FP32.
+
+\begin{figure}[tp]\centering
+\includegraphics[width=\linewidth]{fidelidade}
+\caption{Erro final de cada estratégia, um ponto por carga, com o boxplot das oito. À esquerda, a métrica do critério, com a
+região aprovada em cinza; à direita, o erro RMS, na unidade do campo. Com SR, o ponto é a mediana das sementes; a seta marca
+valores além do eixo.}\label{fig:fidelidade}
+\Description{Pontos e caixas do erro final de cada estratégia, em escala logarítmica: a métrica do critério de aprovação e o erro RMS, nas duas aplicações.}
+\end{figure}
+
+\subsection{Propagação do erro}\label{sec:evolucao}
+O estado final não revela a trajetória do erro (Figura~\ref{fig:evolucao}). No Fletcher, o erro absoluto cresce enquanto a
+fonte injeta energia e depois se estabiliza, pois a onda perde amplitude ao se propagar; em termos relativos, porém,
+continua a crescer. No HotSpot3D, o erro do FP32 cresce até o último passo, comportamento esperado de um viés, que se
+acumula em vez de se cancelar. Calcular o incremento separadamente reduz esse erro em mais de dez vezes. Com o incremento em
+FP16, o erro com RN chega a alguns kelvins, enquanto com SR termina na ordem de milésimos de kelvin e diminui ao longo da
+simulação, pois o FP16 armazena a diferença em relação a 400~K, que se reduz à medida que o chip aquece.
+
+Os estados de 8 e de 16~bits do HotSpot3D se afastam da referência desde os primeiros passos e terminam a dezenas de kelvins
+dela. Em ULP, o comportamento é outro. No Fletcher, o erro do FP16 passa de cerca de dois para dez ULP, e o do FP32 termina
+em centenas: como o ULP do FP32 é milhares de vezes menor, um mesmo erro absoluto equivale a mais ULP. Normalizado pelo
+valor do FP64 em cada ponto, o erro do FP16 no Fletcher cresce de cerca de um milésimo para menos de um por cento, e o do
+E4M3 atinge 100\,\% na metade da simulação, pois esse formato representa como zero a maior parte da frente de onda. No
+HotSpot3D, o incremento em FP16 com SR termina a cerca de um ULP do próprio formato. O ULP mede a perda em relação à
+resolução do formato; a adequação da solução ao problema depende do erro absoluto.
+
+\begin{figure}[p]\centering
+\includegraphics[width=\linewidth]{evolucao}
+\caption{Erro em dez instantes das 21 estratégias com a evolução gravada, num gráfico por grupo de estratégias parecidas: o erro
+absoluto e, abaixo dele, o ULP do formato de armazenamento do estado, com a escala que a execução gravou (eixos log). Em cada
+instante, o campo é comparado ponto a ponto com o do FP64 no mesmo passo. A linha liga a mediana desse erro entre os pontos
+com campo acima de um décimo do máximo, e a barra cobre a metade central deles (do 1º ao 3º quartil). Tracejado: 0,001~K;
+$\dagger$: fora do experimento de tempo.}\label{fig:evolucao}
+\Description{Doze gráficos em seis linhas e duas colunas (Fletcher e HotSpot3D): para os grupos FP64 e 32 bits, 16 bits e 8 bits, o erro absoluto e o erro em ULP de cada estratégia em dez instantes, com a mediana e o intervalo entre quartis.}
+\end{figure}
+
+\subsection{Bits e viés}\label{sec:bits}
+O experimento de bits estabelece a relação entre o erro e a mantissa (Figura~\ref{fig:bits}, acima): cada bit adicional
+reduz o erro à metade, e dez bits o reduzem cerca de mil vezes. Em três das quatro séries, a inclinação é próxima de $-1$, e
+a reta explica quase toda a variação. O experimento de tempo reproduz essa relação nas oito cargas do Fletcher. A exceção é
+o incremento do HotSpot3D com RN: a reta explica apenas metade da variação, e o IC da inclinação inclui o zero. É
+precisamente nesse caso que o experimento de arredondamento identifica viés (Figura~\ref{fig:bits}, abaixo). Com SR, as
+quatro séries recuperam a relação de metade do erro por bit; com RN, as do HotSpot3D se afastam da reta. Na difusão, quase
+todo o erro do RN é viés, sempre no mesmo sentido, e o SR o elimina, com erro de dez a centenas de vezes menor para o mesmo
+número de bits. Na onda, o erro do RN já se comporta como ruído, e o SR apenas acrescenta um ruído de mesma magnitude: o
+erro aumenta por um fator próximo de $\sqrt{2}$ e em nenhum caso diminui. Uma explicação compatível com os dados é que a
+difusão acumula incrementos de mesmo sinal, enquanto a onda alterna sinais e cancela parte do erro.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{bits}
+
+\includegraphics[width=\linewidth]{arredondamento}
+\caption{Erro final contra os bits de mantissa. Cada reta é a regressão de $\log_2$ do erro contra os bits, com a inclinação
+$b$, o seu IC de 95\,\%, o $R^2$ e o número de pontos $n$; com $b=-1$, cada bit reduz o erro à metade. Acima, o experimento
+de bits (valores da carga confirmatória). Abaixo, o de arredondamento: RN, um ponto por formato, contra SR, com o boxplot
+das dez sementes.}\label{fig:bits}
+\Description{Acima, quatro painéis com o erro final contra os bits de mantissa e as retas ajustadas. Abaixo, quatro painéis com o erro RMS com RN e com SR, nas duas aplicações, cada um com a sua reta ajustada: as do SR caem à metade por bit, e as do RN no HotSpot3D se afastam dos pontos.}
+\end{figure}
+
+\subsection{Escolha da estratégia}\label{sec:escolha}
+A Figura~\ref{fig:escolha} responde à pergunta do trabalho. As estratégias estão ordenadas por tempo, e a escolha recai
+sobre a primeira cujo erro é aceitável. No Fletcher, as mais rápidas são as de 16~bits. O erro do FP16 é cerca de dez vezes
+menor que o do passo de tempo do próprio método, mas o critério registrado o reprova nas cargas grandes. A primeira
+estratégia aprovada em todas as cargas é o FP32, que na RTX~4090 simula a maior carga em cerca de um décimo do tempo do
+FP64, com erro milhares de vezes menor que o do método. Na GH200, o FP32 leva quase o mesmo tempo que na RTX~4090, mas o
+FP64 custa apenas o dobro: o custo da precisão completa torna-se aceitável, e o double-word perde sua razão de ser.
+
+No HotSpot3D, os estados de 16~bits levam metade do tempo do FP32, mas com erros de um décimo de kelvin ou mais. O FP32 com
+incremento e SR tem o mesmo tempo do FP32, metade do tempo do FP64, e é o primeiro a respeitar o limite em todas as cargas.
+
+\begin{figure}[p]\centering
+\includegraphics[width=\linewidth]{escolha}
+\caption{Tempo na maior carga e pior erro final entre as oito cargas de todas as estratégias, da mais rápida à mais lenta na
+RTX~4090. No tempo, cada caixa é o boxplot das execuções, que variam poucos por cento e, por isso, se reduzem a um traço; no erro, o
+SR entra com a mediana das sementes, e o FP64 é a referência. O ponto é cheio se a estratégia passa no critério em todas as
+cargas, e o amarelo marca a mais rápida entre elas. No Fletcher, o tracejado é o erro do passo de tempo do próprio
+método, estimado em 184³.}\label{fig:escolha}
+\Description{Para cada aplicação, todas as estratégias em ordem de tempo: à esquerda o tempo em segundos nas GPUs medidas e à direita o pior erro final entre as oito cargas, em preto se aprovada em todas e em branco se reprovada em alguma.}
+\end{figure}
+
+%% =====================================================================================================================
+\section{Discussão}\label{sec:discussao}
+
+\paragraph{O número de bits explica pouco.} No HotSpot3D, o mesmo FP16 produz ganho pequeno, de duas ou de quatro vezes,
+conforme os dados que cabem na L2. No Fletcher, o ganho é pequeno, pois os bytes deixam de ser o fator limitante. A questão
+relevante, portanto, não é quantos bits remover, mas a qual nível da hierarquia de memória essa redução leva os dados. Essa
+observação ajuda a interpretar a literatura: o FP16 quase dobrou a velocidade da onda elástica~\cite{fabien2020}, mas neste
+trabalho o ganho foi inferior a um quinto, possivelmente porque a equação anisotrópica realiza mais operações por byte.
+
+\paragraph{Os Tensor Cores dependem da formulação.} A unidade executa a operação na metade do tempo, mas a reorganização do
+stencil em tiles desperdiça multiplicações e custa mais do que esse ganho. Formulações mais densas~\cite{convstencil2024}
+podem alterar esse resultado.
+
+\paragraph{A GPU determina o custo do FP64, e a física, o arredondamento adequado.} Onde o desempenho em FP64 é baixo,
+abandoná-lo é o maior ganho disponível; onde é alto, emulá-lo não compensa. O SR corrige a difusão a custo quase nulo, mas
+apenas degrada a onda. Nenhuma dessas escolhas é universal.
+
+\paragraph{O critério de erro pesa tanto quanto o tempo.} No HotSpot3D, ele descarta os maiores ganhos. No Fletcher, reprova
+formatos de 16~bits em razão de um artefato à frente da onda, embora o erro desses formatos fique abaixo do erro do próprio
+método. Esse critério requer um piso, a ser registrado antes de qualquer nova coleta; neste trabalho, ele foi aplicado
+conforme registrado.
+
+\paragraph{Desvios em relação à proposta.} A H200 foi substituída pela GH200, da mesma arquitetura. As vinte execuções
+previstas foram reduzidas a dez, em duas placas, pois dentro de uma mesma placa o tempo praticamente não varia, e o
+intervalo $t$ de Student foi substituído pelo modelo misto. Os formatos de 8~bits foram excluídos do experimento de tempo já
+na triagem. Três lições se destacam: validar o resultado antes de medir o tempo, já que cerca de um quarto das estratégias
+da triagem não reproduz a simulação; repetir as medições em mais placas, e não mais vezes na mesma; e testar o critério de
+erro sobre o campo inteiro antes de adotá-lo.
+
+\paragraph{Limitações.} A avaliação se restringe a duas aplicações stencil. Há poucas placas por modelo, e o plano do
+experimento de tempo previa uma terceira RTX~4090, retirada por thermal throttling. A GH200 operou no clock máximo, sem
+pré-registro e apenas com o Fletcher. Os mecanismos propostos são compatíveis com os dados, mas os bytes por atualização
+constituem apenas um limite inferior do tráfego. Os experimentos de bits e de arredondamento confirmam suas
+hipóteses em uma única carga por aplicação. A evolução do erro provém de uma execução por estratégia, também em uma única
+carga, e as imagens mostram um único plano em um único instante.
+
+%% =====================================================================================================================
+\section{Conclusões e recomendações}\label{sec:conclusao}
+
+A redução da precisão acelera um stencil quando a memória é o fator limitante, e o ganho é muito maior quando o estado passa
+a caber na cache. O número de bits, por si só, não determina o desempenho. Em relação ao FP64, a aceleração chega a uma ordem de
+grandeza na RTX~4090 e a cerca de duas vezes na GH200. O erro cai à metade a cada bit de mantissa; na onda, ele se
+estabiliza em valor absoluto, enquanto na difusão se acumula.
+
+Para acelerar um stencil, recomenda-se a seguinte sequência. Primeiro, avaliar a GPU: a razão entre o throughput de FP64 e o
+de FP32 indica se vale abandonar o FP64. Em seguida, comparar o working set com a L2, pois um formato menor rende mais
+quando faz o estado caber nela, e confirmar que a banda de memória é o fator limitante antes de reduzir bits. Convém manter
+os CUDA Cores enquanto a formulação para Tensor Cores desperdiçar multiplicações, usar SR na difusão e RN na onda e
+dimensionar os bits pelo erro do próprio método, e não pelo FP64. No HotSpot3D, essa sequência leva ao FP32 com incremento e
+SR; no Fletcher, ao FP16, se um erro de um por cento for aceitável, ou ao FP32, caso contrário.
+
+Como trabalhos futuros, ficam a avaliação de uma diversidade maior de aplicações stencil, uma revisão registrada do
+critério do Fletcher, a evolução do erro em todo o catálogo, o HotSpot3D na GH200 e formulações mais densas para os Tensor Cores.
+
+%% =====================================================================================================================
+\section{Uso de assistente de IA}\label{sec:ia}
+
+A IA foi usada como \textit{pair programming} no desenvolvimento do ReproHPC e do HPCAtlas, na execução e na coordenação dos
+experimentos e na análise e na escrita dos resultados. A ferramenta foi o Claude Code, no VS Code, com o modelo Claude
+Opus 5.5, da Anthropic. Cada mudança só era incorporada ao repositório após passar pelos testes, pela conferência de
+hashes e pela verificação contra valores já registrados.
+
+%% =====================================================================================================================
+\section{Disponibilidade dos artefatos}\label{sec:artefatos}
+
+Todos os artefatos estão no repositório do trabalho (Tabela~\ref{tab:artefatos}). O comando \texttt{nix develop .\#report} abre o
+ambiente com as versões fixadas, e \texttt{make -C report-etapa3} confere as entradas contra os manifestos, refaz as
+análises, as figuras e as tabelas e compila este texto.
+
+\begin{table}[ht]
+\caption{Onde está cada artefato. Os quatro primeiros têm um diretório com esse nome em \texttt{experiments/} (desenho e plano),
+\texttt{lab-notebook/} (pré-registro e notebook) e \texttt{experiments-results/} (análise).}\label{tab:artefatos}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Artefato & Caminho \\
+\midrule
+Tempo & \path{precision-strategies-e3} \\
+Energia & \path{precision-tradeoff} \\
+Bits & \path{precision-boundaries} \\
+Arredondamento & \path{precision-placement} \\
+Tempo na GH200 & \path{validations/etapa3-gh200/} \\
+Evolução & \path{validations/precision-e1a-fields/} \\
+Triagem e outras validações & \path{validations/} \\
+\addlinespace
+Dados brutos (Git LFS) & \path{experiments-raw-output/}, \path{validations/raw-output/} \\
+Código das aplicações e da análise & \path{applications/}, \path{analysis/} \\
+Framework de coleta e ambiente & \path{reprohpc/}, \path{flake.nix} \\
+Este relatório e os slides & \path{report-etapa3/} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{acks}
+Os experimentos com as RTX~4090 e a L40S usaram a infraestrutura do Parque Computacional de Alto Desempenho (PCAD) do
+INF/UFRGS (\url{http://gppd-hpc.inf.ufrgs.br}). Os experimentos com a GH200 foram feitos no \textit{testbed} Grid'5000,
+mantido por um grupo de interesse científico sediado pelo Inria, que inclui o CNRS, a RENATER e várias universidades,
+além de outras organizações (\url{https://www.grid5000.fr}).
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{referencias}
+
+\appendix
+\section{Código do projeto experimental}\label{ap:desenho}
+
+O desenho de cada experimento é gerado por um \texttt{generate.R}, que lê fatores, níveis, réplicas e semente do
+\texttt{experiment.json}. O trecho abaixo, do experimento de tempo, sorteia a ordem dentro de cada bloco completo. A ordem
+gerada fica no \texttt{design.csv}, e é essa a ordem que o ReproHPC executa.
+
+\begin{small}
+\begin{verbatim}
+RNGkind(kind = "Mersenne-Twister", normal.kind = "Inversion", sample.kind = "Rejection")
+set.seed(design$seed)
+randomized_block <- function(block, cells) {
+  cbind(replicate = block, cells[sample.int(nrow(cells)), , drop = FALSE])
+}
+plan <- do.call(rbind, lapply(seq_len(design$replicates), randomized_block,
+                              cells = cells))
+plan <- cbind(run_order = seq_len(nrow(plan)), plan)
+\end{verbatim}
+\end{small}
+
+\section{Catálogo de estratégias}\label{ap:estrategias}
+
+A Tabela~\ref{tab:catalogo} relaciona o nome de cada estratégia nas figuras ao código usado no repositório.
+
+\begin{table}[h]
+\caption{Estratégias do experimento de tempo, pela classe do estado, e aplicações em que cada uma é executada: Fletcher (F) e HotSpot3D (H).}\label{tab:catalogo}
+\scriptsize\setlength{\tabcolsep}{3.8pt}
+\input{tabelas/catalogo}
+\end{table}
+
+\end{document}

@@ -1,0 +1,22 @@
+% Fluxo dos dados, do desenho ao texto, em duas fases (adaptado da Etapa 2).
+\begin{tikzpicture}[font=\scriptsize, node distance=3.2mm, >={Stealth[length=1.8mm]},
+  doc/.style={draw, fill=white, minimum width=1.75cm, minimum height=0.95cm, align=center, inner sep=2pt},
+  db/.style={cylinder, shape border rotate=90, aspect=0.25, draw, fill=cExp!10, minimum width=1.75cm, minimum height=1.1cm, align=center, inner sep=1pt},
+  run/.style={draw, circle, fill=cMan!25, minimum size=1.15cm, align=center, inner sep=0pt}]
+\node[doc] (d) {desenho\\(\texttt{generate.R})};
+\node[run, right=of d] (r) {ReproHPC};
+\node[db, right=of r] (raw) {brutos e\\recibos};
+\node[db, right=of raw] (lfs) {Git LFS\\(pacotes)};
+\node[run, below=9mm of d] (f) {\texttt{finalize}};
+\node[db, right=of f] (ed) {edição da\\análise};
+\node[run, right=of ed] (nb) {notebook\\Quarto};
+\node[run, right=of nb] (rr) {R deste\\relatório};
+\node[doc, right=of rr] (t) {figuras,\\tabelas, texto};
+\draw[->] (d) -- (r); \draw[->] (r) -- (raw); \draw[->] (raw) -- (lfs);
+\draw[->] (raw.south) |- ++(0,-0.45) -| (f.north);
+\draw[->] (f) -- (ed); \draw[->] (ed) -- (nb); \draw[->] (ed.south) |- ++(0,-0.38) -| (rr.south); \draw[->] (rr) -- (t);
+\begin{scope}[on background layer]
+\node[fill=gray!8, rounded corners, fit=(d)(r)(raw)(lfs), inner sep=2.2mm, label={[font=\scriptsize, anchor=south west]north west:Fase 1: coleta}] {};
+\node[fill=blue!5, rounded corners, fit=(f)(ed)(nb)(rr)(t), inner sep=2.2mm, label={[font=\scriptsize, anchor=north west]south west:Fase 2: análise}] {};
+\end{scope}
+\end{tikzpicture}

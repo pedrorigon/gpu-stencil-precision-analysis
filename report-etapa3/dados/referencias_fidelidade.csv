@@ -1,0 +1,17 @@
+application,load,final_checksum,execucoes
+fletcher,c120,61890fe03fe22128,3
+fletcher,c184,3b9593467671b33f,3
+fletcher,c248,2e592d7797d561c7,3
+fletcher,c312,b1cd1c7560b2208f,3
+fletcher,c376,47e147a267ec2239,3
+fletcher,c440,99dd129c7bf79976,3
+fletcher,c504,0b61807e3cb6b745,3
+fletcher,c536,cd26444c40ba5cd5,3
+hotspot3d,1024x1024x128,f9759bbbc39129e5,3
+hotspot3d,1024x1024x16,b1103fa3fa66e7fe,3
+hotspot3d,1024x1024x256,b31e4c192fb3d5d8,3
+hotspot3d,1024x1024x32,6e6a2d3c5c6209ef,3
+hotspot3d,1024x1024x4,7aa890726113a0f5,3
+hotspot3d,1024x1024x64,2eb2046bfd085555,3
+hotspot3d,1024x1024x8,86fa5ee31210f501,3
+hotspot3d,512x512x8,36796a44ed2613d6,3

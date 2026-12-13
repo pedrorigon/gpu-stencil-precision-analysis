@@ -1,0 +1,15 @@
+% Round-to-nearest (RN) e stochastic rounding (SR), e a estagnação de incrementos pequenos (da Etapa 2).
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.6mm]}]
+\draw[thick] (0,0) -- (7,0);
+\foreach \x/\l in {1/a, 6/b} { \draw[thick] (\x,-0.12) -- (\x,0.12); \node[below] at (\x,-0.12) {$\l$}; }
+\fill[cB] (2.4,0) circle (1.6pt); \node[above] at (2.4,0.08) {$x$};
+\draw[->, cA, thick] (2.4,0.45) to[bend right=30] (1.05,0.45); \node[cA, anchor=south] at (1.7,0.75) {RN: sempre $a$};
+\draw[->, cC, thick] (2.4,-0.45) to[bend left=30] (1.05,-0.45); \node[cC, anchor=north] at (1.2,-0.85) {$P(a) = \frac{b-x}{b-a} = 0{,}72$};
+\draw[->, cC, thick] (2.4,-0.45) to[bend right=20] (5.95,-0.45); \node[cC, anchor=north] at (4.6,-0.85) {$P(b) = \frac{x-a}{b-a} = 0{,}28$};
+\node[cC, anchor=north] at (2.9,-1.45) {SR};
+\node[draw, rounded corners=2pt, align=left, anchor=west, text width=6.4cm] at (7.6,0) {\textbf{Estagnação.} Com $\Delta T = 0{,}3$~ULP por passo:\\
+RN: $T + \Delta T \to T$ em todo passo (o estado congela);\\
+SR: $T + \Delta T \to T + 1$~ULP com probabilidade $0{,}3$ (em média, $T + \Delta T$);\\
+forma de incremento: $\Delta T$ em FP32, só $T + \Delta T$ é arredondado.};
+\end{tikzpicture}}

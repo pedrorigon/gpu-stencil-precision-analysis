@@ -1,0 +1,12 @@
+# Auxiliares do LaTeX e prévias PNG das figuras (o pipeline as refaz; o LaTeX usa os PDFs).
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+comment.cut
+figuras/*.png
+slides/figuras/*.png
+*.xdv

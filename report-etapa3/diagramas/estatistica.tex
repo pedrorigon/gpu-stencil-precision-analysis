@@ -1,0 +1,8 @@
+% Tratamento estatístico do E3, do log do tempo às classes e às hipóteses (adaptado da Etapa 2).
+\begin{tikzpicture}[font=\scriptsize, st/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=white, minimum height=1.45cm, text width=2.65cm}, >={Stealth[length=1.6mm]}]
+\node[st] (a) {\textbf{dez blocos por célula}\\$\log T$ de cada execução\\(2 nós $\times$ 5 blocos)};
+\node[st, right=0.35cm of a, text width=3.0cm] (b) {\textbf{modelo misto (REML)}\\célula + nó + nó$\times$célula\\+ bloco(nó) + $\varepsilon$};
+\node[st, right=0.35cm of b] (c) {\textbf{razão e IC 95\,\%}\\$R = T(s)/T(\text{ref})$\\gl da interação nó$\times$célula};
+\node[st, right=0.35cm of c, text width=3.05cm] (d) {\textbf{classes e testes}\\margem de 5\,\% (TOST);\\bootstrap por bloco;\\Holm nas hipóteses de tempo};
+\draw[->] (a) -- (b); \draw[->] (b) -- (c); \draw[->] (c) -- (d);
+\end{tikzpicture}

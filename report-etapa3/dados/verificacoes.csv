@@ -1,0 +1,8 @@
+verificacao,aprovada,detalhe
+Edição do E3 íntegra,TRUE,e3/tables/e3_razoes_agregadas.csv e native/runs_all.csv
+Resumos da fidelidade conferem com os manifestos,TRUE,"fid-tupi4-844146-4, fid-tupi5-844147-2, fid-tupi6-844148-2"
+Referência FP64 com um só checksum por carga nos três nós,TRUE,"16 cargas, 48 execuções"
+"Toda configuração de tempo tem fidelidade, salvo recusa de domínio",TRUE,3 recusas (oz64)
+Sem valores não finitos na fidelidade,TRUE,0 linhas
+Determinísticas com um só valor entre nós e tentativas,TRUE,
+Estado final igual entre o passo de validação e as execuções de tempo,TRUE,"773 pares (configuração e, no SR, semente)"

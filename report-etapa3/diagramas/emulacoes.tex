@@ -1,0 +1,39 @@
+% Precisão maior a partir de operações menores: Ozaki e pares de FP32 (da Etapa 2) e as expansões BF16 dos Tensor Cores.
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.6mm]}]
+\begin{scope}
+\node[anchor=west] at (0,1.5) {\textbf{Esquema de Ozaki} (\strat{oz64})};
+\node[anchor=east] at (-0.1,0.9) {$T$ (FP64)};
+\draw[fill=cExp!25] (0,0.7) rectangle (6,1.1); \node at (3,0.9) {ponto fixo de 63 bits};
+\foreach \k in {0,...,5} { \draw[fill=cMan!40] (\k,0) rectangle (\k+0.95,0.4); \node at (\k+0.475,0.2) {$T_\k$}; }
+\node[anchor=east] at (-0.1,0.2) {6 fatias de 10 bits};
+\draw[->] (3,0.7) -- (3,0.42);
+\foreach \a in {0,...,5} { \foreach \b in {0,...,5} {
+  \pgfmathtruncatemacro{\keep}{(\a+\b<7) ? 1 : 0}
+  \ifnum\keep=1 \def\cellcol{cC!55}\else\def\cellcol{gray!15}\fi
+  \fill[\cellcol] (6.6+\b*0.3,-0.2-\a*0.3) rectangle ++(0.28,0.28); } }
+\node[align=center] at (7.5,0.42) {pares de fatias $(a, b)$};
+\node[anchor=west, align=left, text width=4.3cm] at (8.6,-0.75) {verde: produtos parciais exatos em FP32 ($\le 23$ bits); cinza: abaixo de $2^{-57}$, omitidos. Soma inteira de 64 bits e um só arredondamento para FP64};
+\end{scope}
+\begin{scope}[yshift=-2.75cm]
+\node[anchor=west] at (0,0.75) {\textbf{Pares de FP32} (\strat{dw32}, double-word)};
+\draw[fill=cExp!25] (0,0) rectangle (2.6,0.4); \node at (1.3,0.2) {$x_h$ (FP32)};
+\node at (2.85,0.2) {$+$};
+\draw[fill=cMan!40] (3.1,0) rectangle (7.3,0.4); \node at (5.2,0.2) {$x_l$ (FP32), com $|x_l| \le \tfrac{1}{2}\,\mathrm{ulp}(x_h)$};
+\node[anchor=west, align=left] at (7.5,0.2) {soma sem erro: $s + e = a + b$ exatamente;\\produto sem erro: $p = a b$, $e = \mathrm{fma}(a, b, -p)$};
+\end{scope}
+\begin{scope}[yshift=-4.75cm]
+\node[anchor=west] at (0,1.05) {\textbf{Componentes BF16 nos Tensor Cores} (\strat{tcbf16x3}, \strat{tcbf16x6}, \strat{tcbf16x9})};
+\draw[fill=cExp!30] (0,0.2) rectangle (1.6,0.6); \node at (0.8,0.4) {$x_1$};
+\node at (1.8,0.4) {$+$};
+\draw[fill=cExp!18] (2.0,0.2) rectangle (3.6,0.6); \node at (2.8,0.4) {$x_2$};
+\node at (3.8,0.4) {$+$};
+\draw[fill=cExp!8] (4.0,0.2) rectangle (5.6,0.6); \node at (4.8,0.4) {$x_3$};
+\node[anchor=north west, align=left] at (0,0.12) {um FP32 como soma de três BF16; o mesmo para cada peso $w = w_1 + w_2 + w_3$};
+\foreach \i in {1,2,3} { \foreach \j in {1,2,3} {
+  \pgfmathtruncatemacro{\s}{\i+\j}
+  \ifnum\s<4 \def\cc{cC!75}\else\ifnum\s<5 \def\cc{cC!40}\else\def\cc{cC!12}\fi\fi
+  \fill[\cc] (6.2+\j*0.4,0.85-\i*0.4) rectangle ++(0.36,0.36);
+  \node[font=\tiny] at (6.2+\j*0.4+0.18,0.85-\i*0.4+0.18) {$x_{\i}w_{\j}$}; } }
+\node[anchor=west, align=left, text width=4.0cm] at (7.9,0.05) {produtos por MMA: $\times 3$ usa os de $i + j \le 3$, $\times 6$ acrescenta $i + j = 4$, $\times 9$ usa os nove; soma compensada em FP32};
+\end{scope}
+\end{tikzpicture}

@@ -1,0 +1,4 @@
+application,precision,workload_id,exit_code,motivo
+hotspot3d,oz64,hs3d-1024x1024x16-s5000,6,"precondition_failed: oz64 exige temperaturas positivas < 1024, pesos não negativos e potência escalada < 1024 |"
+hotspot3d,oz64,hs3d-1024x1024x4-s5000,6,"precondition_failed: oz64 exige temperaturas positivas < 1024, pesos não negativos e potência escalada < 1024 |"
+hotspot3d,oz64,hs3d-1024x1024x8-s5000,6,"precondition_failed: oz64 exige temperaturas positivas < 1024, pesos não negativos e potência escalada < 1024 |"

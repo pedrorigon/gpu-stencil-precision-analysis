@@ -1,0 +1,14 @@
+\begin{tabular}{@{}llrr@{}}
+\toprule
+& Mudança & Tempo & Faixa \\
+\midrule
+Fletcher & CUDA Cores $\to$ Tensor Cores, mesma aritmética FP16 & 0,51 & 0,48--0,52 \\
+ & FP32 em tiles $\to$ TF32 nos Tensor Cores & 0,92 & 0,90--0,94 \\
+ & três $\to$ nove produtos BF16 por operação & 1,29 & 1,27--1,32 \\
+ & FP16 $\to$ FP16 com soma FP32 e SR & 0,99 & 0,98--1,02 \\
+\addlinespace
+HotSpot3D & FP32 $\to$ FP32 com incremento & 0,99 & 0,98--1,05 \\
+ & RN $\to$ SR no incremento & 1,02 & 0,98--1,10 \\
+ & ponto fixo de 32 $\to$ 16~bits & 1,19 & 1,14--1,22 \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,65 @@
+\begin{tabular}[t]{@{}lllcc@{}}
+\toprule
+Nome nas figuras & Código & Unidade & F & H \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{FP64 e emulações}} \\
+FP64 & \strat{fp64} & CUDA & $\bullet$ & $\bullet$ \\
+FP64 por INT8 (TC) & \strat{tci8fp64} & Tensor & $\bullet$ & $\bullet$ \\
+FP64 por INT8 + CRT (TC) & \strat{tci8crt} & Tensor & $\bullet$ & $\bullet$ \\
+FP64 + Emu (Ozaki) & \strat{oz64} & software &  & $\bullet$ \\
+FP64 + Emu (2×FP32) & \strat{dw32} & software & $\bullet$ & $\bullet$ \\
+FP64 por INT8 (DP4A) & \strat{dp4afp64} & software & $\bullet$ & $\bullet$ \\
+\addlinespace[2pt]
+\multicolumn{5}{@{}l}{\textit{32 bits}} \\
+FP32 & \strat{fp32} & CUDA & $\bullet$ & $\bullet$ \\
+FP32 + Inc & \strat{fp32d} & CUDA &  & $\bullet$ \\
+FP32 + Inc + SR & \strat{fp32dsr} & CUDA &  & $\bullet$ \\
+FP32 + Inc centrado & \strat{fp32dc} & CUDA &  & $\bullet$ \\
+FP16 + resíduo FP16 & \strat{fp16res} & CUDA &  & $\bullet$ \\
+Tend. FP16, estado FP32 & \strat{fp16t32} & CUDA & $\bullet$ & $\bullet$ \\
+Tend. BF16, estado FP32 & \strat{bf16t32} & CUDA & $\bullet$ & $\bullet$ \\
+Q24 em 32 bits & \strat{i32q24} & CUDA & $\bullet$ & $\bullet$ \\
+FP32 em tiles do TC & \strat{tc32control} & CUDA & $\bullet$ &  \\
+FP32 em diferenças & \strat{fp32diff} & CUDA & $\bullet$ &  \\
+FP32 adimensional & \strat{fp32nd} & CUDA & $\bullet$ &  \\
+FP16 adim. + Kahan & \strat{fp16ndk} & CUDA & $\bullet$ &  \\
+TC TF32 & \strat{tctf32} & Tensor & $\bullet$ & $\bullet$ \\
+TC BF16×9 & \strat{tcbf16x9} & Tensor & $\bullet$ & $\bullet$ \\
+TC 3×TF32 & \strat{tctf32x3} & Tensor & $\bullet$ & $\bullet$ \\
+TC BF16×3 & \strat{tcbf16x3} & Tensor & $\bullet$ &  \\
+TC BF16×6 & \strat{tcbf16x6} & Tensor & $\bullet$ &  \\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}[t]{@{}lllcc@{}}
+\toprule
+Nome nas figuras & Código & Unidade & F & H \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{16~bits}} \\
+FP16 + Inc centrado comp. & \strat{fp16c} & CUDA &  & $\bullet$ \\
+FP16 + soma FP32 + SR & \strat{fp16wsr} & CUDA &  & $\bullet$ \\
+BF16 + soma FP32 + SR & \strat{bf16wsr} & CUDA &  & $\bullet$ \\
+Q12 em 16 bits + SR & \strat{i16q12sr} & CUDA &  & $\bullet$ \\
+Q12 em 16 bits & \strat{i16q12} & CUDA &  & $\bullet$ \\
+BF16 em diferenças & \strat{bf16} & CUDA & $\bullet$ &  \\
+FP16 adimensional & \strat{fp16nd} & CUDA & $\bullet$ &  \\
+BF16 adimensional & \strat{bf16nd} & CUDA & $\bullet$ &  \\
+FP16 adim. + soma FP32 + SR & \strat{fp16ndsr} & CUDA & $\bullet$ &  \\
+TC FP16 & \strat{tc16} & Tensor & $\bullet$ & $\bullet$ \\
+TC FP16, acum. FP16 & \strat{tc16h} & Tensor & $\bullet$ & $\bullet$ \\
+TC BF16 & \strat{tcbf16} & Tensor & $\bullet$ &  \\
+TC FP16 + escala por bloco & \strat{bfp16tc16} & Tensor & $\bullet$ &  \\
+FP16 emulado + SR & \strat{emufp16sr} & software &  & $\bullet$ \\
+BF16 emulado + SR & \strat{emubf16sr} & software &  & $\bullet$ \\
+Posit(16,1) emulado & \strat{emup16} & software & $\bullet$ & $\bullet$ \\
+E6M9 emulado & \strat{emue6m9} & software & $\bullet$ &  \\
+Aritm. do TC FP16 em CUDA Cores & \strat{tcs16} & software & $\bullet$ &  \\
+Aritm. do TC BF16 em CUDA Cores & \strat{tcsbf16} & software & $\bullet$ &  \\
+\addlinespace[2pt]
+\multicolumn{5}{@{}l}{\textit{Emulados de 19 a 28 bits}} \\
+E8M10 emulado & \strat{emue8m10} & software & $\bullet$ & $\bullet$ \\
+E8M13 emulado & \strat{emue8m13} & software & $\bullet$ & $\bullet$ \\
+E8M16 emulado & \strat{emue8m16} & software & $\bullet$ & $\bullet$ \\
+E8M19 emulado & \strat{emue8m19} & software & $\bullet$ & $\bullet$ \\
+\bottomrule
+\end{tabular}

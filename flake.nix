@@ -106,6 +106,30 @@
         shellHook = reprohpcRevisionHook;
       } // reproHpcEnv pkgs);
 
+      # Relatório final da Etapa 3 (report-etapa3/): pdfLaTeX com os pacotes que a classe acmart 2.14 carrega (a classe
+      # fica no diretório, gerada da fonte oficial), português, R da análise com rótulo direto e composição de painéis,
+      # e as fontes do ACM (Libertine e Biolinum) para as figuras casarem com o texto.
+      reportTeX = pkgs: pkgs.texliveSmall.withPackages (ps: with ps; [
+        latexmk
+        babel babel-portuges hyphen-portuguese preprint pbalance booktabs caption cmap comment doclicense
+        draftwatermark environ etoolbox fancyhdr float fontaxes framed geometry graphics hyperref hyperxmp
+        ifmtarg iftex inconsolata libertine microtype mweights natbib ncctools newtx refcount setspace
+        textcase totpages trimspaces xcolor xkeyval xstring zref
+        multirow siunitx
+      ]);
+      mkReportShell = pkgs: pkgs.mkShell {
+        packages = [
+          (reportTeX pkgs)
+          (pkgs.rWrapper.override { packages = analysisRPackages pkgs ++ (with pkgs.rPackages; [ ggrepel patchwork ]); })
+          pkgs.fontconfig pkgs.git pkgs.gnumake pkgs.coreutils pkgs.findutils pkgs.gnused pkgs.gnugrep pkgs.gawk
+          pkgs.poppler-utils
+        ];
+        FONTCONFIG_FILE = pkgs.makeFontsConf {
+          fontDirectories = [ pkgs.libertine pkgs.tex-gyre.heros pkgs.lmodern pkgs.dejavu_fonts ];
+        };
+        LC_ALL = "C.UTF-8";
+      };
+
       # Shell de desenvolvimento. node: só build, execução e testes (nós de computação e contêiner);
       # default: node + análise (R, Quarto e fontes das figuras).
       mkStencilShell = pkgs: { analysis, withReproHpc ? false, profiling ? false }:
@@ -238,9 +262,11 @@
         default = mkStencilShell pkgs { analysis = true; withReproHpc = true; };
         node = mkStencilShell pkgs { analysis = false; withReproHpc = true; };
         controller = mkControllerShell pkgs;
+        report = mkReportShell pkgs;
       }) // forDarwinSystems (pkgs: {
         default = mkControllerShell pkgs;
         controller = mkControllerShell pkgs;
+        report = mkReportShell pkgs;
       });
       # Locked CUDA image recipe consumed by reprohpc image build.
       packages = forAllSystems (pkgs: (controllerPackages pkgs) // {

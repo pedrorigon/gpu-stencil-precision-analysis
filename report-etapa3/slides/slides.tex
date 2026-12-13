@@ -1,0 +1,149 @@
+%% Apresentação final da Etapa 3 (INF01146, PPGC/UFRGS), com a identidade visual da apresentação da Etapa 1. As figuras são
+%% recortes das do relatório, feitos por figuras.R com as mesmas entradas e funções, que mostram só o ponto principal de cada
+%% resultado; os diagramas vêm de ../diagramas/. Os números vêm de ../tabelas/numeros.tex e de numeros.tex. A fala de cada
+%% slide está em roteiro.md.
+%% Compilação: make -C report-etapa3 slides (XeLaTeX, com as fontes do shell report).
+\documentclass{article}
+\usepackage[paperwidth=720bp,paperheight=405bp,margin=0pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Heros}
+\newfontfamily\fonttitulo[WordSpace=1.3]{Linux Libertine O}
+\setmonofont[Scale=0.9]{DejaVu Sans Mono}
+\usepackage{graphicx,booktabs,tikz,hyperref}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,decorations.pathreplacing,shapes.geometric}
+\hypersetup{pdftitle={Precisão numérica reduzida em aplicações de stencil 3D na GPU},pdfauthor={Pedro Henrique Casarotto Rigon},hidelinks}
+\graphicspath{{figuras/}{logos/}{../figuras/}}
+\pagestyle{empty}\setlength{\parindent}{0pt}\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000
+\definecolor{vinho}{HTML}{6B0000}\definecolor{tinta}{HTML}{222222}\definecolor{cinza}{HTML}{5A5A5A}\definecolor{fundo}{HTML}{F5F1F0}
+% as cores dos diagramas do relatório (Okabe–Ito)
+\definecolor{cSign}{HTML}{999999}\definecolor{cExp}{HTML}{0072B2}\definecolor{cMan}{HTML}{E69F00}\definecolor{cFix}{HTML}{009E73}
+\definecolor{cA}{HTML}{0072B2}\definecolor{cB}{HTML}{D55E00}\definecolor{cC}{HTML}{009E73}\definecolor{cD}{HTML}{E69F00}
+\newcommand{\strat}[1]{\texttt{#1}}
+\input{../tabelas/numeros}
+\input{numeros}
+\newcommand{\corpo}{\fontsize{14.5}{18.5}\selectfont}
+\newcommand{\menor}{\fontsize{12.5}{16}\selectfont}
+\newcommand{\mini}{\fontsize{11}{14}\selectfont}
+% A tabela do slide 3 usa 9,5 pt, e o tabular entra em modo matemático: sem esta declaração, o LaTeX procuraria as fontes
+% matemáticas do Computer Modern em 9,5 pt, tamanho que não existe, e as substituiria por 9 pt com aviso.
+\DeclareMathSizes{9.5}{9}{7}{5}
+\newcommand{\hl}[1]{\textcolor{vinho}{\textbf{#1}}}
+% \topico{texto}: um item da lista, com marcador vinho e a segunda linha recuada
+\newcommand{\topico}[1]{\par\hangindent=13bp\hangafter=1\noindent\makebox[13bp][l]{\textcolor{vinho}{\rule[2bp]{6bp}{6bp}}}#1\par\smallskip}
+% \no{x}{y}{largura}{texto}: bloco de texto com o canto superior esquerdo em (x, y), em pontos a partir do canto do slide. O
+% \par final fecha o parágrafo dentro do bloco, para valer a entrelinha do tamanho escolhido nele.
+\newcommand{\no}[4]{\node[anchor=north west,inner sep=0pt,text width=#3bp,align=left] at (#1,#2) {#4\par};}
+\newcommand{\fig}[4]{\node[anchor=north west,inner sep=0pt] at (#1,#2) {\includegraphics[width=#3bp]{#4}};}
+% \nota{texto}: uma linha de leitura da figura, no pé do slide
+\newcommand{\nota}[1]{\node[anchor=north,inner sep=0pt,text width=600bp,align=center] at (360,355) {\menor #1\par};}
+% Os diagramas do relatório são compostos numa caixa fora do quadro do slide: dentro dele, herdariam as unidades e o eixo y
+% invertido do quadro.
+\newsavebox{\diagfatoriais}\newsavebox{\diagcontroles}\newsavebox{\diagfluxo}
+\newcounter{slide}
+\newenvironment{slide}[1]{\clearpage\stepcounter{slide}\null\begin{tikzpicture}[remember picture,overlay,x=1bp,y=-1bp,shift={(current page.north west)},text=tinta]
+  \node[anchor=west,inner sep=0pt,text width=664bp,align=left] at (28,29) {\fonttitulo\bfseries\fontsize{22}{25}\selectfont #1\par};
+  \fill[vinho] (0,54) rectangle (720,56.5); \fill[vinho] (0,402.5) rectangle (720,405);
+  \node[anchor=south west,inner sep=0pt] at (10,399) {\includegraphics[height=22bp]{inf}};
+  \node[anchor=south east,inner sep=0pt] at (710,399) {\includegraphics[height=27bp]{ufrgs}};
+  \node[inner sep=0pt] at (360,391) {\mini\textcolor{cinza}{\theslide}};}{\end{tikzpicture}}
+\begin{document}
+\sbox{\diagfatoriais}{\input{../diagramas/fatoriais}}\sbox{\diagcontroles}{\input{../diagramas/controles}}\sbox{\diagfluxo}{\input{../diagramas/fluxo}}
+
+%% ---- 1. Capa ------------------------------------------------------------------------------------------------------------
+\stepcounter{slide}\null\begin{tikzpicture}[remember picture,overlay,x=1bp,y=-1bp,shift={(current page.north west)},text=tinta]
+\fill[vinho] (0,24) rectangle (720,150);
+\node[inner sep=0pt,text width=650bp,align=center,text=white] at (360,87) {\fonttitulo\bfseries\fontsize{29}{35}\selectfont
+  Precisão numérica reduzida em aplicações de stencil 3D na GPU: desempenho, recursos e fidelidade\par};
+\node[anchor=north,inner sep=0pt] at (270,164) {\includegraphics[width=100bp]{capa_hotspot3d}};
+\node[anchor=north,inner sep=0pt] at (450,164) {\includegraphics[width=100bp]{capa_fletcher}};
+\node[inner sep=0pt] at (270,276) {\mini\textcolor{cinza}{HotSpot3D: difusão térmica}};
+\node[inner sep=0pt] at (450,276) {\mini\textcolor{cinza}{Fletcher: propagação de ondas}};
+\node[inner sep=0pt,text width=420bp,align=center] at (360,305) {\fonttitulo\bfseries\fontsize{19}{23}\selectfont Pedro Henrique Casarotto Rigon\par};
+\node[inner sep=0pt,text width=420bp,align=center] at (360,354) {\menor Apresentação final (Etapa 3)\\ INF01146, Análise de Desempenho, PPGC/UFRGS\\ Professor: Lucas M. Schnorr\par};
+\node[anchor=south west,inner sep=0pt] at (12,396) {\includegraphics[height=44bp]{inf}};
+\node[anchor=south east,inner sep=0pt] at (708,396) {\includegraphics[height=58bp]{ufrgs}};
+\fill[vinho] (0,402.5) rectangle (720,405);
+\end{tikzpicture}
+
+%% ---- 2. Projeto experimental (Figura 4) ----------------------------------------------------------------------------------------
+\begin{slide}{Projeto experimental}
+\node[anchor=north,inner sep=0pt] at (360,66) {\resizebox{!}{300bp}{\usebox{\diagfatoriais}}};
+\end{slide}
+
+%% ---- 3. Controle, reprodutibilidade e IA (Figuras 6 e 7 e Tabela 2) -----------------------------------------------------------
+\begin{slide}{Controle experimental, reprodutibilidade e uso de IA}
+\node[anchor=north,inner sep=0pt] at (360,66) {\resizebox{650bp}{!}{\usebox{\diagcontroles}}};
+% A Tabela 2 do relatório (tab:ambiente), sem a linha dos experimentos, que fica na fala. Os valores medidos vêm das mesmas
+% macros; os demais repetem os do relatório e devem mudar junto com eles.
+\node[anchor=east,inner sep=0pt] at (680,254) {\fontsize{9.5}{11.5}\selectfont\setlength{\tabcolsep}{5pt}%
+  \begin{tabular}{@{}llll@{}}
+  \toprule
+  Item & RTX~4090 & L40S & GH200 \\
+  \midrule
+  Arquitetura & Ada, \GpuSms{} SMs & Ada, 142 SMs & Hopper, \GhSms{} SMs \\
+  Processador & Core i9-14900KF & 2 \texttimes{} Grace (ARM) & Grace (ARM) \\
+  Sistema & Debian 12 & Debian 12 & Ubuntu 24.04 \\
+  Driver NVIDIA & 590.44.01 & 590.44.01 & 570.124.06 \\
+  Memória da GPU & 23,5~GiB & 44,4~GiB & 95,6~GiB \\
+  Cache L2 & \RtxLdois~MiB & 96~MiB & \GhLdois~MiB \\
+  Clock do SM (MHz) & \RtxClockA--\RtxClockB & 2.490 & \GhSm \\
+  Clock da memória (MHz) & \RtxMem & 9.001 & \GhMem \\
+  Limite de potência & \RtxPotA--\RtxPotB~W & 350~W & \GhPotencia~W \\
+  \bottomrule
+  \end{tabular}};
+\node[anchor=west,inner sep=0pt] at (40,254) {\resizebox{!}{126bp}{\usebox{\diagfluxo}}};
+\draw[vinho,line width=0.8bp] (40,333) rectangle (680,371);
+\no{50}{338}{620}{\mini\textbf{IA:} foi usada como \textit{pair programming} no desenvolvimento do ReproHPC e do HPCAtlas, na execução e coordenação dos experimentos e na análise e escrita dos resultados: Claude Code com Claude Opus 5.5 e Codex com GPT-6.}
+\end{slide}
+
+%% ---- 4. Tempo (recorte das Figuras 8 e 11) ----------------------------------------------------------------------------------------
+\begin{slide}{Tempo de execução}
+\node[anchor=north,inner sep=0pt] at (360,62) {\includegraphics[width=650bp]{figuras/tempo}};
+\end{slide}
+
+%% ---- 5 e 6. Estado final de todas as estratégias, um slide por aplicação (Figuras 14 e 15, só o estado) ----------------------------
+\begin{slide}{Estado final: Fletcher}
+\node[anchor=north,inner sep=0pt] at (360,60) {\includegraphics[width=690bp]{figuras/estados_fletcher}};
+\node[anchor=south east,inner sep=0pt] at (636,386) {\mini\textcolor{cinza}{†: excluída pela triagem}};
+\end{slide}
+
+\begin{slide}{Estado final: HotSpot3D}
+\node[anchor=north,inner sep=0pt] at (360,60) {\includegraphics[width=690bp]{figuras/estados_hotspot3d}};
+\node[anchor=south east,inner sep=0pt] at (636,386) {\mini\textcolor{cinza}{†: excluída pela triagem}};
+\end{slide}
+
+%% ---- 7. Evolução do erro (recorte da Figura 17) ------------------------------------------------------------------------------------
+\begin{slide}{Evolução do erro}
+\node[anchor=north,inner sep=0pt] at (360,62) {\includegraphics[width=650bp]{figuras/evolucao}};
+\node[anchor=south east,inner sep=0pt] at (636,386) {\mini\textcolor{cinza}{†: excluída pela triagem}};
+\end{slide}
+
+%% ---- 8. Bits e arredondamento (recorte da Figura 18) -------------------------------------------------------------------------------
+\begin{slide}{Bits e arredondamento}
+\node[anchor=north,inner sep=0pt] at (360,62) {\includegraphics[width=650bp]{figuras/bits}};
+\end{slide}
+
+%% ---- 9. A escolha (recorte da Figura 19, com as melhores estratégias) ---------------------------------------------------------------------------------------------
+\begin{slide}{Escolha da estratégia}
+\node[anchor=north,inner sep=0pt] at (360,62) {\includegraphics[width=650bp]{figuras/escolha}};
+\end{slide}
+
+%% ---- 10. Conclusões e limitações --------------------------------------------------------------------------------------------
+\begin{slide}{Conclusões e limitações}
+\no{36}{70}{400}{\fontsize{17}{21}\selectfont\textbf{Conclusões}\par\medskip\fontsize{13.5}{17}\selectfont
+  \topico{Fletcher: FP32, \SlVezesFlRtx{} vezes mais rápido que o FP64 na RTX~4090 e \SlVezesFlGh{} na GH200}
+  \topico{HotSpot3D: FP32 com incremento e SR, com metade do tempo do FP64 e erro abaixo de 0,001~K}
+  \topico{16 bits: ganho grande só quando o estado passa a caber na L2 (¼ do tempo do FP32); no Fletcher, é pequeno}
+  \topico{A maioria das estratégias é mais lenta que o FP32; Tensor Cores e emulação perdem para os CUDA Cores no mesmo formato}
+  \topico{Cada bit de mantissa reduz o erro à metade; o SR elimina o viés na difusão}
+  \topico{Antes de reduzir a precisão: avaliar o throughput de FP64 da GPU e o working set em relação à L2}}
+\fill[fundo] (458,66) rectangle (694,300);
+\no{472}{78}{212}{\fontsize{17}{21}\selectfont\textbf{Limitações}\par\medskip\fontsize{13.5}{17}\selectfont
+  \topico{Sem GPU Blackwell para validar as hipóteses na arquitetura mais recente}
+  \topico{HotSpot3D sem GH200: faltou tempo hábil}
+  \topico{Duas placas RTX~4090 no experimento de tempo}
+  \topico{Diversidade limitada de aplicações stencil: apenas duas avaliadas}}
+\node[inner sep=0pt] at (360,370) {\mini\textcolor{cinza}{Código, dados, notebooks e relatório: \textbf{github.com/pedrorigon/gpu-stencil-precision-analysis}}};
+\end{slide}
+\end{document}

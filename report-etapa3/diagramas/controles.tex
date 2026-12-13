@@ -1,0 +1,9 @@
+% Controles experimentais do E3 e a evidência gravada em cada execução.
+\begin{tikzpicture}[font=\scriptsize, comp/.style={align=left, inner sep=4pt, text width=3.05cm, anchor=north west}]
+\newcommand{\ok}{\textcolor{cC!80!black}{$\checkmark$}~}
+\foreach \x/\c in {0/cA, 3.5/cB, 7.0/cC, 10.5/cD} { \draw[rounded corners=2pt, fill=\c!8, draw=\c!50] (\x,0) rectangle ++(3.3,-2.35); }
+\node[comp] at (0,0) {\textbf{GPU}\\[2pt] \ok memória travada\\ \ok teto do clock calibrado\\ \ok limite de potência padrão\\ \ok clock, potência e temperatura gravados};
+\node[comp] at (3.5,0) {\textbf{Nó e CPU}\\[2pt] \ok nó exclusivo\\ \ok nenhum outro processo na GPU\\ \ok processo fixado nos núcleos\\ \ok CPU em frequência fixa};
+\node[comp] at (7.0,0) {\textbf{Medição}\\[2pt] \ok CUDA events na própria GPU\\ \ok 500~ms de warm-up\\ \ok região de ao menos 2~s\\ \ok NVML em outra thread};
+\node[comp] at (10.5,0) {\textbf{Software}\\[2pt] \ok imagem fixada com Nix\\ \ok revisão e hashes gravados\\ \ok nenhuma alteração local\\ \ok todas as execuções válidas};
+\end{tikzpicture}

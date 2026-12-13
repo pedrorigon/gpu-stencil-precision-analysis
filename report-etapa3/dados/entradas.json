@@ -1,0 +1,112 @@
+{
+  "script": "report-etapa3/R/analises.R",
+  "commit": "f93e30fdb4b88ef8e79f5379040bee95a6dbca45",
+  "alteracoes_locais": true,
+  "r": "R version 4.5.3 (2026-03-11)",
+  "entradas": [
+    {
+      "caminho": "experiments-results/precision-strategies-e3/analyses/6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7/snapshot.json",
+      "sha256": "e1221093414236e08f84d29b441eef646408373ff01e840a5de124fd16fc8ffa"
+    },
+    {
+      "caminho": "experiments-results/precision-strategies-e3/analyses/6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7/e3/tables/e3_razoes_agregadas.csv",
+      "sha256": "155ec037e482834fe39c4907bc89d2168e1b79c1035c6decb70554378fce5725"
+    },
+    {
+      "caminho": "experiments-results/precision-strategies-e3/analyses/6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7/native/runs_all.csv",
+      "sha256": "9183edb85c0c244c9748c6cecbb9bfec60b2476f3e52df44efa10dc2fa66c6c1"
+    },
+    {
+      "caminho": "experiments/precision-strategies-e3/analysis-plan.json",
+      "sha256": "865fbae016d9b741235d25d503467ba7d87a847396892472511a7894c93f6ee3"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi4/fid-tupi4-844146-4/fidelity/summary.csv",
+      "sha256": "de1dc04f20ed01327e53cee9303275fb6661002edb2ea038239bb271e876c0dc"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi5/fid-tupi5-844147-2/fidelity/summary.csv",
+      "sha256": "0f4c5e87150c23978b699054e645537c1682c22bcaa494e5b36ae26bae78ce11"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi6/fid-tupi6-844148-2/fidelity/summary.csv",
+      "sha256": "d75f28a548b2135ed6e533ac7939daef9b58ac705241d18c68360f566347294d"
+    },
+    {
+      "caminho": "experiments-results/precision-strategies-e3/analyses/6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7/e3/outputs.sha256",
+      "sha256": "a539d1f9c31c16131a6e075089af025f6601fbe9d8d9b0551ea626c62e769e5b"
+    },
+    {
+      "caminho": "experiments-results/precision-strategies-e3/analyses/6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7/factorial/outputs.sha256",
+      "sha256": "6b4868d760bbf103030a2d5ed25ee85590c32cd3fcda1fc953d0bfe7b509ad33"
+    },
+    {
+      "caminho": "validations/results/etapa3-gh200/outputs.sha256",
+      "sha256": "b74d3761eb2c614827fda59df7c4322b5a3558accef0dfd9c54f1b8325c4ba17"
+    },
+    {
+      "caminho": "validations/results/etapa3-gh200/outputs_fidelidade.sha256",
+      "sha256": "f0aff7b99061241e5b3ab8eeebfb23470f9dbd943c16337e17e016aa0263db12"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi4/fid-tupi4-844146-4/MANIFEST.sha256",
+      "sha256": "afc9071374df07ed1fb1ab8f1b10a91a48a6999ddc76caa0d6beea3908ea86ef"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi5/fid-tupi5-844147-2/MANIFEST.sha256",
+      "sha256": "14886b725a4aba0f70f094f3e2b7a30685437345225b062831111daef8e66617"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi6/fid-tupi6-844148-2/MANIFEST.sha256",
+      "sha256": "eed7025f39c77b8d017024e22ae9a29ff8fc76c2af50f13838654143f5b09d1c"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-1/MANIFEST.sha256",
+      "sha256": "adf3f64a140bc6cd29f4b914089e05dd300391b517da1692f8b41cc582bb545a"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-2/MANIFEST.sha256",
+      "sha256": "4116766c210ff4e9e5a92cbd59a57d73b0aed170d207e633ca06b6b1b7484838"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-3/MANIFEST.sha256",
+      "sha256": "635d323c91d3237c1b8f7d21c80005578d7c48a36632fa1dcb1e00a7904066cb"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/gh200/run-2085441/hydra-4/MANIFEST.sha256",
+      "sha256": "414ee5bcf4d1698b55fc4d821fc80bb768f2a9d5408366d411adfa766b4d4f5d"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi1/e3a-843694-4/MANIFEST.sha256",
+      "sha256": "40c456b2c060b675887f38fb8d19fe30141dea8b120efdcf2d9fc7377e68c0d9"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi1/e3b-843694-5/MANIFEST.sha256",
+      "sha256": "c16cdc476052f4256618cc554a4e58080dfda71de16a5bcda5612e1e09dec6c9"
+    },
+    {
+      "caminho": "validations/raw-output/etapa3-dev/tupi1/e3c-843694-6/MANIFEST.sha256",
+      "sha256": "11dee1dc45daa84204f4d071c0731410fe537a77ae0f718df4a8c58a927a9ad2"
+    },
+    {
+      "caminho": "experiments-results/precision-tradeoff/analyses/b3f0d8506359de5d026fa9afb6c3fe2c65dc513e1fec46f1dbcba18f20944816/snapshot.json",
+      "sha256": "ea04977f5d5b95bf4f92d9698e46f32a7820fbb60fa9ecb529cd3feb72e5c039"
+    },
+    {
+      "caminho": "experiments-results/precision-boundaries/analyses/83c9ae2a39a225fc20e991b0dcd6659d0ba3193f2bbdc08db2cdae7e735e9b25/snapshot.json",
+      "sha256": "4e393ad5fc94d87fe1d810260560d9aa138c9ca1d4590c34da9dc643ca69de63"
+    },
+    {
+      "caminho": "experiments-results/precision-placement/analyses/91caf0902dae4013d816b1a8e713c64c14267c464803000d2ee2f2d5e10c770b/snapshot.json",
+      "sha256": "82c9f34e74421371c8fa5150a9cb4128211249f17f86d543bd3536417c6a6a99"
+    },
+    {
+      "caminho": "validations/results/precision-e1a-fields/analyses/54eda4d3754b4ee168f5480407e19bd49c8305aa7dcb77c52373d3ecf4e2f398/snapshot.json",
+      "sha256": "a02101b0778ec88fb182977f45f79f772c6f31add3b73269d7c52b3096a8d38c"
+    },
+    {
+      "caminho": "validations/results/precision-e2-temporal-dt8/two-term/discretization.csv",
+      "sha256": "165c4b4dfb8d44d102cafd5b78bcb839eab974861f9dee718761512651ac0713"
+    }
+  ]
+}

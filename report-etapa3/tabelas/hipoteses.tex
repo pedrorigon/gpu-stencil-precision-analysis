@@ -1,0 +1,9 @@
+\begin{tabular}{@{}llrl@{}}
+\toprule
+& Previsão & Subtestes & Decisão \\
+\midrule
+Cache & Os 16~bits ganham mais quando o FP32 deixa de caber na L2 & 36/36 & confirmada \\
+Unidade & Os Tensor Cores superam os CUDA Cores na mesma aritmética & 16/16 & confirmada \\
+Emulação & O double-word supera o FP64 nativo em todas as cargas & 9/16 & não confirmada \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,89 @@
+gpu,application,workload_id,precision,custo,erro,solucao
+GH200,fletcher,fl-tti-c120-a16-t0.5,fp16nd,0.4814092661,0.02675955567,16 bits
+GH200,fletcher,fl-tti-c120-a16-t0.5,fp16ndk,0.5421827651,0.009509307419,16 bits
+GH200,fletcher,fl-tti-c120-a16-t0.5,fp32nd,0.5841265349,3.149821023e-06,FP32
+GH200,fletcher,fl-tti-c120-a16-t0.5,fp64,1,0,FP64 nativo
+GH200,fletcher,fl-tti-c184-a16-t0.5,fp16nd,0.373293094,0.0124238904,16 bits
+GH200,fletcher,fl-tti-c184-a16-t0.5,fp32diff,0.4937334699,1.275781182e-06,FP32
+GH200,fletcher,fl-tti-c184-a16-t0.5,fp64,1,0,FP64 nativo
+GH200,fletcher,fl-tti-c248-a16-t0.5,fp16nd,0.3641793673,0.01099132388,16 bits
+GH200,fletcher,fl-tti-c248-a16-t0.5,fp32diff,0.4801386806,1.1015125e-06,FP32
+GH200,fletcher,fl-tti-c248-a16-t0.5,fp64,1,0,FP64 nativo
+GH200,fletcher,fl-tti-c312-a16-t0.5,bf16,0.3620381836,0.0915650836,16 bits
+GH200,fletcher,fl-tti-c312-a16-t0.5,fp16nd,0.3802175976,0.01098996731,16 bits
+GH200,fletcher,fl-tti-c312-a16-t0.5,fp32diff,0.4989038447,1.102184464e-06,FP32
+GH200,fletcher,fl-tti-c312-a16-t0.5,fp64,1,0,FP64 nativo
+GH200,fletcher,fl-tti-c376-a16-t0.5,fp16nd,0.3656230854,0.01098996731,16 bits
+GH200,fletcher,fl-tti-c376-a16-t0.5,fp32diff,0.4869202151,1.102407041e-06,FP32
+GH200,fletcher,fl-tti-c376-a16-t0.5,fp64,1,0,FP64 nativo
+GH200,fletcher,fl-tti-c440-a16-t0.5,fp16nd,0.3484790109,0.01098996731,16 bits
+GH200,fletcher,fl-tti-c440-a16-t0.5,fp32diff,0.4583774556,1.102407076e-06,FP32
+GH200,fletcher,fl-tti-c440-a16-t0.5,fp64,1,0,FP64 nativo
+GH200,fletcher,fl-tti-c504-a16-t0.5,fp16nd,0.3505304712,0.01098996731,16 bits
+GH200,fletcher,fl-tti-c504-a16-t0.5,fp32diff,0.4657386837,1.102407076e-06,FP32
+GH200,fletcher,fl-tti-c504-a16-t0.5,fp64,1,0,FP64 nativo
+GH200,fletcher,fl-tti-c536-a16-t0.5,fp16nd,0.369012248,0.01098996731,16 bits
+GH200,fletcher,fl-tti-c536-a16-t0.5,fp32diff,0.4931756009,1.102407076e-06,FP32
+GH200,fletcher,fl-tti-c536-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c120-a16-t0.5,fp16nd,0.09469083575,0.02675955567,16 bits
+RTX 4090,fletcher,fl-tti-c120-a16-t0.5,fp32,0.1056336248,3.214190936e-05,FP32
+RTX 4090,fletcher,fl-tti-c120-a16-t0.5,fp32nd,0.1075354559,3.149821023e-06,FP32
+RTX 4090,fletcher,fl-tti-c120-a16-t0.5,dw32,0.8814473076,1.629818161e-13,Double-word
+RTX 4090,fletcher,fl-tti-c120-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c184-a16-t0.5,fp16nd,0.06795339495,0.0124238904,16 bits
+RTX 4090,fletcher,fl-tti-c184-a16-t0.5,fp32,0.07834910889,3.853216282e-05,FP32
+RTX 4090,fletcher,fl-tti-c184-a16-t0.5,fp32diff,0.07936455908,1.275781182e-06,FP32
+RTX 4090,fletcher,fl-tti-c184-a16-t0.5,dw32,0.4760868455,9.703609148e-14,Double-word
+RTX 4090,fletcher,fl-tti-c184-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c248-a16-t0.5,fp16nd,0.08144082858,0.01099132388,16 bits
+RTX 4090,fletcher,fl-tti-c248-a16-t0.5,fp32diff,0.1000327571,1.1015125e-06,FP32
+RTX 4090,fletcher,fl-tti-c248-a16-t0.5,dw32,0.6489787437,9.234890447e-14,Double-word
+RTX 4090,fletcher,fl-tti-c248-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c312-a16-t0.5,fp16nd,0.06891570993,0.01098996731,16 bits
+RTX 4090,fletcher,fl-tti-c312-a16-t0.5,fp32diff,0.08499152304,1.102184464e-06,FP32
+RTX 4090,fletcher,fl-tti-c312-a16-t0.5,dw32,0.5222052194,9.23893913e-14,Double-word
+RTX 4090,fletcher,fl-tti-c312-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c376-a16-t0.5,fp16nd,0.07032915892,0.01098996731,16 bits
+RTX 4090,fletcher,fl-tti-c376-a16-t0.5,fp32diff,0.08491785414,1.102407041e-06,FP32
+RTX 4090,fletcher,fl-tti-c376-a16-t0.5,dw32,0.5046441276,9.272232062e-14,Double-word
+RTX 4090,fletcher,fl-tti-c376-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c440-a16-t0.5,fp16nd,0.08146576675,0.01098996731,16 bits
+RTX 4090,fletcher,fl-tti-c440-a16-t0.5,fp32diff,0.09657638246,1.102407076e-06,FP32
+RTX 4090,fletcher,fl-tti-c440-a16-t0.5,dw32,0.5781070735,9.274059762e-14,Double-word
+RTX 4090,fletcher,fl-tti-c440-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c504-a16-t0.5,fp16nd,0.08017502086,0.01098996731,16 bits
+RTX 4090,fletcher,fl-tti-c504-a16-t0.5,fp32diff,0.0951296587,1.102407076e-06,FP32
+RTX 4090,fletcher,fl-tti-c504-a16-t0.5,dw32,0.5644518121,9.273767051e-14,Double-word
+RTX 4090,fletcher,fl-tti-c504-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,fletcher,fl-tti-c536-a16-t0.5,fp16nd,0.08111119308,0.01098996731,16 bits
+RTX 4090,fletcher,fl-tti-c536-a16-t0.5,fp32diff,0.09751168444,1.102407076e-06,FP32
+RTX 4090,fletcher,fl-tti-c536-a16-t0.5,dw32,0.5841162377,9.273818992e-14,Double-word
+RTX 4090,fletcher,fl-tti-c536-a16-t0.5,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-1024x1024x128-s5000,fp16wsr,0.2485632729,0.1054960699,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x128-s5000,fp32dsr,0.4826444247,4.049784252e-05,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x128-s5000,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-1024x1024x16-s5000,fp16wsr,0.2327503343,0.2708687835,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x16-s5000,fp32dc,0.4880360844,1.982308993e-05,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x16-s5000,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-1024x1024x256-s5000,fp16c,0.2393430454,1.266449851,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x256-s5000,fp16wsr,0.2628579968,0.1556347433,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x256-s5000,fp32dsr,0.4724230822,1.906751035e-05,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x256-s5000,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-1024x1024x32-s5000,fp16wsr,0.2484326059,0.1508372958,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x32-s5000,fp32dc,0.4847516798,2.619583495e-05,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x32-s5000,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-1024x1024x4-s5000,fp16c,0.1260723692,1733.776908,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x4-s5000,fp32dc,0.1543649772,0.006163352041,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x4-s5000,fp32dsr,0.1677018493,0.0007150261085,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x4-s5000,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-1024x1024x64-s5000,fp16wsr,0.2441209108,0.08353636346,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x64-s5000,fp32dsr,0.4815002269,4.644405325e-05,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x64-s5000,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-1024x1024x8-s5000,fp16c,0.09583995029,18.20913211,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x8-s5000,fp16wsr,0.1322681976,0.5715450207,16 bits
+RTX 4090,hotspot3d,hs3d-1024x1024x8-s5000,fp32dc,0.4234822844,0.0001111464401,FP32
+RTX 4090,hotspot3d,hs3d-1024x1024x8-s5000,fp64,1,0,FP64 nativo
+RTX 4090,hotspot3d,hs3d-512x512x8-s5000,fp16c,0.164441206,6.735400668,16 bits
+RTX 4090,hotspot3d,hs3d-512x512x8-s5000,fp32dc,0.1964838119,1.81591007e-05,FP32
+RTX 4090,hotspot3d,hs3d-512x512x8-s5000,dw32,0.7697011111,6.252776075e-12,Double-word
+RTX 4090,hotspot3d,hs3d-512x512x8-s5000,fp64,1,0,FP64 nativo

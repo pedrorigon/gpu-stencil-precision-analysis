@@ -1,0 +1,16 @@
+% Fases de uma execução do E3 nas três linhas do tempo: host, GPU e NVML (adaptado da Etapa 2).
+\begin{tikzpicture}[font=\scriptsize, ph/.style={draw, minimum height=6mm, inner sep=1.5pt, align=center}]
+\node[anchor=east] at (-0.15,0) {host}; \node[anchor=east] at (-0.15,-0.9) {GPU}; \node[anchor=east] at (-0.15,-2.45) {NVML};
+\node[ph, fill=gray!12, minimum width=1.25cm, anchor=west] (ctx) at (0,0) {contexto};
+\node[ph, fill=cExp!12, minimum width=1.75cm, right=0mm of ctx] (mt) {montagem, cópia};
+\node[ph, fill=gray!12, minimum width=1.75cm, right=0mm of mt] (wu) {warm-up};
+\node[ph, fill=white, minimum width=4.6cm, right=0mm of wu] (lc) {região medida: CUDA Graph repetido};
+\node[ph, fill=cExp!12, minimum width=1.6cm, right=0mm of lc] (fr) {cópia, liberação};
+\node[ph, fill=cExp!40, minimum width=4.6cm, anchor=north west] (k) at ($(lc.south west)+(0,-0.3)$) {simulação 1, simulação 2, \ldots, simulação $k$};
+\node[ph, fill=gray!20, minimum width=1.75cm, anchor=north west] at ($(wu.south west)+(0,-0.3)$) {500~ms};
+\foreach \x in {0,0.25,...,4.5} \draw[cC, thick] ($(lc.south west)+(\x+0.05,-2.02)$) -- ++(0,-0.2);
+\draw[decorate, decoration={brace, amplitude=4pt}] ($(lc.north west)+(0,0.08)$) -- node[above=4pt]{pelo menos 2~s, $k$ repetições} ($(lc.north east)+(0,0.08)$);
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] ($(k.south west)+(0,-0.05)$) -- node[below=3pt, align=center]{tempo de kernels por simulação:\\mediana das $k$ repetições (CUDA events)} ($(k.south east)+(0,-0.05)$);
+\draw[decorate, decoration={brace, amplitude=3pt}] ($(ctx.north west)+(0,0.08)$) -- node[above=3pt]{fora da medida primária} ($(wu.north east)+(0,0.08)$);
+\node[anchor=west, font=\tiny, text=cC!70!black] at ($(lc.south east)+(0.15,-2.12)$) {clock, potência, temperatura, eventos};
+\end{tikzpicture}

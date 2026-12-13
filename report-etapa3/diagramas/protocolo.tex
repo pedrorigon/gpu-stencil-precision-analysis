@@ -1,0 +1,18 @@
+% Protocolo de fidelidade do E3 (adaptado do protocolo de acurácia da Etapa 2).
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.6mm]},
+  st/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, fill=white},
+  mt/.style={draw, rounded corners=2pt, align=left, inner sep=2.5pt, text width=8.4cm, fill=cExp!8, minimum height=0.66cm}]
+\node[st, fill=cMan!20, text width=1.6cm] (c) at (-0.2,0.55) {estratégia\\estado final $c$};
+\node[st, fill=gray!15, text width=1.6cm] (r) at (-0.2,-0.55) {FP64\\estado final $r$};
+\node[st, circle, fill=cC!18, inner sep=0pt, text width=1.25cm] (cmp) at (1.95,0) {compara-\\ção ponto\\a ponto};
+\draw[->] (c.east) -- (cmp); \draw[->] (r.east) -- (cmp);
+\node[mt, anchor=west] (m1) at (3.3,0.78) {\textbf{Erro L2 relativo}, $\|c - r\|_2 / \|r\|_2$: o erro global do campo principal};
+\node[mt, anchor=west] (m2) at (3.3,0) {\textbf{Erro máximo}, $\max |c - r|$: o pior ponto, em kelvin no HotSpot3D};
+\node[mt, anchor=west] (m3) at (3.3,-0.78) {\textbf{Razão por plano}, $\max_{\text{plano}} |c - r| / \max_{\text{plano}} |r|$, no interior, em $p$ e $q$};
+\foreach \m in {m1,m2,m3} \draw[->] (cmp.east) -- (\m.west);
+\begin{scope}[yshift=-2.05cm]
+\node[st, fill=cB!15, text width=3.6cm, anchor=west] (h) at (-1.0,0) {\textbf{HotSpot3D}: erro máximo da temperatura $\le 0{,}001$~K};
+\node[st, fill=cB!15, text width=3.8cm, anchor=west] (f) at (3.0,0) {\textbf{Fletcher}: razão por plano $\le 0{,}1$ em $p$ e em $q$};
+\node[st, fill=gray!8, text width=4.1cm, anchor=west] (s) at (7.2,0) {\textbf{SR}: cinco sementes; aprovada só se todas passam. Referência com o mesmo checksum nos três nós};
+\end{scope}
+\end{tikzpicture}
