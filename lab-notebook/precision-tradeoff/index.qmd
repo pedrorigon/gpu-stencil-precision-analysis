@@ -67,7 +67,7 @@ show_table(snapshot, "hipoteses")
 
 ## Interpretação e avaliação das hipóteses
 
-**[RASCUNHO · revisão científica pendente]** Edição `b3f0d8506359de5d026fa9afb6c3fe2c65dc513e1fec46f1dbcba18f20944816`,
+**[VALIDADO em 13/12/2026]** Edição `b3f0d8506359de5d026fa9afb6c3fe2c65dc513e1fec46f1dbcba18f20944816`,
 finalizada em 06/12/2026 na worktree congelada `x6-secundaria-base` (análise `10791bd`, sem alterações locais; ReproHPC
 `dfdc23a`). Execuções `8575d62d…` no `tupi2` (`843431`–`843437`, das 07h05 às 11h01 UTC de 06/12) e `4bea352d…` no
 `grace2` (`843438`–`843444`, das 11h41 às 14h47 UTC), sob o orçamento de potência (450 W no `tupi2`, 350 W no `grace2`;
@@ -95,7 +95,7 @@ ganho das estratégias reduzidas na 1024² é maior que na 512², com razão ent
 1024² (96 MiB) passam dos 72 MB de L2, e os de 16 bits (48 MiB) cabem. No `grace2`, o FP32 na 1024² rodou a 970 MHz,
 limitado pelo orçamento de 350 W, enquanto no `tupi2` ficou em 2.790 MHz com 311 W.
 
-**P9-H2b. Adequação (DEC-046).** No Fletcher, só FP32 (razão por plano de 3,0 × 10⁻⁵ e 6,9 × 10⁻⁵) e FP64 atendem; BF16
+**P9-H2b. Adequação (razão por plano ≤ 0,1 no Fletcher; erro absoluto máximo ≤ 0,001 K no HotSpot3D).** No Fletcher, só FP32 (razão por plano de 3,0 × 10⁻⁵ e 6,9 × 10⁻⁵) e FP64 atendem; BF16
 (0,30 e 0,27) e E4M3 (10,7) ficam fora. No HotSpot3D, só o FP64 atende: o FP32 erra 0,026 K na 512² e 0,096 K na 1024²,
 e FP16, BF16 e E4M3 no estado erram de 88 a 96 K na 512² e de 611 a 1.000 K na 1024². Os erros são iguais nos dois nós.
 Nestas implementações, as estratégias mais rápidas não são adequadas.
@@ -103,9 +103,8 @@ Nestas implementações, as estratégias mais rápidas não são adequadas.
 **Concordância entre os nós.** A ordem das estratégias por tempo é a mesma nos dois nós no Fletcher (τ_b = 1 nas duas
 cargas) e no HotSpot3D 1024² (τ_b = 1, IC 0,8–1); na 512², τ_b = 0,6, com uma estratégia mudando duas posições.
 
-**[PENDENTE · revisão]** Falta a sua revisão científica: confirmar a leitura acima, a ressalva da convergência no
-Fletcher do `grace2` e a interpretação física da interação. A secundária de trava fixa contrasta estes tempos com os da
-trava (DEC-091) e será finalizada com `--budget-analysis` apontando para esta edição.
+A secundária de trava fixa contrasta estes tempos com os da trava fixa e é finalizada com `--budget-analysis` apontando
+para esta edição.
 
 ## Próxima investigação
 

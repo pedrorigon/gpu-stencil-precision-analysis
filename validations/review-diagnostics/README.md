@@ -2,7 +2,7 @@
 
 **[PROTOCOLO REGISTRADO em 07/12/2026, antes da coleta · CONCLUÍDO em 07/12/2026]** [Protocolo](protocolo.md).
 
-Os três diagnósticos foram aprovados pelo responsável depois das [revisões independentes](../../docs/revisoes-independentes/README.md) do X6 e do X1:
+Os três diagnósticos vieram das revisões independentes do X6 e do X1:
 - **(a)** sobrecarga de lançamento e sensibilidade à CPU no HotSpot3D 512²;
 - **(b)** troca de kernel `opt1` × misto;
 - **(c)** dependência do horizonte das transições do X1.

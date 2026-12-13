@@ -1,6 +1,6 @@
 # Controller overhead: direct execution × ReproHPC (proposal, pilot pending)
 
-Question: does running a workload through ReproHPC change its measured time or variability by a practically relevant amount, compared with launching the same binary directly? This instruments the proposal in the [scientific audit](../../docs/reprohpc-scientific-audit.md#proposta-direct-execution-and-reprohpc-overhead) (DEC-069). DEC-063 already bounded the effect of GPU telemetry on stencil kernels; this protocol adds the worker, checkpoints and container launch for other workload classes. **[PROPOSTA]** Nothing here is collected yet: the pilot runs after the consolidated PCAD validation (DEC-072), in its own allocations.
+Question: does running a workload through ReproHPC change its measured time or variability by a practically relevant amount, compared with launching the same binary directly? An earlier check already bounded the effect of GPU telemetry on stencil kernels; this protocol adds the worker, checkpoints and container launch for other workload classes. **[PROPOSTA]** Nothing here is collected yet: the pilot runs after the consolidated PCAD validation, in its own allocations.
 
 - **Arms.**
   - D: direct launch, with the same binaries, image, CPUs, thread count and container mode.
@@ -31,4 +31,4 @@ Question: does running a workload through ReproHPC change its measured time or v
   - Every interval, including dispersion, dose-response and post-checkpoint, resamples allocations and then blocks or rows within them.
   - Rows right after a checkpoint must stay within ±1%.
 
-**[PENDENTE]** Before collection, the pilot measures the cost of preparation, of each row and of publication against the four-hour `short` allocation. Then freeze the number of blocks per allocation, the units per class and family, and the seed in the research logbook. Failed and ineligible rows stay in `results.csv` with their status.
+Before collection, the pilot measures the cost of preparation, of each row and of publication against the four-hour `short` allocation. Then freeze the number of blocks per allocation, the units per class and family, and the seed in the research logbook. Failed and ineligible rows stay in `results.csv` with their status.

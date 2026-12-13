@@ -28,7 +28,7 @@ show_evidence_figure(snapshot, "trajetorias-hotspot3d.png", "RMSE em kelvin por 
 
 **[VALIDADO · exploratório]** O passo Slurm `841694.40` do `tupi2` executou as 23 linhas da
 triagem nas cargas âncora. Todas foram aceitas, sem valores não finitos no candidato ou na
-referência. Sem componente espacial pareada, a adequação usa o critério histórico da DEC-046:
+referência. Sem componente espacial pareada, a adequação usa o critério histórico:
 razão por plano de até 0,1 em `p` e `q` no Fletcher e erro absoluto máximo de até 0,001 K no
 HotSpot3D.
 
@@ -49,7 +49,7 @@ padrão é compatível com a perda na escrita observada em V08, em que o increme
 espaçamento do formato.
 
 A triagem é descritiva, com um exemplar por família e uma carga por aplicação. Ela não estima
-efeitos. O limiar absoluto do HotSpot3D é mais restritivo que o do Fletcher, e κ (DEC-050) continua
+efeitos. O limiar absoluto do HotSpot3D é mais restritivo que o do Fletcher, e κ continua
 indeterminado sem a componente espacial.
 
 O recibo `3c4e44c6e2d989d0d7a28f6ee7d34ab0de6c015048a27d5bbeb1639fc8a6b7d1` identifica o estudo
@@ -58,7 +58,7 @@ congelado em `0795690` e o ReproHPC `3dc81e5`. A tabela e as figuras vieram da e
 estão na publicação PCAD e no controlador. As duas listas de recibos canônicas tiveram SHA-256
 `81560249a76f3d826bba1c706fcdca13c9094a683a5ae327db7fdc7abfcb0343`.
 
-**[PENDENTE]** Para os experimentos X, o conjunto do Fletcher que atende a DEC-046 é o ponto de
-partida. No HotSpot3D, verificar se FP32 de incremento e incremento FP16 com SR atendem quando a
-decisão usar κ, depois do refinamento espacial. O contraste RN × SR do incremento FP16 é hipótese
+**Consequência para os experimentos X.** O conjunto do Fletcher que atende ao critério de adequação
+é o ponto de partida. No HotSpot3D, a adequação do FP32 de incremento e do incremento FP16 com SR
+depende de κ, que exige o refinamento espacial. O contraste RN × SR do incremento FP16 é hipótese
 para o X2.

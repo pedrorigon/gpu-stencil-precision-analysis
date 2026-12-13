@@ -8,7 +8,7 @@ title: "N. Pré-registro do experimento"
 
 ### 1. Contexto e motivação
 
-Relacione a fase R0–R8, o experimento E1–E9, as decisões e os registros anteriores que motivaram a coleta.
+Relacione as validações e os experimentos anteriores que motivaram a coleta.
 Defina o objetivo, o mecanismo a isolar e a importância de um resultado negativo.
 
 ### 2. Perguntas, hipóteses e expectativas

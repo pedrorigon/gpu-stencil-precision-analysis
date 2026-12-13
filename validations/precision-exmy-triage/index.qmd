@@ -44,14 +44,14 @@ Os formatos que reproduzem estratégias compiladas deram os mesmos erros da V07:
 
 **Fletcher, estado.** Com E8, o erro final cai cerca de 2 vezes por bit de mantissa, de 2,7 em M = 4 a
 6,7 × 10⁻⁵ em M = 19 (fator de 2^15,3 em 15 bits). A partir de M = 20, encosta no erro do FP32 (3,0 × 10⁻⁵). A
-transição da DEC-046 fica entre M = 8 (0,127) e M = 9 (0,069). O E5M10 e o E6M9 erram perto do E8 com a mesma
+transição da razão por plano de 0,1 fica entre M = 8 (0,127) e M = 9 (0,069). O E5M10 e o E6M9 erram perto do E8 com a mesma
 mantissa (0,028 contra 0,031 e 0,061 contra 0,069): nesta carga, a faixa do expoente não limita o estado. As
 escritas que perdem a atualização ou zeram um valor não nulo vão de 6,5% (E8M3) a 0,05% (E8M22), sem saturação nem
 valores não finitos.
 
 **Fletcher, coeficientes.** Com o estado em FP32, o erro também cai com M, mas não de forma monótona. O M = 6 erra
 mais que o M = 5 (0,41 contra 0,18), o M = 10 mais que o M = 9 (0,016 contra 0,010) e o M = 15 mais que o M = 14. O
-menor M que atende à DEC-046 é 7 (0,090), com o M = 8 também perto do limite (0,076); M = 5 e M = 6 ficam fora. A
+menor M que atende à razão por plano de 0,1 é 7 (0,090), com o M = 8 também perto do limite (0,076); M = 5 e M = 6 ficam fora. A
 partir de M = 17, o erro é o do FP32. Os coeficientes FP16 adimensionais (E5M10 com Δt²) erram 0,013, perto do E8M10
 (0,016). O meio da carga é homogêneo: no interior, cada um dos dez arrays de coeficientes tem um único valor, e só a
 borda de absorção varia. O padrão é compatível com o arredondamento desses poucos valores, cujo erro relativo realizado
@@ -88,9 +88,9 @@ ReproHPC `dfdc23a`. As tabelas e as figuras vieram da edição
 tabelas sem essas colunas. Os 185 MB de brutos verificados estão na publicação PCAD e no controlador. As duas listas de
 recibos canônicas tiveram SHA-256 `177a329e1db9356f9bc575801e00b4c4e71ad98ed60322ab728365ae3a81edc7`.
 
-**[PENDENTE]** Pela decisão do protocolo, as transições observadas definem a grade do X1. No Fletcher, o estado fica em
+**Consequência para o X1.** Pelo protocolo, as transições observadas definem a grade do X1. No Fletcher, o estado fica em
 M = 9 e os coeficientes em M = 7, com passos de um bit em volta. No HotSpot3D, o estado vai de 4 a 16 bits com SR, e o
-incremento fica em volta de E5M4 com SR e de E5M9 com RN. Antes do registro, ficam para decidir: o teste da H4 nos
-coeficientes, cujo erro não é monótono em M; o papel das cargas âncora, já vistas aqui; as faixas da H3 e da H4; as
-sementes de SR; e as cargas retidas. O controle centrado sugere uma estratégia FP32 centrada para o HotSpot3D, fora do
+incremento fica em volta de E5M4 com SR e de E5M9 com RN. O teste da H4 nos coeficientes, cujo erro não é monótono em M,
+o papel das cargas âncora, já vistas aqui, as faixas da H3 e da H4, as sementes de SR e as cargas retidas foram fixados
+no [pré-registro do X1](../../lab-notebook/precision-boundaries/preregistration.qmd). O controle centrado sugere uma estratégia FP32 centrada para o HotSpot3D, fora do
 X6 registrado.

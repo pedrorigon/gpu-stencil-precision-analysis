@@ -39,7 +39,7 @@ Observações diagnósticas, que motivam o X2 e não o confirmam:
   representável e nenhum acima, como H1 prevê.
 - Com SR, a escrita perde 57–86% dos incrementos abaixo de meia distância, coerente com
   arredondamento para cima com probabilidade |δ|/gap e sem viés esperado.
-- As quatro políticas incrementais FP16/BF16 ficaram fora da DEC-046 na malha `hs3d-512x512x8-s5000`.
+- As quatro políticas incrementais FP16/BF16 ficaram fora do critério de adequação na malha `hs3d-512x512x8-s5000`.
 
 Próximo passo: o X2 cruza RN/SR com a posição da quantização (incremento, acumulação e escrita)
 nos dois operadores, com sementes dimensionadas por piloto. No Fletcher, depende de C1 e C4.

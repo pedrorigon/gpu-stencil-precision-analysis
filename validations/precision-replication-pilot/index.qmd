@@ -31,7 +31,7 @@ show_table(snapshot, "regra_sessoes", 36)
 show_table(snapshot, "sensibilidade_sessoes_piloto")
 ```
 
-### Energia por simulação (DEC-084 e DEC-085)
+### Energia por simulação
 
 ```{r}
 #| echo: false
@@ -62,4 +62,4 @@ show_evidence_figure(snapshot, "piloto-meia-largura.png",
 
 ## Revisão e próximo experimento
 
-**Escolha de J e K pendente.** A revisão humana deve registrar os ajustes elegíveis, o orçamento, as limitações e a decisão de dimensionamento que seguirá para o [estudo confirmatório](../../lab-notebook/precision-tradeoff/index.qmd).
+**[VALIDADO em 13/12/2026]** O estudo confirmatório ([X6](../../lab-notebook/precision-tradeoff/index.qmd)) usa, em cada nó, J = 7 alocações com K = 2 blocos cada e a semente de ordem 20261204, como fixa o seu [pré-registro](../../lab-notebook/precision-tradeoff/preregistration.qmd).

@@ -2,12 +2,10 @@
 title: "Validações do Paper 1"
 ---
 
-**[DEC-080]** Validações verificam se implementações, ferramentas, protocolos e ambientes servem
+Validações verificam se implementações, ferramentas, protocolos e ambientes servem
 ao propósito declarado. Suas medições são diagnósticas: podem motivar hipóteses, mas não servem
 de evidência para as afirmações do artigo. Os experimentos científicos ficam no
-[diário científico](../lab-notebook/index.qmd) e só começam quando os critérios G1–G7 de
-[prontidão](../docs/11-plano-execucao-pesquisa.md) são atendidos. O estado de cada atividade
-está no [acompanhamento](../docs/13-acompanhamento-paper1.md).
+[diário científico](../lab-notebook/index.qmd).
 
 | Código | Validação | Objetivo | Caderno |
 |---|---|---|---|
@@ -20,8 +18,7 @@ está no [acompanhamento](../docs/13-acompanhamento-paper1.md).
 | V09 | Harness de perfil (antigo E6a) | Contadores, replay e controle de organização | [Caderno](precision-e6a-profile/index.qmd) |
 | V13 | Piloto de variância (R5) | Dimensionar alocações e blocos do X6 | [Caderno](precision-replication-pilot/index.qmd) |
 | V20 | Triagem da grade E/M (A1 e C2) | Localizar as transições de adequação para o X1 | [Caderno](precision-exmy-triage/index.qmd) |
-| V21 | Triagem do X2 (DEC-095) | Localizar as perdas por posição e dimensionar as sementes do X2 | [Caderno](precision-x2-triage/index.qmd) |
+| V21 | Triagem do X2 | Localizar as perdas por posição e dimensionar as sementes do X2 | [Caderno](precision-x2-triage/index.qmd) |
 
-As demais validações (V10–V12 e V14–V19) estão descritas no plano e no acompanhamento. Os brutos
-ficam em `raw-output/`, fora do Git e em duas cópias verificadas. Os derivados ficam em `results/`.
+Os brutos ficam em `raw-output/`, fora do Git e em duas cópias verificadas. Os derivados ficam em `results/`.
 O mapa [relocations.json](relocations.json) liga os caminhos congelados pelas execuções aos atuais.

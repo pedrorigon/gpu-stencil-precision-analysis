@@ -1,10 +1,10 @@
 # Aceite de campo da integração PCAD
 
-**[PENDENTE]** O aceite de campo e o piloto R5 estão autorizados pela DEC-079, na ordem dos critérios de prontidão. Usar uma alocação exclusiva com uma GPU em Tupi ou Grace, escolhida pela liberação prevista entre os nós elegíveis. Conferir limite da QoS e a verificação da trava sob carga. Diagnosticar helper, tabela de clocks do driver e readback antes de aceitar uma linha científica.
+O aceite de campo antecede o piloto R5. Usar uma alocação exclusiva com uma GPU em Tupi ou Grace, escolhida pela liberação prevista entre os nós elegíveis. Conferir limite da QoS e a verificação da trava sob carga. Diagnosticar helper, tabela de clocks do driver e readback antes de aceitar uma linha científica.
 
 ## Preparação
 
-Reproduzir o desenho de 18 linhas, conferir os planos dos dois smokes, registrar a revisão limpa do estudo, o gitlink, SHA-256 do worker, artefato de imagem e intérprete da arquitetura. Verificar esses hashes no nó. Usar os comandos de alocação do ReproHPC com [perfil PCAD de validação](_config/pcad.json). [Contrato operacional](../docs/reprohpc-integration.md)
+Reproduzir o desenho de 18 linhas, conferir os planos dos dois smokes, registrar a revisão limpa do estudo, o gitlink, SHA-256 do worker, artefato de imagem e intérprete da arquitetura. Verificar esses hashes no nó. Usar os comandos de alocação do ReproHPC com [perfil PCAD de validação](_config/pcad.json).
 
 O registro de calibração de um smoke vincula a trava às condições da GPU, incluindo
 driver e limite de potência. Se a preparação revelar outro limite, manter os recibos
@@ -42,4 +42,4 @@ rh experiment run validations/native-stencil-smoke --target "$TARGET" --node "$N
   --deployment "$profile" --mode allocation --state "$STATE/native" --allow-draft
 ```
 
-Registre a restauração dos controles, os SHA-256 e as lacunas. Se um controle obrigatório falhar, preserve o diagnóstico e encerre o aceite daquela sessão. O aceite cobre o alvo e os caminhos medidos. O R5 começa após o aceite dos controles previstos no protocolo e a verificação do pipeline de análise. [Protocolo R5](../validations/precision-replication-pilot/README.md) · [DEC-079](../docs/06-decisoes-e-pendencias.md)
+Registre a restauração dos controles, os SHA-256 e as lacunas. Se um controle obrigatório falhar, preserve o diagnóstico e encerre o aceite daquela sessão. O aceite cobre o alvo e os caminhos medidos. O R5 começa após o aceite dos controles previstos no protocolo e a verificação do pipeline de análise. [Protocolo R5](../validations/precision-replication-pilot/README.md)

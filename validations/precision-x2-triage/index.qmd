@@ -90,5 +90,5 @@ Observações diagnósticas, que motivam o desenho do X2 e não o confirmam:
   meia-largura de 5% do RMS do RN, até 13; para a amplitude SR com 5% do L2 do RN, até 20 (no incremento u do C1). Com
   meias-larguras de 10%, até 7 sementes em qualquer posição.
 
-**[PENDENTE · desenho do X2]** Pela DEC-095, o desenho do X2 volta para a sua decisão com estes regimes e esta
-dispersão.
+**Consequência para o X2.** O desenho do X2 partiu destes regimes e desta dispersão e está no
+[pré-registro do X2](../../lab-notebook/precision-placement/preregistration.qmd).

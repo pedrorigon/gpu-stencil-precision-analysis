@@ -1,6 +1,6 @@
 # Smoke sob orçamento de potência
 
-Validação técnica do regime `power_budget` da calibração do ReproHPC, proposto na DEC-081. O [manifesto](experiment.json) repete o bloco atômico de 18 linhas do [smoke nativo](../native-stencil-smoke/experiment.json), com os mesmos níveis, semente e desenho. Só a calibração muda: memória travada, trava gráfica como teto e limite de potência padrão da placa, no grupo `power-budget`. Como no R5, o workload confere as duas travas (`--require-memory-clock`), o que aplica também a regra de validade das linhas do estudo.
+Validação técnica do regime `power_budget` da calibração do ReproHPC. O [manifesto](experiment.json) repete o bloco atômico de 18 linhas do [smoke nativo](../native-stencil-smoke/experiment.json), com os mesmos níveis, semente e desenho. Só a calibração muda: memória travada, trava gráfica como teto e limite de potência padrão da placa, no grupo `power-budget`. Como no R5, o workload confere as duas travas (`--require-memory-clock`), o que aplica também a regra de validade das linhas do estudo.
 
 O teto vem das cargas âncora que o limite de potência por software não limitou sem trava. Cada linha deve ficar no teto ou abaixo dele com esse evento NVML, sem evento térmico, de desaceleração por hardware ou de freio de potência, e no limite de potência calibrado. No `grace2` (L40S, 350 W), a varredura `841760` e o smoke `841761` dão a comparação sob a trava fixa de 900/9.001 MHz. As medições servem só à validação da automação e não confirmam hipóteses.
 
@@ -30,4 +30,4 @@ mudam: nenhum evento térmico, de desaceleração ou de freio, nenhum clock acim
 limite de potência. A regra por região do estudo e o critério 4 já avaliavam a região inteira. As novas execuções
 usam o ReproHPC `b8df9c5` ou posterior.
 
-A comparação com a trava fixa (`power-budget-compare.py`) é descritiva e não entra no aceite. Se algum critério falhar, a DEC-081 não entra em vigor e a falha é registrada com diagnóstico. [DEC-081](../../docs/06-decisoes-e-pendencias.md) · [Contrato da calibração](../../reprohpc/docs/contract.md#workload-driven-pcad-clock-calibration)
+A comparação com a trava fixa (`power-budget-compare.py`) é descritiva e não entra no aceite. Se algum critério falhar, o regime de orçamento não entra em vigor e a falha é registrada com diagnóstico. [Contrato da calibração](../../reprohpc/docs/contract.md#workload-driven-pcad-clock-calibration)

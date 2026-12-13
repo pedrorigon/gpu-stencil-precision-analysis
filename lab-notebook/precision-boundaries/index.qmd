@@ -10,8 +10,8 @@ params:
 A [triagem V20](../../validations/precision-exmy-triage/index.qmd) localizou, nas cargas âncora, as transições que
 definem a grade deste experimento. Aqui testamos a H4 (o erro cai cerca de 2 vezes por bit de mantissa nos componentes
 arredondados a cada passo) e a H3 (no Fletcher, os erros do estado e dos coeficientes somam em quadratura). A
-confirmação usa as cargas retidas, com sementes novas de SR; as cargas âncora, já vistas na V20, são descritivas
-(DEC-094). [Pré-registro e critérios](preregistration.qmd)
+confirmação usa as cargas retidas, com sementes novas de SR; as cargas âncora, já vistas na V20, são descritivas.
+[Pré-registro e critérios](preregistration.qmd)
 
 ## Evidência gerada por código
 
@@ -70,7 +70,7 @@ show_table(snapshot, "recibos", product = "evidence")
 
 ## Interpretação
 
-**[RASCUNHO · revisão científica pendente]** Edição
+**[VALIDADO em 13/12/2026]** Edição
 `83c9ae2a39a225fc20e991b0dcd6659d0ba3193f2bbdc08db2cdae7e735e9b25` (análise `79d84bc`, ReproHPC `dfdc23a`, escopo
 completo, confirmatória). Execução `17a71e93…` no `tupi6`: sessões `843516` e `843517`, das 17h37 às 19h12 UTC de
 06/12; as sessões extras da cadeia foram canceladas ou saíram sem trabalho. Brutos verificados nas duas cópias (247 MB,
@@ -102,15 +102,14 @@ SR, −1,002 no incremento com SR e −2,00 no incremento com RN (inconclusiva).
 quadratura tem mediana de log₂ de −0,003 em `p` e −0,002 em `q`. Nenhuma célula sai de 2^±0,25, e a tendência na grade
 alcança no máximo 0,03 em log₂. Confirma nos dois campos. Na carga âncora, o padrão é o mesmo (−0,004 e −0,003).
 
-**Transições (descritivas).** Pelo menor M que atende à DEC-046 (mediana entre as sementes no SR): o estado do Fletcher
+**Transições (descritivas).** Pelo menor M que atende ao critério de adequação (razão por plano ≤ 0,1 no Fletcher, erro
+absoluto máximo ≤ 0,001 K no HotSpot3D e mediana entre as sementes no SR): o estado do Fletcher
 em M = 9 nas duas cargas; os coeficientes em M = 7 na âncora e M = 8 na retida; o incremento do HotSpot3D com SR em
 M = 4 na 512² e M = 7 na 1024²; com RN, em M = 9 nas duas, mas na 1024² o M = 10 volta a falhar. O estado do HotSpot3D
 com SR não atende até E5M10 (0,071 K na 512² e 0,24 K na 1024²).
 
-**Leitura proposta.** Onde o arredondamento se renova a cada passo sem viés (SR) ou onde o erro vem da representação
+**Leitura.** Onde o arredondamento se renova a cada passo sem viés (SR) ou onde o erro vem da representação
 do estado (Fletcher com RN), o erro final cai um fator 2 por bit de mantissa, nas duas cargas. O incremento com RN foge
 do padrão, com um erro que não cai de forma regular. No Fletcher, as contribuições do estado e dos coeficientes somam em
 quadratura, e os bits de cada componente podem ser escolhidos separadamente. A malha maior do HotSpot3D pede 3 bits a
 mais no incremento com SR para a mesma adequação.
-
-**[PENDENTE · revisão]** Falta a sua revisão científica da leitura acima.

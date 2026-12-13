@@ -1,9 +1,9 @@
 # Etapa 3. Fatorial e fidelidade do Fletcher na GH200 (segunda arquitetura)
 
-**[VALIDADO · fatorial em 09 e 10/12/2026 · fidelidade em 11/12/2026 · análise descritiva · interpretação pendente]** O
+**[VALIDADO · fatorial em 09 e 10/12/2026 · fidelidade em 11/12/2026 · análise descritiva]** O
 fatorial de tempo do Fletcher do E3 rodou nas quatro GH200 do cluster `hydra` (Grid'5000, Lyon), fora do ReproHPC, para
 comparar a arquitetura com as RTX 4090 do E3 (objetivo 4 da Etapa 1). Um segundo job mediu a fidelidade das estratégias
-cujo estado final muda entre as arquiteturas. Classe `automation_validation_only` (DEC-080 e DEC-102): as
+cujo estado final muda entre as arquiteturas. Classe `automation_validation_only`: as
 medidas são diagnósticas, não confirmam hipóteses e não entram na análise do E3. O sítio não autorizou trava de clock nem
 de potência na GH200; clock, potência e temperatura ficam registrados em cada execução.
 
@@ -24,11 +24,10 @@ de potência na GH200; clock, potência e temperatura ficam registrados em cada 
 - **Coleta:** 16 dos 20 blocos, 4 por nó, de 2,82 a 2,83 h cada; o 5º não cabia antes do prazo das 04h20. São 4.352 de
   4.352 linhas válidas, todas na primeira tentativa.
 - **Brutos:** `raw-output/etapa3-dev/gh200/run-2085441` (39 MB), conferidos pelos manifestos e idênticos à cópia em
-  `~/e3gh` no frontend de Lyon. Estão no Git LFS desde 11/12 (DEC-104) como `run-2085441.tar.zst` (3,5 MB,
+  `~/e3gh` no frontend de Lyon. Estão no Git LFS desde 11/12 como `run-2085441.tar.zst` (3,5 MB,
   `c6d478f2…`, commit `8bbdd7c`), com a divergência do `frontend.log` declarada. A saída do lote do OAR fica fora do
   pacote: o `.stdout` está vazio, e o `.stderr` só tem o aviso de que falta o `.bashrc`.
-- **Restaurar os brutos:** [Restaurar e conferir](../../docs/campanhas.md#restaurar-e-conferir), com a conferência
-  pelos manifestos.
+- **Restaurar os brutos:** pela receita do `README.md` da raiz, com a conferência pelos manifestos.
 
 ## Verificações antes de comparar
 
@@ -50,7 +49,7 @@ configurações). O código-fonte é o mesmo.
 | | RTX 4090 (E3) | GH200 |
 |---|---|---|
 | Nós e blocos | `tupi4` e `tupi6`, 5 blocos cada | `hydra-1` a `hydra-4`, 4 blocos cada |
-| Clock | orçamento de potência (DEC-081): trava calibrada de 2.625 MHz (`tupi4`) e 2.670 MHz (`tupi6`); memória a 10.251 MHz | sem trava: SM a 1.980 MHz, o máximo, e memória a 2.619 MHz em todas as linhas |
+| Clock | orçamento de potência: trava calibrada de 2.625 MHz (`tupi4`) e 2.670 MHz (`tupi6`); memória a 10.251 MHz | sem trava: SM a 1.980 MHz, o máximo, e memória a 2.619 MHz em todas as linhas |
 | Limite de potência | 450 W (`tupi4`) e 500 W (`tupi6`) | 900 W |
 | Eventos de clock | limite de potência por software em 150 linhas (132 no `tupi4`), admitido pelo regime | nenhum |
 | Temperatura | 42 a 71 °C | 40 a 67 °C |
@@ -175,7 +174,7 @@ bit a bit nas duas arquiteturas, e a fidelidade não foi medida de novo.
 
 ![L2 relativo de p nas duas arquiteturas](../results/etapa3-gh200/fig4_fidelidade_l2.png)
 
-| Estratégia | L2 relativo de p nas RTX 4090 | GH200 / RTX 4090, L2 de p | GH200 / RTX 4090, L2 de q | Cargas que atendem a DEC-046, nas duas |
+| Estratégia | L2 relativo de p nas RTX 4090 | GH200 / RTX 4090, L2 de p | GH200 / RTX 4090, L2 de q | Cargas que atendem ao critério de adequação, nas duas |
 |---|---|---|---|---|
 | `fp32` (controle) | 3,2 a 3,9 × 10⁻⁵ | 1 | 1 | 8 |
 | `tcbf16x6` | 5,8 a 6,4 × 10⁻⁶ | 1,12 a 1,17 | 1,09 a 1,15 | 8 |
@@ -192,12 +191,12 @@ bit a bit nas duas arquiteturas, e a fidelidade não foi medida de novo.
 - **Em 8 das 10:** o L2 relativo fica a até 5% do das RTX 4090, em p e em q (razões de 0,96 a 1,05).
 - **`tcbf16x6` e `tcbf16x9`:** o L2 de p fica 11 a 18% maior na GH200 (6 a 16% em q), de 6,8 a 7,1 × 10⁻⁶. Continua
   abaixo do L2 do `fp32` em todas as cargas.
-- **DEC-046:** o resultado se repete nas 88 configurações. O `tc16` e o `tc16h` atendem nas 3 menores cargas; nas outras
+- **Critério de adequação (razão por plano ≤ 0,1):** o resultado se repete nas 88 configurações. O `tc16` e o `tc16h` atendem nas 3 menores cargas; nas outras
   5, a razão por plano vale 1 nas duas arquiteturas, como nas RTX 4090.
 
 ## Limitações
 
-- **Classe da validação:** é diagnóstico (DEC-080), sem pré-registro, e não serve de evidência no artigo.
+- **Classe da validação:** é diagnóstico, sem pré-registro, e não serve de evidência no artigo.
 - **Regimes de clock diferentes:** as RTX 4090 rodam com trava sob orçamento de potência, e a GH200 roda livre, no máximo
   de 1.980 MHz. A razão absoluta mistura arquitetura e ponto de operação.
 - **Forma de bloco:** é a original do E3 (32×8) nas duas GPUs, sem ajuste para a GH200.
@@ -210,9 +209,8 @@ bit a bit nas duas arquiteturas, e a fidelidade não foi medida de novo.
 - **Fidelidade:** uma execução por configuração, numa semente e num nó. No fatorial, o estado dessas estratégias não
   muda com a semente nem entre as 4 GH200.
 
-## Pendências
+## Questões em aberto
 
-- A interpretação, que espera a sua revisão.
 - A causa das diferenças de estado nas 9 estratégias com MMA de ponto flutuante e no `bf16`, e do L2 maior do
   `tcbf16x6` e do `tcbf16x9` na GH200, não foi investigada.
 
@@ -229,5 +227,5 @@ bit a bit nas duas arquiteturas, e a fidelidade não foi medida de novo.
 | `reproducao_edicao_e3.csv` | razões das RTX 4090 contra as da edição do E3 |
 | `inputs.json`, `outputs.sha256` | entradas com hashes, commit do script e hashes das saídas |
 | `fidelidade_verificacoes.csv`, `fidelidade_referencias.csv` | verificações da fidelidade e checksum da referência FP64 por carga |
-| `fidelidade_entre_arquiteturas.csv`, `fidelidade_por_estrategia.csv` | L2 relativo, razão por plano e DEC-046 em p e q nas duas arquiteturas, por configuração e por estratégia |
+| `fidelidade_entre_arquiteturas.csv`, `fidelidade_por_estrategia.csv` | L2 relativo, razão por plano e critério de adequação em p e q nas duas arquiteturas, por configuração e por estratégia |
 | `inputs_fidelidade.json`, `outputs_fidelidade.sha256` | entradas, commit e hashes das saídas da fidelidade |

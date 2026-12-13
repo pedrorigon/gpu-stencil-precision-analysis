@@ -9,7 +9,7 @@ params:
 
 A [triagem V21](../../validations/precision-x2-triage/index.qmd) mediu, nas cargas âncora, as perdas contra |δ|/gap, o
 viés e a razão SR/RN por posição de quantização. Aqui testamos a H1, reformulada para o viés do RN no HotSpot3D, e a H2,
-a razão √2 do RMS sob SR no Fletcher, nas cargas retidas, com sementes novas (DEC-097).
+a razão √2 do RMS sob SR no Fletcher, nas cargas retidas, com sementes novas.
 [Pré-registro e critérios](preregistration.qmd)
 
 ## Evidência gerada por código
@@ -63,9 +63,9 @@ show_table(snapshot, "recibos", product = "evidence")
 
 ## Interpretação
 
-**[RESULTADOS REGISTRADOS · interpretação pendente da sua revisão]**
+**[VALIDADO em 13/12/2026]**
 
-Esta seção só relata os vereditos e os números produzidos pela análise registrada. A leitura científica fica para a sua revisão, com o cuidado que as [revisões independentes](../../docs/revisoes-independentes/README.md) do X6 e do X1 pediram.
+Esta seção relata os vereditos e os números produzidos pela análise registrada.
 
 **Edição e execução.**
 - Edição `91caf0902dae4013d816b1a8e713c64c14267c464803000d2ee2f2d5e10c770b`, confirmatória, escopo completo.

@@ -1,9 +1,9 @@
 # Etapa 3. Validação das estratégias de cálculo reduzido
 
 **[VALIDADO · 07 e 08/12/2026]** Implementação e validação das estratégias da Etapa 3 antes do fatorial: as que
-calculam em precisão reduzida, as mistas, as emuladas e as de Tensor Cores, sem as que só armazenam em precisão reduzida
-(escopo do responsável, 07/12). Classe `automation_validation_only`: não confirma hipóteses nem entra na análise do
-fatorial. As estratégias e as fontes estão em [docs/precision-implementation.md](../../docs/precision-implementation.md#estratégias-da-etapa-3).
+calculam em precisão reduzida, as mistas, as emuladas e as de Tensor Cores, sem as que só armazenam em precisão reduzida.
+Classe `automation_validation_only`: não confirma hipóteses nem entra na análise do fatorial. O catálogo das estratégias
+está no Apêndice A do relatório final (`report-etapa3/relatorio.pdf`) e em `applications/integration/strategy_registry.py`.
 
 ## Execução
 
@@ -72,8 +72,7 @@ Os controles do emulador ficam fora do fatorial por repetirem estratégias nativ
 
 ## Aceleração do Posit16 e dos formatos de 16 bits (`e3c`)
 
-Nos formatos de 16 bits, o valor passou a ficar no float exato nos registradores, e o código de 16 bits só na memória
-([docs/precision-implementation.md](../../docs/precision-implementation.md#estratégias-da-etapa-3)).
+Nos formatos de 16 bits, o valor passou a ficar no float exato nos registradores, e o código de 16 bits só na memória.
 
 - **No host:** os caminhos novos dão os mesmos bits do caminho anterior em todos os 2³² floats, nos sete formatos e no
   posit.
@@ -145,7 +144,7 @@ Leitura:
     os três ficam iguais (±0,2%).
   - As maiores diferenças estão nas configurações que chegam ao limite de potência do `tupi4`, onde o clock cai para
     2.490 a 2.625 MHz.
-- **Consequência para o fatorial (DEC-102):**
+- **Consequência para o fatorial:**
   - os três nós rodam réplicas inteiras em paralelo;
   - limite de potência comum de 450 W;
   - teto gráfico calibrado em cada nó;
@@ -159,8 +158,7 @@ comparação descritiva com as RTX 4090 está em [`etapa3-gh200`](../etapa3-gh20
 
 ## Verificações
 
-- **Host** ([`rounded_arith_check.cu`](../../tests/numerical/rounded_arith_check.cu)): aprovado, ver
-  [docs/precision-implementation.md](../../docs/precision-implementation.md#estratégias-da-etapa-3).
+- **Host** ([`rounded_arith_check.cu`](../../tests/numerical/rounded_arith_check.cu)): aprovado.
 - **Testes na GPU** ([`test_etapa3_strategies.py`](../../tests/correctness/test_etapa3_strategies.py), `e3a`):
   - controles exatos:
     - `fp32dc` = `exmyd` (E8M23) bit a bit;
@@ -178,6 +176,7 @@ comparação descritiva com as RTX 4090 está em [`etapa3-gh200`](../etapa3-gh20
 ## Observações
 
 - O Posit16 nunca arredonda um valor não nulo a zero. À frente da onda, onde a referência é minúscula, o campo fica com
-  o menor posit (2⁻²⁸): uma diferença de ~10⁻⁸, 10⁻⁶ da amplitude, que a razão por plano da DEC-046 amplifica.
-- A razão por plano da DEC-046 vale 1 nos formatos que zeram valores minúsculos à frente da onda, em t = 0,40 s. É um
+  o menor posit (2⁻²⁸): uma diferença de ~10⁻⁸, 10⁻⁶ da amplitude, que a razão por plano do critério de adequação
+  amplifica.
+- A razão por plano do critério de adequação vale 1 nos formatos que zeram valores minúsculos à frente da onda, em t = 0,40 s. É um
   artefato do critério nesse instante, sem efeito no L2.

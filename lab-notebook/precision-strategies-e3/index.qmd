@@ -91,5 +91,6 @@ show_table(snapshot, "t1_razoes_tempo", 24, c("node", "application", "workload_i
 
 ## Interpretação
 
-**[PENDENTE · coleta em curso]** A interpretação entra depois da finalização com o escopo completo (`tupi4` e `tupi6`,
-5 blocos cada) e da sua revisão.
+**[VALIDADO em 13/12/2026]** A coleta terminou com o escopo completo (`tupi4` e `tupi6`, 5 blocos cada), e a edição
+final da análise é `6cf618419360da60ce59b9dba561a6857fbe682c44f13495729d74730ee03ec7`. A interpretação está nas
+seções 4.1, 4.2 e 4.7 do relatório final (`report-etapa3/relatorio.pdf`).

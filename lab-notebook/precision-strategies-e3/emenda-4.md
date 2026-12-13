@@ -7,14 +7,14 @@ esse hash. Pelo mesmo motivo, a definição `experiments/precision-strategies-e3
 ## Mudança
 
 O `tupi5` sai do fatorial de tempo. A definição continua a mesma (5 blocos de 517 configurações) e roda inteira no
-`tupi4` e no `tupi6`. São 2 × 5 = 10 réplicas, em vez de 15. Você aprovou a recomendação em 08/12.
+`tupi4` e no `tupi6`. São 2 × 5 = 10 réplicas, em vez de 15.
 
 ## Motivo
 
 - **A falha:** a primeira sessão da emenda 3 no `tupi5` (execução `0c88f0fa…`) mediu as linhas 1 a 5 sem problema. A
   linha 6, HotSpot3D `fp16wsr` em 1024²×4, foi invalidada nas 3 tentativas por desaceleração térmica por software.
   - A máscara de eventos foi 36: limite de potência por software, que o orçamento aceita, mais desaceleração térmica,
-    que a DEC-081 invalida.
+    que invalida o ensaio.
   - O ReproHPC também registrou violação da trava (`gpu_clock_mhz`) e encerrou o bloco atômico (`row_failed`).
 - **A placa, não a linha:** a linha começou a 48 °C e chegou a 77 °C em cerca de 2,5 s. No `tupi6`, a mesma linha foi
   de 47 °C a 69 °C, sem evento.
