@@ -3,8 +3,10 @@
 inputs_record <- function(input_dir, plan_path, contract, root, id, plan, options) {
   files <- sort(list.files(input_dir))
   git <- git_identity(root)
+  # O plano metodológico saiu do repositório com docs/ e segue no histórico do Git; sem ele, o campo fica nulo.
+  methodology <- file.path(root, "docs", "09-plano-de-analise.md")
   plan_hashes <- list(analysis_plan = sha256_file(plan_path),
-                      methodology = sha256_file(file.path(root, "docs", "09-plano-de-analise.md")))
+                      methodology = if (file.exists(methodology)) sha256_file(methodology))
   contract_hash <- list(columns = sha256_file(contract))
   list(
     schema = "factorial_analysis_inputs/2", id = id,

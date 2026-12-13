@@ -104,7 +104,8 @@ class FactorialAnalysis(unittest.TestCase):
         files = {f["name"]: f["sha256"] for f in inputs["files"]}
         for name in ("runs_all.csv", "evolution_all.csv", "planned.csv"):
             self.assertEqual(files[name], sha256(self.data / name))
-        self.assertEqual(inputs["plan"]["methodology"], sha256(ROOT / "docs" / "09-plano-de-analise.md"))
+        methodology = ROOT / "docs" / "09-plano-de-analise.md"
+        self.assertEqual(inputs["plan"]["methodology"], sha256(methodology) if methodology.is_file() else None)
         self.assertEqual(inputs["plan"]["analysis_plan"], sha256(PLAN))
         git = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
         if git.returncode == 0:

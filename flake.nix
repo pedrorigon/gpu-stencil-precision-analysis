@@ -1,7 +1,7 @@
 {
   description = "gpu-stencil-precision-analysis: ambiente de software fixado (CUDA, CMake, Python, R, Quarto, fontes)";
 
-  # Versões exatas em flake.lock: atualizar só com `nix flake update`, registrando a mudança em docs/06 (DEC-018).
+  # Versões exatas em flake.lock: atualizar só com `nix flake update`.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   # ReproHPC is the reprohpc submodule (DEC-058): its gitlink pins the framework commit.
   inputs.self.submodules = true;
